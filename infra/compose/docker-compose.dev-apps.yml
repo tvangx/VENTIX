@@ -1,0 +1,400 @@
+# Layer chồng lên infra/compose/docker-compose.yml để chạy toàn bộ:
+# - 9 backend services (3001-3009)
+# - 2 frontend apps (5173-5174)
+# - Observability stack: Prometheus (9090), Grafana (3030), Loki (3100), Jaeger (16686), Alloy (4318), Exporters
+#
+# Kong định tuyến tới host.docker.internal:<port> nên mỗi service map cổng ra 127.0.0.1.
+# web (5173) và staff-pwa (5174) dùng chung network của kong để Vite proxy tới http://localhost:8000 hoạt động.
+
+x-dev-service: &dev-service
+  build:
+    context: ../..
+    dockerfile: infra/compose/Dockerfile.dev
+  image: ticketing-dev/workspace:local
+  restart: unless-stopped
+  init: true
+
+x-dev-backend: &dev-backend
+  <<: *dev-service
+  volumes:
+    - dev-app-logs:/var/log/ticketing
+
+x-common-env: &common-env
+  NODE_ENV: development
+  LOG_LEVEL: info
+  KAFKA_BROKERS: kafka:29092
+  REDIS_URL: redis://redis:6379
+  AUTH_ISSUER: https://identity.ticketing.local
+  AUTH_AUDIENCE: ticketing-api
+  AUTH_JWKS_URI: http://identity:3001/.well-known/jwks.json
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:-local-dev-internal-key-change-me}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+
+services:
+  # Mở thêm cổng 5173 & 5174 trên Kong để web & staff-pwa dùng chung network_mode: service:kong
+  kong:
+    ports:
+      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:5174:5174"
+
+  # ---- Chạy Prisma migration cho các service có migration + seed role mặc định ----
+  dev-migrate:
+    <<: *dev-service
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        DATABASE_URL="postgresql://identity_user:${DB_PASSWORD_IDENTITY:-identity_dev}@postgres:5432/identity_db" pnpm --filter @ticketing/identity exec prisma migrate deploy
+        DATABASE_URL="postgresql://identity_user:${DB_PASSWORD_IDENTITY:-identity_dev}@postgres:5432/identity_db" pnpm --filter @ticketing/identity seed
+        DATABASE_URL="postgresql://event_user:${DB_PASSWORD_EVENT:-event_dev}@postgres:5432/event_db" pnpm --filter @ticketing/event exec prisma migrate deploy
+        DATABASE_URL="postgresql://booking_user:${DB_PASSWORD_BOOKING:-booking_dev}@postgres:5432/booking_db" pnpm --filter @ticketing/booking exec prisma migrate deploy
+        DATABASE_URL="postgresql://payment_user:${DB_PASSWORD_PAYMENT:-payment_dev}@postgres:5432/payment_db" pnpm --filter @ticketing/payment exec prisma migrate deploy
+        DATABASE_URL="postgresql://ticket_user:${DB_PASSWORD_TICKET:-ticket_dev}@postgres:5432/ticket_db" pnpm --filter @ticketing/ticket exec prisma migrate deploy
+        DATABASE_URL="postgresql://resale_user:${DB_PASSWORD_RESALE:-resale_dev}@postgres:5432/resale_db" pnpm --filter @ticketing/resale exec prisma migrate deploy
+        DATABASE_URL="postgresql://finance_user:${DB_PASSWORD_FINANCE:-finance_dev}@postgres:5432/finance_db" pnpm --filter @ticketing/finance exec prisma migrate deploy
+
+  # ---- 9 Backend Services ----
+  identity:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3001:3001"]
+    environment:
+      <<: *common-env
+      PORT: 3001
+      LOG_FILE_PATH: /var/log/ticketing/identity.log
+      DATABASE_URL: postgresql://identity_user:${DB_PASSWORD_IDENTITY:-identity_dev}@postgres:5432/identity_db
+      WEB_ORIGIN: http://localhost:5173
+      KYC_ENABLED: "false"
+      IDENTITY_OUTBOX_ENABLED: "true"
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_BUCKET: organizer-docs
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin_dev}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    command: ["pnpm", "--filter", "@ticketing/identity", "start"]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      kafka-init: { condition: service_completed_successfully }
+      minio-init: { condition: service_completed_successfully }
+
+  event:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3002:3002"]
+    environment:
+      <<: *common-env
+      PORT: 3002
+      LOG_FILE_PATH: /var/log/ticketing/event.log
+      DATABASE_URL: postgresql://event_user:${DB_PASSWORD_EVENT:-event_dev}@postgres:5432/event_db
+      EVENT_OUTBOX_ENABLED: "true"
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_BUCKET: event-banners
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin_dev}
+      PUBLIC_ASSET_BASE_URL: http://localhost:9000/event-banners
+    command: ["pnpm", "--filter", "@ticketing/event", "start"]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_started }
+      redis: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+
+  booking:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3003:3003"]
+    environment:
+      <<: *common-env
+      PORT: 3003
+      LOG_FILE_PATH: /var/log/ticketing/booking.log
+      DATABASE_URL: postgresql://booking_user:${DB_PASSWORD_BOOKING:-booking_dev}@postgres:5432/booking_db
+      EVENT_INTERNAL_URL: http://event:3002
+      MERCH_INTERNAL_URL: http://merch:3007
+      ADMISSION_REQUIRED: "true"
+      ADMISSION_TOKEN_SECRET: ${ADMISSION_TOKEN_SECRET:-dev-local-admission-token-secret-at-least-32-chars}
+      EVENT_CONSUMER_ENABLED: "true"
+      QUEUE_WORKER_ENABLED: "true"
+      REHYDRATE_ENABLED: "true"
+    command: ["pnpm", "--filter", "@ticketing/booking", "start"]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_started }
+      event: { condition: service_started }
+      redis: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+
+  payment:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3004:3004"]
+    environment:
+      <<: *common-env
+      PORT: 3004
+      LOG_FILE_PATH: /var/log/ticketing/payment.log
+      DATABASE_URL: postgresql://payment_user:${DB_PASSWORD_PAYMENT:-payment_dev}@postgres:5432/payment_db
+      PAYMENT_WORKERS_ENABLED: "true"
+      VNPAY_ENABLED: "false"
+      VNPAY_REFUND_ENABLED: "false"
+    command:
+      [
+        "sh",
+        "-ec",
+        "pnpm --filter @ticketing/payment exec prisma generate && pnpm --filter @ticketing/payment start",
+      ]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_started }
+      kafka-init: { condition: service_completed_successfully }
+
+  ticket:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3005:3005"]
+    environment:
+      <<: *common-env
+      PORT: 3005
+      LOG_FILE_PATH: /var/log/ticketing/ticket.log
+      DATABASE_URL: postgresql://ticket_user:${DB_PASSWORD_TICKET:-ticket_dev}@postgres:5432/ticket_db
+      TICKET_WORKERS_ENABLED: ${TICKET_WORKERS_ENABLED:-false}
+      TICKET_ACTIVE_KEY_ID: ${TICKET_ACTIVE_KEY_ID:-}
+      TICKET_ENCRYPTION_KEYS: ${TICKET_ENCRYPTION_KEYS:-}
+      NFT_WORKER_ENABLED: "false"
+    command:
+      [
+        "sh",
+        "-ec",
+        "pnpm --filter @ticketing/ticket exec prisma generate && pnpm --filter @ticketing/ticket start",
+      ]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_started }
+      kafka-init: { condition: service_completed_successfully }
+
+  resale:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3006:3006"]
+    environment:
+      <<: *common-env
+      PORT: 3006
+      LOG_FILE_PATH: /var/log/ticketing/resale.log
+      DATABASE_URL: postgresql://resale_user:${DB_PASSWORD_RESALE:-resale_dev}@postgres:5432/resale_db
+      TICKET_SERVICE_URL: http://ticket:3005
+      RESALE_WORKERS_ENABLED: "false"
+      RESALE_RECOVERY_ENABLED: "false"
+    command:
+      [
+        "sh",
+        "-ec",
+        "pnpm --filter @ticketing/resale exec prisma generate && pnpm --filter @ticketing/resale start",
+      ]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_started }
+      ticket: { condition: service_started }
+
+  merch:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3007:3007"]
+    environment:
+      <<: *common-env
+      PORT: 3007
+      LOG_FILE_PATH: /var/log/ticketing/merch.log
+      DATABASE_URL: postgresql://merch_user:${DB_PASSWORD_MERCH:-merch_dev}@postgres:5432/merch_db
+    command:
+      [
+        "sh",
+        "-ec",
+        "pnpm --filter @ticketing/merch exec prisma generate && pnpm --filter @ticketing/merch start",
+      ]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_started }
+
+  notification:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3008:3008"]
+    environment:
+      <<: *common-env
+      PORT: 3008
+      LOG_FILE_PATH: /var/log/ticketing/notification.log
+      DATABASE_URL: postgresql://notification_user:${DB_PASSWORD_NOTIFICATION:-notification_dev}@postgres:5432/notification_db
+    command:
+      [
+        "sh",
+        "-ec",
+        "pnpm --filter @ticketing/notification exec prisma generate && pnpm --filter @ticketing/notification start",
+      ]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_started }
+
+  finance:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3009:3009"]
+    environment:
+      <<: *common-env
+      PORT: 3009
+      LOG_FILE_PATH: /var/log/ticketing/finance.log
+      DATABASE_URL: postgresql://finance_user:${DB_PASSWORD_FINANCE:-finance_dev}@postgres:5432/finance_db
+      EVENT_SERVICE_URL: http://event:3002
+      VAT_RATE_TICKET: "0.10"
+      VAT_RATE_MERCH: "0.10"
+      PRICES_INCLUDE_VAT: "true"
+      FINANCE_WORKERS_ENABLED: "true"
+      INVOICE_WORKER_ENABLED: "false"
+    command: ["pnpm", "--filter", "@ticketing/finance", "start"]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_started }
+      event: { condition: service_started }
+      kafka-init: { condition: service_completed_successfully }
+
+  # ---- 2 Frontend Apps (dùng chung network của kong để Vite proxy localhost:8000 hoạt động) ----
+  web:
+    <<: *dev-service
+    network_mode: "service:kong"
+    environment:
+      VITE_API_MOCKING: "false"
+    command:
+      ["pnpm", "--filter", "@ticketing/web", "exec", "vite", "--host", "0.0.0.0", "--port", "5173"]
+    depends_on:
+      kong: { condition: service_started }
+
+  staff-pwa:
+    <<: *dev-service
+    network_mode: "service:kong"
+    command:
+      [
+        "pnpm",
+        "--filter",
+        "@ticketing/staff-pwa",
+        "exec",
+        "vite",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "5174",
+      ]
+    depends_on:
+      kong: { condition: service_started }
+
+  # ---- Observability Stack (Prometheus, Grafana, Loki, Jaeger, Alloy, Exporters) ----
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.13.5@sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9}
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+    volumes:
+      - ../prometheus:/etc/prometheus:ro
+      - dev-prometheus:/prometheus
+
+  grafana:
+    image: ${GRAFANA_IMAGE:-grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101}
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3030}:3000"]
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - dev-grafana:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - jaeger
+
+  loki:
+    image: ${LOKI_IMAGE:-grafana/loki:3.5.5@sha256:31628519045e7f28692a7ae73b4a3fd293dccb425585ed5d16ceea3b5c9592e6}
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/config.yml", "-config.expand-env=false"]
+    ports: ["127.0.0.1:${LOKI_PORT:-3100}:3100"]
+    volumes:
+      - ../loki/config.yml:/etc/loki/config.yml:ro
+      - dev-loki:/loki
+
+  jaeger-init:
+    image: ${JAEGER_IMAGE:-jaegertracing/jaeger:2.8.0@sha256:af1598dfd0a7800a370e88064e24c5d562cfcbbd2c2748e6ae1f1126be88dd4b}
+    restart: "no"
+    user: "0:0"
+    entrypoint:
+      ["/bin/sh", "-c", "mkdir -p /badger/keys /badger/values && chown -R 10001:0 /badger"]
+    volumes:
+      - dev-jaeger:/badger
+
+  jaeger:
+    image: ${JAEGER_IMAGE:-jaegertracing/jaeger:2.8.0@sha256:af1598dfd0a7800a370e88064e24c5d562cfcbbd2c2748e6ae1f1126be88dd4b}
+    restart: unless-stopped
+    user: "10001:0"
+    depends_on:
+      jaeger-init: { condition: service_completed_successfully }
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    command: ["--config=/etc/jaeger/config.yml"]
+    ports: ["127.0.0.1:${JAEGER_PORT:-16686}:16686"]
+    volumes:
+      - ../jaeger/config.yml:/etc/jaeger/config.yml:ro
+      - dev-jaeger:/badger
+
+  alloy-init:
+    image: ${ALLOY_IMAGE:-grafana/alloy:v1.10.2@sha256:bcf27f18c4402869af112fb39e35e1db3804a404686f4caa20bdf77814219223}
+    restart: "no"
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c", "mkdir -p /var/lib/alloy && chown -R 473:473 /var/lib/alloy"]
+    volumes:
+      - dev-alloy:/var/lib/alloy
+
+  alloy:
+    image: ${ALLOY_IMAGE:-grafana/alloy:v1.10.2@sha256:bcf27f18c4402869af112fb39e35e1db3804a404686f4caa20bdf77814219223}
+    restart: unless-stopped
+    user: "473:473"
+    depends_on:
+      alloy-init: { condition: service_completed_successfully }
+      loki: { condition: service_started }
+      jaeger: { condition: service_started }
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy"]
+    ports: ["127.0.0.1:${ALLOY_OTLP_HTTP_PORT:-4318}:4318"]
+    volumes:
+      - ../alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - dev-alloy:/var/lib/alloy
+      - dev-app-logs:/var/log/ticketing:ro
+
+  kafka-exporter:
+    image: ${KAFKA_EXPORTER_IMAGE:-danielqsj/kafka-exporter:v1.9.0@sha256:4150e46b2e9697ac30e4be8de03ec1704b4bdc7037577b83b8d35a32be298c16}
+    restart: unless-stopped
+    command: ["--kafka.server=kafka:29092", "--group.filter=.*", "--topic.filter=.*"]
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  redis-exporter:
+    image: ${REDIS_EXPORTER_IMAGE:-oliver006/redis_exporter:v1.72.1@sha256:f90cae1e7ecc6ac223d04bdb0c95e084918baced9f81f08c3d01c2f11bff72bf}
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    depends_on:
+      redis: { condition: service_healthy }
+
+  postgres-exporter-shared:
+    image: ${POSTGRES_EXPORTER_IMAGE:-prometheuscommunity/postgres-exporter:v0.17.1@sha256:38606faa38c54787525fb0ff2fd6b41b4cfb75d455c1df294927c5f611699b17}
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      DATA_SOURCE_PASS: ${POSTGRES_ADMIN_PASSWORD:-postgres_admin_dev}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  dev-app-logs:
+  dev-prometheus:
+  dev-grafana:
+  dev-loki:
+  dev-jaeger:
+  dev-alloy:
