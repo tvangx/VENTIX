@@ -1,11 +1,12 @@
 # Git Bash (MINGW) trên Windows: tắt tự đổi đường dẫn khi gọi docker exec
 export MSYS_NO_PATHCONV=1
 
-COMPOSE = docker compose --env-file .env -f infra/compose/docker-compose.yml
+COMPOSE_INFRA = docker compose --env-file .env -f infra/compose/docker-compose.yml
+COMPOSE = $(COMPOSE_INFRA) -f infra/compose/docker-compose.dev-apps.yml
 OBS_ENV ?= /etc/ticketing/.env.obs
 OBS_PROJECT ?= ticketing-prod
 
-.PHONY: help env up down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes
+.PHONY: help env up up-infra seed down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes
 
 help: ## Liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -13,9 +14,18 @@ help: ## Liệt kê lệnh
 env: ## Tạo .env từ .env.example nếu chưa có
 	@test -f .env || (cp .env.example .env && echo "đã tạo .env")
 
-up: env ## Bật hạ tầng (Postgres, Redis, Kafka, MinIO, Mailpit, Kong)
-	$(COMPOSE) up -d
+up: env ## Bật toàn bộ hạ tầng + 9 service + 2 frontend app
+	$(COMPOSE) up -d --build
 	@echo "Chờ vài chục giây rồi chạy: make verify"
+
+up-infra: env ## Chỉ bật hạ tầng (Postgres, Redis, Kafka, MinIO, Mailpit, Kong)
+	$(COMPOSE_INFRA) up -d
+	@echo "Chờ vài chục giây rồi chạy: make verify"
+
+seed: env ## Seed dữ liệu mẫu (identity roles, admin nếu có ADMIN_EMAIL/ADMIN_PASSWORD, và sự kiện mẫu)
+	$(COMPOSE) exec identity pnpm --filter @ticketing/identity seed
+	$(COMPOSE) exec identity sh -ec 'if [ -n "$$ADMIN_EMAIL" ] && [ -n "$$ADMIN_PASSWORD" ]; then node services/identity/dist/tools/seed-admin.js; else echo "Bỏ qua seed:admin (chưa đặt ADMIN_EMAIL / ADMIN_PASSWORD trong .env)"; fi'
+	$(COMPOSE) exec event node services/event/dist/tools/seed.js
 
 down: ## Tắt hạ tầng (giữ dữ liệu)
 	$(COMPOSE) down
