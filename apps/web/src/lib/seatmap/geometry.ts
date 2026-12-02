@@ -1,4 +1,5 @@
 import type { SeatMapLayout } from "./layout";
+import { rowSeats } from "./rows";
 
 // Dàn layout (block → khu → hàng → số ghế, không có tọa độ) thành sơ đồ vòng cung quanh sân khấu,
 // giống wireframe V-105 `Seat-D`. Đơn vị là "điểm thế giới"; canvas tự co giãn khi hiển thị.
@@ -33,6 +34,8 @@ export interface SeatPoint {
   block: number;
   row: number;
   seatNo: number;
+  /** Nhãn riêng (#115); null thì hiển thị `seatNo`. */
+  seatLabel: string | null;
   rowLabel: string;
   ticketClassId: string;
 }
@@ -132,8 +135,10 @@ export function buildGeometry(layout: SeatMapLayout): SeatMapGeometry {
 
   layout.zones.forEach((zone, zi) => {
     // Bề rộng (theo cung, tính ở bán kính trong) của từng block = hàng dài nhất.
+    // Lối đi giữa hàng (`gaps`) chiếm chỗ như một ghế.
     const widths = zone.blocks.map(
-      (block) => Math.max(...block.rows.map((row) => row.seats)) * SEAT_SPACING,
+      (block) =>
+        Math.max(...block.rows.map((row) => row.seats + (row.gaps?.length ?? 0))) * SEAT_SPACING,
     );
     const total = widths.reduce((sum, w) => sum + w, 0) + BLOCK_GAP * (zone.blocks.length - 1);
     // Không để Block trải quá MAX_SPAN: tăng bán kính trong nếu cần.
@@ -154,28 +159,37 @@ export function buildGeometry(layout: SeatMapLayout): SeatMapGeometry {
         // Giữ khoảng cách ghế cố định theo chiều dài cung, căn giữa trong block.
         const centerAngle = centerArc / radius;
         const step = SEAT_SPACING / r;
-        const first = centerAngle - ((row.seats - 1) * step) / 2;
-        for (let n = 1; n <= row.seats; n += 1) {
-          const [x, y] = onArc(r, first + (n - 1) * step);
+        const gaps = row.gaps ?? [];
+        const slots = row.seats + gaps.length;
+        const first = centerAngle - ((slots - 1) * step) / 2;
+        const at = (index: number) =>
+          onArc(r, first + (index - 1 + gaps.filter((gap) => gap < index).length) * step);
+        // Khung tính theo mọi vị trí, để khối toàn ghế bỏ/khóa vẫn có khung hữu hạn.
+        for (const index of [1, row.seats]) extend(blockBounds, ...at(index), SEAT_RADIUS);
+        // Ghế bị bỏ hoặc bị khóa không vẽ nên không chọn được.
+        for (const seat of rowSeats(row)) {
+          if (seat.blocked) continue;
+          const [x, y] = at(seat.index);
           seats.push({
-            key: seatKey(zi, bi, ri, n),
+            key: seatKey(zi, bi, ri, seat.seatNo),
             x,
             y,
             zone: zi,
             block: bi,
             row: ri,
-            seatNo: n,
+            seatNo: seat.seatNo,
+            seatLabel: seat.label,
             rowLabel: row.label,
-            ticketClassId: row.ticket_class_id,
+            ticketClassId: seat.ticketClassId,
           });
           extend(blockBounds, x, y, SEAT_RADIUS);
+          zoneSeats += 1;
         }
         // Nhãn hàng đặt bên trái ghế số 1 của Khu đầu Block, để không chen giữa các Khu.
         if (bi === 0) {
           const [lx, ly] = onArc(r, first - 1.6 * step);
           rowLabels.push({ text: row.label, x: lx, y: ly });
         }
-        zoneSeats += row.seats;
       });
       blocks.push({
         zone: zi,

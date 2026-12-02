@@ -62,7 +62,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read paginated seat UUIDs and positions for a published seat map version */
+        /** Read paginated UUIDs and positions of sellable seats in a published seat map */
         get: operations["PublicSeatsController_list"];
         put?: never;
         post?: never;
@@ -423,6 +423,8 @@ export interface components {
             block_name: string;
             row_label: string;
             seat_no: number;
+            /** @description Nhãn riêng của ghế; null nghĩa là hiển thị seat_no */
+            seat_label: string | null;
         };
         PublicSeatsPage: {
             seat_map_version: number;
@@ -683,11 +685,41 @@ export interface components {
             width: number;
             height: number;
         };
+        SeatMapOverrideDto: {
+            /** @description Vị trí trong hàng tính từ 1, trái sang phải (không phải số ghế) */
+            index: number;
+            /**
+             * @description Ghế khóa, không bán
+             * @enum {string}
+             */
+            blocked?: "RESERVED" | "WHEELCHAIR" | "OBSTRUCTED" | "OTHER";
+            /** @description Nhãn riêng, ví dụ 5A */
+            label?: string;
+            /** @description Dời ghế khi vẽ, đơn vị canvas */
+            offset?: number[];
+            /**
+             * Format: uuid
+             * @description Hạng vé riêng của ghế này
+             */
+            ticket_class_id?: string;
+        };
         SeatMapRowDto: {
             label: string;
+            /** @description Số vị trí trong hàng */
             seats: number;
+            /** @description Cách đánh số ghế; mặc định bắt đầu từ 1, bước 1. Vị trí bị bỏ vẫn chiếm một số */
+            numbering?: ("odd" | "even") | {
+                start?: number;
+                step?: number;
+                skip?: number[];
+            };
+            /** @description Chừa lối đi sau các vị trí này */
+            gaps?: number[];
+            /** @description Vị trí không có ghế */
+            removed?: number[];
             /** Format: uuid */
             ticket_class_id: string;
+            overrides?: components["schemas"]["SeatMapOverrideDto"][];
         };
         SeatMapBlockDto: {
             name: string;

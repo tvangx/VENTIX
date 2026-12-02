@@ -191,6 +191,34 @@ Tất cả trường dưới đây là tùy chọn:
   (#117): đa giác chỉ nhận `shape`, gửi kèm `rotation` hay `x`/`y` sẽ bị `400 INVALID_PLACEMENT`.
 - Vị trí không ảnh hưởng ghế được sinh ra; không có migration, layout cũ vẫn hợp lệ.
 
+### Ngoại lệ theo ghế (issue #115, ADR-0022)
+
+Hàng ghế nhận thêm các trường tùy chọn; layout cũ vẫn hợp lệ:
+
+```json
+{
+  "label": "A",
+  "seats": 20,
+  "ticket_class_id": "<uuid>",
+  "numbering": { "start": 101, "step": 1, "skip": [113] },
+  "gaps": [10],
+  "removed": [7],
+  "overrides": [
+    { "index": 3, "ticket_class_id": "<uuid>" },
+    { "index": 4, "blocked": "RESERVED" },
+    { "index": 5, "label": "5A", "offset": [0, 4] }
+  ]
+}
+```
+
+- `index`, `removed`, `gaps` là **vị trí** trong hàng (1..`seats`), không phải số ghế.
+- `numbering` là `"odd"`, `"even"` hoặc `{ start, step, skip }`. Vị trí bị bỏ vẫn chiếm một số.
+- `blocked`: `RESERVED`, `WHEELCHAIR`, `OBSTRUCTED`, `OTHER`. Ghế khóa có dòng trong `seats` nhưng
+  không trả ở API ghế công khai và API nội bộ `seat-classes`, nên không bán được.
+- Publish yêu cầu số ghế không khóa của mỗi hạng SEATED bằng `capacity`.
+- Vị trí sai, trùng, ngoại lệ trên ghế đã bỏ hoặc không đổi gì: `400 INVALID_SEAT_OVERRIDE`.
+  Hai ghế cùng nhãn hiển thị trong một hàng: `400 DUPLICATE_SEAT_MAP_LABEL`.
+
 ## S-203 — Duyệt và công khai sự kiện
 
 | Vai trò   | Endpoint                                            | Chuyển trạng thái                           |
@@ -208,7 +236,7 @@ quyết định.
 
 Publish cần hạng vé và sale phase. Event có vé SEATED phải có bản đồ phiên
 bản mới nhất khớp các hạng vé ghế: có đúng tập hạng SEATED và số ghế mỗi hạng
-bằng `capacity` của hạng đó (`409 SEAT_MAP_CLASS_MISMATCH`). Event chỉ có GA dùng `seat_map_version=0` (sơ đồ khu đứng nếu có vẫn được publish để hiển thị).
+(không tính ghế khóa) bằng `capacity` của hạng đó (`409 SEAT_MAP_CLASS_MISMATCH`). Event chỉ có GA dùng `seat_map_version=0` (sơ đồ khu đứng nếu có vẫn được publish để hiển thị).
 Việc đánh dấu seat map, chuyển PUBLISHED và ghi `EventApproved` v2 xảy ra
 cùng transaction. Event đã công khai khi hủy sẽ ghi `EventCancelled` v2.
 Hủy trước công khai chỉ đổi trạng thái Event. Booking xử lý dừng bán và T-401

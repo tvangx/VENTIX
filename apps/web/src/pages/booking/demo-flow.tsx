@@ -15,6 +15,7 @@ interface Seat {
   block_name: string;
   row_label: string;
   seat_no: number;
+  seat_label: string | null;
 }
 interface SeatPage {
   items: Seat[];
@@ -232,7 +233,7 @@ export function BuyPage() {
                 value={s.seat_id}
                 disabled={unavailable.has(s.seat_id) && !selected.includes(s.seat_id)}
               >
-                {s.zone_name} · {s.block_name} · {s.row_label}/{s.seat_no}
+                {s.zone_name} · {s.block_name} · {s.row_label}/{s.seat_label ?? s.seat_no}
                 {unavailable.has(s.seat_id) ? " (đang giữ/đã bán)" : ""}
               </option>
             ))}

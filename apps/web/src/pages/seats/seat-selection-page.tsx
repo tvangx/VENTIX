@@ -11,6 +11,7 @@ import { saleStateOf, tierTones, type CatalogDetail, type TierTone } from "@/lib
 import { MAP_COLORS, TIER_COLORS } from "@/lib/seatmap/colors";
 import { buildGeometry, type SeatMapGeometry, type SeatPoint } from "@/lib/seatmap/geometry";
 import { parseLayout, type SeatMapLayout } from "@/lib/seatmap/layout";
+import { sellableSeats } from "@/lib/seatmap/rows";
 import { toggleSeat, TOGGLE_MESSAGES, type SeatStatus } from "@/lib/seatmap/selection";
 
 const TONE_CLASS: Record<TierTone, string> = {
@@ -118,7 +119,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
     const classId = layout.zones[zone]?.blocks[0]?.rows[0]?.ticket_class_id;
     return (classId && tones.get(classId)) || 4;
   };
-  const seatName = (seat: SeatPoint) => `${seat.rowLabel}${seat.seatNo}`;
+  const seatName = (seat: SeatPoint) => `${seat.rowLabel}${seat.seatLabel ?? seat.seatNo}`;
   const seatPlace = (seat: SeatPoint) => {
     const zone = layout.zones[seat.zone];
     return `${classes.get(seat.ticketClassId)?.name ?? ""} · ${zone?.name ?? ""} · Khu ${
@@ -339,7 +340,9 @@ function zoneClassName(
   classes: ReadonlyMap<string, { name: string }>,
 ): string {
   const ids = new Set(
-    layout.zones[zone]?.blocks.flatMap((block) => block.rows.map((row) => row.ticket_class_id)),
+    layout.zones[zone]?.blocks.flatMap((block) =>
+      block.rows.flatMap((row) => sellableSeats(row).map((seat) => seat.ticketClassId)),
+    ),
   );
   return [...ids].map((id) => classes.get(id)?.name ?? "").join(", ");
 }
@@ -362,7 +365,11 @@ function KeyboardPicker({
   const [seatNo, setSeatNo] = useState(1);
   const block = geometry.blocks[blockIndex];
   const rows = block ? (layout.zones[block.zone]?.blocks[block.block]?.rows ?? []) : [];
-  const seatCount = rows[row]?.seats ?? 0;
+  // Chỉ liệt kê ghế chọn được: số ghế có thể không liên tục (#115).
+  const options = block
+    ? geometry.seats.slice(block.start, block.end).filter((seat) => seat.row === row)
+    : [];
+  const picked = options.some((seat) => seat.seatNo === seatNo) ? seatNo : options[0]?.seatNo;
   const select =
     "h-11 min-w-0 cursor-pointer rounded-[12px] border-0 border-b-4 border-[#f4f4f5] bg-[#27272a] px-3 text-base text-[#f4f4f5] outline-none focus-visible:border-[#2dc275]";
   return (
@@ -371,7 +378,7 @@ function KeyboardPicker({
       className="flex flex-wrap items-end gap-3 rounded-[18px] bg-[#27272a] p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (block) onAdd(`${block.zone}:${block.block}:${row}:${seatNo}`);
+        if (block && picked !== undefined) onAdd(`${block.zone}:${block.block}:${row}:${picked}`);
       }}
     >
       <label htmlFor={ids.block} className="flex flex-col gap-1.5 text-sm font-semibold">
@@ -416,12 +423,12 @@ function KeyboardPicker({
         <select
           id={ids.seat}
           className={select}
-          value={seatNo}
+          value={picked ?? ""}
           onChange={(e) => setSeatNo(Number(e.target.value))}
         >
-          {Array.from({ length: seatCount }, (_, i) => (
-            <option key={i + 1} value={i + 1}>
-              {i + 1}
+          {options.map((seat) => (
+            <option key={seat.seatNo} value={seat.seatNo}>
+              {seat.seatLabel ?? seat.seatNo}
             </option>
           ))}
         </select>
