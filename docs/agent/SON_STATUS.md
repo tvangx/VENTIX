@@ -1,5 +1,9 @@
 # Trạng thái task — Sơn
 
+## Issue #117 — OpenAPI placement của seat map — 2026-12-02
+
+- In review (chưa mở PR): tách schema khung và đa giác, `rotation` không còn bắt buộc. Chỉ đổi mô tả OpenAPI event. Xem [run report](runs/ISSUE-117.md).
+
 ## Task mới S-605 — 2026-11-24
 
 - S-605 Upload ảnh banner (presign/confirm, WebP/thumbnail, URL công khai, module storage dùng chung): **Todo**, chỉ có tài liệu. Xem [spec](../specs/s-605-image-upload.md) và [run report](runs/S-605.md).

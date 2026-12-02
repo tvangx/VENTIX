@@ -187,6 +187,8 @@ Tất cả trường dưới đây là tùy chọn:
 - Mọi Khu (`zones[].blocks[]`) và khu đứng đều có `position`, hoặc không cái nào có
   (`400 PARTIAL_PLACEMENT`). `stage` không tính vào quy tắc này.
 - Sai canvas, hình dạng hoặc vượt canvas: `400 INVALID_PLACEMENT`.
+- OpenAPI mô tả hai schema tách biệt `SeatMapBoxPlacementDto` và `SeatMapPolygonPlacementDto`
+  (#117): đa giác chỉ nhận `shape`, gửi kèm `rotation` hay `x`/`y` sẽ bị `400 INVALID_PLACEMENT`.
 - Vị trí không ảnh hưởng ghế được sinh ra; không có migration, layout cũ vẫn hợp lệ.
 
 ## S-203 — Duyệt và công khai sự kiện

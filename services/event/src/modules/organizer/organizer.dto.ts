@@ -14,7 +14,14 @@ import {
   Min,
   ValidateIf,
 } from "class-validator";
-import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from "@nestjs/swagger";
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiSchema,
+  getSchemaPath,
+  IntersectionType,
+  PartialType,
+} from "@nestjs/swagger";
 
 export const MAX_DB_INT = 2147483647;
 const TIME_ZONE = /T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -193,38 +200,74 @@ class SeatMapCanvasDto {
   @ApiProperty({ minimum: 0, exclusiveMinimum: true, maximum: 10000 }) height!: number;
 }
 
-class SeatMapPlacementDto {
-  @ApiProperty({
-    oneOf: [
-      { type: "string", enum: ["rect", "ellipse"] },
-      {
-        type: "object",
-        required: ["polygon"],
-        properties: {
-          polygon: {
-            type: "array",
-            minItems: 3,
-            maxItems: 50,
-            items: { type: "array", minItems: 2, maxItems: 2, items: { type: "number" } },
-          },
-        },
-      },
-    ],
-    description: "rect/ellipse cần x, y, width, height; polygon không dùng các trường đó",
-  })
-  shape!: "rect" | "ellipse" | { polygon: number[][] };
+// Hai schema phải khớp `z.union([boxPlacement, polygonPlacement])` (strict) trong seat-map.layout.ts.
+// Khai báo qua hằng vì kiểu của ApiSchema chưa liệt kê `additionalProperties`.
+const BOX_SCHEMA = { description: "Khung chữ nhật hoặc elip", additionalProperties: false };
+const POLYGON_SCHEMA = {
+  description: "Đa giác; không nhận x, y, width, height, rotation",
+  additionalProperties: false,
+};
 
-  @ApiPropertyOptional({ minimum: 0, description: "Cạnh trái của khung" }) x?: number;
-  @ApiPropertyOptional({ minimum: 0, description: "Cạnh trên của khung" }) y?: number;
-  @ApiPropertyOptional({ minimum: 0, exclusiveMinimum: true }) width?: number;
-  @ApiPropertyOptional({ minimum: 0, exclusiveMinimum: true }) height?: number;
+@ApiSchema(BOX_SCHEMA)
+export class SeatMapBoxPlacementDto {
+  @ApiProperty({ type: String, enum: ["rect", "ellipse"] })
+  shape!: "rect" | "ellipse";
+
+  @ApiProperty({ minimum: 0, maximum: 10000, description: "Cạnh trái của khung" })
+  x!: number;
+
+  @ApiProperty({ minimum: 0, maximum: 10000, description: "Cạnh trên của khung" })
+  y!: number;
+
+  @ApiProperty({ minimum: 0, exclusiveMinimum: true, maximum: 10000 })
+  width!: number;
+
+  @ApiProperty({ minimum: 0, exclusiveMinimum: true, maximum: 10000 })
+  height!: number;
+
+  // Không khai `default`: client sinh từ OpenAPI sẽ coi trường có default là bắt buộc.
   @ApiPropertyOptional({
     minimum: -360,
     maximum: 360,
-    default: 0,
-    description: "Độ, theo chiều kim đồng hồ, quanh tâm khung",
+    description: "Độ, theo chiều kim đồng hồ, quanh tâm khung; bỏ trống nghĩa là 0",
   })
   rotation?: number;
+}
+
+@ApiSchema(POLYGON_SCHEMA)
+export class SeatMapPolygonPlacementDto {
+  @ApiProperty({
+    type: "object",
+    required: ["polygon"],
+    selfRequired: true,
+    additionalProperties: false,
+    properties: {
+      polygon: {
+        type: "array",
+        minItems: 3,
+        maxItems: 50,
+        items: {
+          type: "array",
+          minItems: 2,
+          maxItems: 2,
+          items: { type: "number", minimum: 0, maximum: 10000 },
+        },
+      },
+    },
+  })
+  shape!: { polygon: number[][] };
+}
+
+type SeatMapPlacement = SeatMapBoxPlacementDto | SeatMapPolygonPlacementDto;
+
+function placementSchema(description?: string) {
+  return {
+    oneOf: [
+      { $ref: getSchemaPath(SeatMapBoxPlacementDto) },
+      { $ref: getSchemaPath(SeatMapPolygonPlacementDto) },
+    ],
+    description,
+  };
 }
 
 const POSITION_DESCRIPTION =
@@ -234,8 +277,8 @@ class SeatMapBlockDto {
   @ApiProperty({ maxLength: 128 }) name!: string;
   @ApiProperty({ type: [SeatMapRowDto] }) rows!: SeatMapRowDto[];
 
-  @ApiPropertyOptional({ type: SeatMapPlacementDto, description: POSITION_DESCRIPTION })
-  position?: SeatMapPlacementDto;
+  @ApiPropertyOptional(placementSchema(POSITION_DESCRIPTION))
+  position?: SeatMapPlacement;
 }
 
 class SeatMapZoneDto {
@@ -248,8 +291,8 @@ class SeatMapGaAreaDto {
   @ApiProperty({ format: "uuid", description: "Hạng vé GA, mỗi hạng chỉ gắn một khu đứng" })
   ticket_class_id!: string;
 
-  @ApiPropertyOptional({ type: SeatMapPlacementDto, description: POSITION_DESCRIPTION })
-  position?: SeatMapPlacementDto;
+  @ApiPropertyOptional(placementSchema(POSITION_DESCRIPTION))
+  position?: SeatMapPlacement;
 }
 
 class SeatMapLayoutDto {
@@ -259,8 +302,8 @@ class SeatMapLayoutDto {
   })
   canvas?: SeatMapCanvasDto;
 
-  @ApiPropertyOptional({ type: SeatMapPlacementDto })
-  stage?: SeatMapPlacementDto;
+  @ApiPropertyOptional(placementSchema())
+  stage?: SeatMapPlacement;
 
   @ApiProperty({
     type: [SeatMapZoneDto],
