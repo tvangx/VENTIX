@@ -6,6 +6,7 @@ import type {
   SeatMap,
   TicketClass,
   Venue,
+  VenueSeatMapTemplate,
 } from "../../../generated/client";
 import { MAX_DB_INT, type PageQuery } from "./organizer.dto";
 
@@ -109,6 +110,26 @@ export function seatMapResponse(row: SeatMap) {
     event_id: row.eventId,
     layout: row.layout as Prisma.JsonObject,
     published_at: row.publishedAt?.toISOString() ?? null,
+  };
+}
+
+export class SeatMapTemplateResponse extends ResourceResponse {
+  @ApiProperty({ format: "uuid" }) venue_id!: string;
+  @ApiProperty({ maxLength: 128 }) name!: string;
+  @ApiProperty({ type: "object", additionalProperties: true }) layout!: object;
+}
+
+export class SeatMapTemplatePage {
+  @ApiProperty({ type: [SeatMapTemplateResponse] }) items!: SeatMapTemplateResponse[];
+  @ApiProperty({ type: String, format: "uuid", nullable: true }) next_cursor!: string | null;
+}
+
+export function seatMapTemplateResponse(row: VenueSeatMapTemplate) {
+  return {
+    ...resource(row),
+    venue_id: row.venueId,
+    name: row.name,
+    layout: row.layout as Prisma.JsonObject,
   };
 }
 

@@ -16,6 +16,12 @@ import {
 import { EventLifecycleRepository } from "./event-lifecycle.repository";
 import { EventLifecycleService } from "./event-lifecycle.service";
 import { SeatMapsController } from "./seat-maps.controller";
+import {
+  SeatMapFromTemplateController,
+  SeatMapTemplatesController,
+} from "./seat-map-templates.controller";
+import { SeatMapTemplatesRepository } from "./seat-map-templates.repository";
+import { SeatMapTemplatesService } from "./seat-map-templates.service";
 import { BannerController } from "../banners/banner.controller";
 import { BannerService } from "../banners/banner.service";
 import { BannerStorage } from "../banners/banner.storage";
@@ -28,6 +34,8 @@ import { BannerStorage } from "../banners/banner.storage";
     OrganizerTicketClassesController,
     OrganizerSalePhasesController,
     SeatMapsController,
+    SeatMapTemplatesController,
+    SeatMapFromTemplateController,
     OrganizerLifecycleController,
     AdminEventReviewController,
   ],
@@ -36,6 +44,8 @@ import { BannerStorage } from "../banners/banner.storage";
     OrganizerRepository,
     OrganizerService,
     OrganizerWrites,
+    SeatMapTemplatesRepository,
+    SeatMapTemplatesService,
     EventLifecycleRepository,
     EventLifecycleService,
     BannerStorage,

@@ -54,7 +54,8 @@ unique tọa độ ghế và version map. Map đã publish và hierarchy không 
 Testcontainers postgres:16 là mặc định. TEST_DATABASE_URL cho phép kiểm thử trên
 PostgreSQL riêng với event_user có CREATEDB; mỗi suite tạo/xóa đúng DB ngẫu nhiên
 của mình. Rollback `prisma/rollback/event-init.sql` xóa dữ liệu Event, chỉ chạy khi
-đã xác nhận DB kiểm thử đích. Không tự chạy rollback trên DB có dữ liệu thật.
+đã xác nhận DB kiểm thử đích; chạy rollback của các migration mới hơn tạo bảng tham chiếu
+(`event-venue-seat-map-templates.sql`) trước. Không tự chạy rollback trên DB có dữ liệu thật.
 
 ## S-201 — Quản lý sự kiện của Organizer
 
@@ -218,6 +219,35 @@ Hàng ghế nhận thêm các trường tùy chọn; layout cũ vẫn hợp lệ
 - Publish yêu cầu số ghế không khóa của mỗi hạng SEATED bằng `capacity`.
 - Vị trí sai, trùng, ngoại lệ trên ghế đã bỏ hoặc không đổi gì: `400 INVALID_SEAT_OVERRIDE`.
   Hai ghế cùng nhãn hiển thị trong một hàng: `400 DUPLICATE_SEAT_MAP_LABEL`.
+
+### Mẫu sơ đồ theo địa điểm (issue #118, ADR-0023)
+
+Mỗi địa điểm (của chính Organizer) có nhiều mẫu, tên duy nhất trong địa điểm:
+
+| Việc                  | API                                                             |
+| --------------------- | --------------------------------------------------------------- |
+| Liệt kê, tạo          | `GET`, `POST /v1/organizer/venues/{venueId}/seat-map-templates` |
+| Xem, sửa, xóa         | `GET`, `PATCH`, `DELETE .../seat-map-templates/{id}`            |
+| Tạo sơ đồ cho sự kiện | `POST /v1/organizer/events/{eventId}/seat-maps/from-template`   |
+
+`layout` của mẫu giống layout sơ đồ sự kiện (cả vị trí và luật theo ghế), nhưng hàng, ghế ngoại lệ
+và khu đứng dùng `tier` (chuỗi 1..64) thay cho `ticket_class_id`:
+
+```json
+{
+  "template_id": "<uuid>",
+  "tier_mapping": { "T1": "<ticket_class_id>", "VIP": "<ticket_class_id>" }
+}
+```
+
+- `tier_mapping` phải ghép đủ mọi tier và không thừa: `400 TIER_MAPPING_INCOMPLETE`,
+  `400 UNKNOWN_TIER`, sai cú pháp `400 INVALID_TIER_MAPPING`.
+- Mẫu phải thuộc đúng địa điểm của sự kiện: `409 TEMPLATE_VENUE_MISMATCH`. Sau khi ghép, sơ đồ đi
+  qua đúng kiểm tra của `POST seat-maps` (loại hạng vé, `DUPLICATE_GA_CLASS`, sự kiện sửa được).
+- Một tier không dùng cho cả ghế ngồi lẫn khu đứng (`400 TIER_KIND_CONFLICT`), không gắn hai khu
+  đứng (`400 DUPLICATE_GA_CLASS`).
+- Sửa hoặc xóa mẫu không đổi sơ đồ đã tạo cho sự kiện. Xóa địa điểm xóa luôn mẫu.
+- "Lưu sơ đồ thành mẫu": client đổi `ticket_class_id` thành `tier` rồi `POST` mẫu.
 
 ## S-203 — Duyệt và công khai sự kiện
 

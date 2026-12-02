@@ -138,16 +138,13 @@ describe("S-107 Event schema on PostgreSQL", () => {
   });
   it("rolls back an empty DB and reapplies the schema", async () => {
     const clean = await testDatabase();
+    const run = (file: string) =>
+      clean.pool.query(readFileSync(join(__dirname, "../../prisma", file), "utf8"));
     try {
-      await clean.pool.query(
-        readFileSync(join(__dirname, "../../prisma/rollback/event-init.sql"), "utf8"),
-      );
-      await clean.pool.query(
-        readFileSync(
-          join(__dirname, "../../prisma/migrations/20261025043053_event_init/migration.sql"),
-          "utf8",
-        ),
-      );
+      // Rollback chạy ngược thứ tự migration: bảng mẫu (#118) tham chiếu `venues`.
+      await run("rollback/event-venue-seat-map-templates.sql");
+      await run("rollback/event-init.sql");
+      await run("migrations/20261025043053_event_init/migration.sql");
       expect(
         (await clean.pool.query("SELECT count(*)::int AS count FROM venues")).rows[0].count,
       ).toBe(0);
