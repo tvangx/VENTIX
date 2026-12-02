@@ -59,10 +59,21 @@ export const envSchema = z
       .max(10 * 1024 * 1024)
       .default(5 * 1024 * 1024),
     UPLOAD_PRESIGN_TTL_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
+    // Bản nháp sơ đồ từ ảnh (#116). Chưa có nhà cung cấp thật: `stub` chỉ trả bản nháp cố định.
+    SEAT_MAP_DRAFT_RECOGNIZER: z.enum(["disabled", "stub"]).default("disabled"),
+    SEAT_MAP_DRAFT_HOURLY_LIMIT: z.coerce.number().int().min(1).max(1000).default(10),
+    SEAT_MAP_DRAFT_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(3600).default(120),
     ...authEnvShape,
   })
   .superRefine((env, ctx) => {
     refineAuthEnv(env, ctx);
+    if (env.NODE_ENV === "production" && env.SEAT_MAP_DRAFT_RECOGNIZER === "stub") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SEAT_MAP_DRAFT_RECOGNIZER"],
+        message: "The stub recognizer returns fake data and is forbidden in production",
+      });
+    }
     if (Boolean(env.MINIO_ACCESS_KEY) !== Boolean(env.MINIO_SECRET_KEY)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

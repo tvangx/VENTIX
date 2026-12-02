@@ -44,7 +44,11 @@ export function ApiOrganizerErrors() {
   );
 }
 
-export function ApiOrganizerWrite(status: 200 | 201 | 204, type?: Type<unknown>) {
+export function ApiOrganizerProblem(status: number, description: string) {
+  return ApiResponse({ status, description, content: problem });
+}
+
+export function ApiOrganizerWrite(status: 200 | 201 | 202 | 204, type?: Type<unknown>) {
   return applyDecorators(
     ApiHeader({
       name: "Idempotency-Key",

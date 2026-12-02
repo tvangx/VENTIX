@@ -113,4 +113,26 @@ describe("envSchema", () => {
       }),
     ).toThrow(/AUTH_PUBLIC_KEY_PEM/);
   });
+
+  it("keeps the seat map draft recognizer off unless asked and never fake in production", () => {
+    const env = loadEnv(envSchema, base);
+    expect(env.SEAT_MAP_DRAFT_RECOGNIZER).toBe("disabled");
+    expect(env.SEAT_MAP_DRAFT_HOURLY_LIMIT).toBe(10);
+    expect(env.SEAT_MAP_DRAFT_TIMEOUT_SECONDS).toBe(120);
+    expect(loadEnv(envSchema, { ...base, SEAT_MAP_DRAFT_RECOGNIZER: "stub" })).toMatchObject({
+      SEAT_MAP_DRAFT_RECOGNIZER: "stub",
+    });
+    expect(() =>
+      loadEnv(envSchema, { ...base, NODE_ENV: "production", SEAT_MAP_DRAFT_RECOGNIZER: "stub" }),
+    ).toThrow(/SEAT_MAP_DRAFT_RECOGNIZER/);
+    expect(() => loadEnv(envSchema, { ...base, SEAT_MAP_DRAFT_RECOGNIZER: "gpt" })).toThrow(
+      /SEAT_MAP_DRAFT_RECOGNIZER/,
+    );
+    expect(() => loadEnv(envSchema, { ...base, SEAT_MAP_DRAFT_HOURLY_LIMIT: "0" })).toThrow(
+      /SEAT_MAP_DRAFT_HOURLY_LIMIT/,
+    );
+    expect(() => loadEnv(envSchema, { ...base, SEAT_MAP_DRAFT_TIMEOUT_SECONDS: "1" })).toThrow(
+      /SEAT_MAP_DRAFT_TIMEOUT_SECONDS/,
+    );
+  });
 });

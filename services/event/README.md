@@ -55,7 +55,7 @@ Testcontainers postgres:16 là mặc định. TEST_DATABASE_URL cho phép kiểm
 PostgreSQL riêng với event_user có CREATEDB; mỗi suite tạo/xóa đúng DB ngẫu nhiên
 của mình. Rollback `prisma/rollback/event-init.sql` xóa dữ liệu Event, chỉ chạy khi
 đã xác nhận DB kiểm thử đích; chạy rollback của các migration mới hơn tạo bảng tham chiếu
-(`event-venue-seat-map-templates.sql`) trước. Không tự chạy rollback trên DB có dữ liệu thật.
+(`event-seat-map-drafts.sql`, `event-venue-seat-map-templates.sql`) trước. Không tự chạy rollback trên DB có dữ liệu thật.
 
 ## S-201 — Quản lý sự kiện của Organizer
 
@@ -248,6 +248,27 @@ và khu đứng dùng `tier` (chuỗi 1..64) thay cho `ticket_class_id`:
   đứng (`400 DUPLICATE_GA_CLASS`).
 - Sửa hoặc xóa mẫu không đổi sơ đồ đã tạo cho sự kiện. Xóa địa điểm xóa luôn mẫu.
 - "Lưu sơ đồ thành mẫu": client đổi `ticket_class_id` thành `tier` rồi `POST` mẫu.
+
+### Bản nháp sơ đồ từ ảnh — chỉ có khung API (issue #116, ADR-0024)
+
+**Chưa nhận dạng ảnh thật.** Đây là khung để dựng giao diện và chốt hợp đồng; chưa chọn nhà cung cấp.
+
+| Việc           | API                                                         |
+| -------------- | ----------------------------------------------------------- |
+| Tạo bản nháp   | `POST /v1/organizer/events/{eventId}/seat-map-drafts` → 202 |
+| Xem trạng thái | `GET /v1/organizer/events/{eventId}/seat-map-drafts/{id}`   |
+
+- Request **không có body** (chưa có ảnh nguồn; hợp đồng sẽ đổi khi chọn nhà cung cấp). Cần `Idempotency-Key`.
+- Trạng thái `PENDING` → `READY` hoặc `FAILED`. `READY` có `layout` (dùng `tier` như mẫu sơ đồ
+  địa điểm, chưa gắn hạng vé) và `confidence` (`overall` và `areas[].score`, 0..1). `FAILED` có
+  `error_code`: `RECOGNITION_TIMEOUT`, `RECOGNITION_FAILED`, `INVALID_RECOGNITION_RESULT`.
+- Bản nháp **không bao giờ** ghi vào `seat_maps`. Organizer soát, ghép hạng vé rồi tự lưu bằng
+  `POST seat-maps`. Kết quả nhận dạng phải qua cùng luật layout như mẫu sơ đồ, nếu không bị `FAILED`.
+- Chỉ tạo được khi sự kiện sửa được (`409 EVENT_NOT_EDITABLE`).
+- `SEAT_MAP_DRAFT_RECOGNIZER=disabled` (mặc định): tạo bản nháp trả `503 SEAT_MAP_DRAFT_UNAVAILABLE`.
+  `stub`: bộ nhận dạng GIẢ trả một bản nháp cố định, bị cấm khi `NODE_ENV=production`.
+- `SEAT_MAP_DRAFT_HOURLY_LIMIT` (mặc định 10 mỗi Organizer mỗi giờ) → `429 SEAT_MAP_DRAFT_RATE_LIMITED`.
+  `SEAT_MAP_DRAFT_TIMEOUT_SECONDS` (mặc định 120): bản nháp `PENDING` quá hạn chuyển `FAILED` khi được đọc.
 
 ## S-203 — Duyệt và công khai sự kiện
 
