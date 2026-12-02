@@ -207,7 +207,8 @@ xong, Organizer mới có thể chủ động publish. Lịch mở bán vẫn do
 quyết định.
 
 Publish cần hạng vé và sale phase. Event có vé SEATED phải có bản đồ phiên
-bản mới nhất khớp các hạng vé ghế. Event chỉ có GA dùng `seat_map_version=0` (sơ đồ khu đứng nếu có vẫn được publish để hiển thị).
+bản mới nhất khớp các hạng vé ghế: có đúng tập hạng SEATED và số ghế mỗi hạng
+bằng `capacity` của hạng đó (`409 SEAT_MAP_CLASS_MISMATCH`). Event chỉ có GA dùng `seat_map_version=0` (sơ đồ khu đứng nếu có vẫn được publish để hiển thị).
 Việc đánh dấu seat map, chuyển PUBLISHED và ghi `EventApproved` v2 xảy ra
 cùng transaction. Event đã công khai khi hủy sẽ ghi `EventCancelled` v2.
 Hủy trước công khai chỉ đổi trạng thái Event. Booking xử lý dừng bán và T-401

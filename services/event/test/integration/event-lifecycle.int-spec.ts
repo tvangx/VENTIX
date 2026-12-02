@@ -110,7 +110,8 @@ describe("S-203 event lifecycle on PostgreSQL and Kafka", () => {
     const klass = await post(url + "/ticket-classes", {
       name: "Standard",
       price_vnd: 150000,
-      capacity: 100,
+      // Publish yêu cầu số ghế trên sơ đồ bằng số lượng vé của hạng SEATED.
+      capacity: seated ? 2 : 100,
       kind: seated ? "SEATED" : "GA",
     }).expect(201);
     await post(url + "/sale-phases", {
@@ -293,6 +294,27 @@ describe("S-203 event lifecycle on PostgreSQL and Kafka", () => {
     await post(url + "/cancel", { version: 2, reason: "Dừng sự kiện nháp" }).expect(200);
     expect(await eventMessages(id)).toHaveLength(0);
   });
+
+  it.each([1, 3])(
+    "rejects publish when the map has 2 seats but the class sells %i",
+    async (sold) => {
+      const { id, url } = await fixture(true);
+      await app.db.pool.query("UPDATE ticket_classes SET capacity=$2 WHERE event_id=$1", [
+        id,
+        sold,
+      ]);
+      await post(url + "/submit", { version: 0 }).expect(200);
+      await decide(id, { version: 1, decision: "APPROVED" }).expect(200);
+      await post(url + "/publish", { version: 2 })
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe("SEAT_MAP_CLASS_MISMATCH"));
+      const map = await app.db.pool.query("SELECT published_at FROM seat_maps WHERE event_id=$1", [
+        id,
+      ]);
+      expect(map.rows[0].published_at).toBeNull();
+      expect(await eventMessages(id)).toHaveLength(0);
+    },
+  );
 
   it("rolls back publish and seat map sealing when the outbox write fails", async () => {
     const { id, url } = await fixture(true);
