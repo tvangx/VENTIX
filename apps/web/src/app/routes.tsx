@@ -8,6 +8,7 @@ import { ComingSoonPage } from "@/pages/coming-soon";
 import { EventDetailPage } from "@/pages/event/event-detail-page";
 import { ExplorePage } from "@/pages/explore/explore-page";
 import { HomePage } from "@/pages/home";
+import { NotificationsPage } from "@/pages/notifications";
 import { NotFoundPage } from "@/pages/not-found";
 import { CartPage } from "@/pages/booking/cart-page";
 import { OrderPage } from "@/pages/booking/order-page";
@@ -39,6 +40,7 @@ export const routes: RouteObject[] = [
           { path: "orders/:orderId", element: <OrderPage /> },
           { path: "payments/return", element: <OrderPage /> },
           { path: "tickets", element: <TicketsPage /> },
+          { path: "notifications", element: <NotificationsPage /> },
           { path: "account", element: <AccountPage /> },
         ],
       },

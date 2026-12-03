@@ -3,6 +3,7 @@ import { eventHandlers } from "./event";
 import { financeHandlers } from "./finance";
 import { identityHandlers } from "./identity";
 import { merchHandlers } from "./merch";
+import { notificationHandlers } from "./notification";
 import { organizerHandlers } from "./organizer";
 import { paymentHandlers } from "./payment";
 import { ticketHandlers } from "./ticket";
@@ -17,4 +18,5 @@ export const handlers = [
   ...ticketHandlers,
   ...financeHandlers,
   ...merchHandlers,
+  ...notificationHandlers,
 ];
