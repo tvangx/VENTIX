@@ -16,6 +16,10 @@ const MESSAGES: Record<string, string> = {
   DUPLICATE_GA_CLASS: "Mỗi hạng vé đứng chỉ gắn với một khu đứng.",
   DUPLICATE_SEAT_MAP_LABEL: "Tên block, khu, hàng hoặc khu đứng bị trùng.",
   SEAT_MAP_CLASS_MISMATCH: "Sơ đồ chưa khớp hạng vé. Sửa sơ đồ rồi lưu lại.",
+  INVALID_PLACEMENT:
+    "Vị trí hoặc hình dạng của sân khấu, khu trên sơ đồ không hợp lệ (sai dạng hoặc nằm ngoài khung sơ đồ).",
+  PARTIAL_PLACEMENT:
+    "Phải đặt vị trí cho tất cả khu và khu đứng, hoặc bỏ vị trí của tất cả. Bỏ vị trí để sơ đồ tự xếp lại.",
   NOT_FOUND: "Không tìm thấy dữ liệu, có thể đã bị xóa.",
   TENANT_MISMATCH: "Phiên ban tổ chức đã hết. Tải lại trang để tiếp tục.",
   FORBIDDEN: "Tài khoản không có quyền ban tổ chức.",

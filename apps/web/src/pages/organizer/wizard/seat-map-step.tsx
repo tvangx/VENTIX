@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { SeatMapCanvas } from "@/components/seat-map/seat-map-canvas";
+import { PlacementEditor, type PlacementItem } from "@/components/seat-map/placement-editor";
 import { Button } from "@/components/ui/button";
 import { tierTones } from "@/lib/catalog/sale";
 import { useCreateSeatMap, type TicketClass } from "@/lib/organizer/api";
@@ -16,8 +17,13 @@ import {
 import {
   checkDraft,
   draftFromLayout,
+  frameFromLayout,
   gaDraftFrom,
+  hasPlacement,
   khuSeats,
+  sameLayout,
+  withoutPlacement,
+  type DraftFrame,
   LABEL_MAX,
   NAME_MAX,
   newKey,
@@ -31,17 +37,30 @@ import {
   type EditorIssue,
   moveItem,
 } from "@/lib/organizer/seat-map-editor";
+import { findOverlaps, gridStep } from "@/lib/organizer/placement-checks";
+import {
+  autoPlace,
+  gaId,
+  khuId,
+  setPlacement,
+  type PlacementId,
+  type PlacementState,
+} from "@/lib/organizer/seat-map-placement";
 import { TIER_COLORS } from "@/lib/seatmap/colors";
 import { buildGeometry, type SeatMapGeometry } from "@/lib/seatmap/geometry";
 import { parseAnyLayout } from "@/lib/seatmap/layout";
 import type { SeatStatus } from "@/lib/seatmap/selection";
 import { cn } from "@/lib/utils";
 import { FormAlert, StepHeading } from "./form-parts";
+import { PlacementPanel, type BackgroundImage } from "./placement-panel";
+import { ReuseSeatMap } from "./reuse-seat-map";
 import type { StepProps } from "./wizard-page";
 
 // Bước sơ đồ: trình chỉnh Block → Khu → hàng (vé có ghế) và khu đứng (vé GA, `ga_areas` của
 // issue #98) trong phạm vi hợp đồng layout của event-service.
 // "Tạo nhanh" sinh bản nháp ghế đều đặn từ số lượng của từng hạng; sau đó sửa tự do từng phần.
+// Vị trí, hình dạng (issue #106): mặc định sơ đồ tự xếp vòng cung; bật "Tự đặt vị trí" thì mọi Khu,
+// khu đứng và sân khấu có vị trí riêng, kéo thả/đổi cỡ/xoay/đổi hình trên trình kéo thả.
 
 const NO_STATUS: ReadonlyMap<string, SeatStatus> = new Map();
 const NO_SELECTION: ReadonlySet<string> = new Set();
@@ -108,28 +127,105 @@ export function SeatMapStep({
       : quickDraft(seated),
   );
   const [gaAreas, setGaAreas] = useState<DraftGaArea[]>(() => gaDraftFrom(saved, standing));
+  // Khung + sân khấu của sơ đồ đã lưu (issue #106): giữ nguyên khi lưu lại.
+  const [frame, setFrame] = useState<DraftFrame>(() => frameFromLayout(saved));
   const [open, setOpen] = useState<ReadonlySet<string>>(() => openKeys(draft));
+  const [selectedPlace, setSelectedPlace] = useState<PlacementId | null>(null);
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  // Ảnh nền chỉ trong trình duyệt: đổi/bỏ ảnh hoặc rời bước thì thu hồi object URL.
+  const [background, setBackgroundState] = useState<BackgroundImage | null>(null);
+  const backgroundUrl = useRef<string | null>(null);
+  const setBackground = (next: BackgroundImage | null) => {
+    if (backgroundUrl.current && backgroundUrl.current !== next?.url) {
+      URL.revokeObjectURL(backgroundUrl.current);
+    }
+    backgroundUrl.current = next?.url ?? null;
+    setBackgroundState(next);
+  };
+  useEffect(
+    () => () => {
+      if (backgroundUrl.current) URL.revokeObjectURL(backgroundUrl.current);
+    },
+    [],
+  );
 
   const { check, geometry } = useMemo(() => {
     const classes = bundle.ticketClasses
       .filter((c) => c.kind === "SEATED")
       .map((c) => ({ id: c.id, name: c.name, capacity: c.capacity }));
-    const result = checkDraft(draft, classes, gaAreas);
+    const result = checkDraft(draft, classes, gaAreas, frame);
     const layout = result.layout;
     return {
       check: result,
       geometry: layout ? buildGeometry(layout) : null,
     };
-  }, [draft, gaAreas, bundle.ticketClasses]);
+  }, [draft, gaAreas, frame, bundle.ticketClasses]);
+  const placed = hasPlacement(draft, gaAreas, frame);
+  /** Bỏ mọi vị trí đã lưu: sơ đồ tự xếp vòng cung (cách gỡ khi khu mới chưa có vị trí). */
+  const clearPlacement = () => {
+    const next = withoutPlacement(draft, gaAreas);
+    setDraft(next.draft);
+    setGaAreas(next.gaAreas);
+    setFrame({});
+    setSelectedPlace(null);
+  };
+  const placementState: PlacementState = { draft, gaAreas, frame };
+  const applyPlacement = (next: PlacementState) => {
+    setDraft(next.draft);
+    setGaAreas(next.gaAreas);
+    setFrame(next.frame);
+  };
+  /** Đặt vị trí cho các phần chưa có (bật chế độ vị trí, hoặc Khu/khu đứng mới thêm). */
+  const placeMissing = () => applyPlacement(autoPlace(placementState));
+  const missingPlacement =
+    placed &&
+    (draft.some((b) => b.khus.some((k) => !k.position)) || gaAreas.some((a) => !a.position));
   const classColors = useMemo(() => {
     const tones = tierTones(bundle.ticketClasses);
     return new Map([...tones].map(([id, tone]) => [id, TIER_COLORS[tone]]));
   }, [bundle.ticketClasses]);
 
-  const layoutJson = check.layout ? JSON.stringify(check.layout) : null;
-  const savedJson = bundle.seatMap ? JSON.stringify(bundle.seatMap.layout) : null;
+  // Các hình trên trình kéo thả; ghế xem trước lấy từ geometry khi bản nháp hợp lệ.
+  const placementItems = useMemo(() => {
+    const items: PlacementItem[] = [];
+    if (frame.stage) {
+      items.push({ id: "stage", role: "stage", label: "Sân khấu", placement: frame.stage });
+    }
+    draft.forEach((block, bi) =>
+      block.khus.forEach((khu, ki) => {
+        if (!khu.position) return;
+        const seats = geometry?.placed
+          ? geometry.blocks.find((g) => g.zone === bi && g.block === ki)
+          : undefined;
+        items.push({
+          id: khuId(khu),
+          role: "khu",
+          label: khu.name.trim() || `${bi + 1}.${ki + 1}`,
+          placement: khu.position,
+          ...(seats ? { seats: { start: seats.start, end: seats.end } } : {}),
+        });
+      }),
+    );
+    for (const area of gaAreas) {
+      if (!area.position) continue;
+      const fill = classColors.get(area.ticketClassId);
+      items.push({
+        id: gaId(area),
+        role: "ga",
+        label: area.name.trim(),
+        placement: area.position,
+        ...(fill ? { fill } : {}),
+      });
+    }
+    return items;
+  }, [draft, gaAreas, frame, geometry, classColors]);
+  const overlaps = useMemo(() => findOverlaps(placementItems), [placementItems]);
+  const overlapping = useMemo(() => new Set(overlaps.flat().map((i) => i.id)), [overlaps]);
+
   // Bản nháp còn lỗi cũng tính là khác bản đã lưu (nút Lưu hiện nhưng tắt).
-  const unsaved = layoutJson === null || layoutJson !== savedJson;
+  // So theo nội dung: jsonb trả khóa theo thứ tự riêng, khác thứ tự bản nháp dựng ra.
+  const unsaved =
+    check.layout === null || !bundle.seatMap || !sameLayout(check.layout, bundle.seatMap.layout);
   const matches = seatMapMatches(bundle);
   const fallbackClass = seated[0]?.id ?? "";
 
@@ -215,6 +311,21 @@ export function SeatMapStep({
           : ""}
       </StepHeading>
 
+      {readOnly ? null : (
+        <ReuseSeatMap
+          organizerId={organizerId}
+          bundle={bundle}
+          onApply={(layout) => {
+            const next = draftFromLayout(layout);
+            setDraft(next);
+            setGaAreas(gaDraftFrom(layout, standing));
+            setFrame(frameFromLayout(layout));
+            setOpen(openKeys(next));
+            setSelectedPlace(null);
+          }}
+        />
+      )}
+
       {standing.length > 0 ? (
         <section aria-label="Khu đứng" className="flex flex-col gap-3 bg-card p-4 md:p-5">
           <h3 className="m-0 text-lg font-bold">Khu đứng</h3>
@@ -280,8 +391,11 @@ export function SeatMapStep({
         <QuickGenerate
           classes={seated}
           onGenerate={(plans) => {
+            // Tạo nhanh là làm lại từ đầu: Khu mới không có vị trí nên bỏ luôn vị trí cũ.
             const next = draftFromLayout(buildLayout(plans));
             setDraft(next);
+            setGaAreas((list) => withoutPlacement([], list).gaAreas);
+            setFrame({});
             setOpen(openKeys(next));
           }}
         />
@@ -415,21 +529,112 @@ export function SeatMapStep({
         <Issues items={mapIssues} />
       </div>
 
-      {geometry ? (
-        <div className="relative h-[320px] overflow-hidden rounded-[24px] md:h-[420px]">
-          <SeatMapCanvas
-            geometry={geometry}
-            classColors={classColors}
-            statuses={NO_STATUS}
-            selected={NO_SELECTION}
-            onSeatPress={noop}
-            label={previewLabel(geometry)}
-            className="size-full"
+      {placed && frame.canvas ? (
+        <section
+          aria-label="Vị trí trên sơ đồ"
+          data-testid="placement-note"
+          className="flex flex-col gap-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4">
+            <p className="m-0 text-[15px]">
+              {readOnly
+                ? "Sơ đồ có vị trí và hình dạng riêng cho sân khấu và từng khu."
+                : "Kéo hình trên sơ đồ để dời. Bấm chọn một hình để đổi cỡ, xoay bằng tay nắm; với đa giác, kéo chấm ở đỉnh, bấm đúp vào chấm để bỏ đỉnh. Lăn chuột để phóng to, kéo nền để dời khung nhìn."}
+            </p>
+            {readOnly ? null : (
+              <div className="flex flex-wrap gap-2">
+                {missingPlacement ? (
+                  <Button type="button" variant="secondary" onClick={placeMissing}>
+                    Đặt vị trí cho khu mới
+                  </Button>
+                ) : null}
+                <Button type="button" variant="outline" onClick={clearPlacement}>
+                  Bỏ vị trí, tự xếp lại
+                </Button>
+              </div>
+            )}
+          </div>
+          <div className="relative h-[420px] overflow-hidden rounded-[24px] md:h-[560px]">
+            <PlacementEditor
+              canvas={frame.canvas}
+              items={placementItems}
+              geometry={geometry?.placed ? geometry : null}
+              classColors={classColors}
+              selected={selectedPlace}
+              onSelect={setSelectedPlace}
+              onChange={(id, placement) =>
+                applyPlacement(setPlacement(placementState, id, placement))
+              }
+              readOnly={readOnly}
+              background={background}
+              grid={snapToGrid ? gridStep(frame.canvas) : null}
+              overlapping={overlapping}
+              label={placementLabel(placementItems)}
+              className="size-full"
+            />
+          </div>
+          <PlacementPanel
+            state={placementState}
+            items={placementItems}
+            selected={selectedPlace}
+            readOnly={readOnly}
+            onSelect={setSelectedPlace}
+            onState={applyPlacement}
+            background={background}
+            onBackground={setBackground}
+            snapToGrid={snapToGrid}
+            onSnapToGrid={setSnapToGrid}
+            overlaps={overlaps}
+            onReset={() => {
+              setSelectedPlace(null);
+              applyPlacement(autoPlace({ ...withoutPlacement(draft, gaAreas), frame: {} }));
+            }}
           />
-        </div>
-      ) : seated.length > 0 || draft.length > 0 ? (
-        <p className="m-0 bg-card px-4 py-6 text-center">Sửa hết lỗi để xem trước sơ đồ.</p>
-      ) : null}
+        </section>
+      ) : (
+        <>
+          {placed ? (
+            <div
+              data-testid="placement-note"
+              className="flex flex-wrap items-center justify-between gap-3 bg-card p-4"
+            >
+              <p className="m-0 text-[15px]">
+                Sơ đồ đã lưu có vị trí nhưng thiếu khung sơ đồ. Bỏ vị trí để sơ đồ tự xếp lại.
+              </p>
+              {readOnly ? null : (
+                <Button type="button" variant="outline" onClick={clearPlacement}>
+                  Bỏ vị trí, tự xếp lại
+                </Button>
+              )}
+            </div>
+          ) : readOnly || (seated.length === 0 && standing.length === 0) ? null : (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4">
+              <p className="m-0 text-[15px]">
+                Sơ đồ đang tự xếp vòng cung quanh sân khấu. Muốn tự đặt vị trí, hình dạng cho sân
+                khấu và từng khu thì bật chế độ kéo thả.
+              </p>
+              <Button type="button" variant="outline" onClick={placeMissing}>
+                Tự đặt vị trí (kéo thả)
+              </Button>
+            </div>
+          )}
+          {geometry ? (
+            <div className="relative h-[320px] overflow-hidden rounded-[24px] md:h-[420px]">
+              <SeatMapCanvas
+                geometry={geometry}
+                classColors={classColors}
+                statuses={NO_STATUS}
+                selected={NO_SELECTION}
+                onSeatPress={noop}
+                label={previewLabel(geometry)}
+                className="size-full"
+              />
+            </div>
+          ) : seated.length > 0 || draft.length > 0 ? (
+            <p className="m-0 bg-card px-4 py-6 text-center">Sửa hết lỗi để xem trước sơ đồ.</p>
+          ) : null}
+        </>
+      )}
 
       <p role="status" className="m-0 font-semibold">
         {bundle.seatMap
@@ -521,6 +726,13 @@ function previewLabel(geometry: SeatMapGeometry): string {
     parts.push(`khu đứng ${geometry.gaAreas.map((area) => area.name).join(", ")}`);
   }
   return `Xem trước sơ đồ: ${parts.join("; ")}.`;
+}
+
+function placementLabel(items: PlacementItem[]): string {
+  const khus = items.filter((i) => i.role === "khu").length;
+  const areas = items.filter((i) => i.role === "ga").length;
+  const stage = items.some((i) => i.role === "stage") ? "có sân khấu" : "không có sân khấu";
+  return `Trình kéo thả vị trí: ${khus} khu ghế, ${areas} khu đứng, ${stage}.`;
 }
 
 function Issues({ items }: { items: EditorIssue[] }) {

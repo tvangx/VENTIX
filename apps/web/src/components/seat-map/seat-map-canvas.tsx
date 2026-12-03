@@ -10,6 +10,7 @@ import Konva from "konva";
 import { SEAT_RADIUS, type Bounds, type SeatMapGeometry } from "@/lib/seatmap/geometry";
 import { MAP_COLORS, textOn } from "@/lib/seatmap/colors";
 import { SeatIndex } from "@/lib/seatmap/hit-test";
+import { FONT, labelNode, shapeNode } from "./konva-shapes";
 import type { SeatStatus } from "@/lib/seatmap/selection";
 
 // Sơ đồ ghế trên canvas (Konva). 10k ghế nếu mỗi ghế là một node thì kéo/zoom chậm, nên mỗi block
@@ -22,7 +23,6 @@ const MAX_SCALE = 6;
 const DETAIL_SCALE = 0.6;
 /** Bấm lệch tối đa bao nhiêu pixel màn hình vẫn tính là trúng ghế (vùng chạm ≥ 44px trên mobile). */
 const TAP_SLOP_PX = 14;
-
 export interface SeatMapHandle {
   zoomBy: (factor: number) => void;
   fit: () => void;
@@ -54,7 +54,7 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
   const pressRef = useRef(onSeatPress);
   const handleRef = useRef<SeatMapHandle | null>(null);
   const gaShapesRef = useRef<
-    { area: SeatMapGeometry["gaAreas"][number]; shape: Konva.Arc; text: Konva.Text }[]
+    { area: SeatMapGeometry["gaAreas"][number]; shape: Konva.Shape; text: Konva.Text }[]
   >([]);
   const index = useMemo(() => new SeatIndex(geometry.seats), [geometry]);
 
@@ -87,61 +87,32 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
     stageRef.current = stage;
     layerRef.current = layer;
 
-    // Sân khấu.
-    const r = geometry.stageRadius;
-    layer.add(
-      new Konva.Arc({
-        x: 0,
-        y: 0,
-        innerRadius: 0,
-        outerRadius: r,
-        angle: 180,
-        rotation: 180,
-        fill: MAP_COLORS.stage,
-      }),
-      new Konva.Text({
-        x: -r,
-        y: -r / 2.4,
-        width: r * 2,
-        align: "center",
-        text: "Sân khấu",
-        fontSize: r / 4.5,
-        fontStyle: "800",
-        fontFamily: "Bricolage Grotesque, system-ui, sans-serif",
-        fill: MAP_COLORS.stageText,
-      }),
-    );
+    // Sân khấu (chế độ theo vị trí chỉ có khi layout có `stage`).
+    if (geometry.stage) {
+      layer.add(
+        shapeNode(geometry.stage.shape, { fill: MAP_COLORS.stage }),
+        labelNode(geometry.stage, "Sân khấu", MAP_COLORS.stageText),
+      );
+    }
 
-    // Khu đứng: mỗi khu một hình quạt liền màu hạng vé, tên khu ở giữa.
-    // Konva.Arc đo góc theo chiều kim đồng hồ từ trục x; góc của geometry đo từ trục thẳng lên.
+    // Viền Khu (chế độ theo vị trí): cho thấy hình dạng Khu Organizer đã vẽ, nằm dưới lớp ghế.
+    for (const block of geometry.blocks) {
+      if (!block.outline) continue;
+      layer.add(
+        shapeNode(block.outline, {
+          stroke: MAP_COLORS.sold,
+          strokeWidth: 1.5,
+          strokeScaleEnabled: false,
+          perfectDrawEnabled: false,
+        }),
+      );
+    }
+
+    // Khu đứng: mỗi khu một hình liền màu hạng vé, tên khu ở giữa.
     const gaShapes = geometry.gaAreas.map((area) => {
       const color = drawState.current.classColors.get(area.ticketClassId) ?? MAP_COLORS.label;
-      const fontSize = Math.min(16, Math.max(9, area.arcLength / 10));
-      const shape = new Konva.Arc({
-        x: 0,
-        y: 0,
-        innerRadius: area.innerRadius,
-        outerRadius: area.outerRadius,
-        rotation: -90 + (area.startAngle * 180) / Math.PI,
-        angle: ((area.endAngle - area.startAngle) * 180) / Math.PI,
-        fill: color,
-      });
-      const width = area.arcLength * 0.9;
-      const text = new Konva.Text({
-        x: area.center.x - width / 2,
-        y: area.center.y - fontSize * 1.1,
-        width,
-        height: fontSize * 2.4,
-        align: "center",
-        verticalAlign: "middle",
-        text: area.name,
-        fontSize,
-        fontStyle: "800",
-        fontFamily: "Bricolage Grotesque, system-ui, sans-serif",
-        fill: textOn(color),
-        wrap: "word",
-        ellipsis: true,
-      });
+      const shape = shapeNode(area.shape, { fill: color });
+      const text = labelNode(area, area.name, textOn(color));
       layer.add(shape, text);
       return { area, shape, text };
     });
@@ -201,7 +172,7 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
           text: rowLabel.text,
           fontSize: 8,
           fontStyle: "700",
-          fontFamily: "Bricolage Grotesque, system-ui, sans-serif",
+          fontFamily: FONT,
           fill: MAP_COLORS.label,
         }),
       );
