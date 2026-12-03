@@ -307,6 +307,61 @@ export const organizerHandlers = [
     );
   }),
 
+  api.post("/v1/organizer/events/{id}/publish", async ({ request, params }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const body = await request.json();
+    const current = ownEvent(t.orgId, params.id);
+    if (!current) return notFound();
+    if (current.version !== body.version) return versionConflict();
+    if (current.status !== "APPROVED") return notEditable();
+    const next = bump(current, { status: "PUBLISHED" });
+    org().events.set(next.id, next);
+    return HttpResponse.json(next);
+  }),
+
+  // ---------- Admin duyệt ----------
+  api.get("/v1/admin/events", ({ request }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    if (!auth.roles.includes("ADMIN")) return problem(403, "FORBIDDEN", "Cần quyền Admin");
+    const items = [...org().events.values()].filter((event) => event.status === "PENDING");
+    return HttpResponse.json(page(items, request.url));
+  }),
+
+  api.get("/v1/admin/events/{id}", ({ request, params }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    if (!auth.roles.includes("ADMIN")) return problem(403, "FORBIDDEN", "Cần quyền Admin");
+    const event = org().events.get(params.id);
+    const venue = org().venues.get(event?.venue_id ?? "");
+    if (!event || !venue) return notFound();
+    const ofEvent = (row: { event_id: string }) => row.event_id === event.id;
+    return HttpResponse.json({
+      ...event,
+      venue,
+      ticket_classes: [...org().ticketClasses.values()].filter(ofEvent),
+      sale_phases: [...org().salePhases.values()].filter(ofEvent),
+      seat_map: [...org().seatMaps.values()].filter(ofEvent).pop() ?? null,
+    });
+  }),
+
+  api.post("/v1/admin/events/{id}/decision", async ({ request, params }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    if (!auth.roles.includes("ADMIN")) return problem(403, "FORBIDDEN", "Cần quyền Admin");
+    const body = await request.json();
+    const event = org().events.get(params.id);
+    if (!event) return notFound();
+    if (event.version !== body.version) return versionConflict();
+    if (body.decision === "REJECTED" && !body.reason) {
+      return problem(400, "REJECTION_REASON_REQUIRED", "Cần lý do từ chối");
+    }
+    const next = bump(event, { status: body.decision });
+    org().events.set(next.id, next);
+    return HttpResponse.json(next);
+  }),
+
   // ---------- Hạng vé ----------
   api.get("/v1/organizer/events/{eventId}/ticket-classes", ({ request, params }) => {
     const t = tenant(request);

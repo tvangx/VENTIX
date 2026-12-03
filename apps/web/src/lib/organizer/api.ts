@@ -18,7 +18,7 @@ export type EventStatus = OrgEvent["status"];
 const key = () => ({ "Idempotency-Key": crypto.randomUUID() });
 
 /** Lặp qua mọi trang (cursor) của một danh sách; danh sách của một sự kiện thường nhỏ. */
-async function all<T>(
+export async function allPages<T>(
   page: (cursor: string | undefined) => Promise<{ items: T[]; next_cursor: string | null }>,
 ) {
   const items: T[] = [];
@@ -41,14 +41,16 @@ export const orgKeys = {
 export function useOrgEvents(orgId: string) {
   return useQuery({
     queryKey: orgKeys.events(orgId),
-    queryFn: () => all((cursor) => organizerApi.get("/v1/organizer/events", { query: { cursor } })),
+    queryFn: () =>
+      allPages((cursor) => organizerApi.get("/v1/organizer/events", { query: { cursor } })),
   });
 }
 
 export function useVenues(orgId: string) {
   return useQuery({
     queryKey: orgKeys.venues(orgId),
-    queryFn: () => all((cursor) => organizerApi.get("/v1/organizer/venues", { query: { cursor } })),
+    queryFn: () =>
+      allPages((cursor) => organizerApi.get("/v1/organizer/venues", { query: { cursor } })),
   });
 }
 
@@ -69,19 +71,19 @@ export function useEventBundle(orgId: string, eventId: string | undefined) {
       const id = eventId ?? "";
       const [event, ticketClasses, salePhases, seatMaps] = await Promise.all([
         organizerApi.get("/v1/organizer/events/{id}", { path: { id } }),
-        all((cursor) =>
+        allPages((cursor) =>
           organizerApi.get("/v1/organizer/events/{eventId}/ticket-classes", {
             path: { eventId: id },
             query: { cursor },
           }),
         ),
-        all((cursor) =>
+        allPages((cursor) =>
           organizerApi.get("/v1/organizer/events/{eventId}/sale-phases", {
             path: { eventId: id },
             query: { cursor },
           }),
         ),
-        all((cursor) =>
+        allPages((cursor) =>
           organizerApi.get("/v1/organizer/events/{eventId}/seat-maps", {
             path: { eventId: id },
             query: { cursor },
@@ -227,6 +229,20 @@ export function useSubmitEvent(orgId: string, eventId: string) {
   return useMutation({
     mutationFn: (version: number) =>
       organizerApi.post("/v1/organizer/events/{id}/submit", {
+        path: { id: eventId },
+        body: { version },
+        headers: key(),
+      }),
+    onSuccess: invalidate,
+  });
+}
+
+/** Công khai sự kiện đã được Admin duyệt (ADR-0013). */
+export function usePublishEvent(orgId: string, eventId: string) {
+  const invalidate = useInvalidate(orgId);
+  return useMutation({
+    mutationFn: (version: number) =>
+      organizerApi.post("/v1/organizer/events/{id}/publish", {
         path: { id: eventId },
         body: { version },
         headers: key(),
