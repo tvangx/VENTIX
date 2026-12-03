@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { eventApi } from "@/lib/api";
 import { toCatalogQuery, type ExploreFilters } from "./filters";
 
@@ -33,12 +33,16 @@ export function useCatalogList(filters: ExploreFilters) {
   });
 }
 
-export function useEventDetail(id: string) {
-  return useQuery({
+export function eventDetailOptions(id: string) {
+  return queryOptions({
     queryKey: catalogKeys.detail(id),
     enabled: id !== "",
     queryFn: ({ signal }) => eventApi.get("/v1/events/{id}", { path: { id }, signal }),
   });
+}
+
+export function useEventDetail(id: string) {
+  return useQuery(eventDetailOptions(id));
 }
 
 /** Thời điểm hiện tại, cập nhật theo chu kỳ (đếm ngược, tình trạng mở bán). */

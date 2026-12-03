@@ -98,3 +98,8 @@ export function formatClock(ms: number): string {
   const seconds = Math.max(Math.ceil(ms / 1000), 0);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
+
+/** Link Google Maps tới địa điểm. */
+export function mapsUrl(venue: { name: string; address: string }): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address}`)}`;
+}

@@ -11,6 +11,7 @@ import {
   formatShortDateTime,
   formatTime,
   formatVnd,
+  mapsUrl,
   vnParts,
   formatDate,
 } from "@/lib/catalog/format";
@@ -153,9 +154,7 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
           <b className="text-xl">{event.venue.name}</b>
           <span className="text-[15px]">{event.venue.address}</span>
           <a
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-              `${event.venue.name}, ${event.venue.address}`,
-            )}`}
+            href={mapsUrl(event.venue)}
             target="_blank"
             rel="noreferrer"
             className="mt-2 inline-flex h-11 items-center rounded-full bg-secondary px-5 font-bold text-secondary-foreground no-underline outline-none focus-visible:ring-4 focus-visible:ring-ring"

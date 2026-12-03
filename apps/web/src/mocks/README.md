@@ -9,7 +9,7 @@ pnpm --filter @ticketing/web dev:mock   # bật mock (đọc .env.mock: VITE_API
 pnpm --filter @ticketing/web dev        # backend thật qua Kong (localhost:8000)
 ```
 
-Mock chỉ bật khi `import.meta.env.DEV` **và** `VITE_API_MOCKING=true`, nên bản build production không chứa MSW. Request tới service chưa mock (merch, ticket, resale...) đi thẳng tới Kong như bình thường (`onUnhandledRequest: "bypass"`).
+Mock chỉ bật khi `import.meta.env.DEV` **và** `VITE_API_MOCKING=true`, nên bản build production không chứa MSW. Request tới service chưa mock (merch, resale...) đi thẳng tới Kong như bình thường (`onUnhandledRequest: "bypass"`).
 
 ## Tài khoản demo
 
@@ -33,9 +33,10 @@ Phiên đăng nhập và tài khoản đăng ký mới được lưu trong `loca
 | identity | `services/identity/openapi.json` | Email/refresh/logout, Google giả, tenant token, hồ sơ organizer + upload + Admin duyệt                                                                                                                               |
 | booking  | `services/booking/openapi.json`  | Giữ ghế all-or-nothing, giới hạn/người, checkout idempotent, hàng chờ + SSE, seat-stream SSE                                                                                                                         |
 | payment  | `services/payment/openapi.json`  | `MOCK` thành công ngay; `VNPAY` redirect về `/payments/return`, gọi return → đơn CONFIRMED                                                                                                                           |
+| ticket   | `services/ticket/openapi.json`   | Vé phát hành khi đơn CONFIRMED; mã QR đổi mỗi 30 giây                                                                                                                                                                |
 | finance  | `services/finance/openapi.json`  | Thống kê organizer (VAT 10% theo ADR-0012), audit, DLQ replay/discard                                                                                                                                                |
 
-Chưa mock: merch, ticket, resale, notification (chưa có OpenAPI). Khi chủ service bàn giao OpenAPI: thêm tên vào `SERVICES` trong `scripts/gen-api.mjs`, chạy `gen:api`, thêm client vào `src/lib/api/index.ts` và handler vào `handlers/`.
+Chưa mock: merch, resale, notification (chưa có OpenAPI). Khi chủ service bàn giao OpenAPI: thêm tên vào `SERVICES` trong `scripts/gen-api.mjs`, chạy `gen:api`, thêm client vào `src/lib/api/index.ts` và handler vào `handlers/`.
 
 Ghế: seed chưa có seat map, nên `db.ts` sinh ghế tất định theo `capacity` các hạng vé SEATED (`seatsOf(eventId)`), khoảng 1/9 số ghế đã bán sẵn. Sự kiện có hàng chờ (`song-am-live-2026`) đòi `X-Admission-Token` lấy từ SSE `/v1/queue/status`.
 
