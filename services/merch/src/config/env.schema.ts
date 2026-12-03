@@ -18,6 +18,8 @@ export const envSchema = z
       .string()
       .regex(/^[^,\s]+(?::\d+)?(\s*,\s*[^,\s]+(?::\d+)?)*$/)
       .default("localhost:9092"),
+    /** Khóa cho /v1/internal/* (ADR-0010). Không đặt thì mọi lời gọi nội bộ nhận 401. */
+    INTERNAL_API_KEY: z.string().min(16).optional(),
     /** event-service gọi thẳng (không qua Kong) để xác minh sự kiện thuộc Organizer. */
     EVENT_INTERNAL_URL: z.string().url().default("http://localhost:3002"),
     // Kho ảnh sản phẩm: MinIO qua giao thức S3, cùng tên biến với event.

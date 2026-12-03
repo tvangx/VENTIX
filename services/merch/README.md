@@ -56,3 +56,8 @@ Consumer `merch-stock-v1` đọc `booking.orders`, chỉ xử lý dòng `MERCH`:
 
 Cần `MERCH_WORKERS_ENABLED=true` và `KAFKA_BROKERS`; tắt thì đơn có merch không chuyển sang chờ thanh toán.
 Đơn đã trả tiền mà không có hàng giữ sẽ vào DLQ `booking.orders.dlq`.
+
+## Báo giá nội bộ (V-306)
+
+`POST /v1/internal/quotes` trả giá hiện tại của các SKU cho booking, không giữ hàng. Cần header `X-Internal-Key`
+khớp `INTERNAL_API_KEY`. Kong chặn đường dẫn này. Hợp đồng: [merch-quotes.yaml](../../docs/api/internal/merch-quotes.yaml).
