@@ -100,8 +100,9 @@ export class EventLifecycleRepository {
         "Cần hạng vé và đợt mở bán để publish",
       );
     }
-    const seated = new Set(
-      classes.filter(({ kind }) => kind === "SEATED").map(({ id: classId }) => classId),
+    // Hạng vé ghế → số lượng vé, để so với số ghế trên sơ đồ.
+    const seated = new Map(
+      classes.filter(({ kind }) => kind === "SEATED").map((item) => [item.id, item.capacity]),
     );
     // Sự kiện toàn vé đứng: snapshot giữ seat_map_version = 0 (booking không có ghế để prefetch giá),
     // nhưng sơ đồ khu đứng vẫn được publish để trang công khai hiển thị.
@@ -212,7 +213,7 @@ export class EventLifecycleRepository {
   private async publishSeatMap(
     tx: Prisma.TransactionClient,
     eventId: string,
-    seated: ReadonlySet<string>,
+    seated: ReadonlyMap<string, number>,
   ) {
     // Cùng khóa với trigger S-107. Đọc và đánh dấu chính xác một version mà không đua ghi layout.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"seatmap:" + eventId}, 0))::text`;
@@ -222,16 +223,18 @@ export class EventLifecycleRepository {
     }
     const mapped = await tx.seat.groupBy({
       by: ["ticketClassId"],
-      where: { eventId, block: { zone: { seatMapId: map.id } } },
+      // Ghế khóa không bán nên không tính vào số lượng vé.
+      where: { eventId, blockedReason: null, block: { zone: { seatMapId: map.id } } },
+      _count: { _all: true },
     });
     if (
       mapped.length !== seated.size ||
-      mapped.some(({ ticketClassId }) => !seated.has(ticketClassId))
+      mapped.some(({ ticketClassId, _count }) => seated.get(ticketClassId) !== _count._all)
     ) {
       throw new ProblemException(
         "SEAT_MAP_CLASS_MISMATCH",
         409,
-        "Seat map phải khớp hạng vé SEATED",
+        "Seat map phải có đúng các hạng vé SEATED, số ghế bán được mỗi hạng bằng số lượng vé",
       );
     }
     if (!map.publishedAt) {

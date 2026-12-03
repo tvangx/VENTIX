@@ -139,6 +139,10 @@ model Seat {
   ticketClassId String      @map("ticket_class_id") @db.Uuid
   rowLabel      String      @map("row_label") @db.VarChar(16)
   seatNo        Int         @map("seat_no")
+  // Nhãn riêng của ghế (#115); null thì hiển thị seatNo.
+  seatLabel     String?     @map("seat_label") @db.VarChar(16)
+  // Khác null: ghế khóa không bán (RESERVED, WHEELCHAIR, OBSTRUCTED, OTHER).
+  blockedReason String?     @map("blocked_reason") @db.VarChar(16)
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
   version       Int         @default(0)

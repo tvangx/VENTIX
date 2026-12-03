@@ -29,6 +29,12 @@ export class PublicSeat {
   @ApiProperty() block_name!: string;
   @ApiProperty() row_label!: string;
   @ApiProperty() seat_no!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Nhãn riêng của ghế; null nghĩa là hiển thị seat_no",
+  })
+  seat_label!: string | null;
 }
 export class PublicSeatsPage {
   @ApiProperty() seat_map_version!: number;
@@ -52,6 +58,7 @@ export class PublicSeatsRepository {
       const seats = await tx.seat.findMany({
         where: {
           eventId: id,
+          blockedReason: null,
           id: q.cursor ? { gt: q.cursor } : undefined,
           block: { zone: { seatMapId: map.id } },
         },
@@ -70,6 +77,7 @@ export class PublicSeatsRepository {
           block_name: s.block.name,
           row_label: s.rowLabel,
           seat_no: s.seatNo,
+          seat_label: s.seatLabel,
         })),
       };
     });
@@ -84,7 +92,7 @@ export class PublicSeatsController {
   @Header("Cache-Control", "public, no-cache")
   @ApiOkResponse({ type: PublicSeatsPage })
   @ApiOperation({
-    summary: "Read paginated seat UUIDs and positions for a published seat map version",
+    summary: "Read paginated UUIDs and positions of sellable seats in a published seat map",
   })
   @ApiResponse({ status: 400, description: "Invalid UUID, version or cursor/limit" })
   @ApiResponse({

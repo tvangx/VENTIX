@@ -1,5 +1,9 @@
 # Trạng thái task — Sơn
 
+## Issue #115 — sửa từng ghế — 2026-12-02
+
+- In review (chưa mở PR): ngoại lệ theo ghế, ghế khóa, publish so số ghế với số vé. CONTRACT CHANGE theo [ADR-0022](../adr/0022-per-seat-overrides.md), xem [run report](runs/ISSUE-115.md). Wizard sửa ghế còn chờ Vũ.
+
 ## Issue #117 — OpenAPI placement của seat map — 2026-12-02
 
 - In review (chưa mở PR): tách schema khung và đa giác, `rotation` không còn bắt buộc. Chỉ đổi mô tả OpenAPI event. Xem [run report](runs/ISSUE-117.md).

@@ -22,6 +22,12 @@ import {
   IntersectionType,
   PartialType,
 } from "@nestjs/swagger";
+import {
+  BLOCKED_REASONS,
+  MAX_ROW_SEATS,
+  NUMBERING_LIMITS,
+  type BlockedReason,
+} from "./seat-map.rows";
 
 export const MAX_DB_INT = 2147483647;
 const TIME_ZONE = /T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -189,10 +195,86 @@ export class UpdateSalePhaseDto extends IntersectionType(
   VersionDto,
 ) {}
 
-class SeatMapRowDto {
+const NUMBERING_SCHEMA = {
+  oneOf: [
+    { type: "string", enum: ["odd", "even"] },
+    {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        start: { type: "integer", minimum: 1, maximum: NUMBERING_LIMITS.start },
+        step: { type: "integer", minimum: 1, maximum: NUMBERING_LIMITS.step },
+        skip: {
+          type: "array",
+          maxItems: NUMBERING_LIMITS.skip,
+          items: { type: "integer", minimum: 1 },
+        },
+      },
+    },
+  ],
+  description: "Cách đánh số ghế; mặc định bắt đầu từ 1, bước 1. Vị trí bị bỏ vẫn chiếm một số",
+};
+
+function seatPositions(description: string) {
+  return {
+    type: "array" as const,
+    maxItems: MAX_ROW_SEATS,
+    items: { type: "integer" as const, minimum: 1, maximum: MAX_ROW_SEATS },
+    description,
+  };
+}
+
+export class SeatMapSeatRulesDto {
+  @ApiProperty({
+    type: "integer",
+    minimum: 1,
+    maximum: MAX_ROW_SEATS,
+    description: "Vị trí trong hàng tính từ 1, trái sang phải (không phải số ghế)",
+  })
+  index!: number;
+
+  @ApiPropertyOptional({ type: String, enum: BLOCKED_REASONS, description: "Ghế khóa, không bán" })
+  blocked?: BlockedReason;
+
+  @ApiPropertyOptional({ maxLength: 16, description: "Nhãn riêng, ví dụ 5A" })
+  label?: string;
+
+  @ApiPropertyOptional({
+    type: "array",
+    minItems: 2,
+    maxItems: 2,
+    items: { type: "number", minimum: -10000, maximum: 10000 },
+    description: "Dời ghế khi vẽ, đơn vị canvas",
+  })
+  offset?: number[];
+}
+
+export class SeatMapOverrideDto extends SeatMapSeatRulesDto {
+  @ApiPropertyOptional({ format: "uuid", description: "Hạng vé riêng của ghế này" })
+  ticket_class_id?: string;
+}
+
+export class SeatMapRowRulesDto {
   @ApiProperty({ maxLength: 16 }) label!: string;
-  @ApiProperty({ minimum: 1, maximum: 1000 }) seats!: number;
+
+  @ApiProperty({ minimum: 1, maximum: MAX_ROW_SEATS, description: "Số vị trí trong hàng" })
+  seats!: number;
+
+  @ApiPropertyOptional(NUMBERING_SCHEMA)
+  numbering?: "odd" | "even" | { start?: number; step?: number; skip?: number[] };
+
+  @ApiPropertyOptional(seatPositions("Chừa lối đi sau các vị trí này"))
+  gaps?: number[];
+
+  @ApiPropertyOptional(seatPositions("Vị trí không có ghế"))
+  removed?: number[];
+}
+
+class SeatMapRowDto extends SeatMapRowRulesDto {
   @ApiProperty({ format: "uuid" }) ticket_class_id!: string;
+
+  @ApiPropertyOptional({ type: [SeatMapOverrideDto], maxItems: MAX_ROW_SEATS })
+  overrides?: SeatMapOverrideDto[];
 }
 
 class SeatMapCanvasDto {

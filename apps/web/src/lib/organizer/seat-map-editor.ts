@@ -1,4 +1,5 @@
 import type { SeatMapLayout } from "@/lib/seatmap/layout";
+import { highestRulePosition, sellableSeats, type RowRuleSet } from "@/lib/seatmap/rows";
 import { parseIntegerInput } from "./forms";
 import { LIMITS } from "./seat-map-builder";
 
@@ -22,6 +23,8 @@ export interface DraftRow {
   /** Chuỗi để gõ dở được ("", "1.000"); đổi sang số khi kiểm tra. */
   seats: string;
   ticketClassId: string;
+  /** Luật theo ghế đã lưu (#115). Wizard chưa sửa được nhưng phải giữ nguyên khi lưu. */
+  rules?: RowRuleSet;
 }
 
 export interface DraftKhu {
@@ -57,11 +60,12 @@ export function draftFromLayout(layout: SeatMapLayout): Draft {
     khus: zone.blocks.map((khu) => ({
       key: newKey(),
       name: khu.name,
-      rows: khu.rows.map((row) => ({
+      rows: khu.rows.map(({ label, seats, ticket_class_id, ...rules }) => ({
         key: newKey(),
-        label: row.label,
-        seats: String(row.seats),
-        ticketClassId: row.ticket_class_id,
+        label,
+        seats: String(seats),
+        ticketClassId: ticket_class_id,
+        ...(Object.keys(rules).length > 0 ? { rules } : {}),
       })),
     })),
   }));
@@ -250,9 +254,18 @@ export function checkDraft(
           issues.push({ path: at("class"), message: "Chọn hạng vé" });
         }
         if (seats !== null && seats >= 1 && seats <= LIMITS.seatsPerRow) {
-          total += seats;
-          if (classIds.has(row.ticketClassId)) {
-            seatsByClass.set(row.ticketClassId, (seatsByClass.get(row.ticketClassId) ?? 0) + seats);
+          const needed = highestRulePosition(row.rules ?? {});
+          if (seats < needed) {
+            issues.push({
+              path: at("seats"),
+              message: `Hàng có ghế được chỉnh riêng, cần ít nhất ${needed} vị trí`,
+            });
+          }
+          total += seats - (row.rules?.removed?.length ?? 0);
+          for (const { ticketClassId } of draftRowSeats(row)) {
+            if (classIds.has(ticketClassId)) {
+              seatsByClass.set(ticketClassId, (seatsByClass.get(ticketClassId) ?? 0) + 1);
+            }
           }
         }
       });
@@ -300,6 +313,7 @@ export function checkDraft(
                 label: row.label.trim(),
                 seats: parseIntegerInput(row.seats) ?? 0,
                 ticket_class_id: row.ticketClassId,
+                ...row.rules,
               })),
             })),
           })),
@@ -316,10 +330,14 @@ export function checkDraft(
   return { issues, layout, totalSeats: total, seatsByClass };
 }
 
-/** Số ghế của một khu (bỏ qua hàng nhập sai), để hiện ở tiêu đề khu. */
+/** Ghế bán được của một hàng đang soạn; hàng nhập sai thì chưa có ghế nào. */
+function draftRowSeats(row: DraftRow) {
+  const seats = parseIntegerInput(row.seats);
+  if (seats === null || seats < 1 || seats > LIMITS.seatsPerRow) return [];
+  return sellableSeats({ ...row.rules, seats, ticket_class_id: row.ticketClassId });
+}
+
+/** Số ghế bán được của một khu (bỏ qua hàng nhập sai), để hiện ở tiêu đề khu. */
 export function khuSeats(khu: DraftKhu): number {
-  return khu.rows.reduce((sum, row) => {
-    const n = parseIntegerInput(row.seats);
-    return sum + (n !== null && n >= 1 && n <= LIMITS.seatsPerRow ? n : 0);
-  }, 0);
+  return khu.rows.reduce((sum, row) => sum + draftRowSeats(row).length, 0);
 }

@@ -1,4 +1,5 @@
 import { parseAnyLayout } from "@/lib/seatmap/layout";
+import { sellableSeats } from "@/lib/seatmap/rows";
 import type { EventBundle } from "./api";
 
 // Điều kiện hoàn tất từng bước của wizard và điều kiện gửi duyệt.
@@ -13,7 +14,8 @@ export function gaClasses(bundle: EventBundle) {
 
 /**
  * Sơ đồ khớp hạng vé:
- * - mọi hạng SEATED có trong sơ đồ với đúng số ghế bằng số lượng, và ghế không trỏ tới hạng khác
+ * - mọi hạng SEATED có trong sơ đồ với số ghế bán được (không tính ghế bỏ/khóa) bằng số lượng,
+ *   và ghế không trỏ tới hạng khác
  *   (event-service chặn publish nếu lệch: SEAT_MAP_CLASS_MISMATCH);
  * - mỗi hạng GA gắn đúng một khu đứng (`ga_areas`, issue #98) để khán giả biết khu nằm ở đâu.
  *   Server cho phép thiếu khu đứng; wizard bắt buộc để sơ đồ đủ cho trang khán giả.
@@ -28,7 +30,9 @@ export function seatMapMatches(bundle: EventBundle): boolean {
   for (const zone of layout.zones) {
     for (const block of zone.blocks) {
       for (const row of block.rows) {
-        counts.set(row.ticket_class_id, (counts.get(row.ticket_class_id) ?? 0) + row.seats);
+        for (const { ticketClassId } of sellableSeats(row)) {
+          counts.set(ticketClassId, (counts.get(ticketClassId) ?? 0) + 1);
+        }
       }
     }
   }
