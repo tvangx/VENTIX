@@ -9,7 +9,9 @@ import { EventDetailPage } from "@/pages/event/event-detail-page";
 import { ExplorePage } from "@/pages/explore/explore-page";
 import { HomePage } from "@/pages/home";
 import { NotFoundPage } from "@/pages/not-found";
-import { BuyPage, OrderPage, TicketsPage } from "@/pages/booking/demo-flow";
+import { CartPage } from "@/pages/booking/cart-page";
+import { OrderPage } from "@/pages/booking/order-page";
+import { TicketsPage } from "@/pages/booking/tickets-page";
 import { WaitingRoomPage } from "@/pages/booking/waiting-room-page";
 
 // Tách khỏi router.tsx để test dùng createMemoryRouter với cùng cây route.
@@ -33,9 +35,9 @@ export const routes: RouteObject[] = [
         element: <RequireAuth />,
         children: [
           { path: "events/:id/queue", element: <WaitingRoomPage /> },
-          { path: "events/:id/buy", element: <BuyPage /> },
+          { path: "events/:id/buy", element: <CartPage /> },
           { path: "orders/:orderId", element: <OrderPage /> },
-          { path: "payments/return", element: <OrderPage returned /> },
+          { path: "payments/return", element: <OrderPage /> },
           { path: "tickets", element: <TicketsPage /> },
           { path: "account", element: <AccountPage /> },
         ],

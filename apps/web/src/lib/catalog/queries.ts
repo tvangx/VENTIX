@@ -36,6 +36,7 @@ export function useCatalogList(filters: ExploreFilters) {
 export function useEventDetail(id: string) {
   return useQuery({
     queryKey: catalogKeys.detail(id),
+    enabled: id !== "",
     queryFn: ({ signal }) => eventApi.get("/v1/events/{id}", { path: { id }, signal }),
   });
 }

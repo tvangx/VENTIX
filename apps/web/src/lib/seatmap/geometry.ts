@@ -126,7 +126,7 @@ export function seatKey(zone: number, block: number, row: number, seatNo: number
 }
 
 /** Mã ghế cho người dùng đọc. */
-export function seatName(seat: SeatPoint): string {
+export function seatName(seat: Pick<SeatPoint, "rowLabel" | "seatNo">): string {
   // Hàng đặt tên bằng số: "3-7" thay vì "37".
   return `${seat.rowLabel}${/\d$/.test(seat.rowLabel) ? "-" : ""}${seat.seatNo}`;
 }

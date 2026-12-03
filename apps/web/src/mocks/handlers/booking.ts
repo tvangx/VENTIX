@@ -262,6 +262,43 @@ export const bookingHandlers = [
     return HttpResponse.json(response, { status: 201 });
   }),
 
+  api.get("/v1/orders/{orderId}", ({ request, params }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const order = state.orders.get(params.orderId);
+    if (order?.user_id !== auth.grant.userId) {
+      return problem(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn");
+    }
+    const items = [
+      ...order.seat_ids.map((id) => ({
+        item_type: "TICKET_SEAT",
+        ref_id: id,
+        quantity: 1,
+        unit_price_vnd: priceOf(
+          order.event_id,
+          seatById(order.event_id, id)?.ticket_class_id ?? "",
+        ),
+      })),
+      ...order.ga_items.map((item) => ({
+        item_type: "TICKET_GA",
+        ref_id: item.ticket_class_id,
+        quantity: item.quantity,
+        unit_price_vnd: priceOf(order.event_id, item.ticket_class_id),
+      })),
+    ];
+    return HttpResponse.json({
+      order_id: order.id,
+      event_id: order.event_id,
+      status: order.status,
+      total_amount_vnd: order.total_amount_vnd,
+      ticket_amount_vnd: order.ticket_amount_vnd,
+      merch_amount_vnd: order.merch_amount_vnd,
+      expires_at: order.expires_at,
+      // OpenAPI chỉ khai báo object[].
+      items: items as unknown as Record<string, never>[],
+    });
+  }),
+
   api.post("/v1/queue/join", async ({ request }) => {
     const auth = authenticate(request);
     if (!auth.ok) return auth.response;

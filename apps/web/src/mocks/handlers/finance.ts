@@ -28,7 +28,7 @@ function statsOf(eventId: string): StatsResponse | null {
   }
   let merchGross = 0;
   for (const order of state.orders.values()) {
-    if (order.event_id !== eventId || order.status !== "PAID") continue;
+    if (order.event_id !== eventId || order.status !== "CONFIRMED") continue;
     for (const item of order.ga_items) {
       byClass.set(item.ticket_class_id, (byClass.get(item.ticket_class_id) ?? 0) + item.quantity);
     }
