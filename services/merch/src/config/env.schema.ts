@@ -12,8 +12,36 @@ export const envSchema = z
     DATABASE_URL: z.string().url(),
     /** Đặt biến này mới bật OpenTelemetry. */
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+    /** event-service gọi thẳng (không qua Kong) để xác minh sự kiện thuộc Organizer. */
+    EVENT_INTERNAL_URL: z.string().url().default("http://localhost:3002"),
+    // Kho ảnh sản phẩm: MinIO qua giao thức S3, cùng tên biến với event.
+    MINIO_ENDPOINT: z.string().url().default("http://localhost:9000"),
+    MINIO_BUCKET: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
+      .default("merch-images"),
+    MINIO_ACCESS_KEY: z.string().min(1).optional(),
+    MINIO_SECRET_KEY: z.string().min(1).optional(),
+    /** Gốc URL công khai của bucket ảnh, ví dụ http://localhost:9000/merch-images. */
+    PUBLIC_ASSET_BASE_URL: z.string().url().optional(),
+    UPLOAD_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(10 * 1024 * 1024)
+      .default(5 * 1024 * 1024),
+    UPLOAD_PRESIGN_TTL_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
     ...authEnvShape,
   })
-  .superRefine((env, ctx) => refineAuthEnv(env, ctx));
+  .superRefine((env, ctx) => {
+    refineAuthEnv(env, ctx);
+    if (Boolean(env.MINIO_ACCESS_KEY) !== Boolean(env.MINIO_SECRET_KEY)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["MINIO_ACCESS_KEY"],
+        message: "Configure both MinIO access key and secret key",
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
