@@ -102,9 +102,9 @@ describe("hậu trường ban tổ chức", () => {
   it("tài khoản không thuộc ban tổ chức nào thì không vào được", async () => {
     setRefreshSession(DEMO_USERS.user.id);
     renderApp("/organizer/events");
-    expect(
-      text(await screen.findByRole("heading", { level: 1, name: "Chưa là ban tổ chức" })),
-    ).toBe("Chưa là ban tổ chức");
+    // Test đầu tiên phải tải cả khu ban tổ chức (tải lười), máy CI chậm cần hơn 1 giây.
+    const heading = { level: 1, name: "Chưa là ban tổ chức" };
+    expect(await screen.findByRole("heading", heading, { timeout: 4000 })).toBeTruthy();
   });
 
   it("chưa đăng nhập → sang trang đăng nhập rồi quay lại", async () => {
