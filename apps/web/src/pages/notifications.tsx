@@ -25,6 +25,11 @@ export function NotificationsPage() {
           </Button>
         ) : null}
       </div>
+      {markAllRead.isError ? (
+        <p role="alert" className="m-0 font-bold">
+          Lỗi: chưa đánh dấu được. Hãy thử lại.
+        </p>
+      ) : null}
       {notifications.isPending ? (
         <p role="status" className="m-0">
           Đang tải thông báo…
