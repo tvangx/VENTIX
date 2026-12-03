@@ -17,11 +17,11 @@ import { checkEditable, checkRange, checkVersion, notFound } from "./organizer-w
 import { gaClassIdsOf, seatClassIdsOf, type SeatMapLayout } from "./seat-map.layout";
 import { rowSeats } from "./seat-map.rows";
 
-function pageQuery(query: PageQuery) {
+export function pageQuery(query: PageQuery) {
   return { take: query.limit + 1, orderBy: { id: "asc" as const } };
 }
 
-function after(query: PageQuery) {
+export function after(query: PageQuery) {
   return query.cursor ? { gt: query.cursor } : undefined;
 }
 
@@ -383,7 +383,7 @@ export class OrganizerRepository {
     return {};
   }
 
-  private async requireVenue(tx: Prisma.TransactionClient, organizerId: string, id: string) {
+  async requireVenue(tx: Prisma.TransactionClient, organizerId: string, id: string) {
     // Khóa venue trước event để gắn venue và chỉnh sửa địa điểm không chạy chồng nhau.
     const [venue] = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM venues
@@ -408,10 +408,12 @@ export class OrganizerRepository {
     checkVersion(venue.version, version);
   }
 
-  private async lockEditableEvent(tx: Prisma.TransactionClient, organizerId: string, id: string) {
+  async lockEditableEvent(tx: Prisma.TransactionClient, organizerId: string, id: string) {
     // Khóa cả khi chỉ sửa bảng con để luồng duyệt không thể đổi trạng thái giữa kiểm tra và ghi.
-    const [event] = await tx.$queryRaw<Pick<Event, "status" | "version" | "startAt" | "endAt">[]>`
-      SELECT status, version, start_at AS "startAt", end_at AS "endAt"
+    const [event] = await tx.$queryRaw<
+      Pick<Event, "status" | "version" | "startAt" | "endAt" | "venueId">[]
+    >`
+      SELECT status, version, start_at AS "startAt", end_at AS "endAt", venue_id AS "venueId"
       FROM events
       WHERE id = ${id}::uuid AND organizer_id = ${organizerId}::uuid
       FOR UPDATE

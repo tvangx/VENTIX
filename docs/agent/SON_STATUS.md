@@ -1,5 +1,9 @@
 # Trạng thái task — Sơn
 
+## Issue #118 — mẫu sơ đồ theo địa điểm — 2026-12-02
+
+- In review (chưa mở PR): CRUD mẫu theo địa điểm và `seat-maps/from-template`. CONTRACT CHANGE theo [ADR-0023](../adr/0023-venue-seat-map-templates.md), xem [run report](runs/ISSUE-118.md). Giao diện chờ Vũ.
+
 ## Issue #115 — sửa từng ghế — 2026-12-02
 
 - In review (chưa mở PR): ngoại lệ theo ghế, ghế khóa, publish so số ghế với số vé. CONTRACT CHANGE theo [ADR-0022](../adr/0022-per-seat-overrides.md), xem [run report](runs/ISSUE-115.md). Wizard sửa ghế còn chờ Vũ.

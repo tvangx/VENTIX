@@ -266,6 +266,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizer/venues/{venueId}/seat-map-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SeatMapTemplatesController_list"];
+        put?: never;
+        post: operations["SeatMapTemplatesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/venues/{venueId}/seat-map-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SeatMapTemplatesController_get"];
+        put?: never;
+        post?: never;
+        delete: operations["SeatMapTemplatesController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["SeatMapTemplatesController_update"];
+        trace?: never;
+    };
+    "/v1/organizer/events/{eventId}/seat-maps/from-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SeatMapFromTemplateController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizer/events/{id}/submit": {
         parameters: {
             query?: never;
@@ -751,6 +799,108 @@ export interface components {
         };
         CreateSeatMapDto: {
             layout: components["schemas"]["SeatMapLayoutDto"];
+        };
+        SeatMapTemplateResponse: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: uuid */
+            venue_id: string;
+            name: string;
+            layout: {
+                [key: string]: unknown;
+            };
+        };
+        SeatMapTemplatePage: {
+            items: components["schemas"]["SeatMapTemplateResponse"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
+        SeatMapTemplateOverrideDto: {
+            /** @description Vị trí trong hàng tính từ 1, trái sang phải (không phải số ghế) */
+            index: number;
+            /**
+             * @description Ghế khóa, không bán
+             * @enum {string}
+             */
+            blocked?: "RESERVED" | "WHEELCHAIR" | "OBSTRUCTED" | "OTHER";
+            /** @description Nhãn riêng, ví dụ 5A */
+            label?: string;
+            /** @description Dời ghế khi vẽ, đơn vị canvas */
+            offset?: number[];
+            /** @description Nhãn hạng tự đặt, ghép sang hạng vé khi tạo sơ đồ cho sự kiện */
+            tier?: string;
+        };
+        SeatMapTemplateRowDto: {
+            label: string;
+            /** @description Số vị trí trong hàng */
+            seats: number;
+            /** @description Cách đánh số ghế; mặc định bắt đầu từ 1, bước 1. Vị trí bị bỏ vẫn chiếm một số */
+            numbering?: ("odd" | "even") | {
+                start?: number;
+                step?: number;
+                skip?: number[];
+            };
+            /** @description Chừa lối đi sau các vị trí này */
+            gaps?: number[];
+            /** @description Vị trí không có ghế */
+            removed?: number[];
+            /** @description Nhãn hạng tự đặt, ghép sang hạng vé khi tạo sơ đồ cho sự kiện */
+            tier: string;
+            overrides?: components["schemas"]["SeatMapTemplateOverrideDto"][];
+        };
+        SeatMapTemplateBlockDto: {
+            name: string;
+            rows: components["schemas"]["SeatMapTemplateRowDto"][];
+            /** @description Có ở tất cả Khu (zones[].blocks[]) và khu đứng, hoặc không có ở đâu cả; cần canvas */
+            position?: components["schemas"]["SeatMapBoxPlacementDto"] | components["schemas"]["SeatMapPolygonPlacementDto"];
+        };
+        SeatMapTemplateZoneDto: {
+            name: string;
+            blocks: components["schemas"]["SeatMapTemplateBlockDto"][];
+        };
+        SeatMapTemplateGaAreaDto: {
+            name: string;
+            /** @description Mỗi tier chỉ gắn một khu đứng, không dùng cho ghế ngồi */
+            tier: string;
+            /** @description Có ở tất cả Khu (zones[].blocks[]) và khu đứng, hoặc không có ở đâu cả; cần canvas */
+            position?: components["schemas"]["SeatMapBoxPlacementDto"] | components["schemas"]["SeatMapPolygonPlacementDto"];
+        };
+        SeatMapTemplateLayoutDto: {
+            /** @description Hệ tọa độ (gốc trên-trái, y xuống); bắt buộc khi có stage hoặc position */
+            canvas?: components["schemas"]["SeatMapCanvasDto"];
+            stage?: components["schemas"]["SeatMapBoxPlacementDto"] | components["schemas"]["SeatMapPolygonPlacementDto"];
+            /** @description Được phép rỗng nếu có ga_areas */
+            zones: components["schemas"]["SeatMapTemplateZoneDto"][];
+            ga_areas?: components["schemas"]["SeatMapTemplateGaAreaDto"][];
+        };
+        CreateSeatMapTemplateDto: {
+            /** @description Duy nhất trong một địa điểm */
+            name: string;
+            layout: components["schemas"]["SeatMapTemplateLayoutDto"];
+        };
+        UpdateSeatMapTemplateDto: {
+            /** @description Duy nhất trong một địa điểm */
+            name?: string;
+            layout?: components["schemas"]["SeatMapTemplateLayoutDto"];
+            version: number;
+        };
+        CreateSeatMapFromTemplateDto: {
+            /** Format: uuid */
+            template_id: string;
+            /**
+             * @description Ghép mọi tier của mẫu sang ticket_class_id của sự kiện, không thừa không thiếu
+             * @example {
+             *       "T1": "00000000-0000-4000-8000-000000000001"
+             *     }
+             */
+            tier_mapping: {
+                [key: string]: string;
+            };
         };
         VersionDto: {
             version: number;
@@ -2644,6 +2794,414 @@ export interface operations {
             };
             /** @description Không tìm thấy trong tenant */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapTemplatesController_list: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: components["schemas"]["Object"];
+            };
+            header?: never;
+            path: {
+                venueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMapTemplatePage"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapTemplatesController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                venueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSeatMapTemplateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMapTemplateResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Trạng thái, phiên bản, khóa ghi hoặc quan hệ bị xung đột */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapTemplatesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMapTemplateResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapTemplatesController_remove: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                venueId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Trạng thái, phiên bản, khóa ghi hoặc quan hệ bị xung đột */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapTemplatesController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                venueId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSeatMapTemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMapTemplateResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Trạng thái, phiên bản, khóa ghi hoặc quan hệ bị xung đột */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapFromTemplateController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSeatMapFromTemplateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMapResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Trạng thái, phiên bản, khóa ghi hoặc quan hệ bị xung đột */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -16,9 +16,29 @@ model Venue {
   version     Int      @default(0)
   events      Event[]
 
+  seatMapTemplates VenueSeatMapTemplate[]
+
   @@unique([id, organizerId])
   @@index([organizerId, id])
   @@map("venues")
+}
+
+/// Mẫu sơ đồ ghế của địa điểm (#118). Layout giống seat_maps.layout nhưng chỉ hạng bằng `tier`.
+model VenueSeatMapTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  venueId     String   @map("venue_id") @db.Uuid
+  // ref:identity_db, không FK chéo DB.
+  organizerId String   @map("organizer_id") @db.Uuid
+  name        String   @db.VarChar(128)
+  layout      Json
+  version     Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  venue       Venue    @relation(fields: [venueId, organizerId], references: [id, organizerId], onDelete: Cascade)
+
+  @@unique([venueId, name])
+  @@index([organizerId, venueId, id])
+  @@map("venue_seat_map_templates")
 }
 
 model Event {

@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { ProblemException } from "@ticketing/common";
 import type {
   CreateVenueDto,
   UpdateVenueDto,
@@ -21,19 +20,8 @@ import {
   page,
 } from "./organizer.responses";
 import { OrganizerRepository } from "./organizer.repository";
-import { OrganizerWrites, notFound } from "./organizer-writes";
+import { OrganizerWrites, required, requireChanges } from "./organizer-writes";
 import { parseSeatMapLayout } from "./seat-map.layout";
-
-function required<T>(row: T | null): T {
-  if (!row) throw notFound();
-  return row;
-}
-
-function requireChanges(dto: object) {
-  if (!Object.entries(dto).some(([name, value]) => name !== "version" && value !== undefined)) {
-    throw new ProblemException("EMPTY_PATCH", 400, "Cần ít nhất một trường thay đổi");
-  }
-}
 
 @Injectable()
 export class OrganizerService {

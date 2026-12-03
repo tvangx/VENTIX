@@ -9,6 +9,17 @@ export function notFound() {
   return new ProblemException("NOT_FOUND", 404, "Không tìm thấy tài nguyên trong tenant");
 }
 
+export function required<T>(row: T | null): T {
+  if (!row) throw notFound();
+  return row;
+}
+
+export function requireChanges(dto: object) {
+  if (!Object.entries(dto).some(([name, value]) => name !== "version" && value !== undefined)) {
+    throw new ProblemException("EMPTY_PATCH", 400, "Cần ít nhất một trường thay đổi");
+  }
+}
+
 export function checkVersion(actual: number, expected: number) {
   if (actual !== expected) {
     throw new ProblemException("VERSION_CONFLICT", 409, "Phiên bản tài nguyên đã thay đổi");
@@ -48,7 +59,8 @@ export class OrganizerWrites {
       throw new ProblemException("INVALID_IDEMPOTENCY_KEY", 400, "Idempotency-Key phải là UUID");
     }
     const safeKey = parsed.data.toLowerCase();
-    // DTO ghi chỉ có trường vô hướng. Sắp xếp tên để thứ tự thuộc tính JSON không đổi fingerprint.
+    // Sắp xếp tên để thứ tự thuộc tính JSON không đổi fingerprint. Trường lồng nhau (layout) phải
+    // được chuẩn hóa trước: zod trả object theo thứ tự khai trong schema.
     const fields = Object.entries(payload).filter(([, value]) => value !== undefined);
     fields.sort(([first], [second]) => first.localeCompare(second));
     const requestHash = createHash("sha256")

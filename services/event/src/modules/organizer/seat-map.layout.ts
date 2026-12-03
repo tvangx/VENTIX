@@ -1,18 +1,15 @@
 import { ProblemException } from "@ticketing/common";
 import { z } from "zod";
-import { checkRow, MAX_ROW_SEATS, overrideShape, rowSeats, rowShape } from "./seat-map.rows";
+import {
+  checkRow,
+  MAX_ROW_SEATS,
+  overrideShape,
+  rowSeats,
+  rowShape,
+  type RowRules,
+} from "./seat-map.rows";
 
 const name = z.string().trim().min(1).max(128);
-const override = z
-  .object({ ...overrideShape, ticket_class_id: z.string().uuid().optional() })
-  .strict();
-const row = z
-  .object({
-    ...rowShape,
-    ticket_class_id: z.string().uuid(),
-    overrides: z.array(override).max(MAX_ROW_SEATS).optional(),
-  })
-  .strict();
 const MAX_CANVAS = 10000;
 const length = z.number().positive().max(MAX_CANVAS);
 const coordinate = z.number().min(0).max(MAX_CANVAS);
@@ -32,53 +29,96 @@ const polygonPlacement = z
   .object({ shape: z.object({ polygon: z.array(point).min(3).max(50) }).strict() })
   .strict();
 const placement = z.union([boxPlacement, polygonPlacement]);
-const block = z
-  .object({ name, rows: z.array(row).min(1).max(200), position: placement.optional() })
-  .strict();
-const zone = z.object({ name, blocks: z.array(block).min(1).max(100) }).strict();
-const gaArea = z
-  .object({ name, ticket_class_id: z.string().uuid(), position: placement.optional() })
-  .strict();
-const layoutSchema = z
-  .object({
-    canvas: canvas.optional(),
-    stage: placement.optional(),
-    zones: z.array(zone).max(100),
-    ga_areas: z.array(gaArea).max(100).optional(),
-  })
-  .strict()
-  .refine((value) => value.zones.length > 0 || (value.ga_areas?.length ?? 0) > 0);
+
+/**
+ * Khung layout dùng chung cho sơ đồ sự kiện (`ticket_class_id`) và mẫu của địa điểm (`tier`, #118).
+ * `ref` là trường chỉ hạng bắt buộc ở hàng và khu đứng; `overrideRef` là bản tùy chọn cho từng ghế.
+ */
+export function layoutSchemaFor<Ref extends z.ZodRawShape, OverrideRef extends z.ZodRawShape>(
+  ref: Ref,
+  overrideRef: OverrideRef,
+) {
+  const override = z.object({ ...overrideShape, ...overrideRef }).strict();
+  const row = z
+    .object({ ...rowShape, ...ref, overrides: z.array(override).max(MAX_ROW_SEATS).optional() })
+    .strict();
+  const block = z
+    .object({ name, rows: z.array(row).min(1).max(200), position: placement.optional() })
+    .strict();
+  const zone = z.object({ name, blocks: z.array(block).min(1).max(100) }).strict();
+  const gaArea = z.object({ name, ...ref, position: placement.optional() }).strict();
+  return z
+    .object({
+      canvas: canvas.optional(),
+      stage: placement.optional(),
+      zones: z.array(zone).max(100),
+      ga_areas: z.array(gaArea).max(100).optional(),
+    })
+    .strict()
+    .refine((value) => value.zones.length > 0 || (value.ga_areas?.length ?? 0) > 0);
+}
+
+const classId = z.string().uuid();
+const layoutSchema = layoutSchemaFor(
+  { ticket_class_id: classId },
+  { ticket_class_id: classId.optional() },
+);
 
 export type SeatMapLayout = z.infer<typeof layoutSchema>;
 type Canvas = z.infer<typeof canvas>;
 type Placement = z.infer<typeof placement>;
 const PLACEMENT_KEYS = new Set<string | number>(["canvas", "stage", "position"]);
 
-export function parseSeatMapLayout(value: unknown): { layout: SeatMapLayout; seatCount: number } {
-  const parsed = layoutSchema.safeParse(value);
+/** Phần layout mà luật chung cần đọc, không phụ thuộc cách chỉ hạng. */
+interface LayoutShape {
+  canvas?: Canvas;
+  stage?: Placement;
+  zones: {
+    name: string;
+    blocks: { name: string; position?: Placement; rows: (RowRules & { label: string })[] }[];
+  }[];
+  ga_areas?: { name: string; position?: Placement }[];
+}
+
+/** Kiểm cú pháp rồi kiểm luật layout; trả số ghế thực sự được tạo. */
+export function parseLayoutWith<Layout extends LayoutShape>(
+  schema: z.ZodType<Layout, z.ZodTypeDef, unknown>,
+  value: unknown,
+): { layout: Layout; seatCount: number } {
+  const parsed = schema.safeParse(value);
   if (!parsed.success) {
     if (parsed.error.issues.every((issue) => issue.path.some((key) => PLACEMENT_KEYS.has(key)))) {
       throw invalidPlacement();
     }
     throw new ProblemException("INVALID_SEAT_MAP", 400, "Layout seat map không hợp lệ");
   }
-  const layout = parsed.data;
+  return { layout: parsed.data, seatCount: checkLayout(parsed.data) };
+}
+
+export function parseSeatMapLayout(value: unknown): { layout: SeatMapLayout; seatCount: number } {
+  const result = parseLayoutWith<SeatMapLayout>(layoutSchema, value);
+  checkGaClasses(gaClassIdsOf(result.layout));
+  return result;
+}
+
+export function checkGaClasses(refs: string[]) {
+  if (new Set(refs).size !== refs.length) {
+    throw new ProblemException(
+      "DUPLICATE_GA_CLASS",
+      400,
+      "Mỗi hạng vé GA chỉ gắn với một khu đứng",
+    );
+  }
+}
+
+function checkLayout(layout: LayoutShape): number {
   checkPlacements(layout);
   const zoneNames = new Set<string>();
   let seatCount = 0;
-  const gaClassIds = new Set<string>();
   for (const area of layout.ga_areas ?? []) {
     // Zone và khu đứng dùng chung một không gian tên để khán giả không nhầm lẫn khi chọn khu.
     if (zoneNames.has(area.name)) throw duplicateLayout();
     zoneNames.add(area.name);
-    if (gaClassIds.has(area.ticket_class_id)) {
-      throw new ProblemException(
-        "DUPLICATE_GA_CLASS",
-        400,
-        "Mỗi hạng vé GA chỉ gắn với một khu đứng",
-      );
-    }
-    gaClassIds.add(area.ticket_class_id);
   }
   for (const zone of layout.zones) {
     if (zoneNames.has(zone.name)) throw duplicateLayout();
@@ -100,10 +140,10 @@ export function parseSeatMapLayout(value: unknown): { layout: SeatMapLayout; sea
       }
     }
   }
-  return { layout, seatCount };
+  return seatCount;
 }
 
-function checkSeatLabels(value: z.infer<typeof row>) {
+function checkSeatLabels(value: RowRules) {
   const shown = rowSeats(value).map((seat) => seat.label ?? String(seat.seatNo));
   if (new Set(shown).size !== shown.length) throw duplicateLayout();
 }
@@ -123,7 +163,7 @@ export function gaClassIdsOf(layout: SeatMapLayout): string[] {
 }
 
 /** Vị trí không bắt buộc, nhưng đã đặt thì phải đặt hết mọi Khu và khu đứng. */
-function checkPlacements(layout: SeatMapLayout) {
+function checkPlacements(layout: LayoutShape) {
   const areas = [...layout.zones.flatMap((zone) => zone.blocks), ...(layout.ga_areas ?? [])];
   const positions = areas.flatMap((area) => (area.position ? [area.position] : []));
   if (positions.length > 0 && positions.length < areas.length) {

@@ -277,7 +277,7 @@ class SeatMapRowDto extends SeatMapRowRulesDto {
   overrides?: SeatMapOverrideDto[];
 }
 
-class SeatMapCanvasDto {
+export class SeatMapCanvasDto {
   @ApiProperty({ minimum: 0, exclusiveMinimum: true, maximum: 10000 }) width!: number;
   @ApiProperty({ minimum: 0, exclusiveMinimum: true, maximum: 10000 }) height!: number;
 }
@@ -340,9 +340,9 @@ export class SeatMapPolygonPlacementDto {
   shape!: { polygon: number[][] };
 }
 
-type SeatMapPlacement = SeatMapBoxPlacementDto | SeatMapPolygonPlacementDto;
+export type SeatMapPlacement = SeatMapBoxPlacementDto | SeatMapPolygonPlacementDto;
 
-function placementSchema(description?: string) {
+export function placementSchema(description?: string) {
   return {
     oneOf: [
       { $ref: getSchemaPath(SeatMapBoxPlacementDto) },
@@ -352,7 +352,7 @@ function placementSchema(description?: string) {
   };
 }
 
-const POSITION_DESCRIPTION =
+export const POSITION_DESCRIPTION =
   "Có ở tất cả Khu (zones[].blocks[]) và khu đứng, hoặc không có ở đâu cả; cần canvas";
 
 class SeatMapBlockDto {
