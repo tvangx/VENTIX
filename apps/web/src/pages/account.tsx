@@ -20,9 +20,14 @@ export function AccountPage() {
       </h1>
       {me.isPending ? <p role="status">Đang tải…</p> : null}
       {me.isError ? (
-        <p role="alert" className="font-bold text-destructive">
-          {authErrorMessage(me.error)}
-        </p>
+        <div className="flex flex-col items-start gap-4">
+          <p role="alert" className="m-0 text-lg font-bold">
+            {authErrorMessage(me.error)}
+          </p>
+          <Button type="button" onClick={() => void me.refetch()}>
+            Thử lại
+          </Button>
+        </div>
       ) : null}
       {me.data ? (
         <dl className="m-0 grid max-w-xl grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-3 text-lg">

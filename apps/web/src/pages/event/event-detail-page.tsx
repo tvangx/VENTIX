@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Share2 } from "lucide-react";
 import { StageBeams } from "@/components/brand/stage-beams";
 import { Button } from "@/components/ui/button";
+import { Image } from "@/components/ui/image";
 import { toProblem } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import {
@@ -196,19 +197,21 @@ function CoverTicket({ event, sale }: { event: CatalogDetail; sale: SaleState })
   return (
     <div className="relative md:order-1">
       <div className="mx-auto w-full max-w-[520px] -rotate-3 bg-card text-card-foreground">
-        {src ? (
-          <img src={src} alt="" className="block aspect-[16/10] w-full object-cover" />
-        ) : (
-          <div
-            aria-hidden="true"
-            className="relative aspect-[16/10] overflow-hidden bg-tier-2 text-tier-2-foreground"
-          >
-            <span className="absolute -top-10 -right-10 size-48 rounded-full bg-current opacity-20" />
-            <span className="absolute bottom-2 left-5 text-[120px] leading-[0.8] font-extrabold tracking-[-0.06em]">
-              {String(vnParts(event.start_at).day).padStart(2, "0")}
-            </span>
-          </div>
-        )}
+        <Image
+          src={src}
+          className="block aspect-[16/10] w-full object-cover"
+          fallback={
+            <div
+              aria-hidden="true"
+              className="relative aspect-[16/10] overflow-hidden bg-tier-2 text-tier-2-foreground"
+            >
+              <span className="absolute -top-10 -right-10 size-48 rounded-full bg-current opacity-20" />
+              <span className="absolute bottom-2 left-5 text-[120px] leading-[0.8] font-extrabold tracking-[-0.06em]">
+                {String(vnParts(event.start_at).day).padStart(2, "0")}
+              </span>
+            </div>
+          }
+        />
         <TearLine />
         <div className="px-5 pt-4 pb-5 text-sm font-semibold">
           {formatDateTime(event.start_at)} · {event.venue.name}

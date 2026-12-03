@@ -53,7 +53,10 @@ export function OrganizerEventsPage() {
                   {STATUS_LABEL[event.status]}
                 </span>
                 <Button asChild variant="outline" size="sm">
-                  <Link to={`/organizer/events/${event.id}`} aria-label={`Mở ${event.title}`}>
+                  <Link
+                    to={`/organizer/events/${event.id}`}
+                    aria-label={`${isEditable(event.status) ? "Tiếp tục" : "Xem"} ${event.title}`}
+                  >
                     {isEditable(event.status) ? "Tiếp tục" : "Xem"}
                   </Link>
                 </Button>

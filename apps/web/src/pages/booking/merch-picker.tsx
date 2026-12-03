@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Image } from "@/components/ui/image";
 import {
   hasCombo,
   skuName,
@@ -147,13 +148,15 @@ function ProductCard({
   if (!sku) return null;
   return (
     <li className={cn("flex flex-col", className)}>
-      {product.thumbnail_url ? (
-        <img src={product.thumbnail_url} alt="" className="h-40 w-full object-cover" />
-      ) : (
-        <span className="flex h-40 items-center justify-center">
-          <ShoppingBag aria-hidden="true" className="size-20" strokeWidth={1.4} />
-        </span>
-      )}
+      <Image
+        src={product.thumbnail_url}
+        className="h-40 w-full object-cover"
+        fallback={
+          <span className="flex h-40 items-center justify-center">
+            <ShoppingBag aria-hidden="true" className="size-20" strokeWidth={1.4} />
+          </span>
+        }
+      />
       <div className="flex flex-col gap-3 px-5 pb-5">
         <b className="text-[19px]">{product.name}</b>
         {product.skus.length > 1 ? (

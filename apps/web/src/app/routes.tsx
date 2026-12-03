@@ -12,15 +12,21 @@ import { NotFoundPage } from "@/pages/not-found";
 import { CartPage } from "@/pages/booking/cart-page";
 import { OrderPage } from "@/pages/booking/order-page";
 import { ResalePage } from "@/pages/resale-page";
+import { RouteError, RoutePending } from "@/pages/route-error";
 import { TicketsPage } from "@/pages/booking/tickets-page";
 import { WaitingRoomPage } from "@/pages/booking/waiting-room-page";
 
+/** Trang con lỗi thì chỉ thay phần nội dung, menu của khung bên ngoài vẫn dùng được. */
+const guarded = (children: RouteObject[]): RouteObject[] => [
+  { errorElement: <RouteError />, hydrateFallbackElement: <RoutePending />, children },
+];
+
 // Tách khỏi router.tsx để test dùng createMemoryRouter với cùng cây route.
 // Khu ban tổ chức (V-203) có layout riêng ("hậu trường"), tải lười: chỉ organizer mới cần.
-export const routes: RouteObject[] = [
+export const routes: RouteObject[] = guarded([
   {
     element: <RootLayout />,
-    children: [
+    children: guarded([
       { index: true, element: <HomePage /> },
       { path: "explore", element: <ExplorePage /> },
       { path: "events/:id", element: <EventDetailPage /> },
@@ -45,7 +51,7 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: "*", element: <NotFoundPage /> },
-    ],
+    ]),
   },
   {
     element: <GuestOnly />,
@@ -63,7 +69,7 @@ export const routes: RouteObject[] = [
         lazy: async () => ({
           Component: (await import("@/pages/organizer/organizer-layout")).OrganizerLayout,
         }),
-        children: [
+        children: guarded([
           { index: true, element: <Navigate to="events" replace /> },
           {
             path: "events",
@@ -86,14 +92,14 @@ export const routes: RouteObject[] = [
           // Wizard tải lười riêng vì có Konva (xem trước sơ đồ ghế).
           { path: "events/new", lazy: wizard },
           { path: "events/:id", lazy: wizard },
-        ],
+        ]),
       },
       {
         path: "admin",
         lazy: async () => ({
           Component: (await import("@/pages/admin/admin-layout")).AdminLayout,
         }),
-        children: [
+        children: guarded([
           { index: true, element: <Navigate to="events" replace /> },
           {
             path: "events",
@@ -125,11 +131,11 @@ export const routes: RouteObject[] = [
               Component: (await import("@/pages/admin/dlq-page")).AdminDlqPage,
             }),
           },
-        ],
+        ]),
       },
     ],
   },
-];
+]);
 
 async function wizard() {
   return {

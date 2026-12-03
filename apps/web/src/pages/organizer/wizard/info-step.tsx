@@ -138,6 +138,14 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
           ) : null}
         </div>
       </fieldset>
+      {venues.isError ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <FormAlert message="Lỗi: chưa tải được địa điểm." />
+          <Button type="button" variant="outline" size="sm" onClick={() => void venues.refetch()}>
+            Thử lại
+          </Button>
+        </div>
+      ) : null}
       {addingVenue && !readOnly ? (
         <NewVenue
           organizerId={organizerId}

@@ -14,7 +14,11 @@ export function GatesPage({
   return (
     <Screen>
       <Title accent="soát vé">Chọn cổng</Title>
-      {gates.isPending ? <p className="m-0">Đang tải cổng…</p> : null}
+      {gates.isPending ? (
+        <p role="status" className="m-0">
+          Đang tải cổng…
+        </p>
+      ) : null}
       {gates.data?.length === 0 ? (
         <p className="m-0">Bạn chưa được phân công cổng nào. Hãy báo ban tổ chức.</p>
       ) : null}

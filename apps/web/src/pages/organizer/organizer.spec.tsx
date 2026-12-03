@@ -868,7 +868,7 @@ describe("wizard tạo sự kiện", () => {
     const { router } = asOrganizer("/organizer");
     const list = await screen.findByRole("list", { name: "Danh sách sự kiện" });
     expect(text(within(list).getByRole("listitem"))).toContain("Bản nháp");
-    await user.click(within(list).getByRole("link", { name: `Mở ${event.title}` }));
+    await user.click(within(list).getByRole("link", { name: `Tiếp tục ${event.title}` }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/organizer/events/${event.id}`),
     );
