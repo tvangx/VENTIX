@@ -5,8 +5,11 @@ import { ENV, LOGGER } from "./app.tokens";
 import { HttpLoggingMiddleware } from "./common/http-logging.middleware";
 import type { Env } from "./config/env.schema";
 import { DbModule } from "./db/db-health.service";
+import { PrismaService } from "./db/prisma.service";
 import { HealthController } from "./health/health.controller";
+import { NotificationWorker } from "./messaging/notification-worker";
 import { MetricsController, MetricsMiddleware, MetricsService } from "./metrics/metrics";
+import { NotificationsController } from "./modules/notifications/notifications.controller";
 import { WhoamiController } from "./modules/whoami/whoami.controller";
 
 @Module({})
@@ -23,11 +26,13 @@ export class AppModule implements NestModule {
           publicKeyPem: env.AUTH_PUBLIC_KEY_PEM,
         }),
       ],
-      controllers: [HealthController, MetricsController, WhoamiController],
+      controllers: [HealthController, MetricsController, WhoamiController, NotificationsController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: LOGGER, useValue: logger },
         MetricsService,
+        PrismaService,
+        NotificationWorker,
       ],
       // global + exports: để các module con (DbModule, …) inject được ENV/LOGGER.
       exports: [ENV, LOGGER],

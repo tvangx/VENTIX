@@ -10,6 +10,7 @@ import { loginPathFor } from "@/lib/auth/redirect";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { cn } from "@/lib/utils";
 import { MAIN_NAV } from "./nav";
+import { NotificationBell } from "./notification-bell";
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cn(
@@ -72,6 +73,7 @@ export function SiteHeader() {
           <ThemeToggle />
           {authed ? (
             <>
+              <NotificationBell />
               <Button asChild variant="paper" size="sm">
                 <Link to="/account">Tài khoản</Link>
               </Button>
@@ -92,7 +94,9 @@ export function SiteHeader() {
         </div>
 
         <div className="flex items-center gap-1.5 md:hidden">
-          {authed ? null : (
+          {authed ? (
+            <NotificationBell />
+          ) : (
             <Button asChild variant="paper" size="sm">
               <Link to={loginTo}>Đăng nhập</Link>
             </Button>

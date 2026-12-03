@@ -4,6 +4,7 @@ import type { paths as EventPaths } from "./generated/event";
 import type { paths as FinancePaths } from "./generated/finance";
 import type { paths as IdentityPaths } from "./generated/identity";
 import type { paths as MerchPaths } from "./generated/merch";
+import type { paths as NotificationPaths } from "./generated/notification";
 import type { paths as PaymentPaths } from "./generated/payment";
 import type { paths as TicketPaths } from "./generated/ticket";
 import { createServiceClient } from "./typed-client";
@@ -17,6 +18,7 @@ export const SERVICE_PREFIX = {
   ticket: "/ticket",
   finance: "/finance",
   merch: "/merch",
+  notification: "/notification",
 } as const;
 
 export const identityApi = createServiceClient<IdentityPaths>(apiClient, SERVICE_PREFIX.identity);
@@ -26,6 +28,10 @@ export const paymentApi = createServiceClient<PaymentPaths>(apiClient, SERVICE_P
 export const ticketApi = createServiceClient<TicketPaths>(apiClient, SERVICE_PREFIX.ticket);
 export const financeApi = createServiceClient<FinancePaths>(apiClient, SERVICE_PREFIX.finance);
 export const merchApi = createServiceClient<MerchPaths>(apiClient, SERVICE_PREFIX.merch);
+export const notificationApi = createServiceClient<NotificationPaths>(
+  apiClient,
+  SERVICE_PREFIX.notification,
+);
 
 export type {
   BookingPaths,
@@ -33,6 +39,7 @@ export type {
   FinancePaths,
   IdentityPaths,
   MerchPaths,
+  NotificationPaths,
   PaymentPaths,
   TicketPaths,
 };
@@ -43,5 +50,6 @@ export type { components as PaymentSchemas } from "./generated/payment";
 export type { components as TicketSchemas } from "./generated/ticket";
 export type { components as FinanceSchemas } from "./generated/finance";
 export type { components as MerchSchemas } from "./generated/merch";
+export type { components as NotificationSchemas } from "./generated/notification";
 export { toProblem, type Problem } from "./problem";
 export { createServiceClient, type ServiceClient } from "./typed-client";

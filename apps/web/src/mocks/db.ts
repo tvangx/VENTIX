@@ -84,6 +84,8 @@ interface MockState {
   holds: Map<string, Map<string, { userId: string; expiresAt: number }>>;
   sold: Map<string, Set<string>>;
   orders: Map<string, MockOrder>;
+  /** ID đơn có thông báo đã đọc. */
+  readNotifications: Set<string>;
   payments: Map<string, { orderId: string; amount: number }>;
   tickets: MockTicket[];
   queues: Map<string, string[]>;
@@ -318,6 +320,7 @@ function initialState(): MockState {
     holds: new Map(),
     sold: new Map(),
     orders: new Map(),
+    readNotifications: new Set(),
     payments: new Map(),
     tickets: [],
     queues: new Map(),

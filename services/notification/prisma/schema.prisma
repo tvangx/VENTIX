@@ -1,14 +1,87 @@
-// Chưa có model nghiệp vụ (xem docs/dev/new-service.md).
 // Tạo migration: `pnpm --filter @ticketing/notification prisma:migrate:create --name <mô_tả>`
-// rồi MỞ file SQL và sửa tay (CONVENTIONS mục 5). Thêm bảng outbox_events/processed_events ở T-103.
-// Lưu ý: Prisma 5 từ chối `prisma generate` khi chưa có model; scripts/prisma-generate.js tự bỏ qua trường hợp đó.
+// rồi MỞ file SQL và sửa tay (CONVENTIONS mục 5).
 
 generator client {
   provider      = "prisma-client-js"
+  output        = "../generated/client"
   binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+/// Nội dung có chỗ điền dạng {{tên}}, lấy từ notifications.payload.
+model Template {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code          String         @db.VarChar(64)
+  channel       String         @db.VarChar(16)
+  title         String         @db.VarChar(255)
+  body          String         @db.Text
+  link          String         @db.VarChar(255)
+  notifications Notification[]
+
+  @@unique([code, channel])
+  @@map("templates")
+}
+
+model Notification {
+  id            String        @id @db.Uuid
+  // ref:identity_db, không FK chéo DB.
+  userId        String        @map("user_id") @db.Uuid
+  templateId    String        @map("template_id") @db.Uuid
+  channel       String        @db.VarChar(16)
+  payload       Json
+  status        String        @db.VarChar(16)
+  dedupeKey     String        @unique @map("dedupe_key") @db.VarChar(255)
+  attempts      Int           @default(0)
+  nextAttemptAt DateTime      @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  readAt        DateTime?     @map("read_at") @db.Timestamptz(6)
+  // Lúc sự kiện xảy ra, không phải lúc nhận được.
+  createdAt     DateTime      @map("created_at") @db.Timestamptz(6)
+  template      Template      @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  deliveryLogs  DeliveryLog[]
+
+  @@index([userId, channel, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model DeliveryLog {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  notificationId String       @map("notification_id") @db.Uuid
+  provider       String       @db.VarChar(32)
+  status         String       @db.VarChar(16)
+  error          String?      @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([notificationId])
+  @@map("delivery_logs")
+}
+
+/// Email lấy từ identity-service khi người dùng mở web.
+model UserContact {
+  userId    String   @id @map("user_id") @db.Uuid
+  email     String   @db.VarChar(320)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("user_contacts")
+}
+
+/// OrderExpired và OrderCancelled không kèm user_id nên phải nhớ từ OrderCreated.
+model OrderOwner {
+  orderId String @id @map("order_id") @db.Uuid
+  userId  String @map("user_id") @db.Uuid
+
+  @@map("order_owners")
+}
+
+model ProcessedEvent {
+  messageId   String   @map("message_id") @db.Uuid
+  consumer    String
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@id([messageId, consumer])
+  @@map("processed_events")
 }
