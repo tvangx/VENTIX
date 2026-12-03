@@ -57,10 +57,13 @@ export function comboPrice(
 }
 
 /** Tên phân loại của SKU, ví dụ "M · Đen". */
-export function variantName(sku: MerchSku): string {
+export function variantName(sku: Pick<MerchSku, "attributes">): string {
   return Object.values(sku.attributes).join(" · ");
 }
 
-export function skuName(product: MerchProduct, sku: MerchSku): string {
+export function skuName(
+  product: Pick<MerchProduct, "name">,
+  sku: Pick<MerchSku, "attributes">,
+): string {
   return [product.name, variantName(sku)].filter(Boolean).join(" · ");
 }

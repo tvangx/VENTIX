@@ -20,6 +20,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       items={[
         ["/organizer/dashboard", "Tổng quan"],
         ["/organizer/events", "Sự kiện"],
+        ["/organizer/merch", "Merch và kho"],
       ]}
     >
       {children}

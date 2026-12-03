@@ -34,7 +34,7 @@ const now = () => new Date().toISOString();
 
 type Guard = { ok: true; orgId: string } | { ok: false; response: HttpResponse<never> };
 
-function tenant(request: Request): Guard {
+export function tenant(request: Request): Guard {
   const auth = authenticate(request);
   if (!auth.ok) return auth;
   const orgId = auth.grant.organizerId;
@@ -56,8 +56,9 @@ function idemKey(request: Request): string | null {
 }
 
 const badKey = () => problem(400, "INVALID_IDEMPOTENCY_KEY", "Idempotency-Key phải là UUID");
-const notFound = () => problem(404, "NOT_FOUND", "Không tìm thấy tài nguyên trong tenant");
-const versionConflict = () => problem(409, "VERSION_CONFLICT", "Phiên bản tài nguyên đã thay đổi");
+export const notFound = () => problem(404, "NOT_FOUND", "Không tìm thấy tài nguyên trong tenant");
+export const versionConflict = () =>
+  problem(409, "VERSION_CONFLICT", "Phiên bản tài nguyên đã thay đổi");
 const notEditable = () =>
   problem(409, "EVENT_NOT_EDITABLE", "Chỉ sửa sự kiện ở DRAFT hoặc REJECTED");
 const badRange = () =>
@@ -105,7 +106,7 @@ function withIdempotency<T>(
   return json(result, status);
 }
 
-function page<T extends { id: string }>(items: T[], url: string) {
+export function page<T extends { id: string }>(items: T[], url: string) {
   const cursor = new URL(url).searchParams.get("cursor");
   const limitRaw = Number(new URL(url).searchParams.get("limit") ?? 20);
   const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 100 ? limitRaw : 20;
