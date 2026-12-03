@@ -18,10 +18,13 @@
     "test": "node scripts/prisma-generate.js && jest",
     "test:int": "node scripts/prisma-generate.js && jest --config jest.int.config.js --runInBand",
     "test:conc": "node scripts/prisma-generate.js && jest --config jest.conc.config.js --runInBand --passWithNoTests",
-    "openapi:export": "pnpm build && node dist/tools/export-openapi.js",
-    "prisma:migrate:create": "prisma migrate dev --create-only"
+    "openapi:export": "pnpm build && node dist/tools/export-openapi.js && prettier --write openapi.json",
+    "prisma:migrate:create": "prisma migrate dev --create-only",
+    "prisma:migrate:deploy": "prisma migrate deploy"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1156.0",
+    "@aws-sdk/s3-request-presigner": "3.1156.0",
     "@nestjs/common": "^10.4.7",
     "@nestjs/core": "^10.4.7",
     "@nestjs/platform-express": "^10.4.7",
@@ -42,6 +45,7 @@
     "prom-client": "^15.1.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "sharp": "0.34.5",
     "zod": "^3.23.8"
   },
   "devDependencies": {

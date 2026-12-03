@@ -1,12 +1,13 @@
-# **SERVICE** service
+# merch service
 
-Tạo từ `services/_template` (xem `docs/dev/new-service.md`).
+Sản phẩm, SKU, tồn kho merchandise của Organizer (`merch_db`, xem [ERD](../../docs/erd/merch.md)).
 
 ## Chạy local
 
 ```bash
 cp .env.example .env      # không commit .env
 make up                   # từ thư mục gốc repo (Postgres, Kafka, Redis...)
+pnpm --filter @ticketing/merch prisma:migrate:deploy
 pnpm --filter @ticketing/merch dev
 curl localhost:3007/health/ready
 ```
@@ -29,4 +30,16 @@ curl localhost:3007/health/ready
 lỗi `application/problem+json`, JWT RS256 qua `@ticketing/auth-guard` (mặc định mọi route cần token; dùng `@Public()` để mở).
 OpenTelemetry chỉ bật khi đặt `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
-`GET /v1/whoami` là endpoint mẫu: xóa khi viết module thật.
+## API Organizer (V-204)
+
+Cần token role `ORGANIZER` có `organizer_id`. Mọi thao tác ghi cần header `Idempotency-Key` (UUID); sửa/xóa cần `version`.
+
+| Đường dẫn (`/v1/organizer/...`)                       | Việc                                                         |
+| ----------------------------------------------------- | ------------------------------------------------------------ |
+| `GET categories`                                      | nhóm hàng dùng chung                                         |
+| `products`, `products/{id}`                           | CRUD sản phẩm; lọc `?event_id=`                              |
+| `products/{id}/image/presign` → PUT → `image/confirm` | upload ảnh (JPEG/PNG/WebP), lưu WebP + thumbnail             |
+| `products/{id}/skus`, `products/{id}/skus/{skuId}`    | CRUD SKU                                                     |
+| `POST products/{id}/skus/{skuId}/stock-adjustments`   | tăng/giảm tồn kho, không xuống dưới số hàng đang giữ cho đơn |
+
+Tạo sản phẩm cần event-service chạy (`EVENT_INTERNAL_URL`) để xác minh sự kiện thuộc Organizer.
