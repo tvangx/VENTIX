@@ -1,7 +1,16 @@
-import { requestPackage, type Gate } from "./api";
+import { registerDevice, requestPackage, type Gate } from "./api";
+
+/** Danh tính của máy đối với một gói vé; `key` ký các lượt quét khi đồng bộ. */
+export interface Device {
+  device_id: string;
+  package_id: string;
+  event_id: string;
+  gate_id: string;
+  key: string;
+}
 
 export interface TicketPackage {
-  package_id: string;
+  device: Device;
   issued_at: string;
   expires_at: string;
   /** Giờ server trừ giờ máy, để máy lệch giờ vẫn kiểm tra đúng mã và hạn dùng. */
@@ -10,6 +19,8 @@ export interface TicketPackage {
 }
 
 export const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+export const toBase64 = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 
 /** Giờ hiện tại theo server. */
 export const serverNow = (pkg: TicketPackage) => Date.now() + pkg.clock_offset_ms;
@@ -26,12 +37,10 @@ export async function downloadPackage(gate: Gate): Promise<TicketPackage> {
     false,
     ["encrypt", "decrypt", "wrapKey", "unwrapKey"],
   );
-  const spki = new Uint8Array(await crypto.subtle.exportKey("spki", keys.publicKey));
-  const pem = btoa(String.fromCharCode(...spki)).replace(/.{1,64}/g, "$&\n");
-  const pkg = await requestPackage(
-    gate.id,
-    `-----BEGIN PUBLIC KEY-----\n${pem}-----END PUBLIC KEY-----\n`,
-  );
+  const spki = toBase64(await crypto.subtle.exportKey("spki", keys.publicKey));
+  const lines = spki.replace(/.{1,64}/g, "$&\n");
+  const pem = `-----BEGIN PUBLIC KEY-----\n${lines}-----END PUBLIC KEY-----\n`;
+  const pkg = await requestPackage(gate.id, pem);
   const clock_offset_ms = Date.parse(pkg.issued_at) - Date.now();
   const key = await crypto.subtle.unwrapKey(
     "raw",
@@ -55,5 +64,19 @@ export async function downloadPackage(gate: Gate): Promise<TicketPackage> {
     fromBase64(pkg.ciphertext),
   );
   const { tickets } = JSON.parse(new TextDecoder().decode(plaintext)) as TicketPackage;
-  return { package_id, issued_at, expires_at, clock_offset_ms, tickets };
+
+  const { device_id, encrypted_key, oaep_label } = await registerDevice(gate.id, package_id, pem);
+  const signingKey = await crypto.subtle.decrypt(
+    { name: "RSA-OAEP", label: fromBase64(oaep_label) },
+    keys.privateKey,
+    fromBase64(encrypted_key),
+  );
+  const device = {
+    device_id,
+    package_id,
+    event_id: gate.event_id,
+    gate_id: gate.id,
+    key: toBase64(signingKey),
+  };
+  return { device, issued_at, expires_at, clock_offset_ms, tickets };
 }

@@ -53,7 +53,8 @@ export async function checkIn(
   if (!ticket) {
     return {
       status: "INVALID",
-      reason: "Vé không có trong gói của cổng này. Kiểm tra lại sự kiện và cổng trên vé.",
+      reason:
+        "Vé không có trong gói của cổng này. Vé có thể thuộc cổng khác, đã dùng ở máy khác hoặc đã hoàn tiền.",
     };
   }
   const secret = fromBase64(ticket.secret);
@@ -68,11 +69,11 @@ export async function checkIn(
   const scanned_at = new Date(now).toISOString();
   await vault.addScan({
     scan_id: crypto.randomUUID(),
-    package_id: pkg.package_id,
     ticket_id: ticket.ticket_id,
     secret_version: ticket.secret_version,
     token: qr.token,
     scanned_at,
+    device: pkg.device,
   });
   return { status: "ACCEPTED", at: scanned_at };
 }

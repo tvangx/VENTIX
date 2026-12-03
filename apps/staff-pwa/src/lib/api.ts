@@ -6,6 +6,10 @@ type Token = IdentitySchemas["schemas"]["AccessTokenDto"];
 type Me = IdentitySchemas["schemas"]["MeDto"];
 type GatePage = TicketSchemas["schemas"]["GatePage"];
 export type VerificationPackage = TicketSchemas["schemas"]["VerificationPackage"];
+export type OfflineDevice = TicketSchemas["schemas"]["OfflineDeviceView"];
+export type ScanBatch = TicketSchemas["schemas"]["OfflineBatchInput"];
+type SyncResponse = TicketSchemas["schemas"]["OfflineSyncResponse"];
+export type ServerResult = SyncResponse["batch"]["items"][number]["result"];
 
 export interface Gate {
   id: string;
@@ -23,12 +27,18 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: "GET" | "POST", path: string, token?: string, body?: object) {
+async function call<T>(
+  method: "GET" | "POST",
+  path: string,
+  token?: string,
+  body?: object,
+  key: string = crypto.randomUUID(),
+) {
   const response = await fetch(`/api${path}`, {
     method,
     headers: {
       ...(token && { Authorization: `Bearer ${token}` }),
-      ...(body && { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }),
+      ...(body && { "Content-Type": "application/json", "Idempotency-Key": key }),
     },
     body: body && JSON.stringify(body),
   });
@@ -39,22 +49,34 @@ async function call<T>(method: "GET" | "POST", path: string, token?: string, bod
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-export const login = (email: string, password: string) =>
-  call<Token>("POST", "/identity/v1/auth/login", undefined, { email, password });
-
-export const logout = () => call<void>("POST", "/identity/v1/auth/logout");
-
 let pending: Promise<string> | null = null;
+let current = { token: "", expiresAt: 0 };
 
-/** Token Staff của ban tổ chức. Refresh token xoay vòng nên các lời gọi cùng lúc dùng chung kết quả. */
-function staffToken(): Promise<string> {
+export async function login(email: string, password: string): Promise<void> {
+  await call<Token>("POST", "/identity/v1/auth/login", undefined, { email, password });
+  current.expiresAt = 0;
+}
+
+export async function logout(): Promise<void> {
+  current.expiresAt = 0;
+  await call<void>("POST", "/identity/v1/auth/logout");
+}
+
+/**
+ * Token Staff của ban tổ chức, dùng lại tới gần hết hạn. Refresh token xoay vòng nên các lời gọi
+ * cùng lúc dùng chung kết quả.
+ */
+async function staffToken(): Promise<string> {
+  if (Date.now() < current.expiresAt) return current.token;
   pending ??= (async () => {
     const session = await call<Token>("POST", "/identity/v1/auth/refresh");
     const me = await call<Me>("GET", "/identity/v1/auth/me", session.access_token);
     const staff = me.memberships.find((membership) => membership.role === "STAFF");
     if (!staff) throw new ApiError(403, "NOT_STAFF");
     const path = `/identity/v1/auth/tenants/${staff.organizer_id}/token`;
-    return (await call<Token>("POST", path, session.access_token)).access_token;
+    const { access_token, expires_in } = await call<Token>("POST", path, session.access_token);
+    current = { token: access_token, expiresAt: Date.now() + (expires_in - 30) * 1000 };
+    return access_token;
   })().finally(() => {
     pending = null;
   });
@@ -84,4 +106,18 @@ export async function requestPackage(gateId: string, publicKeyPem: string) {
   return call<VerificationPackage>("POST", path, await staffToken(), {
     public_key_pem: publicKeyPem,
   });
+}
+
+/** Đăng ký máy để ký các lượt quét trong thời hạn của gói vé. */
+export async function registerDevice(gate_id: string, package_id: string, public_key_pem: string) {
+  return call<OfflineDevice>("POST", "/ticket/v1/offline-devices", await staffToken(), {
+    gate_id,
+    package_id,
+    public_key_pem,
+  });
+}
+
+export async function sendScans(batch: ScanBatch) {
+  const token = await staffToken();
+  return call<SyncResponse>("POST", "/ticket/v1/offline-sync", token, batch, batch.batch_id);
 }
