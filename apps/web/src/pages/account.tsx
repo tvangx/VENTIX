@@ -40,11 +40,20 @@ export function AccountPage() {
           </dd>
         </dl>
       ) : null}
-      {me.data?.memberships.some((m) => m.role === "ORGANIZER") ? (
-        <div>
+      {me.data ? (
+        <div className="flex flex-wrap gap-3">
           <Button asChild size="lg">
-            <Link to="/organizer/events">Vào hậu trường ban tổ chức</Link>
+            <Link to="/organizer/events">
+              {me.data.memberships.some((m) => m.role === "ORGANIZER")
+                ? "Vào hậu trường ban tổ chức"
+                : "Đăng ký ban tổ chức"}
+            </Link>
           </Button>
+          {me.data.roles.includes("ADMIN") ? (
+            <Button asChild size="lg" variant="outline">
+              <Link to="/admin">Vào trang quản trị</Link>
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </section>

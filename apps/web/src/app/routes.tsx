@@ -76,6 +76,45 @@ export const routes: RouteObject[] = [
           { path: "events/:id", lazy: wizard },
         ],
       },
+      {
+        path: "admin",
+        lazy: async () => ({
+          Component: (await import("@/pages/admin/admin-layout")).AdminLayout,
+        }),
+        children: [
+          { index: true, element: <Navigate to="events" replace /> },
+          {
+            path: "events",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/events-page")).AdminEventsPage,
+            }),
+          },
+          {
+            path: "organizers",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/organizers-page")).AdminOrganizersPage,
+            }),
+          },
+          {
+            path: "refunds",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/refunds-page")).AdminRefundsPage,
+            }),
+          },
+          {
+            path: "audit",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/audit-page")).AdminAuditPage,
+            }),
+          },
+          {
+            path: "dlq",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/dlq-page")).AdminDlqPage,
+            }),
+          },
+        ],
+      },
     ],
   },
 ];

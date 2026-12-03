@@ -81,6 +81,33 @@ export const paymentHandlers = [
     return HttpResponse.json(response, { status: 201 });
   }),
 
+  api.get("/v1/admin/refunds", ({ request }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    if (!auth.roles.includes("ADMIN")) return problem(403, "FORBIDDEN", "Cần quyền Admin");
+    return HttpResponse.json({ items: [], next_cursor: null });
+  }),
+
+  // Mỗi sự kiện một lô, nên dùng luôn ID sự kiện làm ID lô.
+  api.post("/v1/admin/refund-batches", async ({ request }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    if (!auth.roles.includes("ADMIN")) return problem(403, "FORBIDDEN", "Cần quyền Admin");
+    const body = await request.json();
+    return HttpResponse.json({ id: body.event_id }, { status: 201 });
+  }),
+
+  api.get("/v1/admin/refund-batches/{id}", ({ request, params }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    if (!auth.roles.includes("ADMIN")) return problem(403, "FORBIDDEN", "Cần quyền Admin");
+    const total = [...state.orders.values()].filter(
+      (order) => order.event_id === params.id && order.status === "CONFIRMED",
+    ).length;
+    const counts = { total, succeeded: total, pending: 0, needs_manual: 0 };
+    return HttpResponse.json({ id: params.id, event_id: params.id, ...counts });
+  }),
+
   // Bản thật chỉ kiểm chữ ký; trạng thái đơn đổi qua IPN. Mock gộp IPN vào đây cho đủ luồng UI.
   api.get("/v1/payments/vnpay/return", ({ request }) => {
     const query = new URL(request.url).searchParams;

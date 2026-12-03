@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
-import { STATUS_LABEL, useSubmitEvent } from "@/lib/organizer/api";
+import { STATUS_LABEL, usePublishEvent, useSubmitEvent } from "@/lib/organizer/api";
 import { isVersionConflict, organizerErrorMessage } from "@/lib/organizer/errors";
 import { canSubmit, gaClasses, seatedClasses, type Readiness } from "@/lib/organizer/readiness";
 import { FormAlert, StepHeading } from "./form-parts";
@@ -26,6 +26,7 @@ export function ReviewStep({
   stepLabel,
 }: Props) {
   const submit = useSubmitEvent(organizerId, bundle.event.id);
+  const publish = usePublishEvent(organizerId, bundle.event.id);
   const [apiError, setApiError] = useState<string | null>(null);
   const seatedCount = seatedClasses(bundle).length;
   const standingCount = gaClasses(bundle).length;
@@ -70,6 +71,15 @@ export function ReviewStep({
     },
   ];
   const ready = canSubmit(r);
+  const send = (action: typeof submit) => {
+    setApiError(null);
+    action.mutate(bundle.event.version, {
+      onError: (error) => {
+        if (isVersionConflict(error)) onConflict(organizerErrorMessage(error));
+        else setApiError(organizerErrorMessage(error));
+      },
+    });
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -117,20 +127,21 @@ export function ReviewStep({
         <Button type="button" variant="outline" size="lg" onClick={onBack}>
           ← Banner
         </Button>
-        {readOnly ? null : (
+        {bundle.event.status === "APPROVED" ? (
+          <Button
+            type="button"
+            size="lg"
+            disabled={publish.isPending}
+            onClick={() => send(publish)}
+          >
+            {publish.isPending ? "Đang công khai…" : "Công khai sự kiện"}
+          </Button>
+        ) : readOnly ? null : (
           <Button
             type="button"
             size="lg"
             disabled={!ready || submit.isPending}
-            onClick={() => {
-              setApiError(null);
-              submit.mutate(bundle.event.version, {
-                onError: (error) => {
-                  if (isVersionConflict(error)) onConflict(organizerErrorMessage(error));
-                  else setApiError(organizerErrorMessage(error));
-                },
-              });
-            }}
+            onClick={() => send(submit)}
           >
             {submit.isPending ? "Đang gửi…" : "Gửi duyệt"}
           </Button>
