@@ -127,7 +127,7 @@
             "description": "EVENT_NOT_FOUND; event/map not published or version absent"
           }
         },
-        "summary": "Read paginated seat UUIDs and positions for a published seat map version",
+        "summary": "Read paginated UUIDs and positions of sellable seats in a published seat map",
         "tags": ["public-events"]
       }
     },
@@ -3402,6 +3402,11 @@
           },
           "seat_no": {
             "type": "number"
+          },
+          "seat_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nhãn riêng của ghế; null nghĩa là hiển thị seat_no"
           }
         },
         "required": [
@@ -3410,7 +3415,8 @@
           "zone_name",
           "block_name",
           "row_label",
-          "seat_no"
+          "seat_no",
+          "seat_label"
         ]
       },
       "PublicSeatsPage": {
@@ -4227,6 +4233,44 @@
         },
         "required": ["width", "height"]
       },
+      "SeatMapOverrideDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Vị trí trong hàng tính từ 1, trái sang phải (không phải số ghế)"
+          },
+          "blocked": {
+            "type": "string",
+            "enum": ["RESERVED", "WHEELCHAIR", "OBSTRUCTED", "OTHER"],
+            "description": "Ghế khóa, không bán"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 16,
+            "description": "Nhãn riêng, ví dụ 5A"
+          },
+          "offset": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "description": "Dời ghế khi vẽ, đơn vị canvas"
+          },
+          "ticket_class_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Hạng vé riêng của ghế này"
+          }
+        },
+        "required": ["index"]
+      },
       "SeatMapRowDto": {
         "type": "object",
         "properties": {
@@ -4237,11 +4281,72 @@
           "seats": {
             "type": "number",
             "minimum": 1,
-            "maximum": 1000
+            "maximum": 1000,
+            "description": "Số vị trí trong hàng"
+          },
+          "numbering": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["odd", "even"]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "step": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "skip": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            ],
+            "description": "Cách đánh số ghế; mặc định bắt đầu từ 1, bước 1. Vị trí bị bỏ vẫn chiếm một số"
+          },
+          "gaps": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "description": "Chừa lối đi sau các vị trí này"
+          },
+          "removed": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "description": "Vị trí không có ghế"
           },
           "ticket_class_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "overrides": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeatMapOverrideDto"
+            }
           }
         },
         "required": ["label", "seats", "ticket_class_id"]

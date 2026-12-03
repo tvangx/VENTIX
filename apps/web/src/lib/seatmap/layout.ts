@@ -6,10 +6,32 @@ import { z } from "zod";
 // khu đứng (sự kiện toàn vé đứng).
 
 const name = z.string().trim().min(1).max(128);
+const position = z.number().int().min(1).max(1000);
+const OverrideSchema = z.object({
+  index: position,
+  ticket_class_id: z.string().uuid().optional(),
+  blocked: z.enum(["RESERVED", "WHEELCHAIR", "OBSTRUCTED", "OTHER"]).optional(),
+  label: z.string().trim().min(1).max(16).optional(),
+  offset: z.tuple([z.number(), z.number()]).optional(),
+});
 const RowSchema = z.object({
   label: z.string().trim().min(1).max(16),
-  seats: z.number().int().min(1).max(1000),
+  seats: position,
   ticket_class_id: z.string().uuid(),
+  // Luật theo ghế (#115); phải khai ở đây, nếu không zod bỏ mất khi lưu lại sơ đồ.
+  numbering: z
+    .union([
+      z.enum(["odd", "even"]),
+      z.object({
+        start: z.number().int().min(1).optional(),
+        step: z.number().int().min(1).optional(),
+        skip: z.array(z.number().int().min(1)).max(100).optional(),
+      }),
+    ])
+    .optional(),
+  gaps: z.array(position).optional(),
+  removed: z.array(position).optional(),
+  overrides: z.array(OverrideSchema).max(1000).optional(),
 });
 const BlockSchema = z.object({ name, rows: z.array(RowSchema).min(1).max(200) });
 const ZoneSchema = z.object({ name, blocks: z.array(BlockSchema).min(1).max(100) });

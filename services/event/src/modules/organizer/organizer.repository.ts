@@ -14,7 +14,8 @@ import type {
   UpdateVenueDto,
 } from "./organizer.dto";
 import { checkEditable, checkRange, checkVersion, notFound } from "./organizer-writes";
-import { gaClassIdsOf, type SeatMapLayout } from "./seat-map.layout";
+import { gaClassIdsOf, seatClassIdsOf, type SeatMapLayout } from "./seat-map.layout";
+import { rowSeats } from "./seat-map.rows";
 
 function pageQuery(query: PageQuery) {
   return { take: query.limit + 1, orderBy: { id: "asc" as const } };
@@ -70,19 +71,12 @@ export class OrganizerRepository {
     layout: SeatMapLayout,
   ) {
     await this.lockEditableEvent(tx, organizerId, eventId);
-    const classIds = new Set<string>();
-    for (const zone of layout.zones) {
-      for (const block of zone.blocks) {
-        for (const row of block.rows) {
-          classIds.add(row.ticket_class_id);
-        }
-      }
-    }
+    const classIds = seatClassIdsOf(layout);
     const classes = await tx.ticketClass.findMany({
-      where: { eventId, id: { in: [...classIds] } },
+      where: { eventId, id: { in: classIds } },
     });
     if (
-      classes.length !== classIds.size ||
+      classes.length !== classIds.length ||
       classes.some((ticketClass) => ticketClass.kind !== "SEATED")
     ) {
       throw new ProblemException(
@@ -123,13 +117,15 @@ export class OrganizerRepository {
         });
         const seats: Prisma.SeatCreateManyInput[] = [];
         for (const row of blockInput.rows) {
-          for (let seatNo = 1; seatNo <= row.seats; seatNo++) {
+          for (const seat of rowSeats(row)) {
             seats.push({
               eventId,
               blockId: block.id,
-              ticketClassId: row.ticket_class_id,
+              ticketClassId: seat.override?.ticket_class_id ?? row.ticket_class_id,
               rowLabel: row.label,
-              seatNo,
+              seatNo: seat.seatNo,
+              seatLabel: seat.label,
+              blockedReason: seat.blocked,
             });
           }
         }

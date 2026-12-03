@@ -1,12 +1,16 @@
 import { ProblemException } from "@ticketing/common";
 import { z } from "zod";
+import { checkRow, MAX_ROW_SEATS, overrideShape, rowSeats, rowShape } from "./seat-map.rows";
 
 const name = z.string().trim().min(1).max(128);
+const override = z
+  .object({ ...overrideShape, ticket_class_id: z.string().uuid().optional() })
+  .strict();
 const row = z
   .object({
-    label: z.string().trim().min(1).max(16),
-    seats: z.number().int().min(1).max(1000),
+    ...rowShape,
     ticket_class_id: z.string().uuid(),
+    overrides: z.array(override).max(MAX_ROW_SEATS).optional(),
   })
   .strict();
 const MAX_CANVAS = 10000;
@@ -87,14 +91,31 @@ export function parseSeatMapLayout(value: unknown): { layout: SeatMapLayout; sea
       for (const row of block.rows) {
         if (rowLabels.has(row.label)) throw duplicateLayout();
         rowLabels.add(row.label);
-        seatCount += row.seats;
+        seatCount += checkRow(row);
         if (seatCount > 100000) {
           throw new ProblemException("SEAT_MAP_TOO_LARGE", 400, "Seat map vượt 100.000 ghế");
         }
+        // Số ghế tự đánh không bao giờ trùng; chỉ nhãn riêng mới có thể trùng.
+        if (row.overrides?.some((item) => item.label !== undefined)) checkSeatLabels(row);
       }
     }
   }
   return { layout, seatCount };
+}
+
+function checkSeatLabels(value: z.infer<typeof row>) {
+  const shown = rowSeats(value).map((seat) => seat.label ?? String(seat.seatNo));
+  if (new Set(shown).size !== shown.length) throw duplicateLayout();
+}
+
+/** Mọi hạng vé ghế được nhắc tới, kể cả trong ngoại lệ theo ghế. */
+export function seatClassIdsOf(layout: SeatMapLayout): string[] {
+  const rows = layout.zones.flatMap((zone) => zone.blocks.flatMap((block) => block.rows));
+  const ids = rows.flatMap((item) => [
+    item.ticket_class_id,
+    ...(item.overrides ?? []).flatMap((entry) => entry.ticket_class_id ?? []),
+  ]);
+  return [...new Set(ids)];
 }
 
 export function gaClassIdsOf(layout: SeatMapLayout): string[] {
@@ -138,6 +159,6 @@ function duplicateLayout() {
   return new ProblemException(
     "DUPLICATE_SEAT_MAP_LABEL",
     400,
-    "Tên zone, khu đứng, block hoặc row bị trùng",
+    "Tên zone, khu đứng, block, row hoặc nhãn ghế bị trùng",
   );
 }

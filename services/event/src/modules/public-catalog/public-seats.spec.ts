@@ -27,6 +27,7 @@ describe("public seat UUID mapping", () => {
       ticketClassId: "class",
       rowLabel: "A",
       seatNo: 1,
+      seatLabel: "1A",
       block: { name: "Block", zone: { name: "Zone" } },
     };
     const findMany = jest.fn().mockResolvedValue([seat, { ...seat, id: "seat2" }]);
@@ -47,6 +48,7 @@ describe("public seat UUID mapping", () => {
             ticket_class_id: "class",
             row_label: "A",
             seat_no: 1,
+            seat_label: "1A",
             block_name: "Block",
             zone_name: "Zone",
           },
@@ -55,7 +57,12 @@ describe("public seat UUID mapping", () => {
     );
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { eventId: "event", id: { gt: "previous" }, block: { zone: { seatMapId: "map" } } },
+        where: {
+          eventId: "event",
+          blockedReason: null,
+          id: { gt: "previous" },
+          block: { zone: { seatMapId: "map" } },
+        },
         take: 2,
       }),
     );

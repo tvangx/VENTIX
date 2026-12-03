@@ -223,7 +223,8 @@ export class EventLifecycleRepository {
     }
     const mapped = await tx.seat.groupBy({
       by: ["ticketClassId"],
-      where: { eventId, block: { zone: { seatMapId: map.id } } },
+      // Ghế khóa không bán nên không tính vào số lượng vé.
+      where: { eventId, blockedReason: null, block: { zone: { seatMapId: map.id } } },
       _count: { _all: true },
     });
     if (
@@ -233,7 +234,7 @@ export class EventLifecycleRepository {
       throw new ProblemException(
         "SEAT_MAP_CLASS_MISMATCH",
         409,
-        "Seat map phải có đúng các hạng vé SEATED, số ghế mỗi hạng bằng số lượng vé",
+        "Seat map phải có đúng các hạng vé SEATED, số ghế bán được mỗi hạng bằng số lượng vé",
       );
     }
     if (!map.publishedAt) {

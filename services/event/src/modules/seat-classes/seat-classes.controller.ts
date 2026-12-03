@@ -49,6 +49,8 @@ export class SeatClassesController {
     const seats = await this.db.seat.findMany({
       where: {
         eventId,
+        // Booking chỉ định giá ghế trả về ở đây, nên ghế khóa không thể checkout.
+        blockedReason: null,
         id: query.cursor ? { gt: query.cursor } : undefined,
         block: { zone: { seatMapId: map.id } },
       },
