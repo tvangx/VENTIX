@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { DEMO_USERS, issueAccessToken, state, type MockOrder } from "@/mocks/db";
+import { mockServer } from "@/mocks/node";
 import { renderApp, setupAppHarness } from "@/test/app-harness";
 
 setupAppHarness();
@@ -32,6 +34,13 @@ it("chuông báo số chưa đọc, trang thông báo đánh dấu đã đọc",
 
   const item = await screen.findByRole("link", { name: /Thanh toán thành công/ });
   expect(item.getAttribute("href")).toBe(`/orders/${order.id}`);
+  mockServer.use(
+    http.post("*/api/notification/v1/notifications/read", () => HttpResponse.error(), {
+      once: true,
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Đánh dấu đã đọc" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("chưa đánh dấu được");
   await user.click(screen.getByRole("button", { name: "Đánh dấu đã đọc" }));
   expect(await screen.findAllByRole("link", { name: "Thông báo" })).not.toHaveLength(0);
   expect(screen.queryByRole("button", { name: "Đánh dấu đã đọc" })).toBeNull();
