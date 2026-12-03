@@ -4,23 +4,16 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-// Kong (localhost:8000) định tuyến /api/<service>/...; proxy giữ cùng origin như apps/web.
-const KONG_URL = "http://localhost:8000";
-
+// App chạy tại /staff/ cùng địa chỉ với apps/web, vì identity chỉ nhận đăng nhập từ WEB_ORIGIN.
+// Dev: mở http://localhost:5173/staff/ (apps/web chuyển tiếp sang cổng 5174).
 export default defineConfig({
+  base: "/staff/",
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    // Dùng chung nút, ô nhập, màu và kiểu API với apps/web.
+    alias: { "@": fileURLToPath(new URL("../web/src", import.meta.url)) },
   },
-  server: {
-    port: 5174,
-    strictPort: true,
-    proxy: { "/api": { target: KONG_URL, changeOrigin: true } },
-  },
+  server: { port: 5174, strictPort: true },
   preview: { port: 5174, strictPort: true },
-  test: {
-    environment: "node",
-    include: ["src/**/*.spec.{ts,tsx}"],
-    passWithNoTests: true,
-  },
+  test: { environment: "node", include: ["src/**/*.spec.ts"] },
 });

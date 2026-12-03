@@ -1,19 +1,23 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { RouterProvider } from "react-router-dom";
-import { AppProviders } from "@/app/providers";
-import { router } from "@/app/router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { App } from "./app";
 import "./styles.css";
 
-const rootElement = document.getElementById("root");
-if (!rootElement) {
-  throw new Error("Missing #root element");
-}
+// Phần lớn thao tác chạy trên máy nên không được tạm dừng khi mất mạng.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: "always", retry: false, refetchOnWindowFocus: false },
+    mutations: { networkMode: "always" },
+  },
+});
 
-createRoot(rootElement).render(
+if (import.meta.env.PROD) void navigator.serviceWorker?.register("/staff/sw.js");
+
+createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
-    <AppProviders>
-      <RouterProvider router={router} />
-    </AppProviders>
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>
   </StrictMode>,
 );

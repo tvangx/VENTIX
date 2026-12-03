@@ -1,0 +1,11 @@
+{
+  "name": "VENTIX Soát vé",
+  "short_name": "Soát vé",
+  "lang": "vi",
+  "start_url": "/staff/",
+  "scope": "/staff/",
+  "display": "standalone",
+  "background_color": "#1c1c20",
+  "theme_color": "#1c1c20",
+  "icons": [{ "src": "/staff/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
