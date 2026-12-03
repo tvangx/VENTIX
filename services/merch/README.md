@@ -43,3 +43,16 @@ Cần token role `ORGANIZER` có `organizer_id`. Mọi thao tác ghi cần heade
 | `POST products/{id}/skus/{skuId}/stock-adjustments`   | tăng/giảm tồn kho, không xuống dưới số hàng đang giữ cho đơn |
 
 Tạo sản phẩm cần event-service chạy (`EVENT_INTERNAL_URL`) để xác minh sự kiện thuộc Organizer.
+
+## Giữ kho theo đơn hàng (V-305)
+
+Consumer `merch-stock-v1` đọc `booking.orders`, chỉ xử lý dòng `MERCH`:
+
+| Sự kiện                           | Kho                                  | Phát lại                          |
+| --------------------------------- | ------------------------------------ | --------------------------------- |
+| `OrderCreated`                    | giữ đủ mọi SKU hoặc không giữ gì     | `StockReserved` / `StockRejected` |
+| `OrderConfirmed`                  | trừ `on_hand`, ghi `SALE` vào sổ kho | `StockCommitted`                  |
+| `OrderExpired` / `OrderCancelled` | nhả hàng đang giữ                    |                                   |
+
+Cần `MERCH_WORKERS_ENABLED=true` và `KAFKA_BROKERS`; tắt thì đơn có merch không chuyển sang chờ thanh toán.
+Đơn đã trả tiền mà không có hàng giữ sẽ vào DLQ `booking.orders.dlq`.

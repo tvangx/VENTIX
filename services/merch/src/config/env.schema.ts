@@ -12,6 +12,12 @@ export const envSchema = z
     DATABASE_URL: z.string().url(),
     /** Đặt biến này mới bật OpenTelemetry. */
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+    /** Bật consumer giữ kho theo đơn hàng và relay Outbox (cần Kafka). */
+    MERCH_WORKERS_ENABLED: z.enum(["true", "false"]).default("false"),
+    KAFKA_BROKERS: z
+      .string()
+      .regex(/^[^,\s]+(?::\d+)?(\s*,\s*[^,\s]+(?::\d+)?)*$/)
+      .default("localhost:9092"),
     /** event-service gọi thẳng (không qua Kong) để xác minh sự kiện thuộc Organizer. */
     EVENT_INTERNAL_URL: z.string().url().default("http://localhost:3002"),
     // Kho ảnh sản phẩm: MinIO qua giao thức S3, cùng tên biến với event.
