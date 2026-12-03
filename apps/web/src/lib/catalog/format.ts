@@ -92,3 +92,9 @@ export function countdownTo(targetIso: string, now: number): Countdown | null {
     seconds: total % 60,
   };
 }
+
+/** Thời gian còn lại dạng phút:giây, không âm. */
+export function formatClock(ms: number): string {
+  const seconds = Math.max(Math.ceil(ms / 1000), 0);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}

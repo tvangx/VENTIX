@@ -246,7 +246,7 @@ describe("tình trạng bán ở trang chi tiết", () => {
     expect(primaryAction(queue, saleStateOf([p2], NOW), NOW)).toEqual({
       label: "Vào phòng chờ",
       enabled: true,
-      to: "buy",
+      to: "queue",
     });
     const open = phase("p4", "2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z");
     const seatMap = {

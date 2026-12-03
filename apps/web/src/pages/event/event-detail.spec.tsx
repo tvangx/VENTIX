@@ -73,7 +73,7 @@ describe("trang chi tiết sự kiện", () => {
     expect(screen.getByText(/Tối đa/).textContent).toBe("Tối đa4 vé");
 
     const cta = screen.getByRole("link", { name: "Vào phòng chờ" });
-    expect(cta.getAttribute("href")).toBe(`/events/${SONG_AM}/buy`);
+    expect(cta.getAttribute("href")).toBe(`/events/${SONG_AM}/queue`);
     expect(text(cta.parentElement as HTMLElement)).toContain("Từ 800.000đ");
   });
 
@@ -96,12 +96,12 @@ describe("trang chi tiết sự kiện", () => {
     expect(screen.getAllByText(/vé đứng/)).toHaveLength(2);
   });
 
-  it("nút mua vé yêu cầu đăng nhập và giữ đường quay lại checkout", async () => {
+  it("nút mua vé yêu cầu đăng nhập và giữ đường quay lại phòng chờ", async () => {
     const { router } = await openEvent(SONG_AM);
     await userEvent.setup().click(screen.getByRole("link", { name: "Vào phòng chờ" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(new URLSearchParams(router.state.location.search).get("next")).toBe(
-      `/events/${SONG_AM}/buy`,
+      `/events/${SONG_AM}/queue`,
     );
   });
 

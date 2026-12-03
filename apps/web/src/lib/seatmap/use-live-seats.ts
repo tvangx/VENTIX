@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { bookingApi, type BookingSchemas } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
-import { admissionHeaders, useAdmission } from "@/lib/booking/admission";
-import { openEventStream } from "@/lib/http/event-stream";
+import { admissionHeaders, isAdmitted, useAdmission } from "@/lib/booking/admission";
+import { openEventStream, wait } from "@/lib/http/event-stream";
 import type { SeatMapLayout } from "./layout";
 import {
   applyDeltas,
@@ -42,8 +42,8 @@ export function useLiveSeats({ eventId, layout, version, enabled, onLost }: Live
   const queryClient = useQueryClient();
   const account = useAccount();
   const admission = useAdmission(eventId, enabled);
-  const admitted = enabled && admission.data !== undefined;
-  const token = admission.data?.token;
+  const admitted = enabled && isAdmitted(admission.data);
+  const token = admission.data?.admission_token;
   const refetchAdmission = admission.refetch;
 
   const seats = usePublicSeats(eventId, version, enabled);
@@ -214,11 +214,14 @@ export function useLiveSeats({ eventId, layout, version, enabled, onLost }: Live
     return byKey;
   }, [live, ids]);
 
-  const failed = [admission, seats, holds].filter((query) => query.isError && !query.data);
+  const failed = [
+    ...(admission.isError && !admitted ? [admission] : []),
+    ...[seats, holds].filter((query) => query.isError && !query.data),
+  ];
   let phase: LivePhase = "ready";
   if (!enabled) phase = "off";
   else if (failed.length > 0) phase = "error";
-  else if (!admission.data) phase = "queue";
+  else if (!admitted) phase = "queue";
   else if (!seats.data || !holds.data) phase = "loading";
   else if (!connected) phase = connected === null ? "loading" : "reconnecting";
 
@@ -233,14 +236,4 @@ export function useLiveSeats({ eventId, layout, version, enabled, onLost }: Live
     release,
     retry: () => failed.forEach((query) => void query.refetch()),
   };
-}
-
-function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
 }

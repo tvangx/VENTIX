@@ -76,17 +76,21 @@ export function primaryAction(
   detail: CatalogDetail,
   sale: SaleState,
   now: number,
-): { label: string; enabled: boolean; to: "seats" | "buy" | null } {
+): { label: string; enabled: boolean; to: "queue" | "seats" | "buy" | null } {
   if (Date.parse(detail.end_at) <= now) return { label: "Đã diễn ra", enabled: false, to: null };
   if (sale.status === "CLOSED") return { label: "Đã đóng bán", enabled: false, to: null };
   if (sale.status === "UPCOMING") {
     const start = sale.phase ? ` ${formatDayMonth(sale.phase.starts_at)}` : "";
     return { label: `Mở bán${start}`, enabled: false, to: null };
   }
-  // Phòng chờ (T-304) và mua vé đứng chưa có trang; chọn ghế là V-202.
-  if (sale.phase?.queue_enabled) return { label: "Vào phòng chờ", enabled: true, to: "buy" };
+  if (sale.phase?.queue_enabled) return { label: "Vào phòng chờ", enabled: true, to: "queue" };
+  return { ...purchaseStep(detail), enabled: true };
+}
+
+/** Bước mua vé khi không phải chờ, hoặc khi đã tới lượt. */
+export function purchaseStep(detail: CatalogDetail): { label: string; to: "seats" | "buy" } {
   const seated = detail.ticket_classes.some((tc) => tc.kind === "SEATED");
   return seated && detail.seat_map
-    ? { label: "Chọn ghế", enabled: true, to: "seats" }
-    : { label: "Mua vé", enabled: true, to: "buy" };
+    ? { label: "Chọn ghế", to: "seats" }
+    : { label: "Mua vé", to: "buy" };
 }

@@ -11,7 +11,7 @@ import { toProblem } from "@/lib/api";
 import { loginPathFor } from "@/lib/auth/redirect";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { cn } from "@/lib/utils";
-import { formatDayMonth, formatTime, formatVnd } from "@/lib/catalog/format";
+import { formatClock, formatDayMonth, formatTime, formatVnd } from "@/lib/catalog/format";
 import { useEventDetail, useNow } from "@/lib/catalog/queries";
 import { saleStateOf, tierTones, type CatalogDetail, type TierTone } from "@/lib/catalog/sale";
 import { MAP_COLORS, TIER_COLORS } from "@/lib/seatmap/colors";
@@ -294,6 +294,11 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
               {phase !== "off" && phase !== "ready" ? (
                 <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-3 rounded-[14px] bg-[#f4f4f5] px-4 py-2.5 text-[15px] font-bold text-[#1c1c20]">
                   {PHASE_MESSAGES[phase]}
+                  {phase === "queue" ? (
+                    <Button asChild size="sm">
+                      <Link to={`/events/${event.id}/queue`}>Mở phòng chờ</Link>
+                    </Button>
+                  ) : null}
                   {phase === "error" ? (
                     <Button type="button" size="sm" onClick={live.retry}>
                       Thử lại
@@ -472,11 +477,9 @@ function holdErrorMessage(error: unknown, seat: string, adding: boolean): string
 
 function HoldCountdown({ expiresAt }: { expiresAt: number }) {
   const now = useNow(1000);
-  const seconds = Math.max(Math.ceil((expiresAt - now) / 1000), 0);
-  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   return (
     <p role="timer" className="m-0 mt-2 text-lg font-bold">
-      Giữ ghế trong <span className="tabular-nums">{clock}</span>
+      Giữ ghế trong <span className="tabular-nums">{formatClock(expiresAt - now)}</span>
     </p>
   );
 }
