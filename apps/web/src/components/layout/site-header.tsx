@@ -60,7 +60,7 @@ export function SiteHeader() {
 
         <nav
           aria-label="Chính"
-          className="hidden items-center gap-8 text-[17px] font-semibold md:flex"
+          className="hidden items-center gap-5 text-[17px] font-semibold md:flex lg:gap-8"
         >
           {MAIN_NAV.map((item) => (
             <NavLink key={item.to} to={item.to} className={navClass}>

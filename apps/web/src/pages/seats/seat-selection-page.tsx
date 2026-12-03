@@ -194,7 +194,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
     .sort((a, b) => b.price_vnd - a.price_vnd);
 
   return (
-    <div className="bg-[#1c1c20] text-[#f4f4f5]">
+    <div className="overflow-x-clip bg-[#1c1c20] text-[#f4f4f5]">
       <div className="mx-auto flex max-w-[1312px] flex-col gap-6 px-4 py-6 md:px-8 md:py-10 xl:px-16">
         <div className="flex flex-wrap items-center justify-between gap-3 text-[15px] font-semibold md:text-[17px]">
           <span>
@@ -210,7 +210,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
         </div>
 
         <div className="flex flex-wrap gap-8 lg:gap-10">
-          <main className="flex min-w-0 flex-[999_1_640px] flex-col gap-4">
+          <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-4">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h1 className="m-0 text-5xl leading-[0.88] font-extrabold tracking-[-0.055em] md:text-7xl">
                 Chọn <span className="font-serif font-medium text-[#2dc275] italic">chỗ ngồi</span>
@@ -356,7 +356,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                 disabled={limit === 0}
               />
             ) : null}
-          </main>
+          </div>
 
           <aside className="flex flex-[1_1_300px] flex-col gap-5 self-start">
             <section aria-labelledby="your-seats" className="-rotate-1 bg-[#f4f4f5] text-[#1c1c20]">

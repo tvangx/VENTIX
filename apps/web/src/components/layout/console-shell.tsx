@@ -35,7 +35,7 @@ export function ConsoleShell({
             className="w-fit rounded-md text-[28px] leading-none font-extrabold tracking-[-0.05em] text-[#f4f4f5] no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-[#a7e8c5] md:text-[32px]"
           >
             ventix<span className="text-[#a7e8c5]">.</span>
-            <span className="ml-2 font-serif text-base font-medium tracking-normal text-[#a7e8c5] italic md:mt-1 md:ml-0 md:block md:text-[17px]">
+            <span className="ml-2 font-serif text-base font-medium tracking-normal italic md:mt-1 md:ml-0 md:block md:text-[17px]">
               {tagline}
             </span>
           </Link>

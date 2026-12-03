@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
 import { formatDayMonth, formatTime, formatVnd, vnParts } from "@/lib/catalog/format";
 import { bannerSrc, cardStatusLabel, type CatalogCard } from "@/lib/catalog/sale";
@@ -36,17 +37,20 @@ export function EventTicketCard({ card, index }: { card: CatalogCard; index: num
         TILTS[index % TILTS.length],
       )}
     >
-      <div className={cn("relative aspect-[16/9] overflow-hidden", !src && cover)}>
-        {src ? (
-          <img src={src} alt="" loading="lazy" className="size-full object-cover" />
-        ) : (
-          <div aria-hidden="true" className="relative size-full">
-            <span className="absolute -top-8 -right-8 size-32 rounded-full bg-current opacity-20" />
-            <span className="absolute bottom-1 left-4 text-[88px] leading-[0.8] font-extrabold tracking-[-0.06em]">
-              {String(vnParts(card.start_at).day).padStart(2, "0")}
-            </span>
-          </div>
-        )}
+      <div className={cn("relative aspect-[16/9] overflow-hidden", cover)}>
+        <Image
+          src={src}
+          loading="lazy"
+          className="size-full object-cover"
+          fallback={
+            <div aria-hidden="true" className="relative size-full">
+              <span className="absolute -top-8 -right-8 size-32 rounded-full bg-current opacity-20" />
+              <span className="absolute bottom-1 left-4 text-[88px] leading-[0.8] font-extrabold tracking-[-0.06em]">
+                {String(vnParts(card.start_at).day).padStart(2, "0")}
+              </span>
+            </div>
+          }
+        />
         <span className="absolute top-3 left-3 rounded-full bg-secondary px-3 py-1 text-[13px] font-bold text-secondary-foreground">
           {cardStatusLabel(card)}
         </span>

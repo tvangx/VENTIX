@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Image } from "@/components/ui/image";
 import { skuName, variantName } from "@/lib/booking/merch";
 import { formatVnd } from "@/lib/catalog/format";
 import { organizerErrorMessage } from "@/lib/organizer/errors";
@@ -79,9 +80,7 @@ function ProductCard({ product }: { product: Product }) {
       className="flex flex-col gap-4 bg-card p-5 text-card-foreground md:p-6"
     >
       <div className="flex items-center gap-4">
-        {product.thumbnail_url ? (
-          <img src={product.thumbnail_url} alt="" className="size-16 shrink-0 object-cover" />
-        ) : null}
+        <Image src={product.thumbnail_url} className="size-16 shrink-0 object-cover" />
         <h2 className="m-0 min-w-0 text-2xl font-extrabold break-words">
           {product.name}
           {product.status === "INACTIVE" ? " (ngừng bán)" : ""}

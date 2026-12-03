@@ -15,5 +15,6 @@ export default defineConfig({
   },
   server: { port: 5174, strictPort: true },
   preview: { port: 5174, strictPort: true },
-  test: { environment: "node", include: ["src/**/*.spec.ts"] },
+  // Test tạo khóa mã hóa thật, trên CI có lúc quá 5 giây mặc định.
+  test: { environment: "node", include: ["src/**/*.spec.ts"], testTimeout: 30_000 },
 });

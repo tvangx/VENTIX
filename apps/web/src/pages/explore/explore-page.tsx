@@ -62,6 +62,7 @@ export function ExplorePage() {
           onReset={() => setSearchParams(filtersToSearch(DEFAULT_FILTERS), { replace: true })}
         />
 
+        <h2 className="sr-only">Kết quả</h2>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <p role="status" className="m-0">
             {loading ? (

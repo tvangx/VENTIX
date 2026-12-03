@@ -271,6 +271,8 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
       const h = stage.height();
       const bw = bounds.maxX - bounds.minX;
       const bh = bounds.maxY - bounds.minY;
+      // Khung chưa có chỗ (đang đổi cỡ): tỉ lệ âm làm Konva lỗi và không vẽ lại nữa.
+      if (w <= padding * 2 || h <= padding * 2) return stage.scaleX();
       const scale = Math.min((w - padding * 2) / bw, (h - padding * 2) / bh, MAX_SCALE);
       stage.scale({ x: scale, y: scale });
       stage.position({

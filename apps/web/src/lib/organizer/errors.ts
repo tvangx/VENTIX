@@ -34,7 +34,10 @@ const MESSAGES: Record<string, string> = {
 
 export function organizerErrorMessage(error: unknown): string {
   const problem = toProblem(error);
-  if (problem) return MESSAGES[problem.code] ?? problem.detail ?? "Có lỗi xảy ra, thử lại sau.";
+  const known = problem && MESSAGES[problem.code];
+  if (known) return known;
+  // Lỗi 5xx: `detail` là thông báo kỹ thuật, không dành cho người dùng.
+  if (problem && problem.status < 500) return problem.detail ?? "Có lỗi xảy ra, thử lại sau.";
   if (isAxiosError(error) && error.response) {
     return `Máy chủ báo lỗi (HTTP ${error.response.status}). Thử lại sau.`;
   }
