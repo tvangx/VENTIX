@@ -1,5 +1,9 @@
 # Trạng thái task — Sơn
 
+## Issue #116 — bản nháp sơ đồ từ ảnh (chỉ khung API) — 2026-12-02
+
+- In review (chưa mở PR): API tạo/xem bản nháp với bộ nhận dạng giả, mặc định tắt. CONTRACT CHANGE theo [ADR-0024](../adr/0024-seat-map-draft-skeleton.md), xem [run report](runs/ISSUE-116.md). Nhận dạng ảnh thật chờ Tuấn chọn nhà cung cấp.
+
 ## Issue #118 — mẫu sơ đồ theo địa điểm — 2026-12-02
 
 - In review (chưa mở PR): CRUD mẫu theo địa điểm và `seat-maps/from-template`. CONTRACT CHANGE theo [ADR-0023](../adr/0023-venue-seat-map-templates.md), xem [run report](runs/ISSUE-118.md). Giao diện chờ Vũ.

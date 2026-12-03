@@ -314,6 +314,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizer/events/{eventId}/seat-map-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SeatMapDraftsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/events/{eventId}/seat-map-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SeatMapDraftsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizer/events/{id}/submit": {
         parameters: {
             query?: never;
@@ -901,6 +933,33 @@ export interface components {
             tier_mapping: {
                 [key: string]: string;
             };
+        };
+        SeatMapDraftAreaConfidence: {
+            name: string;
+            score: number;
+        };
+        SeatMapDraftConfidence: {
+            overall: number;
+            areas: components["schemas"]["SeatMapDraftAreaConfidence"][];
+        };
+        SeatMapDraftResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            event_id: string;
+            /** @enum {string} */
+            status: "PENDING" | "READY" | "FAILED";
+            /** @description Có khi READY. Layout dùng `tier` như mẫu sơ đồ của địa điểm, chưa gắn hạng vé; Organizer phải soát, ghép hạng rồi tự lưu bằng POST seat-maps */
+            layout: {
+                [key: string]: unknown;
+            } | null;
+            confidence: components["schemas"]["SeatMapDraftConfidence"] | null;
+            /** @description Có khi FAILED: RECOGNITION_TIMEOUT, RECOGNITION_FAILED, INVALID_RECOGNITION_RESULT */
+            error_code: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         VersionDto: {
             version: number;
@@ -3202,6 +3261,151 @@ export interface operations {
             };
             /** @description Trạng thái, phiên bản, khóa ghi hoặc quan hệ bị xung đột */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapDraftsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMapDraftResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Trạng thái, phiên bản, khóa ghi hoặc quan hệ bị xung đột */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Quá số bản nháp cho phép trong 1 giờ (SEAT_MAP_DRAFT_RATE_LIMITED) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Chưa bật nhận dạng (SEAT_MAP_DRAFT_UNAVAILABLE) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapDraftsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMapDraftResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

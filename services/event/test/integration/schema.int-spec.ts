@@ -141,7 +141,9 @@ describe("S-107 Event schema on PostgreSQL", () => {
     const run = (file: string) =>
       clean.pool.query(readFileSync(join(__dirname, "../../prisma", file), "utf8"));
     try {
-      // Rollback chạy ngược thứ tự migration: bảng mẫu (#118) tham chiếu `venues`.
+      // Rollback chạy ngược thứ tự migration: bảng bản nháp (#116) tham chiếu `events`, bảng mẫu
+      // (#118) tham chiếu `venues`.
+      await run("rollback/event-seat-map-drafts.sql");
       await run("rollback/event-venue-seat-map-templates.sql");
       await run("rollback/event-init.sql");
       await run("migrations/20261025043053_event_init/migration.sql");

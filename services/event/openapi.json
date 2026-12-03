@@ -3182,6 +3182,207 @@
         "tags": ["organizer-seat-maps"]
       }
     },
+    "/v1/organizer/events/{eventId}/seat-map-drafts": {
+      "post": {
+        "operationId": "SeatMapDraftsController_create",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatMapDraftResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu token hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu role hoặc tenant hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy trong tenant",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái, phiên bản, khóa ghi hoặc quan hệ bị xung đột",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quá số bản nháp cho phép trong 1 giờ (SEAT_MAP_DRAFT_RATE_LIMITED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Chưa bật nhận dạng (SEAT_MAP_DRAFT_UNAVAILABLE)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["organizer-seat-map-drafts"]
+      }
+    },
+    "/v1/organizer/events/{eventId}/seat-map-drafts/{id}": {
+      "get": {
+        "operationId": "SeatMapDraftsController_get",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatMapDraftResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu token hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu role hoặc tenant hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy trong tenant",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["organizer-seat-map-drafts"]
+      }
+    },
     "/v1/organizer/events/{id}/submit": {
       "post": {
         "operationId": "OrganizerLifecycleController_submit",
@@ -5413,6 +5614,92 @@
           }
         },
         "required": ["template_id", "tier_mapping"]
+      },
+      "SeatMapDraftAreaConfidence": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": ["name", "score"]
+      },
+      "SeatMapDraftConfidence": {
+        "type": "object",
+        "properties": {
+          "overall": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeatMapDraftAreaConfidence"
+            }
+          }
+        },
+        "required": ["overall", "areas"]
+      },
+      "SeatMapDraftResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "READY", "FAILED"]
+          },
+          "layout": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "Có khi READY. Layout dùng `tier` như mẫu sơ đồ của địa điểm, chưa gắn hạng vé; Organizer phải soát, ghép hạng rồi tự lưu bằng POST seat-maps"
+          },
+          "confidence": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeatMapDraftConfidence"
+              }
+            ]
+          },
+          "error_code": {
+            "type": "string",
+            "nullable": true,
+            "description": "Có khi FAILED: RECOGNITION_TIMEOUT, RECOGNITION_FAILED, INVALID_RECOGNITION_RESULT"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "status",
+          "layout",
+          "confidence",
+          "error_code",
+          "created_at",
+          "updated_at"
+        ]
       },
       "VersionDto": {
         "type": "object",

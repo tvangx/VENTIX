@@ -16,6 +16,12 @@ import {
 import { EventLifecycleRepository } from "./event-lifecycle.repository";
 import { EventLifecycleService } from "./event-lifecycle.service";
 import { SeatMapsController } from "./seat-maps.controller";
+import { ENV } from "../../app.tokens";
+import type { Env } from "../../config/env.schema";
+import { createRecognizer, SEAT_MAP_RECOGNIZER } from "./seat-map-draft.recognizer";
+import { SeatMapDraftsController } from "./seat-map-drafts.controller";
+import { SeatMapDraftsRepository } from "./seat-map-drafts.repository";
+import { SeatMapDraftsService } from "./seat-map-drafts.service";
 import {
   SeatMapFromTemplateController,
   SeatMapTemplatesController,
@@ -36,6 +42,7 @@ import { BannerStorage } from "../banners/banner.storage";
     SeatMapsController,
     SeatMapTemplatesController,
     SeatMapFromTemplateController,
+    SeatMapDraftsController,
     OrganizerLifecycleController,
     AdminEventReviewController,
   ],
@@ -46,6 +53,13 @@ import { BannerStorage } from "../banners/banner.storage";
     OrganizerWrites,
     SeatMapTemplatesRepository,
     SeatMapTemplatesService,
+    SeatMapDraftsRepository,
+    SeatMapDraftsService,
+    {
+      provide: SEAT_MAP_RECOGNIZER,
+      inject: [ENV],
+      useFactory: (env: Env) => createRecognizer(env),
+    },
     EventLifecycleRepository,
     EventLifecycleService,
     BannerStorage,

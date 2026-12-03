@@ -4,6 +4,7 @@ import type {
   Prisma,
   SalePhase,
   SeatMap,
+  SeatMapDraft,
   TicketClass,
   Venue,
   VenueSeatMapTemplate,
@@ -110,6 +111,54 @@ export function seatMapResponse(row: SeatMap) {
     event_id: row.eventId,
     layout: row.layout as Prisma.JsonObject,
     published_at: row.publishedAt?.toISOString() ?? null,
+  };
+}
+
+class SeatMapDraftAreaConfidence {
+  @ApiProperty({ maxLength: 128 }) name!: string;
+  @ApiProperty({ minimum: 0, maximum: 1 }) score!: number;
+}
+
+class SeatMapDraftConfidence {
+  @ApiProperty({ minimum: 0, maximum: 1 }) overall!: number;
+  @ApiProperty({ type: [SeatMapDraftAreaConfidence] }) areas!: SeatMapDraftAreaConfidence[];
+}
+
+export class SeatMapDraftResponse {
+  @ApiProperty({ format: "uuid" }) id!: string;
+  @ApiProperty({ format: "uuid" }) event_id!: string;
+  @ApiProperty({ enum: ["PENDING", "READY", "FAILED"] }) status!: string;
+  @ApiProperty({
+    type: "object",
+    additionalProperties: true,
+    nullable: true,
+    description:
+      "Có khi READY. Layout dùng `tier` như mẫu sơ đồ của địa điểm, chưa gắn hạng vé; " +
+      "Organizer phải soát, ghép hạng rồi tự lưu bằng POST seat-maps",
+  })
+  layout!: object | null;
+  @ApiProperty({ type: SeatMapDraftConfidence, nullable: true }) confidence!: object | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "Có khi FAILED: RECOGNITION_TIMEOUT, RECOGNITION_FAILED, INVALID_RECOGNITION_RESULT",
+  })
+  error_code!: string | null;
+  @ApiProperty({ format: "date-time" }) created_at!: string;
+  @ApiProperty({ format: "date-time" }) updated_at!: string;
+}
+
+export function seatMapDraftResponse(row: SeatMapDraft) {
+  return {
+    id: row.id,
+    event_id: row.eventId,
+    status: row.status,
+    layout: row.layout as Prisma.JsonObject | null,
+    confidence: row.confidence as Prisma.JsonObject | null,
+    error_code: row.errorCode,
+    created_at: row.createdAt.toISOString(),
+    updated_at: row.updatedAt.toISOString(),
   };
 }
 
