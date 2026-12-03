@@ -185,3 +185,11 @@ Metric `ticket_offline_scan_responses_total{result}` đếm item trong response 
 `/metrics` xuất histogram `http_server_request_duration_seconds{service,method,route,status_class}` thay tên HTTP cũ `http_request_duration_seconds`. Route là mẫu đăng ký; URL không khớp dùng `unmatched`, không gắn ID/raw URL vào nhãn. Middleware global ghi mỗi response hoàn tất một lần, bao gồm lỗi guard/filter và 404; lượt scrape không được tính. Metric nghiệp vụ và endpoint hiện có giữ nguyên.
 
 Prometheus/Grafana, rollout backend và chặn metrics qua Kong: [runbook observability](../../docs/ops/observability.md). Không public `/metrics`.
+
+## Thống kê soát vé cho ban tổ chức (Issue #151)
+
+`GET /v1/organizer/events/{eventId}/check-in-stats` trả `{event_id, checked_in, total}` cho trang Tổng quan (V-502, web gọi lại vài giây một lần). `checked_in` là số vé `CHECKED_IN`; `total` là vé còn hiệu lực (`ACTIVE`, `FROZEN`, `CHECKED_IN`), không tính `REVOKED`/`REFUNDED`. Hai số lấy từ cùng một câu SELECT nên `checked_in <= total` luôn đúng khi đang soát song song.
+
+Quyền: role `ORGANIZER` có `organizer_id` khớp event hoặc `ADMIN`. Organizer khác nhận 403 `TENANT_MISMATCH`, role khác nhận 403, không token nhận 401. Organizer của event lấy từ bảng `ticket_events` (dựng từ `event.lifecycle`), không gọi DB service khác. Event chưa có trong `ticket_events` trả 404 `EVENT_NOT_FOUND`. Response `Cache-Control: private, no-store`.
+
+Chưa có index theo `tickets.event_id` cho vé GA; câu đếm hiện quét theo event qua seq scan trên bảng nhỏ. Nếu số vé lớn và polling dày, thêm index `(event_id, status)` bằng migration riêng.

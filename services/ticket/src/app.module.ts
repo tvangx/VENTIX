@@ -35,6 +35,9 @@ import { VerifyController } from "./modules/verify/verify.controller";
 import { VerifyGuard } from "./modules/verify/verify.guard";
 import { VerifyRepository } from "./modules/verify/verify.repository";
 import { VerifyService } from "./modules/verify/verify.service";
+import { StatsController } from "./modules/stats/stats.controller";
+import { StatsService } from "./modules/stats/stats.service";
+import { StatsRepository } from "./modules/stats/stats.repository";
 
 @Module({})
 export class AppModule implements NestModule {
@@ -60,6 +63,7 @@ export class AppModule implements NestModule {
         OfflineController,
         FreezeController,
         VerifyController,
+        StatsController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -67,6 +71,8 @@ export class AppModule implements NestModule {
         MetricsService,
         TicketRepository,
         TicketService,
+        StatsService,
+        StatsRepository,
         GateService,
         GateRepository,
         TicketIdempotency,
