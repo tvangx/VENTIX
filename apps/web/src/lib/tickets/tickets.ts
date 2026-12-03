@@ -1,0 +1,78 @@
+import { useQuery } from "@tanstack/react-query";
+import { ticketApi, type TicketSchemas } from "@/lib/api";
+import { useAccount } from "@/lib/auth/account";
+import type { CatalogDetail } from "@/lib/catalog/sale";
+
+export type Ticket = TicketSchemas["schemas"]["TicketView"];
+export type TicketGroup = "upcoming" | "resale" | "past";
+
+/** Mọi vé của người dùng. Tự cập nhật để thấy vé vừa phát hành hoặc vừa soát. */
+export function useTickets() {
+  const account = useAccount();
+  return useQuery({
+    queryKey: ["my-tickets", account],
+    refetchInterval: 5000,
+    queryFn: async ({ signal }) => {
+      const all: Ticket[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await ticketApi.get("/v1/tickets", { query: { limit: 100, cursor }, signal });
+        all.push(...page.items);
+        cursor = page.next_cursor ?? undefined;
+      } while (cursor);
+      return all;
+    },
+  });
+}
+
+/**
+ * Mã QR hiện tại. Server giữ secret nên mỗi bước TOTP phải lấy mã mới. Hạn tính theo đồng hồ
+ * server để máy lệch giờ vẫn đổi mã đúng nhịp.
+ */
+export function useTicketToken({ id, secret_version }: Ticket) {
+  const account = useAccount();
+  return useQuery({
+    queryKey: ["ticket-token", account, id, secret_version],
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    queryFn: async ({ signal }) => {
+      const token = await ticketApi.get("/v1/tickets/{ticketId}/token", {
+        path: { ticketId: id },
+        signal,
+      });
+      const remainingMs = Date.parse(token.expires_at) - Date.parse(token.server_time);
+      return {
+        payload: token.qr_payload,
+        stepMs: token.step_seconds * 1000,
+        remainingMs,
+        expiresAt: Date.now() + remainingMs,
+      };
+    },
+    refetchInterval: ({ state }) =>
+      state.status === "success" && state.data ? state.data.remainingMs : 5000,
+  });
+}
+
+/** Vé còn dùng được luôn nằm ở "Sắp tới", kể cả khi chưa tải được sự kiện. */
+export function ticketGroup(
+  ticket: Ticket,
+  event: CatalogDetail | undefined,
+  now: number,
+): TicketGroup {
+  if (ticket.status === "FROZEN") return "resale";
+  const ended = event !== undefined && Date.parse(event.end_at) <= now;
+  return ticket.status === "ACTIVE" && !ended ? "upcoming" : "past";
+}
+
+/** Link thêm sự kiện vào Google Calendar. */
+export function calendarUrl(event: CatalogDetail): string {
+  const utc = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, "");
+  const query = new URLSearchParams({
+    action: "TEMPLATE",
+    text: event.title,
+    dates: `${utc(event.start_at)}/${utc(event.end_at)}`,
+    location: `${event.venue.name}, ${event.venue.address}`,
+  });
+  return `https://calendar.google.com/calendar/render?${query}`;
+}

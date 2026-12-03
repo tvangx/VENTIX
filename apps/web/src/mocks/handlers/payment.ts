@@ -2,6 +2,7 @@ import { HttpResponse } from "msw";
 import { SERVICE_PREFIX, type PaymentPaths } from "@/lib/api";
 import { mockId, state } from "../db";
 import { markOrderSeatsSold } from "./booking";
+import { issueTickets } from "./ticket";
 import { authenticate, idempotent, mockService, problem, UUID_RE } from "./typed";
 
 const api = mockService<PaymentPaths>(SERVICE_PREFIX.payment);
@@ -15,6 +16,7 @@ function paid(paymentId: string): void {
   if (!order || order.status === "CONFIRMED") return;
   order.status = "CONFIRMED";
   markOrderSeatsSold(order);
+  issueTickets(order);
 }
 
 export const paymentHandlers = [
