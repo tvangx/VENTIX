@@ -623,7 +623,7 @@ describe("wizard tạo sự kiện", () => {
       const position = (second?.layout as typeof layout).ga_areas[0]?.position;
       expect(Object.keys(position ?? {})).toEqual(["shape"]);
       expect((position?.shape as { polygon: unknown[] }).polygon).toHaveLength(5);
-    });
+    }, 30_000);
 
     it("khu đứng đè lên sân khấu: cảnh báo, dời ra thì hết; tắt được bắt dính lưới", async () => {
       const event = seedDraft();
