@@ -7,11 +7,10 @@ import { Button } from "@/components/ui/button";
 import { formatDateTime, formatDayMonth, mapsUrl } from "@/lib/catalog/format";
 import { eventDetailOptions, useNow } from "@/lib/catalog/queries";
 import type { CatalogDetail } from "@/lib/catalog/sale";
-import { seatName } from "@/lib/seatmap/geometry";
-import { usePublicSeats } from "@/lib/seatmap/seat-ids";
 import {
   calendarUrl,
   ticketGroup,
+  usePlace,
   useTicketToken,
   useTickets,
   type Ticket,
@@ -95,7 +94,12 @@ export function TicketsPage() {
               Đang tải vé…
             </p>
           ) : open ? (
-            <TicketPass key={open.id} ticket={open} event={eventOf(open)} />
+            <TicketPass
+              key={open.id}
+              ticket={open}
+              event={eventOf(open)}
+              canResell={group === "upcoming"}
+            />
           ) : (
             <div className="flex flex-col items-start gap-4">
               <p className="m-0 text-lg">{GROUPS.find(([id]) => id === group)?.[2]}</p>
@@ -137,19 +141,15 @@ export function TicketsPage() {
   );
 }
 
-function usePlace(ticket: Ticket, event: CatalogDetail | undefined) {
-  const seats = usePublicSeats(
-    ticket.event_id,
-    event?.seat_map?.version,
-    ticket.item_type === "TICKET_SEAT",
-  );
-  const seat = seats.data?.find((item) => item.seat_id === ticket.seat_id);
-  const classId = seat?.ticket_class_id ?? ticket.ref_id;
-  const className = event?.ticket_classes.find((tc) => tc.id === classId)?.name;
-  return { seat, className, loading: seats.isLoading };
-}
-
-function TicketPass({ ticket, event }: { ticket: Ticket; event: CatalogDetail | undefined }) {
+function TicketPass({
+  ticket,
+  event,
+  canResell,
+}: {
+  ticket: Ticket;
+  event: CatalogDetail | undefined;
+  canResell: boolean;
+}) {
   const { seat, className, loading } = usePlace(ticket, event);
   const place: [string, string | number | undefined][] = [
     ["Hạng", className],
@@ -199,6 +199,16 @@ function TicketPass({ ticket, event }: { ticket: Ticket; event: CatalogDetail | 
                   Chỉ đường
                 </a>
               </Button>
+              {canResell ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link to={`/resale?ticket=${ticket.id}`}>Bán lại vé này</Link>
+                </Button>
+              ) : null}
+              {ticket.status === "FROZEN" ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/resale">Xem tin bán</Link>
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -282,10 +292,7 @@ function OtherTicket({
   className: string;
   onOpen: () => void;
 }) {
-  const place = usePlace(ticket, event);
-  const seat = place.seat
-    ? seatName({ rowLabel: place.seat.row_label, seatNo: place.seat.seat_no })
-    : "";
+  const { label } = usePlace(ticket, event);
   return (
     <button
       type="button"
@@ -302,9 +309,7 @@ function OtherTicket({
         <b className="mt-1 block text-xl leading-tight font-extrabold">
           {event?.title ?? "Vé sự kiện"}
         </b>
-        <span className="text-[15px]">
-          {[place.className, seat].filter((part) => part).join(" · ")}
-        </span>
+        <span className="text-[15px]">{label}</span>
       </span>
       <b className="border-l-[3px] border-dashed border-current py-3 pl-4">Mở</b>
     </button>
