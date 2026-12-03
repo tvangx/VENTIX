@@ -2,6 +2,7 @@ import type {
   BookingSchemas,
   FinanceSchemas,
   IdentitySchemas,
+  MerchSchemas,
   ResaleSchemas,
   TicketSchemas,
 } from "@/lib/api";
@@ -79,6 +80,9 @@ export interface IdempotentEntry {
 export type SeatDelta = `${"H" | "A" | "S"}:${string}`;
 type SeatListener = (deltas: SeatDelta[]) => void;
 
+export type MockProduct = MerchSchemas["schemas"]["ProductResponse"];
+export type MockSku = MerchSchemas["schemas"]["SkuResponse"];
+
 interface MockState {
   users: Map<string, MockUser>;
   tokens: Map<string, AccessGrant>;
@@ -99,6 +103,8 @@ interface MockState {
   admissions: Map<string, { userId: string; eventId: string; expiresAt: number }>;
   dlq: DeadLetterRow[];
   audit: AuditRow[];
+  /** Sản phẩm và kho của merch-service. */
+  merch: { products: MockProduct[]; skus: MockSku[] };
   /** API organizer của event-service (V-203). */
   organizer: OrganizerMockState;
 }
@@ -185,12 +191,12 @@ export function priceOf(eventId: string, ticketClassId: string): number {
 }
 
 export function skuById(skuId: string) {
-  return seedMerch.skus.find((sku) => sku.id === skuId);
+  return state.merch.skus.find((sku) => sku.id === skuId);
 }
 
 export function skuBelongsToEvent(skuId: string, eventId: string): boolean {
   const sku = skuById(skuId);
-  const product = sku && seedMerch.products.find((p) => p.id === sku.product_id);
+  const product = sku && state.merch.products.find((p) => p.id === sku.product_id);
   return product?.event_id === eventId;
 }
 
@@ -333,6 +339,24 @@ function initialState(): MockState {
     listings: [],
     queues: new Map(),
     admissions: new Map(),
+    merch: {
+      products: seedMerch.products.map((product) => ({
+        ...product,
+        image_url: null,
+        thumbnail_url: null,
+        version: 0,
+        created_at: now,
+        updated_at: now,
+      })),
+      skus: seedMerch.skus.map((sku) => ({
+        ...sku,
+        reserved: 0,
+        available: sku.on_hand,
+        version: 0,
+        created_at: now,
+        updated_at: now,
+      })),
+    },
     organizer: initialOrganizerState(DEMO_ORGANIZER_ID),
     dlq: [
       {

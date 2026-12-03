@@ -36,6 +36,18 @@ export function checkBannerFile(file: File): BannerFileError | null {
 const idempotencyKey = () => ({ "Idempotency-Key": crypto.randomUUID() });
 
 /**
+ * URL có chữ ký: gửi thẳng bằng axios gốc, không kèm Authorization hay cookie. Đọc thành
+ * ArrayBuffer để mọi môi trường gửi đúng byte (kể cả jsdom khi test).
+ */
+export async function putFile(
+  ticket: { method: string; url: string; headers: Record<string, string> },
+  file: File,
+): Promise<void> {
+  const { method, url, headers } = ticket;
+  await axios.request({ method, url, headers, data: await file.arrayBuffer() });
+}
+
+/**
  * Tải ảnh lên và gắn làm banner. `version` là phiên bản sự kiện đang xem; kết quả có `version`
  * mới. Ném lỗi axios như các API khác (mã lỗi đọc bằng `toProblem`).
  */
@@ -50,15 +62,7 @@ export async function uploadBanner(
     body: { content_type: file.type, size_bytes: file.size },
     headers: idempotencyKey(),
   });
-  // URL có chữ ký: gửi thẳng bằng axios gốc, không kèm Authorization hay cookie. Đọc thành
-  // ArrayBuffer để mọi môi trường gửi đúng byte (kể cả jsdom khi test).
-  const bytes = await file.arrayBuffer();
-  await axios.request({
-    method: ticket.method,
-    url: ticket.url,
-    data: bytes,
-    headers: ticket.headers,
-  });
+  await putFile(ticket, file);
   return organizerApi.post("/v1/organizer/events/{eventId}/banner/confirm", {
     path: { eventId },
     body: { upload_id: ticket.upload_id, version },

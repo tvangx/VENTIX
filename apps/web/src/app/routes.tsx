@@ -77,6 +77,12 @@ export const routes: RouteObject[] = [
               Component: (await import("@/pages/organizer/dashboard-page")).OrganizerDashboardPage,
             }),
           },
+          {
+            path: "merch",
+            lazy: async () => ({
+              Component: (await import("@/pages/organizer/merch-page")).OrganizerMerchPage,
+            }),
+          },
           // Wizard tải lười riêng vì có Konva (xem trước sơ đồ ghế).
           { path: "events/new", lazy: wizard },
           { path: "events/:id", lazy: wizard },

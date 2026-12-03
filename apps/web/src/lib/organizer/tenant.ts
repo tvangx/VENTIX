@@ -1,6 +1,12 @@
 import axios from "axios";
 import { create } from "zustand";
-import { identityApi, SERVICE_PREFIX, type EventPaths, type FinancePaths } from "@/lib/api";
+import {
+  identityApi,
+  SERVICE_PREFIX,
+  type EventPaths,
+  type FinancePaths,
+  type MerchPaths,
+} from "@/lib/api";
 import { createServiceClient } from "@/lib/api/typed-client";
 import { API_BASE_URL } from "@/lib/http/client";
 import { installRefreshInterceptor } from "@/lib/http/refresh-interceptor";
@@ -59,4 +65,10 @@ export const organizerApi = createServiceClient<EventPaths>(organizerHttp, SERVI
 export const organizerFinanceApi = createServiceClient<FinancePaths>(
   organizerHttp,
   SERVICE_PREFIX.finance,
+);
+
+/** Client merch-service gắn token tenant (quản lý merch). */
+export const organizerMerchApi = createServiceClient<MerchPaths>(
+  organizerHttp,
+  SERVICE_PREFIX.merch,
 );

@@ -1,9 +1,9 @@
-import { useSearchParams } from "react-router-dom";
 import { skuName, useMerch } from "@/lib/booking/merch";
-import { formatDate, formatVnd } from "@/lib/catalog/format";
-import { useOrgEvents, type OrgEvent } from "@/lib/organizer/api";
+import { formatVnd } from "@/lib/catalog/format";
+import type { OrgEvent } from "@/lib/organizer/api";
 import { STATS_INTERVAL_MS, useSalesStats, useTicketClasses } from "@/lib/organizer/stats";
 import { QueryState } from "../admin/admin-layout";
+import { EventScope } from "./event-scope";
 import { useOrganizer } from "./organizer-context";
 
 const ON_SALE: OrgEvent["status"][] = ["PUBLISHED", "ENDED", "CANCELLED"];
@@ -11,50 +11,18 @@ const ON_SALE: OrgEvent["status"][] = ["PUBLISHED", "ENDED", "CANCELLED"];
 /** Số liệu bán hàng của một sự kiện (V-105 `Dashboard-D`/`Dashboard-M`). */
 export function OrganizerDashboardPage() {
   const { organizerId } = useOrganizer();
-  const [params, setParams] = useSearchParams();
-  const query = useOrgEvents(organizerId);
-
   return (
-    <QueryState query={query}>
-      {(all) => {
-        const events = all
-          .filter((e) => ON_SALE.includes(e.status))
-          .sort((a, b) => a.start_at.localeCompare(b.start_at));
-        // Mặc định: sự kiện sắp diễn ra gần nhất, không có thì sự kiện cuối cùng đã qua.
-        const event =
-          events.find((e) => e.id === params.get("event")) ??
-          events.find(
-            (e) => e.status === "PUBLISHED" && Date.parse(e.end_at) > query.dataUpdatedAt,
-          ) ??
-          events[events.length - 1];
-        if (!event) {
-          return <p className="m-0 text-lg">Chưa có sự kiện nào được công khai.</p>;
-        }
-        return (
-          <div className="flex max-w-5xl flex-col gap-8">
-            <div className="flex flex-col items-start gap-3">
-              <h1 className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.05em] break-words md:text-[56px]">
-                {event.title}
-              </h1>
-              <select
-                aria-label="Sự kiện đang theo dõi"
-                value={event.id}
-                onChange={(e) => setParams({ event: e.target.value })}
-                className="h-11 max-w-full rounded-full bg-card px-4 font-bold text-card-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-              >
-                {events.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {formatDate(e.start_at)} · {e.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <Sales key={event.id} organizerId={organizerId} eventId={event.id} />
-            <MerchStock eventId={event.id} />
-          </div>
-        );
-      }}
-    </QueryState>
+    <EventScope
+      accepts={(event) => ON_SALE.includes(event.status)}
+      empty="Chưa có sự kiện nào được công khai."
+    >
+      {(event) => (
+        <>
+          <Sales organizerId={organizerId} eventId={event.id} />
+          <MerchStock eventId={event.id} />
+        </>
+      )}
+    </EventScope>
   );
 }
 
