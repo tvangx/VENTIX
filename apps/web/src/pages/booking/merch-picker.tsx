@@ -1,0 +1,123 @@
+import { useState } from "react";
+import { ShoppingBag } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { skuName, useMerch, variantName, type MerchProduct } from "@/lib/booking/merch";
+import { TONE_CLASS } from "@/lib/booking/ticket-lines";
+import { formatVnd } from "@/lib/catalog/format";
+import { cn } from "@/lib/utils";
+import { Stepper } from "./checkout-layout";
+
+type Quantities = Readonly<Record<string, number>>;
+type Change = (id: string, by: number) => void;
+
+const LOW_STOCK = 20;
+/** Booking nhận tối đa 1000 món mỗi dòng. */
+const MAX_QUANTITY = 1000;
+
+/** Mua thêm merch cùng vé (V-105 `Checkout-D`, "Thêm kỷ niệm"). */
+export function MerchPicker({
+  eventId,
+  quantities,
+  onChange,
+}: {
+  eventId: string;
+  quantities: Quantities;
+  onChange: Change;
+}) {
+  const merch = useMerch(eventId);
+  if (merch.isPending || merch.data?.length === 0) return null;
+  return (
+    <section className="flex w-full flex-col items-start gap-6">
+      <h2 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[44px]">
+        Thêm <span className="font-serif font-medium text-emphasis italic">kỷ niệm</span>
+      </h2>
+      {merch.data ? (
+        <ul className="m-0 grid w-full list-none grid-cols-1 items-start gap-6 p-0 sm:grid-cols-2 xl:grid-cols-3">
+          {merch.data.map((product, i) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              className={cn(
+                TONE_CLASS[((i % 3) + 1) as 1 | 2 | 3],
+                i % 2 ? "rotate-1" : "-rotate-1",
+              )}
+              quantities={quantities}
+              onChange={onChange}
+            />
+          ))}
+        </ul>
+      ) : (
+        <>
+          <p role="alert" className="m-0 font-bold">
+            Lỗi: chưa tải được merch. Bạn vẫn đặt vé được.
+          </p>
+          <Button type="button" variant="outline" onClick={() => void merch.refetch()}>
+            Thử lại
+          </Button>
+        </>
+      )}
+    </section>
+  );
+}
+
+function ProductCard({
+  product,
+  className,
+  quantities,
+  onChange,
+}: {
+  product: MerchProduct;
+  className: string;
+  quantities: Quantities;
+  onChange: Change;
+}) {
+  const [selected, setSelected] = useState<string>();
+  const sku =
+    product.skus.find(({ id }) => id === selected) ??
+    product.skus.find(({ available }) => available > 0) ??
+    product.skus[0];
+  if (!sku) return null;
+  return (
+    <li className={cn("flex flex-col", className)}>
+      {product.thumbnail_url ? (
+        <img src={product.thumbnail_url} alt="" className="h-40 w-full object-cover" />
+      ) : (
+        <span className="flex h-40 items-center justify-center">
+          <ShoppingBag aria-hidden="true" className="size-20" strokeWidth={1.4} />
+        </span>
+      )}
+      <div className="flex flex-col gap-3 px-5 pb-5">
+        <b className="text-[19px]">{product.name}</b>
+        {product.skus.length > 1 ? (
+          <div role="group" aria-label={`Loại ${product.name}`} className="flex flex-wrap gap-2">
+            {product.skus.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={option.id === sku.id}
+                onClick={() => setSelected(option.id)}
+                className={cn(
+                  "min-h-11 min-w-11 cursor-pointer rounded-full border-2 border-current px-3 text-sm font-bold",
+                  option.id === sku.id && "bg-background text-foreground",
+                )}
+              >
+                {variantName(option) || option.sku_code}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <span>
+          {formatVnd(sku.price_vnd)}
+          {sku.available === 0 ? " · hết hàng" : null}
+          {sku.available > 0 && sku.available <= LOW_STOCK ? ` · còn ${sku.available}` : null}
+        </span>
+        <Stepper
+          label={skuName(product, sku)}
+          quantity={quantities[sku.id] ?? 0}
+          max={Math.min(sku.available, MAX_QUANTITY)}
+          onChange={(by) => onChange(sku.id, by)}
+        />
+      </div>
+    </li>
+  );
+}

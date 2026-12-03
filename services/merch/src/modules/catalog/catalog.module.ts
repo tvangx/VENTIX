@@ -9,6 +9,7 @@ import { CategoriesController, ProductsController, SkusController } from "./cata
 import { CatalogRepository } from "./catalog.repository";
 import { CatalogService } from "./catalog.service";
 import { OrganizerWrites } from "./organizer-writes";
+import { PublicProductsController } from "./public-products.controller";
 
 @Module({
   controllers: [
@@ -17,6 +18,7 @@ import { OrganizerWrites } from "./organizer-writes";
     SkusController,
     ImageController,
     QuotesController,
+    PublicProductsController,
   ],
   providers: [
     PrismaService,

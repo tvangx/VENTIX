@@ -6,7 +6,7 @@ import { admissionHeaders } from "./admission";
 
 type Checkout = Pick<
   BookingSchemas["schemas"]["CheckoutDto"],
-  "event_id" | "seat_ids" | "ga_items"
+  "event_id" | "seat_ids" | "ga_items" | "merch_items"
 >;
 
 // OpenAPI của booking chỉ khai báo `items` là object[].
@@ -61,7 +61,7 @@ export async function createOrder(
   cart: Checkout,
   admissionToken: string | undefined,
 ): Promise<string> {
-  const body = { ...cart, seat_ids: [...cart.seat_ids].sort(), merch_items: [] };
+  const body = { ...cart, seat_ids: [...cart.seat_ids].sort() };
   const scope = `ventix:checkout:${account}:${JSON.stringify(body)}`;
   const order = await bookingApi.post("/v1/checkout", {
     body,

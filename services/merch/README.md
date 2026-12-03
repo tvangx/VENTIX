@@ -44,6 +44,10 @@ Cần token role `ORGANIZER` có `organizer_id`. Mọi thao tác ghi cần heade
 
 Tạo sản phẩm cần event-service chạy (`EVENT_INTERNAL_URL`) để xác minh sự kiện thuộc Organizer.
 
+## API công khai
+
+`GET /v1/products?event_id=` trả merch đang bán của một sự kiện kèm giá và số còn lại, không cần token.
+
 ## Giữ kho theo đơn hàng (V-305)
 
 Consumer `merch-stock-v1` đọc `booking.orders`, chỉ xử lý dòng `MERCH`:

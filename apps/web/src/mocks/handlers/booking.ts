@@ -285,6 +285,12 @@ export const bookingHandlers = [
         quantity: item.quantity,
         unit_price_vnd: priceOf(order.event_id, item.ticket_class_id),
       })),
+      ...order.merch_items.map((item) => ({
+        item_type: "MERCH",
+        ref_id: item.sku_id,
+        quantity: item.quantity,
+        unit_price_vnd: skuById(item.sku_id)?.price_vnd ?? 0,
+      })),
     ];
     return HttpResponse.json({
       order_id: order.id,
