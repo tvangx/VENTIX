@@ -7,7 +7,13 @@ import {
   useRef,
 } from "react";
 import Konva from "konva";
-import { SEAT_RADIUS, type Bounds, type SeatMapGeometry } from "@/lib/seatmap/geometry";
+import {
+  SEAT_RADIUS,
+  seatName,
+  type Bounds,
+  type SeatMapGeometry,
+  type SeatPoint,
+} from "@/lib/seatmap/geometry";
 import { MAP_COLORS, textOn } from "@/lib/seatmap/colors";
 import { SeatIndex } from "@/lib/seatmap/hit-test";
 import { FONT, labelNode, shapeNode } from "./konva-shapes";
@@ -21,6 +27,8 @@ const MIN_SCALE_FACTOR = 0.8;
 const MAX_SCALE = 6;
 /** Dưới mức phóng này vẽ ô vuông thay hình tròn (nhanh hơn, ở cỡ này mắt không phân biệt được). */
 const DETAIL_SCALE = 0.6;
+/** Từ mức phóng này ghế đủ lớn để ghi mã ghế bên trong. */
+const SEAT_NAME_SCALE = 2.2;
 /** Bấm lệch tối đa bao nhiêu pixel màn hình vẫn tính là trúng ghế (vùng chạm ≥ 44px trên mobile). */
 const TAP_SLOP_PX = 14;
 export interface SeatMapHandle {
@@ -29,8 +37,16 @@ export interface SeatMapHandle {
   focus: (bounds: Bounds) => void;
 }
 
+/** Phần sơ đồ đang mở: chưa chọn block, đã chọn block, hoặc đã chọn cả khu (mới chọn được ghế). */
+export interface SeatArea {
+  zone: number | null;
+  block: number | null;
+}
+
 interface SeatMapCanvasProps {
   geometry: SeatMapGeometry;
+  /** Bỏ trống: hiện đều cả sơ đồ, không ghi tên block/khu (xem trước của ban tổ chức). */
+  area?: SeatArea;
   /** Màu theo hạng vé (ticket_class_id → màu). */
   classColors: ReadonlyMap<string, string>;
   statuses: ReadonlyMap<string, SeatStatus>;
@@ -42,7 +58,7 @@ interface SeatMapCanvasProps {
 }
 
 export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(function SeatMapCanvas(
-  { geometry, classColors, statuses, selected, onSeatPress, label, className },
+  { geometry, area, classColors, statuses, selected, onSeatPress, label, className },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -50,7 +66,7 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
   const layerRef = useRef<Konva.Layer | null>(null);
   const minScaleRef = useRef(0.1);
   // Dữ liệu vẽ đọc qua ref để sceneFunc luôn thấy bản mới mà không phải dựng lại Stage.
-  const drawState = useRef({ classColors, statuses, selected });
+  const drawState = useRef({ area, classColors, statuses, selected });
   const pressRef = useRef(onSeatPress);
   const handleRef = useRef<SeatMapHandle | null>(null);
   const gaShapesRef = useRef<
@@ -60,14 +76,14 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
 
   // Đổi trạng thái/lựa chọn/màu: cập nhật dữ liệu vẽ rồi chỉ vẽ lại layer, không dựng lại Stage.
   useLayoutEffect(() => {
-    drawState.current = { classColors, statuses, selected };
-    for (const { area, shape, text } of gaShapesRef.current) {
-      const color = classColors.get(area.ticketClassId) ?? MAP_COLORS.label;
+    drawState.current = { area, classColors, statuses, selected };
+    for (const { area: gaArea, shape, text } of gaShapesRef.current) {
+      const color = classColors.get(gaArea.ticketClassId) ?? MAP_COLORS.label;
       shape.fill(color);
       text.fill(textOn(color));
     }
     layerRef.current?.batchDraw();
-  }, [classColors, statuses, selected]);
+  }, [area, classColors, statuses, selected]);
   useLayoutEffect(() => {
     pressRef.current = onSeatPress;
   }, [onSeatPress]);
@@ -124,9 +140,25 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
           listening: false,
           perfectDrawEnabled: false,
           sceneFunc: (ctx) => {
-            const { classColors: colors, statuses: status, selected: picked } = drawState.current;
+            const {
+              area: open,
+              classColors: colors,
+              statuses: status,
+              selected: picked,
+            } = drawState.current;
             const detailed = stage.scaleX() >= DETAIL_SCALE;
             const c = ctx._context;
+            // Làm mờ phần ngoài block/khu đang mở. Konva tự khôi phục context sau mỗi shape.
+            const outside =
+              !!open &&
+              ((open.zone !== null && open.zone !== block.zone) ||
+                (open.block !== null && open.block !== block.block));
+            c.globalAlpha = outside ? 0.2 : 1;
+            const named =
+              !!open && open.block !== null && !outside && stage.scaleX() >= SEAT_NAME_SCALE;
+            c.font = `700 3.4px ${FONT}`;
+            c.textAlign = "center";
+            c.textBaseline = "middle";
             for (let i = block.start; i < block.end; i += 1) {
               const seat = geometry.seats[i];
               if (!seat) continue;
@@ -150,6 +182,10 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
                 c.beginPath();
                 c.arc(seat.x, seat.y, isPicked ? SEAT_RADIUS + 0.8 : SEAT_RADIUS, 0, Math.PI * 2);
                 c.fill();
+                if (named && state !== "sold") {
+                  c.fillStyle = textOn(String(c.fillStyle));
+                  c.fillText(seatName(seat), seat.x, seat.y, SEAT_RADIUS * 1.8);
+                }
               } else {
                 const s = SEAT_RADIUS * 1.8;
                 c.fillRect(seat.x - s / 2, seat.y - s / 2, s, s);
@@ -179,6 +215,47 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
     }
     layer.add(labels);
 
+    // Tên block (bước 1) hoặc khu (bước 2) ngay trên sơ đồ, cỡ chữ cố định theo màn hình.
+    const zoneAnchors = geometry.zones.map((zone) => ({
+      text: zone.name,
+      ...anchorOf(
+        geometry.seats.filter((seat) => seat.zone === zone.index),
+        zone.bounds,
+      ),
+    }));
+    const blockAnchors = geometry.blocks.map((block) => ({
+      text: `Khu ${block.name}`,
+      zone: block.zone,
+      ...anchorOf(geometry.seats.slice(block.start, block.end), block.bounds),
+    }));
+    layer.add(
+      new Konva.Shape({
+        listening: false,
+        perfectDrawEnabled: false,
+        sceneFunc: (ctx) => {
+          const open = drawState.current.area;
+          if (!open || open.block !== null) return;
+          const c = ctx._context;
+          const scale = stage.scaleX();
+          const names =
+            open.zone === null ? zoneAnchors : blockAnchors.filter((b) => b.zone === open.zone);
+          c.font = `700 ${14 / scale}px ${FONT}`;
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          for (const { text, x, y } of names) {
+            const width = c.measureText(text).width + 20 / scale;
+            const height = 28 / scale;
+            c.fillStyle = MAP_COLORS.stage;
+            c.beginPath();
+            c.roundRect(x - width / 2, y - height / 2, width, height, height / 2);
+            c.fill();
+            c.fillStyle = MAP_COLORS.stageText;
+            c.fillText(text, x, y);
+          }
+        },
+      }),
+    );
+
     const applyScale = (scale: number, anchor: { x: number; y: number }) => {
       const old = stage.scaleX();
       const next = Math.min(MAX_SCALE, Math.max(minScaleRef.current, scale));
@@ -194,7 +271,7 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
       const h = stage.height();
       const bw = bounds.maxX - bounds.minX;
       const bh = bounds.maxY - bounds.minY;
-      const scale = Math.min((w - padding * 2) / bw, (h - padding * 2) / bh);
+      const scale = Math.min((w - padding * 2) / bw, (h - padding * 2) / bh, MAX_SCALE);
       stage.scale({ x: scale, y: scale });
       stage.position({
         x: w / 2 - ((bounds.minX + bounds.maxX) / 2) * scale,
@@ -210,6 +287,8 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
       minScaleRef.current = scale * MIN_SCALE_FACTOR;
     };
     fitAll();
+    // Đổi cỡ khung thì giữ nguyên phần đang xem.
+    let refit = () => {};
 
     stage.on("wheel", (e) => {
       e.evt.preventDefault();
@@ -252,15 +331,20 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
     const resize = new ResizeObserver(() => {
       stage.size({ width: host.clientWidth, height: host.clientHeight });
       fitAll();
+      refit();
     });
     resize.observe(host);
 
     handleRef.current = {
       zoomBy: (factor) =>
         applyScale(stage.scaleX() * factor, { x: stage.width() / 2, y: stage.height() / 2 }),
-      fit: fitAll,
+      fit: () => {
+        refit = () => {};
+        fitAll();
+      },
       focus: (bounds) => {
-        fitTo(bounds, 24);
+        refit = () => void fitTo(bounds, 24);
+        refit();
       },
     };
 
@@ -294,3 +378,21 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
     />
   );
 });
+
+/** Điểm đặt tên: ghế giữa của hàng giữa (tâm khung của một dải cong có thể rơi ra ngoài dải). */
+function anchorOf(seats: SeatPoint[], bounds: Bounds): { x: number; y: number } {
+  const middleRow = Math.floor(Math.max(...seats.map((seat) => seat.row)) / 2);
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+  let best = seats[0];
+  for (const seat of seats) {
+    if (seat.row !== middleRow) continue;
+    if (
+      !best ||
+      best.row !== middleRow ||
+      Math.abs(seat.x - centerX) < Math.abs(best.x - centerX)
+    ) {
+      best = seat;
+    }
+  }
+  return { x: best?.x ?? centerX, y: best?.y ?? (bounds.minY + bounds.maxY) / 2 };
+}

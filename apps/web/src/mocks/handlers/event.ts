@@ -1,7 +1,7 @@
 import { HttpResponse } from "msw";
 import { SERVICE_PREFIX, type EventPaths, type EventSchemas } from "@/lib/api";
 import { mockConfig } from "../db";
-import { mockSeatMapLayout } from "../seat-map";
+import { mockPublicSeats, mockSeatMapLayout } from "../seat-map";
 import { seedEvents, seedVenues, type SeedEvent } from "../seed";
 import { mockService, problem, UUID_RE } from "./typed";
 
@@ -258,5 +258,26 @@ export const eventHandlers = [
     const event = seedEvents.find((item) => item.id === params.id && item.status === "PUBLISHED");
     if (!event) return problem(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện công khai");
     return HttpResponse.json(detailOf(event));
+  }),
+
+  api.get("/v1/events/{id}/seats", ({ params, request }) => {
+    const query = new URL(request.url).searchParams;
+    const version = intParam(query.get("seat_map_version"));
+    const limit = intParam(query.get("limit")) ?? 1000;
+    if (!UUID_RE.test(params.id) || !version || limit < 1 || limit > 5000) {
+      return invalid("Cần id dạng UUID, seat_map_version và limit từ 1 đến 5000");
+    }
+    const event = seedEvents.find((item) => item.id === params.id && item.status === "PUBLISHED");
+    if (!event || seatMapOf(event)?.version !== version) {
+      return problem(404, "EVENT_NOT_FOUND", "Published seat map not found");
+    }
+    const cursor = query.get("cursor") ?? "";
+    const rest = mockPublicSeats(event).filter((seat) => seat.seat_id > cursor);
+    const items = rest.slice(0, limit);
+    return HttpResponse.json({
+      seat_map_version: version,
+      items,
+      next_cursor: rest.length > limit ? (items[items.length - 1]?.seat_id ?? null) : null,
+    });
   }),
 ];

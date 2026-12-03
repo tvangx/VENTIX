@@ -37,7 +37,7 @@ Phiên đăng nhập và tài khoản đăng ký mới được lưu trong `loca
 
 Chưa mock: merch, ticket, resale, notification (chưa có OpenAPI). Khi chủ service bàn giao OpenAPI: thêm tên vào `SERVICES` trong `scripts/gen-api.mjs`, chạy `gen:api`, thêm client vào `src/lib/api/index.ts` và handler vào `handlers/`.
 
-Ghế: event-service chưa có seat map, nên `db.ts` sinh ghế tất định theo `capacity` các hạng vé SEATED (`seatsOf(eventId)`), khoảng 1/9 số ghế đã bán sẵn. Sự kiện có hàng chờ (`song-am-live-2026`) đòi `X-Admission-Token` lấy từ SSE `/v1/queue/status`.
+Ghế: seed chưa có seat map, nên `db.ts` sinh ghế tất định theo `capacity` các hạng vé SEATED (`seatsOf(eventId)`), khoảng 1/9 số ghế đã bán sẵn. Sự kiện có hàng chờ (`song-am-live-2026`) đòi `X-Admission-Token` lấy từ SSE `/v1/queue/status`.
 
 SSE (`seat-stream`, `queue/status`) cần header `Authorization`, nên phía frontend đọc bằng `fetch` (không dùng `EventSource`).
 

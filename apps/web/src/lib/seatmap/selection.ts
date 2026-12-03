@@ -1,4 +1,4 @@
-// Chọn ghế phía client (chưa giữ ghế thật; giữ ghế qua booking là V-301).
+// Luật chọn ghế phía client, kiểm trước khi gọi booking giữ ghế (booking vẫn kiểm lại).
 
 export type SeatStatus = "sold" | "held";
 

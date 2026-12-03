@@ -2,24 +2,14 @@ import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/http/client";
-import { useAuthStore } from "@/lib/http/auth-store";
+import { useAccount } from "@/lib/auth/account";
+import { admissionHeaders, useAdmission } from "@/lib/booking/admission";
+import { indexSeatIds, usePublicSeats } from "@/lib/seatmap/seat-ids";
 import { useEventDetail } from "@/lib/catalog/queries";
 import { parseLayout } from "@/lib/seatmap/layout";
 import { toProblem } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 
-interface Seat {
-  seat_id: string;
-  ticket_class_id: string;
-  zone_name: string;
-  block_name: string;
-  row_label: string;
-  seat_no: number;
-}
-interface SeatPage {
-  items: Seat[];
-  next_cursor: string | null;
-}
 interface Order {
   order_id: string;
   event_id: string;
@@ -34,21 +24,6 @@ interface Ticket {
   seat_id: string | null;
 }
 const money = (value: number) => value.toLocaleString("vi-VN") + " ₫";
-function useAccount(): string {
-  return useAuthStore((state) => {
-    try {
-      return String(
-        (
-          JSON.parse(
-            atob((state.accessToken ?? "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
-          ) as { sub?: string }
-        ).sub ?? "anonymous",
-      );
-    } catch {
-      return "anonymous";
-    }
-  });
-}
 const message = (error: unknown) =>
   toProblem(error)?.detail ?? "Không kết nối được dịch vụ. Thử lại bằng nút bên dưới.";
 function paymentUrl(value: string): string {
@@ -70,53 +45,6 @@ function stableKey(scope: string): string {
   }
   return key;
 }
-async function admission(eventId: string, signal: AbortSignal): Promise<string | undefined> {
-  const joined = await apiClient.post<{ status: string; admission_token?: string }>(
-    "/booking/v1/queue/join",
-    { event_id: eventId },
-    { signal },
-  );
-  if (joined.data.status === "disabled" || joined.data.admission_token)
-    return joined.data.admission_token;
-  const token = useAuthStore.getState().accessToken;
-  const res = await fetch(`/api/booking/v1/queue/status?event_id=${eventId}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal,
-    credentials: "include",
-  });
-  if (!res.ok || !res.body) throw new Error("Queue unavailable");
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let pending = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      pending += decoder.decode(value, { stream: true });
-      let end;
-      while ((end = pending.indexOf("\n\n")) >= 0) {
-        const frame = pending.slice(0, end);
-        pending = pending.slice(end + 2);
-        for (const line of frame.split("\n")) {
-          if (!line.startsWith("data:")) continue;
-          const data: unknown = JSON.parse(line.slice(5));
-          if (
-            typeof data === "object" &&
-            data !== null &&
-            "admission_token" in data &&
-            typeof data.admission_token === "string"
-          )
-            return data.admission_token;
-          if (typeof data === "object" && data !== null && "code" in data)
-            throw new Error("Queue error");
-        }
-      }
-    }
-  } finally {
-    await reader.cancel();
-  }
-  throw new Error("Queue closed before admission");
-}
 export function BuyPage() {
   const account = useAccount();
   const { id = "" } = useParams();
@@ -125,31 +53,10 @@ export function BuyPage() {
   const [selection, setSelected] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const queue = useQuery({
-    queryKey: ["admission", account, id],
-    queryFn: async ({ signal }) => ({ token: await admission(id, signal), ready: true }),
-    retry: false,
-    staleTime: 240000,
-  });
-  const grant = queue.data ?? { ready: false, token: undefined };
+  const queue = useAdmission(id);
+  const grant = { ready: !!queue.data, token: queue.data?.token };
   const version = detail.data?.seat_map?.version;
-  const seats = useQuery({
-    queryKey: ["public-seats", id, version],
-    enabled: !!version,
-    queryFn: async ({ signal }) => {
-      const all: Seat[] = [];
-      let cursor: string | null = null;
-      do {
-        const { data }: { data: SeatPage } = await apiClient.get(`/event/v1/events/${id}/seats`, {
-          params: { seat_map_version: version, limit: 5000, ...(cursor ? { cursor } : {}) },
-          signal,
-        });
-        all.push(...data.items);
-        cursor = data.next_cursor;
-      } while (cursor);
-      return all;
-    },
-  });
+  const seats = usePublicSeats(id, version);
   const selected =
     selection ??
     (() => {
@@ -157,17 +64,8 @@ export function BuyPage() {
       const keys: unknown = (location.state as { keys?: unknown } | null)?.keys;
       const layout = parseLayout(detail.data.seat_map?.layout);
       if (!Array.isArray(keys) || !layout) return [];
-      return seats.data
-        .filter((s) => {
-          const z = layout.zones.findIndex((v) => v.name === s.zone_name);
-          const b = layout.zones[z]?.blocks.findIndex((v) => v.name === s.block_name);
-          const r =
-            b === undefined
-              ? -1
-              : layout.zones[z]?.blocks[b]?.rows.findIndex((v) => v.label === s.row_label);
-          return keys.includes(`${z}:${b}:${r}:${s.seat_no}`);
-        })
-        .map((s) => s.seat_id);
+      const { idOf } = indexSeatIds(layout, seats.data);
+      return keys.flatMap((key: unknown) => idOf.get(String(key)) ?? []);
     })();
   const status = useQuery({
     queryKey: ["seat-status", id],
@@ -187,7 +85,7 @@ export function BuyPage() {
       const ids = [...selected].sort();
       const scope = `ventix:checkout:${account}:${id}:${ids.join(",")}`;
       const key = stableKey(scope);
-      const headers = grant.token ? { "X-Admission-Token": grant.token } : {};
+      const headers = admissionHeaders(grant.token);
       await apiClient.post("/booking/v1/holds", { event_id: id, seat_ids: ids }, { headers });
       const { data } = await apiClient.post<Order>(
         "/booking/v1/checkout",
