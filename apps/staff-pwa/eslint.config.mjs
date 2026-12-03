@@ -24,9 +24,8 @@ export default tseslint.config(
     },
   },
   {
-    // Component shadcn/ui xuất kèm biến thể (cva), không ảnh hưởng HMR.
-    files: ["src/components/ui/**"],
-    rules: { "react-refresh/only-export-components": "off" },
+    files: ["public/sw.js"],
+    languageOptions: { globals: globals.serviceworker },
   },
   {
     files: ["vite.config.ts"],

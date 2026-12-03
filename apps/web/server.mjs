@@ -38,11 +38,11 @@ createServer(async (req, res) => {
         res.writeHead(404).end();
         return;
       }
-      file = resolve(root, "index.html");
+      file = resolve(root, pathname.startsWith("/staff/") ? "staff/index.html" : "index.html");
     }
     res.writeHead(200, {
       "Content-Type": types[extname(file)] ?? "application/octet-stream",
-      "Cache-Control": pathname.startsWith("/assets/")
+      "Cache-Control": /^\/(staff\/)?assets\//.test(pathname)
         ? "public, max-age=31536000, immutable"
         : "no-cache",
       "X-Content-Type-Options": "nosniff",

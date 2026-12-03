@@ -1,0 +1,160 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { ApiError } from "../lib/api";
+import { checkIn } from "../lib/check-in";
+import { downloadPackage, serverNow, type TicketPackage } from "../lib/ticket-package";
+import type { Session, Vault } from "../lib/vault";
+import { Camera } from "./camera";
+import { ErrorText, Screen, Title } from "./layout";
+import { ScanResult } from "./scan-result";
+import { SignInForm } from "./sign-in-page";
+
+const RETRY_MS = 15_000;
+
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+
+/** Server từ chối hẳn: cổng không còn được phân công hoặc sự kiện bị hủy. */
+function isRevoked(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 403 || error.code === "EVENT_CANCELLED");
+}
+
+/** Gói vé của cổng, tự tải lại khi đã qua nửa hạn dùng. */
+function usePackage(vault: Vault, { gate, pkg }: Session) {
+  const queryClient = useQueryClient();
+  const queryKey = ["package", gate.id];
+  return useQuery<TicketPackage | null>({
+    queryKey,
+    initialData: pkg ?? undefined,
+    refetchOnReconnect: "always",
+    refetchInterval: ({ state: { data, status } }) =>
+      data && status === "success"
+        ? (Date.parse(data.expires_at) - Date.parse(data.issued_at)) / 2
+        : RETRY_MS,
+    queryFn: async () => {
+      try {
+        const next = await downloadPackage(gate);
+        await vault.save({ gate, pkg: next });
+        return next;
+      } catch (error) {
+        if (isRevoked(error)) {
+          await vault.save({ gate, pkg: null });
+          queryClient.setQueryData(queryKey, null);
+        }
+        throw error;
+      }
+    },
+  });
+}
+
+export function ScanPage({
+  vault,
+  session,
+  onChangeGate,
+}: {
+  vault: Vault;
+  session: Session;
+  onChangeGate: () => void;
+}) {
+  const { gate } = session;
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
+  const download = usePackage(vault, session);
+  const pkg = download.data;
+  const scans = useQuery({ queryKey: ["scans"], queryFn: () => vault.countScans() });
+  const check = useMutation({
+    mutationFn: async (text: string) => {
+      if (!pkg) throw new Error("Chưa có gói vé");
+      return checkIn(vault, pkg, text);
+    },
+    onSuccess: () => scans.refetch(),
+  });
+
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 5000);
+    return () => clearInterval(timer);
+  }, []);
+  const minutesLeft = pkg ? Math.ceil((Date.parse(pkg.expires_at) - serverNow(pkg)) / 60_000) : 0;
+  const expired = minutesLeft <= 0;
+
+  // Hết hạn thì xóa mã bí mật của vé khỏi máy (ADR-0015).
+  useEffect(() => {
+    if (pkg && expired) void vault.save({ gate, pkg: null });
+  }, [pkg, expired, vault, gate]);
+
+  const signedOut = download.error instanceof ApiError && download.error.status === 401;
+
+  return (
+    <Screen>
+      <header className="flex items-center justify-between gap-3">
+        <span>
+          <b className="text-[26px] leading-tight font-extrabold">{gate.name}</b>
+          <br />
+          <span className="font-serif italic">{gate.event_title}</span>
+        </span>
+        <b className="rounded-full bg-tier-3 px-3.5 py-2 text-sm whitespace-nowrap text-tier-3-foreground">
+          {online ? "Có mạng" : "Ngoại tuyến"}
+        </b>
+      </header>
+      <dl className="m-0 grid grid-cols-2 gap-3.5">
+        <Stat label="Đã cho vào" value={scans.data ?? 0} className="-rotate-1 bg-foreground" />
+        <Stat
+          label="Vé trong gói"
+          value={expired ? 0 : (pkg?.tickets.length ?? 0)}
+          className="rotate-1 bg-tier-1"
+        />
+      </dl>
+      {expired ? (
+        <>
+          <Title accent="vé">{download.isFetching ? "Đang tải gói" : "Chưa có gói"}</Title>
+          {signedOut ? (
+            <SignInForm onSignIn={() => download.refetch()} />
+          ) : (
+            <p className="m-0">Cần kết nối mạng để tải gói vé của cổng này.</p>
+          )}
+        </>
+      ) : (
+        <>
+          <Title accent="khung">Đưa mã vào</Title>
+          <Camera paused={!check.isIdle} onCode={check.mutate} />
+          <p className="m-0 text-sm">Soát được khi mất mạng thêm {minutesLeft} phút.</p>
+        </>
+      )}
+      <ErrorText error={online ? download.error : null} />
+      <div className="mt-auto grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          className="px-3"
+          disabled={download.isFetching}
+          onClick={() => void download.refetch()}
+        >
+          Tải lại gói vé
+        </Button>
+        <Button type="button" variant="outline" className="px-3" onClick={onChangeGate}>
+          Đổi cổng
+        </Button>
+      </div>
+      {check.isSuccess || check.isError ? (
+        <ScanResult result={check.data} gateName={gate.name} onNext={check.reset} />
+      ) : null}
+    </Screen>
+  );
+}
+
+function Stat({ label, value, className }: { label: string; value: number; className: string }) {
+  return (
+    <div className={`px-4 py-3 text-background ${className}`}>
+      <dt className="text-[13px] font-semibold">{label}</dt>
+      <dd className="m-0 text-[34px] leading-tight font-extrabold">
+        {value.toLocaleString("vi-VN")}
+      </dd>
+    </div>
+  );
+}

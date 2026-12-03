@@ -6,9 +6,11 @@ ENV PATH=$PNPM_HOME:$PATH
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 WORKDIR /repo
 COPY . .
-RUN pnpm install --frozen-lockfile --filter @ticketing/web
+RUN pnpm install --frozen-lockfile --filter @ticketing/web --filter @ticketing/staff-pwa
 ENV VITE_API_MOCKING=false
 RUN pnpm --filter @ticketing/web build && rm -f apps/web/dist/mockServiceWorker.js
+# App soát vé chạy cùng địa chỉ, tại /staff/.
+RUN pnpm --filter @ticketing/staff-pwa build && mv apps/staff-pwa/dist apps/web/dist/staff
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production

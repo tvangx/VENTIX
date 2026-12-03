@@ -7,6 +7,8 @@
 !apps
 !apps/web
 !apps/web/**
+!apps/staff-pwa
+!apps/staff-pwa/**
 **/node_modules
 **/dist
 **/.env*

@@ -15,7 +15,11 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { "/api": { target: KONG_URL, changeOrigin: true } },
+    proxy: {
+      "/api": { target: KONG_URL, changeOrigin: true },
+      // App soát vé (apps/staff-pwa) chạy cùng địa chỉ để dùng chung đăng nhập.
+      "/staff/": { target: "http://localhost:5174", ws: true },
+    },
   },
   preview: { port: 5173, strictPort: true },
   test: {
