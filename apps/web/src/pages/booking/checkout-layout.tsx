@@ -1,16 +1,11 @@
 import type { ReactNode } from "react";
-import type { TicketLine } from "@/lib/booking/ticket-lines";
+import { Minus, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { TONE_CLASS, type TicketLine } from "@/lib/booking/ticket-lines";
 import { formatVnd } from "@/lib/catalog/format";
-import type { TierTone } from "@/lib/catalog/sale";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Chọn vé", "Giỏ hàng", "Thanh toán"];
-const TONE_CLASS: Record<TierTone, string> = {
-  1: "bg-tier-1 text-tier-1-foreground",
-  2: "bg-tier-2 text-tier-2-foreground",
-  3: "bg-tier-3 text-tier-3-foreground",
-  4: "bg-tier-4 text-tier-4-foreground",
-};
 
 /** Khung chung của giỏ hàng và đơn hàng (V-105 `Checkout-D`/`Checkout-M`). */
 export function CheckoutLayout({
@@ -91,6 +86,50 @@ export function TicketList({ label, lines }: { label: string; lines: readonly Ti
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Chọn số lượng của một món. */
+export function Stepper({
+  label,
+  quantity,
+  max,
+  onChange,
+}: {
+  label: string;
+  quantity: number;
+  max: number;
+  onChange: (by: number) => void;
+}) {
+  return (
+    <span className="flex items-center gap-3">
+      <Button
+        type="button"
+        size="icon"
+        variant="secondary"
+        aria-label={`Bớt ${label}`}
+        disabled={quantity === 0}
+        onClick={() => onChange(-1)}
+      >
+        <Minus aria-hidden="true" />
+      </Button>
+      <output
+        aria-label={`Số lượng ${label}`}
+        className="min-w-6 text-center text-xl font-extrabold tabular-nums"
+      >
+        {quantity}
+      </output>
+      <Button
+        type="button"
+        size="icon"
+        variant="secondary"
+        aria-label={`Thêm ${label}`}
+        disabled={quantity >= max}
+        onClick={() => onChange(1)}
+      >
+        <Plus aria-hidden="true" />
+      </Button>
+    </span>
   );
 }
 

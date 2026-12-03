@@ -1,18 +1,19 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { bookingApi, toProblem } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
 import { isAdmitted, useAdmission } from "@/lib/booking/admission";
+import { useMerch } from "@/lib/booking/merch";
 import { createOrder, isOpenOrder, lastOrderId, useOrder } from "@/lib/booking/orders";
 import { ticketLines } from "@/lib/booking/ticket-lines";
 import { formatClock, formatDateTime, formatVnd } from "@/lib/catalog/format";
 import { useEventDetail, useNow } from "@/lib/catalog/queries";
 import { saleStateOf, type CatalogDetail } from "@/lib/catalog/sale";
 import { usePublicSeats } from "@/lib/seatmap/seat-ids";
-import { CheckoutLayout, Receipt, TicketList } from "./checkout-layout";
+import { CheckoutLayout, Receipt, Stepper, TicketList } from "./checkout-layout";
+import { MerchPicker } from "./merch-picker";
 
 /** Giỏ hàng: ghế đang giữ ở booking và vé đứng. Giá cuối cùng do booking tính khi tạo đơn. */
 export function CartPage() {
@@ -68,6 +69,8 @@ function Cart({ event }: { event: CatalogDetail }) {
   const prices = new Map(event.ticket_classes.map((tc) => [tc.id, tc.price_vnd]));
   const standing = event.ticket_classes.filter((tc) => tc.kind === "GA");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const change = (id: string, by: number) =>
+    setQuantities((current) => ({ ...current, [id]: (current[id] ?? 0) + by }));
   const gaItems = standing
     .map((tc) => ({ ticket_class_id: tc.id, quantity: quantities[tc.id] ?? 0 }))
     .filter((item) => item.quantity > 0);
@@ -75,6 +78,13 @@ function Cart({ event }: { event: CatalogDetail }) {
   const sale = saleStateOf(event.sale_phases, now);
   const limit = sale.status === "ON_SALE" ? (sale.phase?.per_user_limit ?? 0) : 0;
   const count = seatIds.length + gaItems.reduce((sum, item) => sum + item.quantity, 0);
+
+  // Merch chỉ bán kèm vé: hết vé trong giỏ thì merch cũng ra khỏi đơn.
+  const products = useMerch(event.id).data ?? [];
+  const skus = count > 0 ? products.flatMap((product) => product.skus) : [];
+  const merchItems = skus
+    .map((sku) => ({ sku_id: sku.id, quantity: quantities[sku.id] ?? 0 }))
+    .filter((item) => item.quantity > 0);
 
   const items = [
     ...seatIds.map((id) => ({
@@ -89,14 +99,20 @@ function Cart({ event }: { event: CatalogDetail }) {
       quantity: item.quantity,
       unit_price_vnd: prices.get(item.ticket_class_id) ?? 0,
     })),
+    ...merchItems.map((item) => ({
+      item_type: "MERCH",
+      ref_id: item.sku_id,
+      quantity: item.quantity,
+      unit_price_vnd: skus.find((sku) => sku.id === item.sku_id)?.price_vnd ?? 0,
+    })),
   ];
-  const lines = ticketLines(items, event, seats);
+  const lines = ticketLines(items, event, seats, products);
 
   const order = useMutation({
     mutationFn: () =>
       createOrder(
         account,
-        { event_id: event.id, seat_ids: seatIds, ga_items: gaItems },
+        { event_id: event.id, seat_ids: seatIds, ga_items: gaItems, merch_items: merchItems },
         admission.data?.admission_token,
       ),
     onSuccess: (orderId) => navigate(`/orders/${orderId}`),
@@ -188,7 +204,7 @@ function Cart({ event }: { event: CatalogDetail }) {
         ) : count === 0 ? (
           <p className="m-0 text-lg">Giỏ hàng đang trống.</p>
         ) : (
-          <TicketList label="Vé trong giỏ" lines={lines} />
+          <TicketList label="Các món trong giỏ" lines={lines} />
         )}
         {event.seat_map ? (
           <Button asChild variant="outline">
@@ -207,8 +223,6 @@ function Cart({ event }: { event: CatalogDetail }) {
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {standing.map((tc) => {
               const quantity = quantities[tc.id] ?? 0;
-              const change = (by: number) =>
-                setQuantities((current) => ({ ...current, [tc.id]: quantity + by }));
               return (
                 <li
                   key={tc.id}
@@ -219,39 +233,21 @@ function Cart({ event }: { event: CatalogDetail }) {
                     <br />
                     {formatVnd(tc.price_vnd)}
                   </span>
-                  <span className="flex items-center gap-3">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="secondary"
-                      aria-label={`Bớt vé ${tc.name}`}
-                      disabled={quantity === 0}
-                      onClick={() => change(-1)}
-                    >
-                      <Minus aria-hidden="true" />
-                    </Button>
-                    <output
-                      aria-label={`Số vé ${tc.name}`}
-                      className="min-w-6 text-center text-xl font-extrabold tabular-nums"
-                    >
-                      {quantity}
-                    </output>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="secondary"
-                      aria-label={`Thêm vé ${tc.name}`}
-                      disabled={count >= limit}
-                      onClick={() => change(1)}
-                    >
-                      <Plus aria-hidden="true" />
-                    </Button>
-                  </span>
+                  <Stepper
+                    label={`vé ${tc.name}`}
+                    quantity={quantity}
+                    max={quantity + Math.max(limit - count, 0)}
+                    onChange={(by) => change(tc.id, by)}
+                  />
                 </li>
               );
             })}
           </ul>
         </section>
+      ) : null}
+
+      {count > 0 ? (
+        <MerchPicker eventId={event.id} quantities={quantities} onChange={change} />
       ) : null}
     </CheckoutLayout>
   );
@@ -264,6 +260,8 @@ function orderErrorMessage(error: unknown): string {
       return "Ghế không còn được giữ cho bạn. Hãy chọn lại ghế.";
     case "TICKET_UNAVAILABLE":
       return "Không còn đủ vé đứng. Hãy giảm số vé hoặc chọn hạng khác.";
+    case "MERCH_UNAVAILABLE":
+      return "Merch đang tạm ngưng bán. Bỏ merch khỏi giỏ để đặt vé trước.";
     case "EVENT_NOT_ON_SALE":
       return "Đợt bán vé đã đóng.";
     case "ADMISSION_REQUIRED":

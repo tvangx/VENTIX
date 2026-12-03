@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { toProblem } from "@/lib/api";
+import { useMerch } from "@/lib/booking/merch";
 import { isOpenOrder, lastOrderId, startPayment, useOrder } from "@/lib/booking/orders";
 import { ticketLines } from "@/lib/booking/ticket-lines";
 import { formatClock, formatDateTime } from "@/lib/catalog/format";
@@ -32,6 +33,8 @@ export function OrderPage() {
   const now = useNow(1000);
   const event = useEventDetail(order.data?.event_id ?? "");
   const hasSeats = order.data?.items.some((item) => item.item_type === "TICKET_SEAT") ?? false;
+  const hasMerch = order.data?.items.some((item) => item.item_type === "MERCH") ?? false;
+  const products = useMerch(order.data?.event_id ?? "", hasMerch).data;
   const publicSeats = usePublicSeats(
     order.data?.event_id ?? "",
     event.data?.seat_map?.version,
@@ -94,7 +97,15 @@ export function OrderPage() {
   const payable = status === "AWAITING_PAYMENT";
 
   let heading: Heading = CLOSED[status] ?? ["Đơn hàng", "của bạn", ""];
-  if (isOpenOrder(status)) {
+  if (status === "PENDING") {
+    heading = ["Đang giữ", "merch", "Bạn thanh toán được sau vài giây."];
+  } else if (status === "CANCELLED" && hasMerch) {
+    heading = [
+      "Đơn đã",
+      "bị hủy",
+      "Merch có thể đã hết hàng. Nếu đã thanh toán, bạn sẽ được hoàn tiền.",
+    ];
+  } else if (isOpenOrder(status)) {
     if (processing)
       heading = ["Đang chờ", "xác nhận", "Trang này tự cập nhật khi có kết quả thanh toán."];
     else if (declined)
@@ -159,7 +170,10 @@ export function OrderPage() {
           {event.data.title} · {formatDateTime(event.data.start_at)}
         </p>
       ) : null}
-      <TicketList label="Vé trong đơn" lines={ticketLines(items, event.data, seats)} />
+      <TicketList
+        label="Các món trong đơn"
+        lines={ticketLines(items, event.data, seats, products)}
+      />
       <p className="m-0 text-sm">Mã đơn: {id}</p>
     </CheckoutLayout>
   );

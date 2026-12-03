@@ -5,8 +5,8 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import openapiTS, { astToString, COMMENT_HEADER } from "openapi-typescript";
 
-// Chỉ service đã có OpenAPI thật; merch/resale thêm khi chủ service bàn giao OpenAPI.
-const SERVICES = ["identity", "event", "booking", "payment", "ticket", "finance"];
+// Chỉ service đã có OpenAPI thật; resale thêm khi chủ service bàn giao OpenAPI.
+const SERVICES = ["identity", "event", "booking", "payment", "ticket", "finance", "merch"];
 
 const repoRoot = new URL("../../../", import.meta.url);
 const outDir = new URL("../src/lib/api/generated/", import.meta.url);

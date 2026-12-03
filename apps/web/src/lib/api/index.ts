@@ -3,6 +3,7 @@ import type { paths as BookingPaths } from "./generated/booking";
 import type { paths as EventPaths } from "./generated/event";
 import type { paths as FinancePaths } from "./generated/finance";
 import type { paths as IdentityPaths } from "./generated/identity";
+import type { paths as MerchPaths } from "./generated/merch";
 import type { paths as PaymentPaths } from "./generated/payment";
 import type { paths as TicketPaths } from "./generated/ticket";
 import { createServiceClient } from "./typed-client";
@@ -15,6 +16,7 @@ export const SERVICE_PREFIX = {
   payment: "/payment",
   ticket: "/ticket",
   finance: "/finance",
+  merch: "/merch",
 } as const;
 
 export const identityApi = createServiceClient<IdentityPaths>(apiClient, SERVICE_PREFIX.identity);
@@ -23,13 +25,23 @@ export const bookingApi = createServiceClient<BookingPaths>(apiClient, SERVICE_P
 export const paymentApi = createServiceClient<PaymentPaths>(apiClient, SERVICE_PREFIX.payment);
 export const ticketApi = createServiceClient<TicketPaths>(apiClient, SERVICE_PREFIX.ticket);
 export const financeApi = createServiceClient<FinancePaths>(apiClient, SERVICE_PREFIX.finance);
+export const merchApi = createServiceClient<MerchPaths>(apiClient, SERVICE_PREFIX.merch);
 
-export type { BookingPaths, EventPaths, FinancePaths, IdentityPaths, PaymentPaths, TicketPaths };
+export type {
+  BookingPaths,
+  EventPaths,
+  FinancePaths,
+  IdentityPaths,
+  MerchPaths,
+  PaymentPaths,
+  TicketPaths,
+};
 export type { components as IdentitySchemas } from "./generated/identity";
 export type { components as EventSchemas } from "./generated/event";
 export type { components as BookingSchemas } from "./generated/booking";
 export type { components as PaymentSchemas } from "./generated/payment";
 export type { components as TicketSchemas } from "./generated/ticket";
 export type { components as FinanceSchemas } from "./generated/finance";
+export type { components as MerchSchemas } from "./generated/merch";
 export { toProblem, type Problem } from "./problem";
 export { createServiceClient, type ServiceClient } from "./typed-client";

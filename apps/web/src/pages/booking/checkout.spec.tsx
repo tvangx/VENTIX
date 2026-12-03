@@ -61,7 +61,7 @@ describe("giỏ hàng và thanh toán", () => {
     const { seats } = await placeOrder();
     const order = [...state.orders.values()][0];
     expect([...(order?.seat_ids ?? [])].sort()).toEqual([...seats].sort());
-    const lines = within(screen.getByRole("list", { name: "Vé trong đơn" }));
+    const lines = within(screen.getByRole("list", { name: "Các món trong đơn" }));
     expect(lines.getAllByRole("listitem")).toHaveLength(1);
 
     await userEvent.setup().click(await button("Thanh toán"));
@@ -94,6 +94,35 @@ describe("giỏ hàng và thanh toán", () => {
     await heading(/Chỉ còn thanh toán/);
     expect([...state.orders.values()][0]?.ga_items[0]?.quantity).toBe(picked);
   });
+
+  it("mua thêm merch cùng vé", async () => {
+    const user = userEvent.setup();
+    renderApp(`/events/${GIO_MUA}/buy`);
+    const [ticket] = await screen.findAllByRole("button", { name: /^Thêm vé/ });
+    await waitFor(() => expect((ticket as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByRole("heading", { name: "Thêm kỷ niệm" })).toBeNull();
+    await user.click(ticket as HTMLElement);
+
+    await user.click(await button("Đen"));
+    await user.click(await button("Thêm Mũ bucket Gió Mùa · Đen"));
+    await user.click(await button("Thêm Mũ bucket Gió Mùa · Đen"));
+    await user.click(await button("Đặt vé"));
+    await heading(/Chỉ còn thanh toán/);
+    const order = [...state.orders.values()][0];
+    expect(order?.merch_items).toEqual([{ sku_id: expect.any(String), quantity: 2 }]);
+    expect(await screen.findByText(/Mũ bucket Gió Mùa · Đen/)).toBeTruthy();
+  });
+
+  it("merch lỗi không chặn việc đặt vé", async () => {
+    mockServer.use(
+      http.get(`${API_BASE_URL}/merch/v1/products`, () => problem(503, "UNAVAILABLE", "Lỗi")),
+    );
+    holdSeats(1);
+    renderApp(`/events/${KICH}/buy`);
+    expect(await screen.findByText(/chưa tải được merch/, {}, { timeout: 8000 })).toBeTruthy();
+    const submit = await button("Đặt vé");
+    await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
+  }, 10_000);
 
   it("ghế vừa hết hạn giữ → báo chọn lại", async () => {
     mockServer.use(

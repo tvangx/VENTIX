@@ -1498,6 +1498,53 @@
         "summary": "Xác nhận ảnh đã tải lên và gắn vào sản phẩm",
         "tags": ["organizer-merch-images"]
       }
+    },
+    "/v1/products": {
+      "get": {
+        "operationId": "PublicProductsController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Object"
+            }
+          },
+          {
+            "name": "event_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProductPage"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Merch đang bán của một sự kiện",
+        "tags": ["public-merch"]
+      }
     }
   },
   "info": {
@@ -1975,6 +2022,81 @@
           }
         },
         "required": ["version", "upload_id"]
+      },
+      "PublicSku": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku_code": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "price_vnd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "available": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Còn bán được = on_hand - reserved"
+          }
+        },
+        "required": ["id", "sku_code", "attributes", "price_vnd", "available"]
+      },
+      "PublicProduct": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "thumbnail_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "skus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSku"
+            }
+          }
+        },
+        "required": ["id", "name", "description", "thumbnail_url", "skus"]
+      },
+      "PublicProductPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicProduct"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": ["items", "next_cursor"]
       }
     }
   }
