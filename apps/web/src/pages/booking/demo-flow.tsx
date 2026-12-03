@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/http/client";
 import { useAccount } from "@/lib/auth/account";
-import { admissionHeaders, useAdmission } from "@/lib/booking/admission";
+import { admissionHeaders, isAdmitted, useAdmission } from "@/lib/booking/admission";
 import { indexSeatIds, usePublicSeats } from "@/lib/seatmap/seat-ids";
 import { useEventDetail } from "@/lib/catalog/queries";
 import { parseLayout } from "@/lib/seatmap/layout";
@@ -54,7 +54,7 @@ export function BuyPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const queue = useAdmission(id);
-  const grant = { ready: !!queue.data, token: queue.data?.token };
+  const grant = { ready: isAdmitted(queue.data), token: queue.data?.admission_token };
   const version = detail.data?.seat_map?.version;
   const seats = usePublicSeats(id, version);
   const selected =

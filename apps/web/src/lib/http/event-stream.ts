@@ -49,3 +49,14 @@ function parseFrame(frame: string): StreamEvent | null {
   }
   return data.length > 0 ? { event, data: data.join("\n") } : null;
 }
+
+/** Đợi trước khi nối lại; dừng ngay khi `signal` bị hủy. */
+export function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
