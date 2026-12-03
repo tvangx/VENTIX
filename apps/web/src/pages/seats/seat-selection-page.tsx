@@ -1,17 +1,24 @@
-import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Maximize2, Minus, Plus, X } from "lucide-react";
-import { SeatMapCanvas, type SeatMapHandle } from "@/components/seat-map/seat-map-canvas";
+import {
+  SeatMapCanvas,
+  type SeatArea,
+  type SeatMapHandle,
+} from "@/components/seat-map/seat-map-canvas";
 import { Button } from "@/components/ui/button";
 import { toProblem } from "@/lib/api";
+import { loginPathFor } from "@/lib/auth/redirect";
+import { useAuthStore } from "@/lib/http/auth-store";
 import { cn } from "@/lib/utils";
 import { formatDayMonth, formatTime, formatVnd } from "@/lib/catalog/format";
 import { useEventDetail, useNow } from "@/lib/catalog/queries";
 import { saleStateOf, tierTones, type CatalogDetail, type TierTone } from "@/lib/catalog/sale";
 import { MAP_COLORS, TIER_COLORS } from "@/lib/seatmap/colors";
-import { buildGeometry, type SeatMapGeometry, type SeatPoint } from "@/lib/seatmap/geometry";
+import { buildGeometry, seatName, type SeatPoint } from "@/lib/seatmap/geometry";
 import { parseLayout, type SeatMapLayout } from "@/lib/seatmap/layout";
-import { toggleSeat, TOGGLE_MESSAGES, type SeatStatus } from "@/lib/seatmap/selection";
+import { toggleSeat, TOGGLE_MESSAGES } from "@/lib/seatmap/selection";
+import { useLiveSeats, type LivePhase } from "@/lib/seatmap/use-live-seats";
 
 const TONE_CLASS: Record<TierTone, string> = {
   1: "bg-tier-1 text-tier-1-foreground",
@@ -19,10 +26,16 @@ const TONE_CLASS: Record<TierTone, string> = {
   3: "bg-tier-3 text-tier-3-foreground",
   4: "bg-tier-4 text-tier-4-foreground",
 };
-// Trạng thái ghế (đã bán/đang giữ) do V-301 nối từ booking; V-202 chưa có nguồn nên để trống.
-const NO_STATUS: ReadonlyMap<string, SeatStatus> = new Map();
+const TOAST_MS = 6000;
+const NO_AREA: SeatArea = { zone: null, block: null };
+const PHASE_MESSAGES: Record<Exclude<LivePhase, "off" | "ready">, string> = {
+  queue: "Đang chờ tới lượt chọn ghế…",
+  loading: "Đang tải trạng thái ghế…",
+  reconnecting: "Mất kết nối, đang nối lại. Trạng thái ghế có thể chưa mới nhất.",
+  error: "Lỗi: chưa tải được trạng thái ghế.",
+};
 
-/** Trang chọn ghế (V-105 `Seat-D`/`Seat-M`): sơ đồ Konva, chọn ghế phía client, chưa giữ ghế. */
+/** Trang chọn ghế (V-105 `Seat-D`/`Seat-M`): bấm ghế là giữ ngay, trạng thái ghế realtime. */
 export function SeatSelectionPage() {
   const { id = "" } = useParams();
   const detail = useEventDetail(id);
@@ -88,24 +101,74 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
   const sale = saleStateOf(event.sale_phases, now);
   const limit = sale.status === "ON_SALE" ? (sale.phase?.per_user_limit ?? 0) : 0;
 
-  const [selected, setSelected] = useState<string[]>([]);
+  const session = useAuthStore((state) => state.status);
   const [message, setMessage] = useState<string | null>(null);
-  const [activeZone, setActiveZone] = useState<number | null>(null);
+  const seatLabel = (key: string) => {
+    const seat = seatsByKey.get(key);
+    return seat ? seatName(seat) : "";
+  };
+  const live = useLiveSeats({
+    eventId: event.id,
+    layout,
+    version: event.seat_map?.version,
+    enabled: session === "authenticated" && limit > 0,
+    onLost: (keys) =>
+      setMessage(`Ghế ${keys.map(seatLabel).join(", ")} không còn được giữ cho bạn.`),
+  });
+  const { selected, phase } = live;
   const mapRef = useRef<SeatMapHandle>(null);
+  // Ba bước: block → khu → ghế. Chỉ có một lựa chọn thì chọn sẵn.
+  const [area, setArea] = useState<SeatArea>(() =>
+    layout.zones.length === 1 ? areaOfZone(layout, 0) : NO_AREA,
+  );
+  const openArea = (next: SeatArea) => {
+    setArea(next);
+    setMessage(null);
+    const bounds =
+      next.block !== null
+        ? geometry.blocks.find((b) => b.zone === next.zone && b.block === next.block)?.bounds
+        : geometry.zones.find((z) => z.index === next.zone)?.bounds;
+    if (bounds) mapRef.current?.focus(bounds);
+    else mapRef.current?.fit();
+  };
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
-  const press = useCallback(
-    (key: string) => {
-      const result = toggleSeat(selected, key, limit, NO_STATUS);
-      if (result.ok) {
-        setSelected(result.selected);
-        setMessage(null);
-      } else {
-        setMessage(TOGGLE_MESSAGES[result.reason]);
-      }
-    },
-    [selected, limit],
-  );
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  /** Bấm trên sơ đồ: ngoài khu đang mở thì mở block/khu đó, chưa chọn ghế. */
+  const pressMap = (key: string) => {
+    const seat = seatsByKey.get(key);
+    if (!seat) return;
+    if (seat.zone !== area.zone) openArea(areaOfZone(layout, seat.zone));
+    else if (seat.block !== area.block) openArea({ zone: seat.zone, block: seat.block });
+    else press(key);
+  };
+
+  const press = (key: string) => {
+    if (limit > 0 && session !== "authenticated") {
+      setMessage("Đăng nhập để chọn và giữ ghế.");
+      return;
+    }
+    // Mất kết nối realtime vẫn giữ ghế được: booking tự kiểm tra ghế còn trống.
+    if (phase === "queue" || phase === "loading" || phase === "error") {
+      setMessage(PHASE_MESSAGES[phase]);
+      return;
+    }
+    const result = toggleSeat(selected, key, limit, live.statuses);
+    if (!result.ok) {
+      setMessage(TOGGLE_MESSAGES[result.reason]);
+      return;
+    }
+    setMessage(null);
+    const adding = result.selected.includes(key);
+    (adding ? live.hold(key) : live.release(key)).catch((error: unknown) =>
+      setMessage(holdErrorMessage(error, seatLabel(key), adding)),
+    );
+  };
 
   const picked = selected
     .map((key) => seatsByKey.get(key))
@@ -118,7 +181,6 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
     const classId = layout.zones[zone]?.blocks[0]?.rows[0]?.ticket_class_id;
     return (classId && tones.get(classId)) || 4;
   };
-  const seatName = (seat: SeatPoint) => `${seat.rowLabel}${seat.seatNo}`;
   const seatPlace = (seat: SeatPoint) => {
     const zone = layout.zones[seat.zone];
     return `${classes.get(seat.ticketClassId)?.name ?? ""} · ${zone?.name ?? ""} · Khu ${
@@ -156,21 +218,18 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
               <div
                 role="group"
                 aria-label="Block"
-                className="flex max-w-full gap-2 overflow-x-auto pb-1"
+                className="flex max-w-full gap-2 overflow-x-auto p-1"
               >
                 {geometry.zones.map((zone) => (
                   <button
                     key={zone.index}
                     type="button"
-                    aria-pressed={activeZone === zone.index}
-                    onClick={() => {
-                      setActiveZone(zone.index);
-                      mapRef.current?.focus(zone.bounds);
-                    }}
+                    aria-pressed={area.zone === zone.index}
+                    onClick={() => openArea(areaOfZone(layout, zone.index))}
                     className={cn(
                       "h-11 shrink-0 cursor-pointer rounded-full px-4 text-[15px] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white",
                       TONE_CLASS[zoneTone(zone.index)],
-                      activeZone === zone.index && "ring-[3px] ring-[#f4f4f5]",
+                      area.zone === zone.index && "ring-[3px] ring-[#f4f4f5]",
                     )}
                   >
                     {zone.name} · {zoneClassName(layout, zone.index, classes)}
@@ -179,24 +238,69 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
               </div>
             </div>
 
+            <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
+              <p className="m-0 text-lg font-bold">
+                {area.zone === null
+                  ? "Bước 1/3: Chọn block"
+                  : area.block === null
+                    ? "Bước 2/3: Chọn khu"
+                    : "Bước 3/3: Chọn ghế"}
+              </p>
+              {area.zone !== null ? (
+                <div
+                  role="group"
+                  aria-label="Khu"
+                  className="flex max-w-full gap-2 overflow-x-auto p-1"
+                >
+                  {layout.zones[area.zone]?.blocks.map((block, index) => (
+                    <button
+                      key={block.name}
+                      type="button"
+                      aria-pressed={area.block === index}
+                      onClick={() => openArea({ zone: area.zone, block: index })}
+                      className={cn(
+                        "h-11 shrink-0 cursor-pointer rounded-full bg-[#27272a] px-4 text-[15px] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white",
+                        area.block === index && "bg-[#f4f4f5] text-[#1c1c20]",
+                      )}
+                    >
+                      Khu {block.name}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
             <div className="relative h-[420px] overflow-hidden rounded-[24px] md:h-[560px] md:rounded-[28px]">
               <SeatMapCanvas
                 ref={mapRef}
                 geometry={geometry}
                 classColors={classColors}
-                statuses={NO_STATUS}
+                statuses={live.statuses}
                 selected={selectedSet}
-                onSeatPress={press}
+                area={area}
+                onSeatPress={pressMap}
                 label={`Sơ đồ ${geometry.seats.length.toLocaleString("vi-VN")} ghế, ${geometry.zones.length} block${
                   geometry.gaAreas.length > 0
                     ? `, khu đứng ${geometry.gaAreas.map((area) => area.name).join(", ")}`
                     : ""
-                }. Dùng bộ chọn ghế bên dưới nếu không dùng chuột hoặc cảm ứng.`}
+                }. Chọn block và khu bằng các nút phía trên, rồi dùng bộ chọn ghế bên dưới nếu không dùng chuột hoặc cảm ứng.`}
                 className="size-full"
               />
-              <span className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-[14px] bg-[#1c1c20] px-3 py-1.5 text-xs">
-                Kéo để di chuyển · lăn chuột hoặc chụm hai ngón để phóng to
-              </span>
+              {area.block === null ? (
+                <span className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-[14px] bg-[#1c1c20] px-3 py-1.5 text-xs">
+                  Kéo để di chuyển · lăn chuột hoặc chụm hai ngón để phóng to
+                </span>
+              ) : null}
+              {phase !== "off" && phase !== "ready" ? (
+                <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-3 rounded-[14px] bg-[#f4f4f5] px-4 py-2.5 text-[15px] font-bold text-[#1c1c20]">
+                  {PHASE_MESSAGES[phase]}
+                  {phase === "error" ? (
+                    <Button type="button" size="sm" onClick={live.retry}>
+                      Thử lại
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="absolute top-3 right-3 flex flex-col gap-1.5">
                 <MapButton label="Phóng to" onClick={() => mapRef.current?.zoomBy(1.4)}>
                   <Plus aria-hidden="true" className="size-5" />
@@ -204,13 +308,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                 <MapButton label="Thu nhỏ" onClick={() => mapRef.current?.zoomBy(1 / 1.4)}>
                   <Minus aria-hidden="true" className="size-5" />
                 </MapButton>
-                <MapButton
-                  label="Xem toàn bộ sơ đồ"
-                  onClick={() => {
-                    setActiveZone(null);
-                    mapRef.current?.fit();
-                  }}
-                >
+                <MapButton label="Xem toàn bộ sơ đồ" onClick={() => openArea(NO_AREA)}>
                   <Maximize2 aria-hidden="true" className="size-4" />
                 </MapButton>
               </div>
@@ -241,14 +339,18 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
               </li>
             </ul>
 
-            <KeyboardPicker
-              geometry={geometry}
-              layout={layout}
-              onAdd={(key) =>
-                selected.includes(key) ? setMessage("Bạn đã chọn ghế này rồi.") : press(key)
-              }
-              disabled={limit === 0}
-            />
+            {area.zone !== null && area.block !== null ? (
+              <KeyboardPicker
+                key={`${area.zone}:${area.block}`}
+                rows={layout.zones[area.zone]?.blocks[area.block]?.rows ?? []}
+                onAdd={(row, seatNo) => {
+                  const key = `${area.zone}:${area.block}:${row}:${seatNo}`;
+                  if (selected.includes(key)) setMessage("Bạn đã chọn ghế này rồi.");
+                  else press(key);
+                }}
+                disabled={limit === 0}
+              />
+            ) : null}
           </main>
 
           <aside className="flex flex-[1_1_300px] flex-col gap-5 self-start">
@@ -262,6 +364,9 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                     ? `${picked.length} / ${limit} ghế · giới hạn của đợt mở bán`
                     : "Chưa mở bán, chưa chọn ghế được"}
                 </span>
+                {live.expiresAt !== null && picked.length > 0 ? (
+                  <HoldCountdown expiresAt={live.expiresAt} />
+                ) : null}
               </div>
               <div aria-hidden="true" className="relative h-0">
                 <div className="absolute inset-x-5 -top-px border-t-[3px] border-dashed border-[#1c1c20]" />
@@ -271,7 +376,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
               <div className="flex flex-col gap-3 px-6 pt-5 pb-6">
                 {picked.length === 0 ? (
                   <p className="m-0 text-base leading-normal">
-                    Chạm vào chấm màu trên sơ đồ hoặc dùng bộ chọn ghế để chọn.
+                    Chọn block, chọn khu rồi chọn ghế. Ghế được giữ cho bạn ngay khi chọn.
                   </p>
                 ) : (
                   <ul aria-label="Ghế đã chọn" className="m-0 flex list-none flex-col gap-2 p-0">
@@ -311,25 +416,68 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                 </div>
               </div>
             </section>
-            <Button asChild size="lg" className="h-16 text-[19px]">
-              <Link to={`/events/${event.id}/buy`} state={{ keys: selected }}>
-                Tiếp tục giữ ghế
-              </Link>
-            </Button>
-            <p className="m-0 text-sm text-[#a1a1aa]">
-              Ghế sẽ được giữ sau khi vào phòng chờ và tạo đơn ở bước tiếp theo.
-            </p>
-            {message ? (
-              <p role="status" className="m-0 bg-[#a7e8c5] px-5 py-4 font-bold text-[#1c1c20]">
-                {message}
-              </p>
+            {session === "anonymous" && limit > 0 ? (
+              <Button asChild size="lg" className="h-16 text-[19px]">
+                <Link to={loginPathFor(`/events/${event.id}/seats`)}>Đăng nhập để chọn ghế</Link>
+              </Button>
+            ) : picked.length > 0 && !live.busy ? (
+              <Button asChild size="lg" className="h-16 text-[19px]">
+                <Link to={`/events/${event.id}/buy`} state={{ keys: selected }}>
+                  Tiếp tục đặt vé
+                </Link>
+              </Button>
             ) : (
-              <p role="status" className="sr-only" />
+              <Button type="button" size="lg" className="h-16 text-[19px]" disabled>
+                Tiếp tục đặt vé
+              </Button>
             )}
           </aside>
         </div>
       </div>
+      {/* Luôn có trong DOM để trình đọc màn hình đọc được khi nội dung đổi. */}
+      <p
+        role="status"
+        className={
+          message
+            ? "fixed inset-x-4 bottom-4 z-50 m-0 mx-auto max-w-md bg-[#a7e8c5] px-5 py-4 font-bold text-[#1c1c20] shadow-lg"
+            : "sr-only"
+        }
+      >
+        {message}
+      </p>
     </div>
+  );
+}
+
+/** Mở một block; block chỉ có một khu thì mở luôn khu đó. */
+function areaOfZone(layout: SeatMapLayout, zone: number): SeatArea {
+  return { zone, block: layout.zones[zone]?.blocks.length === 1 ? 0 : null };
+}
+
+function holdErrorMessage(error: unknown, seat: string, adding: boolean): string {
+  if (!adding) return `Lỗi: chưa bỏ được ghế ${seat}. Thử lại nhé.`;
+  switch (toProblem(error)?.code) {
+    case "SEAT_UNAVAILABLE":
+      return `Ghế ${seat} vừa có người khác giữ. Hãy chọn ghế khác.`;
+    case "HOLD_LIMIT_EXCEEDED":
+      return TOGGLE_MESSAGES.LIMIT_REACHED;
+    case "EVENT_NOT_ON_SALE":
+      return TOGGLE_MESSAGES.SELECTION_CLOSED;
+    case "ADMISSION_REQUIRED":
+      return "Lượt chọn ghế của bạn đã hết, đang xin lượt mới.";
+    default:
+      return `Lỗi: chưa giữ được ghế ${seat}. Thử lại nhé.`;
+  }
+}
+
+function HoldCountdown({ expiresAt }: { expiresAt: number }) {
+  const now = useNow(1000);
+  const seconds = Math.max(Math.ceil((expiresAt - now) / 1000), 0);
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return (
+    <p role="timer" className="m-0 mt-2 text-lg font-bold">
+      Giữ ghế trong <span className="tabular-nums">{clock}</span>
+    </p>
   );
 }
 
@@ -344,24 +492,19 @@ function zoneClassName(
   return [...ids].map((id) => classes.get(id)?.name ?? "").join(", ");
 }
 
-/** Bộ chọn ghế bằng bàn phím/trình đọc màn hình, thay cho thao tác trên canvas. */
+/** Bộ chọn ghế trong khu đang mở bằng bàn phím/trình đọc màn hình, thay cho thao tác trên canvas. */
 function KeyboardPicker({
-  geometry,
-  layout,
+  rows,
   onAdd,
   disabled,
 }: {
-  geometry: SeatMapGeometry;
-  layout: SeatMapLayout;
-  onAdd: (key: string) => void;
+  rows: SeatMapLayout["zones"][number]["blocks"][number]["rows"];
+  onAdd: (row: number, seatNo: number) => void;
   disabled: boolean;
 }) {
-  const ids = { block: useId(), row: useId(), seat: useId() };
-  const [blockIndex, setBlockIndex] = useState(0);
+  const ids = { row: useId(), seat: useId() };
   const [row, setRow] = useState(0);
   const [seatNo, setSeatNo] = useState(1);
-  const block = geometry.blocks[blockIndex];
-  const rows = block ? (layout.zones[block.zone]?.blocks[block.block]?.rows ?? []) : [];
   const seatCount = rows[row]?.seats ?? 0;
   const select =
     "h-11 min-w-0 cursor-pointer rounded-[12px] border-0 border-b-4 border-[#f4f4f5] bg-[#27272a] px-3 text-base text-[#f4f4f5] outline-none focus-visible:border-[#2dc275]";
@@ -371,28 +514,9 @@ function KeyboardPicker({
       className="flex flex-wrap items-end gap-3 rounded-[18px] bg-[#27272a] p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (block) onAdd(`${block.zone}:${block.block}:${row}:${seatNo}`);
+        onAdd(row, seatNo);
       }}
     >
-      <label htmlFor={ids.block} className="flex flex-col gap-1.5 text-sm font-semibold">
-        Block · khu
-        <select
-          id={ids.block}
-          className={select}
-          value={blockIndex}
-          onChange={(e) => {
-            setBlockIndex(Number(e.target.value));
-            setRow(0);
-            setSeatNo(1);
-          }}
-        >
-          {geometry.blocks.map((b, i) => (
-            <option key={`${b.zone}:${b.block}`} value={i}>
-              {layout.zones[b.zone]?.name} · Khu {b.name}
-            </option>
-          ))}
-        </select>
-      </label>
       <label htmlFor={ids.row} className="flex flex-col gap-1.5 text-sm font-semibold">
         Hàng
         <select
