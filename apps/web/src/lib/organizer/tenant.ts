@@ -1,6 +1,6 @@
 import axios from "axios";
 import { create } from "zustand";
-import { identityApi, SERVICE_PREFIX, type EventPaths } from "@/lib/api";
+import { identityApi, SERVICE_PREFIX, type EventPaths, type FinancePaths } from "@/lib/api";
 import { createServiceClient } from "@/lib/api/typed-client";
 import { API_BASE_URL } from "@/lib/http/client";
 import { installRefreshInterceptor } from "@/lib/http/refresh-interceptor";
@@ -54,3 +54,9 @@ installRefreshInterceptor(organizerHttp, {
 
 /** Client event-service gắn token tenant (chỉ dùng cho /v1/organizer/...). */
 export const organizerApi = createServiceClient<EventPaths>(organizerHttp, SERVICE_PREFIX.event);
+
+/** Client finance-service gắn token tenant (thống kê của ban tổ chức). */
+export const organizerFinanceApi = createServiceClient<FinancePaths>(
+  organizerHttp,
+  SERVICE_PREFIX.finance,
+);

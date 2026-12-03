@@ -17,7 +17,10 @@ function Shell({ children }: { children: React.ReactNode }) {
       label="Ban tổ chức"
       tagline="hậu trường"
       tone="bg-[#1c1c20]"
-      items={[["/organizer/events", "Sự kiện"]]}
+      items={[
+        ["/organizer/dashboard", "Tổng quan"],
+        ["/organizer/events", "Sự kiện"],
+      ]}
     >
       {children}
     </ConsoleShell>
