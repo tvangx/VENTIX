@@ -35,6 +35,10 @@ export const envSchema = z
       ])
       .default("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"),
     VNPAY_HASH_SECRET: z.string().default(""),
+    VNPAY_CONFIRM_ON_RETURN: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     VNPAY_REFUND_ENABLED: z
       .enum(["true", "false"])
       .default("false")

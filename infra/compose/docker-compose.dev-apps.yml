@@ -134,7 +134,13 @@ services:
       LOG_FILE_PATH: /var/log/ticketing/payment.log
       DATABASE_URL: postgresql://payment_user:${DB_PASSWORD_PAYMENT:-payment_dev}@postgres:5432/payment_db
       PAYMENT_WORKERS_ENABLED: "true"
-      VNPAY_ENABLED: "false"
+      VNPAY_ENABLED: ${VNPAY_ENABLED:-false}
+      VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html}
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:5173/payments/return}
+      VNPAY_IPN_URL: ${VNPAY_IPN_URL:-http://localhost:8000/api/payment/v1/payments/vnpay/ipn}
+      VNPAY_CONFIRM_ON_RETURN: ${VNPAY_CONFIRM_ON_RETURN:-true}
       VNPAY_REFUND_ENABLED: "false"
     command:
       [
@@ -255,6 +261,7 @@ services:
     network_mode: "service:kong"
     environment:
       VITE_API_MOCKING: "false"
+      VITE_PAYMENT_PROVIDER: ${VITE_PAYMENT_PROVIDER:-MOCK}
     command:
       ["pnpm", "--filter", "@ticketing/web", "exec", "vite", "--host", "0.0.0.0", "--port", "5173"]
     depends_on:

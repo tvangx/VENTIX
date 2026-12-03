@@ -26,12 +26,14 @@ export type IpnCode = keyof typeof IPN_CODES;
 export class PaymentService {
   readonly mock: MockAdapter;
   readonly vnpay: VnpayAdapter;
+  readonly confirmOnReturnEnabled: boolean;
   constructor(
     @Inject(PaymentRepository) private readonly repo: PaymentRepository,
     @Inject(ENV) private readonly env: Env,
     @Inject(LOGGER) private readonly logger: Logger,
     private readonly metrics: MetricsService,
   ) {
+    this.confirmOnReturnEnabled = env.VNPAY_CONFIRM_ON_RETURN;
     this.mock = new MockAdapter(
       {
         minDelayMs: env.MOCK_DELAY_MS,
