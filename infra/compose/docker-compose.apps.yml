@@ -116,11 +116,12 @@ services:
       DB_PASSWORD: ${DB_PASSWORD_PAYMENT:?Set DB_PASSWORD_PAYMENT}
       PAYMENT_WORKERS_ENABLED: "true"
       VNPAY_ENABLED: "true"
-      VNPAY_PAYMENT_URL: https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html
+      VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html}
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:?Set sandbox VNPAY_TMN_CODE}
       VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:?Set sandbox VNPAY_HASH_SECRET}
       VNPAY_RETURN_URL: ${DEMO_ORIGIN:?Set DEMO_ORIGIN}/payments/return
       VNPAY_IPN_URL: ${DEMO_ORIGIN:?Set DEMO_ORIGIN}/api/payment/v1/payments/vnpay/ipn
+      VNPAY_CONFIRM_ON_RETURN: ${VNPAY_CONFIRM_ON_RETURN:-true}
       # T-401: default OFF; verify merchant refund access before enabling.
       VNPAY_REFUND_ENABLED: ${VNPAY_REFUND_ENABLED:-false}
       VNPAY_REFUND_URL: ${VNPAY_REFUND_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}

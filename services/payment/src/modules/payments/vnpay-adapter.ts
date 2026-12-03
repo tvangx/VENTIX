@@ -85,9 +85,11 @@ export class VnpayAdapter implements IPaymentAdapter {
     if (!timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(this.sign(params), "hex")))
       return null;
     const p = params;
+    const succeeded = p.vnp_ResponseCode === "00" && p.vnp_TransactionStatus === "00";
     if (
       p.vnp_TmnCode !== this.config.tmnCode ||
-      !/^[A-Za-z0-9]{3,20}$/.test(p.vnp_BankCode ?? "") ||
+      (succeeded && !/^[A-Za-z0-9]{3,20}$/.test(p.vnp_BankCode ?? "")) ||
+      (!succeeded && p.vnp_BankCode && !/^[A-Za-z0-9]{1,20}$/.test(p.vnp_BankCode)) ||
       !p.vnp_OrderInfo ||
       p.vnp_OrderInfo.length > 255 ||
       !/^[a-f\d]{32}$/i.test(p.vnp_TxnRef ?? "") ||

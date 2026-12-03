@@ -133,12 +133,14 @@ export class PaymentController {
         "Provide exactly one of order_id or resale_order_id",
       );
     try {
+      const rawIp = req.socket.remoteAddress?.replace(/^::ffff:/, "") ?? "127.0.0.1";
+      const ipAddress = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawIp) ? rawIp : "127.0.0.1";
       return await this.payments.create(
         user.userId.toLowerCase(),
         key,
         (input.order_id ?? input.resale_order_id)!,
         input.provider,
-        req.socket.remoteAddress?.replace(/^::ffff:/, "") ?? "127.0.0.1",
+        ipAddress,
         trace(),
         input.resale_order_id !== undefined ? "RESALE" : "ORDER",
       );
@@ -169,11 +171,19 @@ export class PaymentController {
   @Get("vnpay/return")
   @VnpayQuery()
   @ApiOperation({
-    summary: "Verify browser return for display only; does not change payment state",
+    summary:
+      "Verify browser return; confirms payment idempotently when VNPAY_CONFIRM_ON_RETURN=true",
   })
   @ApiResponse({ status: 200, type: ReturnResponse })
-  returnUrl(@Query() query: Record<string, unknown>): ReturnResponse {
+  async returnUrl(@Query() query: Record<string, unknown>): Promise<ReturnResponse> {
     const result = this.payments.vnpay.verifyReturn(query);
+    if (result && this.payments.confirmOnReturnEnabled) {
+      try {
+        await this.payments.receive("VNPAY", result, trace());
+      } catch {
+        // Fallback confirmation is best-effort; IPN or retry remains authoritative.
+      }
+    }
     return { signature_valid: result !== null, provider_succeeded: result?.succeeded ?? false };
   }
 }
