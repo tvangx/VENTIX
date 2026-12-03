@@ -4,11 +4,13 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "../lib/api";
 import { checkIn } from "../lib/check-in";
 import { downloadPackage, serverNow, type TicketPackage } from "../lib/ticket-package";
+import type { Scans } from "../lib/use-scans";
 import type { Session, Vault } from "../lib/vault";
 import { Camera } from "./camera";
 import { ErrorText, Screen, Title } from "./layout";
 import { ScanResult } from "./scan-result";
 import { SignInForm } from "./sign-in-page";
+import { SyncPage } from "./sync-page";
 
 const RETRY_MS = 15_000;
 
@@ -57,23 +59,25 @@ function usePackage(vault: Vault, { gate, pkg }: Session) {
 export function ScanPage({
   vault,
   session,
+  scans,
   onChangeGate,
 }: {
   vault: Vault;
   session: Session;
+  scans: Scans;
   onChangeGate: () => void;
 }) {
   const { gate } = session;
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
   const download = usePackage(vault, session);
   const pkg = download.data;
-  const scans = useQuery({ queryKey: ["scans"], queryFn: () => vault.countScans() });
+  const [showSync, setShowSync] = useState(false);
   const check = useMutation({
     mutationFn: async (text: string) => {
       if (!pkg) throw new Error("Chưa có gói vé");
       return checkIn(vault, pkg, text);
     },
-    onSuccess: () => scans.refetch(),
+    onSuccess: () => scans.reload(),
   });
 
   const [, tick] = useState(0);
@@ -91,6 +95,7 @@ export function ScanPage({
 
   const signedOut = download.error instanceof ApiError && download.error.status === 401;
 
+  if (showSync) return <SyncPage scans={scans} onBack={() => setShowSync(false)} />;
   return (
     <Screen>
       <header className="flex items-center justify-between gap-3">
@@ -104,12 +109,8 @@ export function ScanPage({
         </b>
       </header>
       <dl className="m-0 grid grid-cols-2 gap-3.5">
-        <Stat label="Đã cho vào" value={scans.data ?? 0} className="-rotate-1 bg-foreground" />
-        <Stat
-          label="Vé trong gói"
-          value={expired ? 0 : (pkg?.tickets.length ?? 0)}
-          className="rotate-1 bg-tier-1"
-        />
+        <Stat label="Đã cho vào" value={scans.total} className="-rotate-1 bg-foreground" />
+        <Stat label="Chờ đồng bộ" value={scans.pending} className="rotate-1 bg-tier-1" />
       </dl>
       {expired ? (
         <>
@@ -117,25 +118,31 @@ export function ScanPage({
           {signedOut ? (
             <SignInForm onSignIn={() => download.refetch()} />
           ) : (
-            <p className="m-0">Cần kết nối mạng để tải gói vé của cổng này.</p>
+            <>
+              <p className="m-0">Cần kết nối mạng để tải gói vé của cổng này.</p>
+              <Button
+                type="button"
+                disabled={download.isFetching}
+                onClick={() => void download.refetch()}
+              >
+                Tải lại gói vé
+              </Button>
+            </>
           )}
         </>
       ) : (
         <>
           <Title accent="khung">Đưa mã vào</Title>
           <Camera paused={!check.isIdle} onCode={check.mutate} />
-          <p className="m-0 text-sm">Soát được khi mất mạng thêm {minutesLeft} phút.</p>
+          <p className="m-0 text-sm">
+            Gói có {pkg?.tickets.length ?? 0} vé, soát được khi mất mạng thêm {minutesLeft} phút.
+          </p>
         </>
       )}
       <ErrorText error={online ? download.error : null} />
       <div className="mt-auto grid grid-cols-2 gap-2">
-        <Button
-          type="button"
-          className="px-3"
-          disabled={download.isFetching}
-          onClick={() => void download.refetch()}
-        >
-          Tải lại gói vé
+        <Button type="button" className="px-3" onClick={() => setShowSync(true)}>
+          {scans.conflicts.length > 0 ? `Cần xử lý · ${scans.conflicts.length}` : "Đồng bộ"}
         </Button>
         <Button type="button" variant="outline" className="px-3" onClick={onChangeGate}>
           Đổi cổng

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { logout } from "./lib/api";
+import { useScans } from "./lib/use-scans";
 import { Vault, type Session } from "./lib/vault";
 import { GatesPage } from "./pages/gates-page";
 import { ScanPage } from "./pages/scan-page";
@@ -13,9 +14,19 @@ export function App() {
   const [vault, setVault] = useState<Vault | null>(null);
   const [session, setSession] = useState<Session | null>(null);
 
+  const scans = useScans(vault);
+
   const signOut = async () => {
-    const question = "Đăng xuất sẽ xóa gói vé và mọi lượt quét trên máy này. Tiếp tục?";
-    if (!window.confirm(question)) return;
+    // Gửi nốt lượt quét trước khi xóa; không gửi được thì hỏi lại.
+    if (vault) {
+      await scans.syncNow();
+      const unsent = (await vault.listScans()).filter((scan) => !scan.result).length;
+      const question = `Còn ${unsent} lượt quét chưa gửi lên máy chủ và sẽ bị mất. Vẫn đăng xuất?`;
+      if (unsent > 0 && !window.confirm(question)) return;
+    } else {
+      const question = "Các lượt quét chưa gửi lên máy chủ sẽ bị mất. Vẫn đăng xuất?";
+      if (!window.confirm(question)) return;
+    }
     await Vault.destroy();
     await logout().catch(() => undefined);
     setVault(null);
@@ -50,6 +61,7 @@ export function App() {
       key={session.gate.id}
       vault={vault}
       session={session}
+      scans={scans}
       onChangeGate={() => setSession(null)}
     />
   );

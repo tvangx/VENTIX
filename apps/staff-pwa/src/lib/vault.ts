@@ -1,5 +1,5 @@
-import type { Gate } from "./api";
-import type { TicketPackage } from "./ticket-package";
+import type { Gate, ServerResult } from "./api";
+import type { Device, TicketPackage } from "./ticket-package";
 
 /** Cổng đang soát và gói vé của cổng đó. */
 export interface Session {
@@ -7,14 +7,15 @@ export interface Session {
   pkg: TicketPackage | null;
 }
 
-/** Một lượt đã cho vào, đủ dữ liệu để đồng bộ lên server (V-402). */
+/** Một lượt đã cho vào. `result` là kết quả của server, chưa có nghĩa là chưa đồng bộ. */
 export interface Scan {
   scan_id: string;
-  package_id: string;
   ticket_id: string;
   secret_version: number;
   token: string;
   scanned_at: string;
+  device: Device;
+  result?: ServerResult;
 }
 
 interface Sealed {
@@ -37,8 +38,10 @@ async function run<T>(
   mode: IDBTransactionMode,
   action: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
-  const open = indexedDB.open(DB_NAME, 1);
+  const open = indexedDB.open(DB_NAME, 2);
   open.onupgradeneeded = () => {
+    // Dữ liệu bản 1 (V-401) không có khóa ký nên không đồng bộ được: bỏ và đăng nhập lại.
+    for (const name of [...open.result.objectStoreNames]) open.result.deleteObjectStore(name);
     open.result.createObjectStore("meta");
     open.result.createObjectStore("scans");
   };
@@ -119,8 +122,9 @@ export class Vault {
     await run("meta", "readwrite", (s) => s.put(sealed, "session"));
   }
 
-  countScans(): Promise<number> {
-    return run("scans", "readonly", (s) => s.count());
+  async listScans(): Promise<Scan[]> {
+    const rows = (await run("scans", "readonly", (s) => s.getAll())) as Sealed[];
+    return Promise.all(rows.map((row) => this.unseal<Scan>(row)));
   }
 
   async findScan(ticketId: string): Promise<Scan | null> {
@@ -132,6 +136,11 @@ export class Vault {
   async addScan(scan: Scan): Promise<void> {
     const sealed = await this.seal(scan);
     await run("scans", "readwrite", (s) => s.add(sealed, scan.ticket_id));
+  }
+
+  async updateScan(scan: Scan): Promise<void> {
+    const sealed = await this.seal(scan);
+    await run("scans", "readwrite", (s) => s.put(sealed, scan.ticket_id));
   }
 
   private async seal(value: unknown): Promise<Sealed> {
