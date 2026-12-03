@@ -16,6 +16,7 @@ import {
 } from "class-validator";
 import { PrismaService } from "../../db/prisma.service";
 import { MAX_DB_INT } from "../catalog/catalog.dto";
+import { comboDiscounts, discountedPrice } from "../combos/combo-price";
 import { InternalKeyGuard } from "./internal-key.guard";
 
 class QuoteItemDto {
@@ -32,7 +33,7 @@ class CreateQuoteDto {
   @IsUUID()
   event_id!: string;
 
-  // Dùng cho combo (V-406).
+  // Hạng vé trong đơn, quyết định combo nào được áp dụng.
   @IsOptional()
   @IsArray()
   @IsUUID(undefined, { each: true })
@@ -62,7 +63,11 @@ export class QuotesController {
   @HttpCode(200)
   async create(@Body() dto: CreateQuoteDto) {
     if (dto.combo_items?.length) {
-      throw new ProblemException("COMBO_NOT_SUPPORTED", 422, "Chưa hỗ trợ báo giá combo");
+      throw new ProblemException(
+        "COMBO_NOT_SUPPORTED",
+        422,
+        "Combo được tự áp dụng, không gửi combo_items",
+      );
     }
     const skus = await this.db.sku.findMany({
       where: {
@@ -72,6 +77,15 @@ export class QuotesController {
       select: { id: true, priceVnd: true, product: { select: { eventId: true } } },
     });
     const byId = new Map(skus.map((sku) => [sku.id, sku]));
+    const combos = await this.db.combo.findMany({
+      where: { eventId: dto.event_id, ticketClassId: { in: dto.ticket_class_ids ?? [] } },
+      include: { items: true },
+    });
+    const discounts = comboDiscounts(
+      combos,
+      new Map(dto.merch_items.map((item) => [item.sku_id.toLowerCase(), item.quantity])),
+    );
+    let fullAmount = 0;
     const lines = dto.merch_items.map(({ sku_id, quantity }) => {
       const sku = byId.get(sku_id.toLowerCase());
       if (!sku) {
@@ -80,12 +94,11 @@ export class QuotesController {
       if (sku.product.eventId !== dto.event_id.toLowerCase()) {
         throw new ProblemException("SKU_NOT_FOR_EVENT", 409, "SKU không thuộc sự kiện này");
       }
-      return { sku_id: sku.id, quantity, unit_price_vnd: Number(sku.priceVnd) };
+      fullAmount += quantity * Number(sku.priceVnd);
+      const unit_price_vnd = discountedPrice(sku.priceVnd, discounts.get(sku.id));
+      return { sku_id: sku.id, quantity, unit_price_vnd };
     });
-    return {
-      lines,
-      merch_amount_vnd: lines.reduce((sum, line) => sum + line.quantity * line.unit_price_vnd, 0),
-      discount_vnd: 0,
-    };
+    const merchAmount = lines.reduce((sum, line) => sum + line.quantity * line.unit_price_vnd, 0);
+    return { lines, merch_amount_vnd: merchAmount, discount_vnd: fullAmount - merchAmount };
   }
 }

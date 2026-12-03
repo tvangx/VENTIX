@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { skuName, useMerch, variantName, type MerchProduct } from "@/lib/booking/merch";
+import {
+  hasCombo,
+  skuName,
+  useMerch,
+  variantName,
+  type Combo,
+  type MerchProduct,
+} from "@/lib/booking/merch";
 import { TONE_CLASS } from "@/lib/booking/ticket-lines";
 import { formatVnd } from "@/lib/catalog/format";
 import { cn } from "@/lib/utils";
@@ -17,10 +24,13 @@ const MAX_QUANTITY = 1000;
 /** Mua thêm merch cùng vé (V-105 `Checkout-D`, "Thêm kỷ niệm"). */
 export function MerchPicker({
   eventId,
+  combos,
   quantities,
   onChange,
 }: {
   eventId: string;
+  /** Combo của các hạng vé đang có trong giỏ. */
+  combos: readonly Combo[];
   quantities: Quantities;
   onChange: Change;
 }) {
@@ -31,6 +41,17 @@ export function MerchPicker({
       <h2 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[44px]">
         Thêm <span className="font-serif font-medium text-emphasis italic">kỷ niệm</span>
       </h2>
+      {merch.data
+        ? combos.map((combo) => (
+            <ComboOffer
+              key={combo.id}
+              combo={combo}
+              products={merch.data}
+              quantities={quantities}
+              onChange={onChange}
+            />
+          ))
+        : null}
       {merch.data ? (
         <ul className="m-0 grid w-full list-none grid-cols-1 items-start gap-6 p-0 sm:grid-cols-2 xl:grid-cols-3">
           {merch.data.map((product, i) => (
@@ -57,6 +78,53 @@ export function MerchPicker({
         </>
       )}
     </section>
+  );
+}
+
+function ComboOffer({
+  combo,
+  products,
+  quantities,
+  onChange,
+}: {
+  combo: Combo;
+  products: readonly MerchProduct[];
+  quantities: Quantities;
+  onChange: Change;
+}) {
+  const items = combo.items.map((item) => {
+    const product = products.find(({ skus }) => skus.some(({ id }) => id === item.sku_id));
+    const sku = product?.skus.find(({ id }) => id === item.sku_id);
+    return {
+      ...item,
+      name: product && sku ? skuName(product, sku) : "Merch",
+      available: sku?.available ?? 0,
+    };
+  });
+  const soldOut = items.some((item) => item.available < item.quantity);
+  const added = hasCombo(combo, quantities);
+  const add = () => {
+    for (const { sku_id, quantity } of items) {
+      const missing = quantity - (quantities[sku_id] ?? 0);
+      if (missing > 0) onChange(sku_id, missing);
+    }
+  };
+  return (
+    <div className="flex w-full flex-wrap items-center justify-between gap-4 border-2 border-dashed border-current px-5 py-4">
+      <span>
+        <b className="text-xl">{combo.name}</b>
+        <br />
+        {items.map((item) => `${item.quantity} × ${item.name}`).join(", ")} · giảm{" "}
+        {combo.discount_pct}% merch
+      </span>
+      {added ? (
+        <b role="status">Đã giảm giá ✓</b>
+      ) : (
+        <Button type="button" disabled={soldOut} onClick={add}>
+          {soldOut ? "Hết hàng" : "Thêm combo"}
+        </Button>
+      )}
+    </div>
   );
 }
 

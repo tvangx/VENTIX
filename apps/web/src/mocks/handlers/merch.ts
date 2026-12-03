@@ -28,4 +28,11 @@ export const merchHandlers = [
       }));
     return HttpResponse.json({ items, next_cursor: null });
   }),
+
+  api.get("/v1/combos", ({ request }) => {
+    const eventId = new URL(request.url).searchParams.get("event_id") ?? "";
+    return HttpResponse.json({
+      items: seedMerch.combos.filter((combo) => combo.event_id === eventId),
+    });
+  }),
 ];

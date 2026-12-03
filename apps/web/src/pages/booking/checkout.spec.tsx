@@ -9,6 +9,7 @@ import { useAuthStore } from "@/lib/http/auth-store";
 import { activeHolds, DEMO_USERS, issueAccessToken, seatsOf, state } from "@/mocks/db";
 import { problem } from "@/mocks/handlers/typed";
 import { mockServer } from "@/mocks/node";
+import { seedMerch } from "@/mocks/seed";
 import { renderApp, setupAppHarness } from "@/test/app-harness";
 
 setupAppHarness();
@@ -31,6 +32,11 @@ afterEach(() => {
 
 const heading = (name: RegExp) => screen.findByRole("heading", { level: 1, name });
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
+
+function receiptTotal(): number {
+  const receipt = screen.getByRole("region", { name: "Hóa đơn" });
+  return Number((receipt.querySelector("b")?.textContent ?? "").replace(/\D/g, ""));
+}
 
 function holdSeats(count: number): string[] {
   const ids = seatsOf(KICH)
@@ -111,6 +117,29 @@ describe("giỏ hàng và thanh toán", () => {
     const order = [...state.orders.values()][0];
     expect(order?.merch_items).toEqual([{ sku_id: expect.any(String), quantity: 2 }]);
     expect(await screen.findByText(/Mũ bucket Gió Mùa · Đen/)).toBeTruthy();
+  });
+
+  it("combo chỉ hiện với đúng hạng vé, giảm giá merch chứ không giảm vé", async () => {
+    const user = userEvent.setup();
+    renderApp(`/events/${GIO_MUA}/buy`);
+    const tickets = await screen.findAllByRole("button", { name: /^Thêm vé/ });
+    const vip = await button("Thêm vé Vé 2 ngày VIP");
+    await waitFor(() => expect((vip as HTMLButtonElement).disabled).toBe(false));
+    await user.click(tickets.find((ticket) => ticket !== vip) as HTMLElement);
+    await button("Thêm Túi tote Gió Mùa");
+    expect(screen.queryByRole("button", { name: "Thêm combo" })).toBeNull();
+
+    await user.click(vip);
+    const before = receiptTotal();
+    await user.click(await button("Thêm combo"));
+    expect(await screen.findByText("Đã giảm giá ✓")).toBeTruthy();
+    const total = receiptTotal();
+    const tote = seedMerch.skus.find((sku) => sku.id === seedMerch.combos[1]?.items[0]?.sku_id);
+    expect(total - before).toBe(((tote?.price_vnd ?? 0) * 85) / 100);
+
+    await user.click(await button("Đặt vé"));
+    await heading(/Chỉ còn thanh toán/);
+    expect([...state.orders.values()][0]?.total_amount_vnd).toBe(total);
   });
 
   it("merch lỗi không chặn việc đặt vé", async () => {

@@ -29,5 +29,5 @@ erDiagram
 
 Bảng kỹ thuật: `outbox_events`, `processed_events`, `idempotency_keys`.
 
-V-204 ghi `products`, `skus`, `inventory`, `stock_movements`. V-305 ghi `stock_reservations`. Các bảng
-`combos`, `combo_items`, `shipments` dành cho task sau.
+V-204 ghi `products`, `skus`, `inventory`, `stock_movements`. V-305 ghi `stock_reservations`. V-406 ghi `combos`,
+`combo_items`. Bảng `shipments` dành cho task sau.
