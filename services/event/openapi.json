@@ -4077,6 +4077,78 @@
         },
         "required": ["version"]
       },
+      "SeatMapBoxPlacementDto": {
+        "type": "object",
+        "properties": {
+          "shape": {
+            "type": "string",
+            "enum": ["rect", "ellipse"]
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Cạnh trái của khung"
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Cạnh trên của khung"
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000
+          },
+          "rotation": {
+            "type": "number",
+            "minimum": -360,
+            "maximum": 360,
+            "description": "Độ, theo chiều kim đồng hồ, quanh tâm khung; bỏ trống nghĩa là 0"
+          }
+        },
+        "description": "Khung chữ nhật hoặc elip",
+        "additionalProperties": false,
+        "required": ["shape", "x", "y", "width", "height"]
+      },
+      "SeatMapPolygonPlacementDto": {
+        "type": "object",
+        "properties": {
+          "shape": {
+            "type": "object",
+            "required": ["polygon"],
+            "additionalProperties": false,
+            "properties": {
+              "polygon": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 50,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Đa giác; không nhận x, y, width, height, rotation",
+        "additionalProperties": false,
+        "required": ["shape"]
+      },
       "SeatMapResponse": {
         "type": "object",
         "properties": {
@@ -4155,67 +4227,6 @@
         },
         "required": ["width", "height"]
       },
-      "SeatMapPlacementDto": {
-        "type": "object",
-        "properties": {
-          "shape": {
-            "oneOf": [
-              {
-                "type": "string",
-                "enum": ["rect", "ellipse"]
-              },
-              {
-                "type": "object",
-                "required": ["polygon"],
-                "properties": {
-                  "polygon": {
-                    "type": "array",
-                    "minItems": 3,
-                    "maxItems": 50,
-                    "items": {
-                      "type": "array",
-                      "minItems": 2,
-                      "maxItems": 2,
-                      "items": {
-                        "type": "number"
-                      }
-                    }
-                  }
-                }
-              }
-            ],
-            "description": "rect/ellipse cần x, y, width, height; polygon không dùng các trường đó"
-          },
-          "x": {
-            "type": "number",
-            "minimum": 0,
-            "description": "Cạnh trái của khung"
-          },
-          "y": {
-            "type": "number",
-            "minimum": 0,
-            "description": "Cạnh trên của khung"
-          },
-          "width": {
-            "type": "number",
-            "minimum": 0,
-            "exclusiveMinimum": true
-          },
-          "height": {
-            "type": "number",
-            "minimum": 0,
-            "exclusiveMinimum": true
-          },
-          "rotation": {
-            "type": "number",
-            "minimum": -360,
-            "maximum": 360,
-            "default": 0,
-            "description": "Độ, theo chiều kim đồng hồ, quanh tâm khung"
-          }
-        },
-        "required": ["shape"]
-      },
       "SeatMapRowDto": {
         "type": "object",
         "properties": {
@@ -4249,12 +4260,15 @@
             }
           },
           "position": {
-            "description": "Có ở tất cả Khu (zones[].blocks[]) và khu đứng, hoặc không có ở đâu cả; cần canvas",
-            "allOf": [
+            "oneOf": [
               {
-                "$ref": "#/components/schemas/SeatMapPlacementDto"
+                "$ref": "#/components/schemas/SeatMapBoxPlacementDto"
+              },
+              {
+                "$ref": "#/components/schemas/SeatMapPolygonPlacementDto"
               }
-            ]
+            ],
+            "description": "Có ở tất cả Khu (zones[].blocks[]) và khu đứng, hoặc không có ở đâu cả; cần canvas"
           }
         },
         "required": ["name", "rows"]
@@ -4288,12 +4302,15 @@
             "description": "Hạng vé GA, mỗi hạng chỉ gắn một khu đứng"
           },
           "position": {
-            "description": "Có ở tất cả Khu (zones[].blocks[]) và khu đứng, hoặc không có ở đâu cả; cần canvas",
-            "allOf": [
+            "oneOf": [
               {
-                "$ref": "#/components/schemas/SeatMapPlacementDto"
+                "$ref": "#/components/schemas/SeatMapBoxPlacementDto"
+              },
+              {
+                "$ref": "#/components/schemas/SeatMapPolygonPlacementDto"
               }
-            ]
+            ],
+            "description": "Có ở tất cả Khu (zones[].blocks[]) và khu đứng, hoặc không có ở đâu cả; cần canvas"
           }
         },
         "required": ["name", "ticket_class_id"]
@@ -4310,7 +4327,14 @@
             ]
           },
           "stage": {
-            "$ref": "#/components/schemas/SeatMapPlacementDto"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SeatMapBoxPlacementDto"
+              },
+              {
+                "$ref": "#/components/schemas/SeatMapPolygonPlacementDto"
+              }
+            ]
           },
           "zones": {
             "maxItems": 100,

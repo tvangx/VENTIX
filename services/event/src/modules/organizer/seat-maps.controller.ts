@@ -9,9 +9,14 @@ import {
   Post,
   Query,
 } from "@nestjs/common";
-import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiExtraModels, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { Roles } from "@ticketing/auth-guard";
-import { CreateSeatMapDto, PageQuery } from "./organizer.dto";
+import {
+  CreateSeatMapDto,
+  PageQuery,
+  SeatMapBoxPlacementDto,
+  SeatMapPolygonPlacementDto,
+} from "./organizer.dto";
 import { ApiOrganizerErrors, ApiOrganizerWrite, OrganizerId } from "./organizer-http";
 import { SeatMapPage, SeatMapResponse } from "./organizer.responses";
 import { OrganizerService } from "./organizer.service";
@@ -19,6 +24,7 @@ import { OrganizerService } from "./organizer.service";
 @ApiTags("organizer-seat-maps")
 @ApiBearerAuth()
 @ApiOrganizerErrors()
+@ApiExtraModels(SeatMapBoxPlacementDto, SeatMapPolygonPlacementDto)
 @Roles("ORGANIZER")
 @Controller("organizer/events/:eventId/seat-maps")
 export class SeatMapsController {
