@@ -13,6 +13,9 @@ vi.mock("@/components/seat-map/seat-map-canvas", () => ({
     return <div role="img" aria-label={label} />;
   }),
 }));
+vi.mock("@/components/seat-map/placement-editor", () => ({
+  PlacementEditor: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
+}));
 
 setupAppHarness();
 
@@ -442,6 +445,343 @@ describe("wizard tạo sự kiện", () => {
         "3. Sơ đồđang thực hiện",
       ),
     );
+  });
+
+  describe("sơ đồ đã lưu có vị trí (issue #106)", () => {
+    const GA_A = "31000000-0000-4000-8000-0000000000d1";
+    const GA_B = "31000000-0000-4000-8000-0000000000d2";
+
+    function seedGa(eventId: string, id: string, name: string) {
+      state.organizer.ticketClasses.set(id, {
+        id,
+        event_id: eventId,
+        name,
+        kind: "GA",
+        price_vnd: 500_000,
+        capacity: 100,
+        version: 0,
+        created_at: "2026-11-20T00:00:00.000Z",
+        updated_at: "2026-11-20T00:00:00.000Z",
+      });
+    }
+
+    function seedMap(eventId: string, layout: Record<string, unknown>) {
+      state.organizer.seatMaps.set("34000000-0000-4000-8000-000000000001", {
+        id: "34000000-0000-4000-8000-000000000001",
+        event_id: eventId,
+        layout,
+        published_at: null,
+        version: 1,
+        created_at: "2026-11-20T00:00:00.000Z",
+        updated_at: "2026-11-20T00:00:00.000Z",
+      });
+    }
+
+    // Khóa xếp như jsonb trả về (ngắn trước), khác thứ tự wizard dựng ra.
+    const placedLayout = (x: number) => ({
+      stage: { x: 100, y: 10, shape: "rect", width: 200, height: 40 },
+      zones: [],
+      canvas: { width: 400, height: 300 },
+      ga_areas: [
+        {
+          name: "Fanzone",
+          position: { x, y: 100, shape: "ellipse", width: 200, height: 120, rotation: 15 },
+          ticket_class_id: GA_A,
+        },
+      ],
+    });
+
+    it("mở lại không báo thay đổi; sửa tên rồi lưu vẫn giữ canvas, sân khấu, vị trí", async () => {
+      const event = seedDraft();
+      seedGa(event.id, GA_A, "Standing");
+      seedMap(event.id, placedLayout(100));
+      const user = userEvent.setup();
+      asOrganizer(`/organizer/events/${event.id}?step=seatmap`);
+
+      await screen.findByText("Đã lưu sơ đồ phiên bản 1.");
+      expect(screen.getByTestId("placement-note")).toBeTruthy();
+      const area = screen.getByLabelText(/^Khu đứng của hạng Standing/);
+      await user.clear(area);
+      await user.type(area, "Fanzone giữa");
+      await user.click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
+      await screen.findByText("Đã lưu sơ đồ phiên bản 2.");
+      const saved = [...state.organizer.seatMaps.values()].find((m) => m.version === 2);
+      expect(saved?.layout).toEqual({
+        ...placedLayout(100),
+        ga_areas: [{ ...placedLayout(100).ga_areas[0], name: "Fanzone giữa" }],
+      });
+    });
+
+    it("khu mới chưa có vị trí: báo lỗi, không lưu được; bỏ vị trí thì lưu được", async () => {
+      const event = seedDraft();
+      seedGa(event.id, GA_A, "Standing");
+      seedGa(event.id, GA_B, "Standing 2");
+      seedMap(event.id, placedLayout(100));
+      const user = userEvent.setup();
+      asOrganizer(`/organizer/events/${event.id}?step=seatmap`);
+
+      expect(text(await screen.findByText(/“Standing 2” chưa có vị trí/))).toContain(
+        "Bấm “Đặt vị trí cho khu mới”, hoặc bỏ vị trí để sơ đồ tự xếp lại.",
+      );
+      expect(screen.getByRole("button", { name: "Lưu sơ đồ" })).toHaveProperty("disabled", true);
+
+      await user.click(screen.getByRole("button", { name: "Bỏ vị trí, tự xếp lại" }));
+      expect(screen.queryByTestId("placement-note")).toBeNull();
+      expect(screen.queryByText(/chưa có vị trí/)).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
+      await screen.findByText("Đã lưu sơ đồ phiên bản 2.");
+      const saved = [...state.organizer.seatMaps.values()].find((m) => m.version === 2);
+      expect(saved?.layout).toEqual({
+        zones: [],
+        ga_areas: [
+          { name: "Fanzone", ticket_class_id: GA_A },
+          { name: "Standing 2", ticket_class_id: GA_B },
+        ],
+      });
+    });
+
+    it("khu mới chưa có vị trí: “Đặt vị trí cho khu mới” đặt thêm, giữ vị trí cũ, lưu được", async () => {
+      const event = seedDraft();
+      seedGa(event.id, GA_A, "Standing");
+      seedGa(event.id, GA_B, "Standing 2");
+      seedMap(event.id, placedLayout(100));
+      const user = userEvent.setup();
+      asOrganizer(`/organizer/events/${event.id}?step=seatmap`);
+
+      await screen.findByText(/“Standing 2” chưa có vị trí/);
+      await user.click(screen.getByRole("button", { name: "Đặt vị trí cho khu mới" }));
+      expect(screen.queryByText(/chưa có vị trí/)).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
+      await screen.findByText("Đã lưu sơ đồ phiên bản 2.");
+      const saved = [...state.organizer.seatMaps.values()].find((m) => m.version === 2);
+      const layout = saved?.layout as ReturnType<typeof placedLayout> & {
+        ga_areas: { position?: { y: number; height: number } }[];
+      };
+      expect(layout.ga_areas[0]).toEqual(placedLayout(100).ga_areas[0]);
+      const added = layout.ga_areas[1]?.position;
+      expect(added).toBeDefined();
+      expect((added?.y ?? 0) + (added?.height ?? 0)).toBeLessThanOrEqual(layout.canvas.height);
+    });
+
+    it("bật kéo thả, đổi hình, sửa số đo, thêm đỉnh rồi lưu", async () => {
+      const event = seedDraft();
+      seedGa(event.id, GA_A, "Standing");
+      const user = userEvent.setup();
+      asOrganizer(`/organizer/events/${event.id}?step=seatmap`);
+
+      await user.click(await screen.findByRole("button", { name: "Tự đặt vị trí (kéo thả)" }));
+      expect(screen.getByTestId("placement-note")).toBeTruthy();
+      expect(
+        screen.getByRole("img", {
+          name: "Trình kéo thả vị trí: 0 khu ghế, 1 khu đứng, có sân khấu.",
+        }),
+      ).toBeTruthy();
+
+      await user.selectOptions(
+        screen.getByLabelText("Phần đang chọn"),
+        screen.getByRole("option", { name: "Khu đứng Standing" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Chữ nhật" }));
+      expect(screen.getByRole("button", { name: "Chữ nhật" }).getAttribute("aria-pressed")).toBe(
+        "true",
+      );
+      const x = screen.getByLabelText("X");
+      await user.clear(x);
+      await user.type(x, "50{Enter}");
+      const rotation = screen.getByLabelText("Xoay (độ)");
+      await user.clear(rotation);
+      await user.type(rotation, "-30{Enter}");
+
+      await user.click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
+      await screen.findByText("Đã lưu sơ đồ phiên bản 1.");
+      const first = [...state.organizer.seatMaps.values()].find((m) => m.version === 1);
+      const layout = first?.layout as {
+        canvas?: unknown;
+        stage?: unknown;
+        ga_areas: { position: Record<string, unknown> }[];
+      };
+      expect(layout.canvas).toBeDefined();
+      expect(layout.stage).toMatchObject({ shape: "rect" });
+      expect(layout.ga_areas[0]?.position).toMatchObject({ shape: "rect", x: 50, rotation: -30 });
+
+      // Đa giác: chữ nhật xoay thành 4 đỉnh, thêm một đỉnh, không kèm x/y/rotation.
+      await user.click(screen.getByRole("button", { name: "Đa giác" }));
+      expect(screen.getByText("4 đỉnh")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Thêm đỉnh" }));
+      expect(screen.getByText("5 đỉnh")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
+      await screen.findByText("Đã lưu sơ đồ phiên bản 2.");
+      const second = [...state.organizer.seatMaps.values()].find((m) => m.version === 2);
+      const position = (second?.layout as typeof layout).ga_areas[0]?.position;
+      expect(Object.keys(position ?? {})).toEqual(["shape"]);
+      expect((position?.shape as { polygon: unknown[] }).polygon).toHaveLength(5);
+    });
+
+    it("khu đứng đè lên sân khấu: cảnh báo, dời ra thì hết; tắt được bắt dính lưới", async () => {
+      const event = seedDraft();
+      seedGa(event.id, GA_A, "Standing");
+      const user = userEvent.setup();
+      asOrganizer(`/organizer/events/${event.id}?step=seatmap`);
+
+      await user.click(await screen.findByRole("button", { name: "Tự đặt vị trí (kéo thả)" }));
+      expect(screen.queryByText(/chồng lên nhau/)).toBeNull();
+      await user.selectOptions(
+        screen.getByLabelText("Phần đang chọn"),
+        screen.getByRole("option", { name: "Khu đứng Standing" }),
+      );
+      const y = screen.getByLabelText<HTMLInputElement>("Y");
+      const before = y.value;
+      await user.clear(y);
+      await user.type(y, "40{Enter}");
+      expect(screen.getByText("Sân khấu và Khu đứng Standing")).toBeTruthy();
+      await user.clear(screen.getByLabelText("Y"));
+      await user.type(screen.getByLabelText("Y"), `${before}{Enter}`);
+      expect(screen.queryByText(/chồng lên nhau/)).toBeNull();
+
+      const grid = screen.getByRole<HTMLInputElement>("checkbox", { name: /Bắt dính lưới/ });
+      expect(grid.checked).toBe(true);
+      await user.click(grid);
+      expect(grid.checked).toBe(false);
+    });
+
+    it("hình mẫu chữ U cho khu đứng; ảnh nền sai định dạng thì báo lỗi", async () => {
+      const event = seedDraft();
+      seedGa(event.id, GA_A, "Standing");
+      const user = userEvent.setup();
+      asOrganizer(`/organizer/events/${event.id}?step=seatmap`);
+
+      await user.click(await screen.findByRole("button", { name: "Tự đặt vị trí (kéo thả)" }));
+      await user.selectOptions(
+        screen.getByLabelText("Phần đang chọn"),
+        screen.getByRole("option", { name: "Khu đứng Standing" }),
+      );
+      const presets = screen.getByRole("group", { name: "Hình mẫu" });
+      await user.click(within(presets).getByRole("button", { name: "Chữ U" }));
+      expect(screen.getByRole("button", { name: "Đa giác" }).getAttribute("aria-pressed")).toBe(
+        "true",
+      );
+      expect(screen.getByText("8 đỉnh")).toBeTruthy();
+
+      const gif = new File([new Uint8Array([71, 73, 70])], "so-do.gif", { type: "image/gif" });
+      fireEvent.change(screen.getByLabelText("Chọn ảnh nền"), { target: { files: [gif] } });
+      expect(await screen.findByText("Chỉ nhận ảnh PNG, JPEG hoặc WebP.")).toBeTruthy();
+
+      await user.click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
+      await screen.findByText("Đã lưu sơ đồ phiên bản 1.");
+      const saved = [...state.organizer.seatMaps.values()].find((m) => m.version === 1);
+      const position = (saved?.layout as { ga_areas: { position: unknown }[] }).ga_areas[0]
+        ?.position as { shape: { polygon: unknown[] } };
+      expect(Object.keys(position)).toEqual(["shape"]);
+      expect(position.shape.polygon).toHaveLength(8);
+    });
+
+    it("dùng lại sơ đồ của sự kiện cùng địa điểm: ghép hạng theo tên, giữ vị trí, lưu được", async () => {
+      const SRC_SEATED = "31000000-0000-4000-8000-0000000000e1";
+      const DST_SEATED = "31000000-0000-4000-8000-0000000000e2";
+      const seated = (id: string, eventId: string) =>
+        state.organizer.ticketClasses.set(id, {
+          id,
+          event_id: eventId,
+          name: "VIP",
+          kind: "SEATED",
+          price_vnd: 900_000,
+          capacity: 4,
+          version: 0,
+          created_at: "2026-11-20T00:00:00.000Z",
+          updated_at: "2026-11-20T00:00:00.000Z",
+        });
+      const source = seedDraft({
+        id: "33000000-0000-4000-8000-0000000000e0",
+        title: "Neon Pulse 2026",
+        status: "ENDED",
+      });
+      seated(SRC_SEATED, source.id);
+      seedGa(source.id, GA_B, "Standing");
+      const sourceLayout = {
+        canvas: { width: 400, height: 300 },
+        stage: { shape: "rect", x: 100, y: 10, width: 200, height: 40 },
+        zones: [
+          {
+            name: "A",
+            blocks: [
+              {
+                name: "A1",
+                rows: [{ label: "1", seats: 4, ticket_class_id: SRC_SEATED }],
+                position: { shape: "rect", x: 20, y: 200, width: 120, height: 60 },
+              },
+            ],
+          },
+        ],
+        ga_areas: [
+          {
+            name: "Fanzone",
+            ticket_class_id: GA_B,
+            position: { shape: "ellipse", x: 200, y: 100, width: 180, height: 90 },
+          },
+        ],
+      };
+      seedMap(source.id, sourceLayout);
+      const event = seedDraft();
+      seated(DST_SEATED, event.id);
+      seedGa(event.id, GA_A, "Standing");
+      const user = userEvent.setup();
+      asOrganizer(`/organizer/events/${event.id}?step=seatmap`);
+
+      await screen.findByText("Chưa lưu sơ đồ nào.");
+      await user.click(screen.getByText("Dùng lại sơ đồ của sự kiện khác"));
+      const reuse = screen.getByRole("group", { name: "Dùng lại sơ đồ" });
+      await user.selectOptions(
+        await within(reuse).findByLabelText("Sự kiện nguồn"),
+        within(reuse).getByRole("option", { name: /Neon Pulse 2026/ }),
+      );
+      expect(
+        (await within(reuse).findByLabelText(/Hạng “VIP” \(vé ghế\)/)) as HTMLSelectElement,
+      ).toHaveProperty("value", DST_SEATED);
+      expect(within(reuse).getByLabelText(/Hạng “Standing” \(vé đứng\)/)).toHaveProperty(
+        "value",
+        GA_A,
+      );
+      await user.click(within(reuse).getByRole("button", { name: "Dùng sơ đồ này" }));
+      expect(screen.getByTestId("placement-note")).toBeTruthy();
+
+      await user.click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
+      await screen.findByText("Đã lưu sơ đồ phiên bản 1.");
+      const saved = [...state.organizer.seatMaps.values()].find(
+        (m) => m.event_id === event.id && m.version === 1,
+      );
+      expect(saved?.layout).toEqual({
+        ...sourceLayout,
+        zones: [
+          {
+            name: "A",
+            blocks: [
+              {
+                ...sourceLayout.zones[0]?.blocks[0],
+                rows: [{ label: "1", seats: 4, ticket_class_id: DST_SEATED }],
+              },
+            ],
+          },
+        ],
+        ga_areas: [{ ...sourceLayout.ga_areas[0], ticket_class_id: GA_A }],
+      });
+    });
+
+    it("vị trí ngoài khung sơ đồ: server (mock) trả INVALID_PLACEMENT, báo bằng tiếng Việt", async () => {
+      const event = seedDraft();
+      seedGa(event.id, GA_A, "Standing");
+      // x + width = 500 > canvas 400: chỉ có được khi dữ liệu cũ sai, wizard vẫn gửi nguyên.
+      seedMap(event.id, placedLayout(300));
+      const user = userEvent.setup();
+      asOrganizer(`/organizer/events/${event.id}?step=seatmap`);
+
+      const area = await screen.findByLabelText(/^Khu đứng của hạng Standing/);
+      await user.type(area, " 2");
+      await user.click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
+      expect(text(await screen.findByText(/nằm ngoài khung sơ đồ/))).toBe(
+        "Vị trí hoặc hình dạng của sân khấu, khu trên sơ đồ không hợp lệ (sai dạng hoặc nằm ngoài khung sơ đồ).",
+      );
+      expect([...state.organizer.seatMaps.values()].map((m) => m.version)).toEqual([1]);
+    });
   });
 
   it("chưa có hạng vé: bước Sơ đồ chỉ cách quay lại Hạng vé", async () => {

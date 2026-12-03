@@ -1,4 +1,4 @@
-import type { SeatMapLayout } from "@/lib/seatmap/layout";
+import type { Placement, SeatMapCanvasSize, SeatMapLayout } from "@/lib/seatmap/layout";
 import { parseIntegerInput } from "./forms";
 import { LIMITS } from "./seat-map-builder";
 
@@ -10,6 +10,10 @@ import { LIMITS } from "./seat-map-builder";
 // Khu, ghế 1–1.000/hàng, tổng ≤ 100.000. Thêm ràng buộc của wizard: tổng ghế mỗi hạng = số lượng.
 // Khu đứng (`ga_areas`, issue #98): mỗi hạng GA gắn đúng một khu; tên khu đứng không trùng tên
 // Block hay khu đứng khác (server dùng chung một không gian tên cho `zones[]` và `ga_areas[]`).
+// Vị trí (issue #106, PR #113): bản nháp giữ `canvas`/`stage`/`position` (đặt bằng trình kéo thả,
+// xem seat-map-placement.ts, hoặc qua API) để lưu lại không làm mất. Khu/khu đứng thêm mới chưa có
+// vị trí thì báo lỗi ngay (server trả PARTIAL_PLACEMENT), kèm hai cách gỡ: tự đặt vị trí cho phần
+// mới (`autoPlace`) hoặc bỏ vị trí toàn sơ đồ (`withoutPlacement`).
 
 export const NAME_MAX = 128;
 export const LABEL_MAX = 16;
@@ -28,6 +32,8 @@ export interface DraftKhu {
   key: string;
   name: string;
   rows: DraftRow[];
+  /** Vị trí đã lưu, giữ nguyên khi lưu lại. */
+  position?: Placement;
 }
 
 export interface DraftBlock {
@@ -42,6 +48,41 @@ export type Draft = DraftBlock[];
 export interface DraftGaArea {
   ticketClassId: string;
   name: string;
+  position?: Placement;
+}
+
+/** Khung và sân khấu của sơ đồ đã lưu (phần vị trí không thuộc Khu/khu đứng nào). */
+export interface DraftFrame {
+  canvas?: SeatMapCanvasSize;
+  stage?: Placement;
+}
+
+export function frameFromLayout(layout: SeatMapLayout | null): DraftFrame {
+  return {
+    ...(layout?.canvas ? { canvas: layout.canvas } : {}),
+    ...(layout?.stage ? { stage: layout.stage } : {}),
+  };
+}
+
+/** Sơ đồ có dùng vị trí không (khung, sân khấu hoặc ít nhất một khu). */
+export function hasPlacement(draft: Draft, gaAreas: DraftGaArea[], frame: DraftFrame): boolean {
+  return (
+    frame.canvas !== undefined ||
+    frame.stage !== undefined ||
+    draft.some((b) => b.khus.some((k) => k.position !== undefined)) ||
+    gaAreas.some((a) => a.position !== undefined)
+  );
+}
+
+/** Bỏ mọi vị trí: sơ đồ quay về tự xếp vòng cung. */
+export function withoutPlacement(
+  draft: Draft,
+  gaAreas: DraftGaArea[],
+): { draft: Draft; gaAreas: DraftGaArea[] } {
+  return {
+    draft: draft.map((b) => ({ ...b, khus: b.khus.map(({ position: _p, ...khu }) => khu) })),
+    gaAreas: gaAreas.map(({ position: _p, ...area }) => area),
+  };
 }
 
 let counter = 0;
@@ -63,6 +104,7 @@ export function draftFromLayout(layout: SeatMapLayout): Draft {
         seats: String(row.seats),
         ticketClassId: row.ticket_class_id,
       })),
+      ...(khu.position ? { position: khu.position } : {}),
     })),
   }));
 }
@@ -78,13 +120,17 @@ export function gaDraftFrom(
   // Giữ thứ tự khu đứng đã lưu (thứ tự = vị trí trái → phải trên sơ đồ); hạng mới nối cuối.
   const saved = layout?.ga_areas ?? [];
   const rank = new Map(saved.map((a, i) => [a.ticket_class_id, i]));
-  const names = new Map(saved.map((a) => [a.ticket_class_id, a.name]));
+  const byClass = new Map(saved.map((a) => [a.ticket_class_id, a]));
   return [...gaClasses]
     .sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity))
-    .map((c) => ({
-      ticketClassId: c.id,
-      name: (names.get(c.id) ?? c.name).slice(0, NAME_MAX),
-    }));
+    .map((c) => {
+      const area = byClass.get(c.id);
+      return {
+        ticketClassId: c.id,
+        name: (area?.name ?? c.name).slice(0, NAME_MAX),
+        ...(area?.position ? { position: area.position } : {}),
+      };
+    });
 }
 
 /** Đổi chỗ phần tử `from` với phần tử kề bên (`step` = -1 lên/trái, +1 xuống/phải). Ra ngoài biên thì giữ nguyên. */
@@ -182,6 +228,7 @@ export function checkDraft(
   draft: Draft,
   classes: SeatedClassInfo[],
   gaAreas: DraftGaArea[] = [],
+  frame: DraftFrame = {},
 ): CheckResult {
   const issues: EditorIssue[] = [];
   const seatsByClass = new Map<string, number>();
@@ -289,9 +336,13 @@ export function checkDraft(
     }
   }
 
+  issues.push(...placementIssues(draft, gaAreas, frame));
+
   const layout: SeatMapLayout | null =
     issues.length === 0
       ? {
+          ...(frame.canvas ? { canvas: frame.canvas } : {}),
+          ...(frame.stage ? { stage: frame.stage } : {}),
           zones: draft.map((block) => ({
             name: block.name.trim(),
             blocks: block.khus.map((khu) => ({
@@ -301,6 +352,7 @@ export function checkDraft(
                 seats: parseIntegerInput(row.seats) ?? 0,
                 ticket_class_id: row.ticketClassId,
               })),
+              ...(khu.position ? { position: khu.position } : {}),
             })),
           })),
           ...(gaAreas.length > 0
@@ -308,12 +360,58 @@ export function checkDraft(
                 ga_areas: gaAreas.map((a) => ({
                   name: a.name.trim(),
                   ticket_class_id: a.ticketClassId,
+                  ...(a.position ? { position: a.position } : {}),
                 })),
               }
             : {}),
         }
       : null;
   return { issues, layout, totalSeats: total, seatsByClass };
+}
+
+/**
+ * Quy tắc vị trí của server (checkPlacements): đã đặt vị trí thì phải đặt cho mọi Khu và khu đứng,
+ * và có vị trí (kể cả sân khấu) thì phải có `canvas`. Báo ngay thay vì chờ server trả 400.
+ */
+function placementIssues(draft: Draft, gaAreas: DraftGaArea[], frame: DraftFrame): EditorIssue[] {
+  const areas = [
+    ...draft.flatMap((b) => b.khus.map((k) => ({ name: k.name.trim(), position: k.position }))),
+    ...gaAreas.map((a) => ({ name: a.name.trim(), position: a.position })),
+  ];
+  const placed = areas.filter((a) => a.position !== undefined).length;
+  const issues: EditorIssue[] = [];
+  if (placed > 0 && placed < areas.length) {
+    const missing = areas.filter((a) => a.position === undefined).map((a) => `“${a.name}”`);
+    const shown = missing.slice(0, 3).join(", ");
+    const more = missing.length > 3 ? ` và ${missing.length - 3} khu khác` : "";
+    issues.push({
+      path: { level: "map" },
+      message: `Sơ đồ đã lưu có vị trí cho từng khu, nhưng ${shown}${more} chưa có vị trí. Bấm “Đặt vị trí cho khu mới”, hoặc bỏ vị trí để sơ đồ tự xếp lại.`,
+    });
+  }
+  if ((placed > 0 || frame.stage) && !frame.canvas) {
+    issues.push({
+      path: { level: "map" },
+      message: "Sơ đồ có vị trí nhưng thiếu khung sơ đồ. Bỏ vị trí để sơ đồ tự xếp lại rồi lưu.",
+    });
+  }
+  return issues;
+}
+
+/** So hai layout theo nội dung, không phụ thuộc thứ tự khóa (jsonb của Postgres tự sắp lại khóa). */
+export function sameLayout(a: unknown, b: unknown): boolean {
+  return stableJson(a) === stableJson(b);
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
 }
 
 /** Số ghế của một khu (bỏ qua hàng nhập sai), để hiện ở tiêu đề khu. */

@@ -3,7 +3,11 @@ import { parseAnyLayout, parseLayout, type SeatMapLayout } from "@/lib/seatmap/l
 import {
   checkDraft,
   draftFromLayout,
+  frameFromLayout,
   gaDraftFrom,
+  hasPlacement,
+  sameLayout,
+  withoutPlacement,
   moveItem,
   nextLabel,
   nextName,
@@ -245,5 +249,117 @@ describe("đổi thứ tự", () => {
   it("ra ngoài biên thì giữ nguyên", () => {
     expect(moveItem(["A", "B"], 0, -1)).toEqual(["A", "B"]);
     expect(moveItem(["A", "B"], 1, 1)).toEqual(["A", "B"]);
+  });
+});
+
+describe("giữ vị trí của sơ đồ đã lưu (issue #106)", () => {
+  const GA1 = "31000000-0000-4000-8000-000000000021";
+  const PLACED: SeatMapLayout = {
+    canvas: { width: 1000, height: 600 },
+    stage: {
+      shape: {
+        polygon: [
+          [400, 0],
+          [600, 0],
+          [500, 80],
+        ],
+      },
+    },
+    zones: [
+      {
+        name: "Tầng trệt",
+        blocks: [
+          {
+            name: "T1",
+            position: { shape: "rect", x: 100, y: 200, width: 300, height: 200, rotation: -10 },
+            rows: [
+              { label: "A", seats: 10, ticket_class_id: VIP },
+              { label: "B", seats: 20, ticket_class_id: VIP },
+              { label: "C", seats: 5, ticket_class_id: STD },
+            ],
+          },
+          {
+            name: "T2",
+            position: { shape: "ellipse", x: 600, y: 200, width: 300, height: 200 },
+            rows: [{ label: "AA", seats: 15, ticket_class_id: STD }],
+          },
+        ],
+      },
+    ],
+    ga_areas: [
+      {
+        name: "Fanzone",
+        ticket_class_id: GA1,
+        position: { shape: "rect", x: 400, y: 450, width: 200, height: 100 },
+      },
+    ],
+  };
+  const load = () => ({
+    draft: draftFromLayout(PLACED),
+    gaAreas: gaDraftFrom(PLACED, [{ id: GA1, name: "GA" }]),
+    frame: frameFromLayout(PLACED),
+  });
+
+  it("đọc vào rồi xuất ra giữ nguyên canvas, sân khấu và vị trí từng khu", () => {
+    const { draft, gaAreas, frame } = load();
+    expect(hasPlacement(draft, gaAreas, frame)).toBe(true);
+    const result = checkDraft(draft, CLASSES, gaAreas, frame);
+    expect(result.issues).toEqual([]);
+    expect(result.layout).toEqual(PLACED);
+    expect(sameLayout(result.layout, PLACED)).toBe(true);
+  });
+
+  it("khu thêm mới không có vị trí: báo lỗi, không ra layout (server sẽ trả PARTIAL_PLACEMENT)", () => {
+    const { draft, gaAreas, frame } = load();
+    const block = draft[0];
+    if (!block) throw new Error("thiếu block");
+    const added: Draft = [
+      {
+        ...block,
+        khus: [
+          ...block.khus,
+          {
+            key: "new",
+            name: "T3",
+            rows: [{ key: "r", label: "A", seats: "1", ticketClassId: STD }],
+          },
+        ],
+      },
+    ];
+    const result = checkDraft(
+      added,
+      [...CLASSES.slice(0, 1), { id: STD, name: "Standard", capacity: 21 }],
+      gaAreas,
+      frame,
+    );
+    expect(result.layout).toBeNull();
+    expect(result.issues.map((i) => i.message)).toContain(
+      "Sơ đồ đã lưu có vị trí cho từng khu, nhưng “T3” chưa có vị trí. Bấm “Đặt vị trí cho khu mới”, hoặc bỏ vị trí để sơ đồ tự xếp lại.",
+    );
+  });
+
+  it("có vị trí mà thiếu canvas thì báo lỗi", () => {
+    const { draft, gaAreas } = load();
+    const result = checkDraft(draft, CLASSES, gaAreas, {});
+    expect(result.layout).toBeNull();
+    expect(result.issues.map((i) => i.message)).toContain(
+      "Sơ đồ có vị trí nhưng thiếu khung sơ đồ. Bỏ vị trí để sơ đồ tự xếp lại rồi lưu.",
+    );
+  });
+
+  it("bỏ vị trí: layout không còn canvas, sân khấu, position", () => {
+    const loaded = load();
+    const cleared = withoutPlacement(loaded.draft, loaded.gaAreas);
+    expect(hasPlacement(cleared.draft, cleared.gaAreas, {})).toBe(false);
+    const result = checkDraft(cleared.draft, CLASSES, cleared.gaAreas, {});
+    expect(result.issues).toEqual([]);
+    expect(JSON.stringify(result.layout)).not.toMatch(/canvas|stage|position/);
+  });
+
+  it("so layout theo nội dung, không theo thứ tự khóa", () => {
+    expect(sameLayout({ a: 1, b: [{ c: 2, d: 3 }] }, { b: [{ d: 3, c: 2 }], a: 1 })).toBe(true);
+    expect(sameLayout({ a: 1, b: undefined }, { a: 1 })).toBe(true);
+    expect(sameLayout({ a: [1, 2] }, { a: [2, 1] })).toBe(false);
+    expect(sameLayout({ a: 1 }, { a: "1" })).toBe(false);
   });
 });

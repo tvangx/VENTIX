@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { EventSchemas } from "@/lib/api";
+import type { SeatMapLayout } from "@/lib/seatmap/layout";
 import { uploadBanner } from "./banner-upload";
 import { organizerApi } from "./tenant";
 
@@ -211,7 +212,7 @@ export function useSalePhaseMutations(orgId: string, eventId: string) {
 export function useCreateSeatMap(orgId: string, eventId: string) {
   const invalidate = useInvalidate(orgId);
   return useMutation({
-    mutationFn: (layout: S["SeatMapLayoutDto"]) =>
+    mutationFn: (layout: SeatMapLayout) =>
       organizerApi.post("/v1/organizer/events/{eventId}/seat-maps", {
         path: { eventId },
         body: { layout },

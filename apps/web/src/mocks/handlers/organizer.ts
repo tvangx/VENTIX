@@ -1,7 +1,15 @@
 import { http, HttpResponse, type JsonBodyType } from "msw";
+import { z } from "zod";
 import { SERVICE_PREFIX, type EventPaths } from "@/lib/api";
 import { BANNER_MAX_BYTES, BANNER_TYPES } from "@/lib/organizer/banner-upload";
-import { parseAnyLayout, type SeatMapLayout } from "@/lib/seatmap/layout";
+import {
+  BoxPlacementSchema,
+  CanvasSchema,
+  parseAnyLayout,
+  PolygonPlacementSchema,
+  type Placement,
+  type SeatMapLayout,
+} from "@/lib/seatmap/layout";
 import { state } from "../db";
 import type {
   MockBannerUpload,
@@ -552,6 +560,8 @@ export const organizerHandlers = [
     if (!layout) {
       return problem(400, "INVALID_SEAT_MAP", "Layout seat map không hợp lệ");
     }
+    const badPlacement = layoutPlacement(body.layout, layout);
+    if (badPlacement) return badPlacement;
     const duplicate = layoutDuplicate(layout);
     if (duplicate) return duplicate;
     return withIdempotency<MockSeatMap | HttpResponse<never>>(
@@ -732,6 +742,41 @@ function seatClassIds(value: unknown): Set<string> {
       z.blocks.flatMap((b) => b.rows.map((r) => r.ticket_class_id)),
     ),
   );
+}
+
+// Vị trí kiểm như event-service (PR #113): object `.strict()` (polygon không nhận x/y/rotation).
+const StrictPlacement = z.union([BoxPlacementSchema.strict(), PolygonPlacementSchema.strict()]);
+const RawPlacements = z.object({
+  canvas: CanvasSchema.strict().optional(),
+  stage: StrictPlacement.optional(),
+  zones: z.array(z.object({ blocks: z.array(z.object({ position: StrictPlacement.optional() })) })),
+  ga_areas: z.array(z.object({ position: StrictPlacement.optional() })).optional(),
+});
+
+/** Như checkPlacements của event-service: sai dạng/ngoài canvas → INVALID, thiếu một phần → PARTIAL. */
+function layoutPlacement(raw: unknown, layout: SeatMapLayout): HttpResponse<never> | null {
+  const invalid = () =>
+    problem(400, "INVALID_PLACEMENT", "Canvas hoặc vị trí, hình dạng trên sơ đồ không hợp lệ");
+  if (!RawPlacements.safeParse(raw).success) return invalid();
+  const areas = [...layout.zones.flatMap((z) => z.blocks), ...(layout.ga_areas ?? [])];
+  const positions = areas.flatMap((a) => (a.position ? [a.position] : []));
+  if (positions.length > 0 && positions.length < areas.length) {
+    return problem(
+      400,
+      "PARTIAL_PLACEMENT",
+      "Phải đặt vị trí cho tất cả Khu và khu đứng, hoặc không đặt cái nào",
+    );
+  }
+  const placements = layout.stage ? [layout.stage, ...positions] : positions;
+  if (placements.length === 0) return null;
+  const canvas = layout.canvas;
+  if (!canvas) return invalid();
+  // Chỉ kiểm khung trước khi xoay, như server.
+  const fits = (p: Placement) =>
+    "x" in p
+      ? p.x + p.width <= canvas.width && p.y + p.height <= canvas.height
+      : p.shape.polygon.every(([x, y]) => x <= canvas.width && y <= canvas.height);
+  return placements.every(fits) ? null : invalid();
 }
 
 /** Kiểm tra trùng như parseSeatMapLayout của event-service (trả 400 trước khi vào transaction). */
