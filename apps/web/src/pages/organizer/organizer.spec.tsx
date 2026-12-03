@@ -147,7 +147,7 @@ describe("wizard tạo sự kiện", () => {
     await addClass(user, "VIP", "Có chỗ ngồi", "2.000.000", "60");
     await user.click(screen.getByRole("button", { name: "+ Thêm hạng vé" }));
     await addClass(user, "Standing", "Vé đứng (GA)", "500.000", "100");
-    expect(text(screen.getByText(/^Tổng /))).toBe("Tổng 160 / 12.000 chỗ");
+    expect(text(screen.getByText(/^Tổng \d/))).toBe("Tổng 160 / 12.000 chỗ");
     const steps = within(screen.getByRole("list", { name: "Các bước" }));
     expect(steps.getAllByRole("button").map(text)).toEqual([
       "1. Thông tinđã xong ✓",

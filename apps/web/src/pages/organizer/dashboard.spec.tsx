@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+import { formatVnd } from "@/lib/catalog/format";
+import { DEMO_USERS, seatsOf, setRefreshSession, state } from "@/mocks/db";
+import { mockServer } from "@/mocks/node";
+import { seedEvents } from "@/mocks/seed";
+import { renderApp, setupAppHarness } from "@/test/app-harness";
+
+setupAppHarness();
+
+const TIME = "2026-11-20T00:00:00.000Z";
+const META = { version: 0, created_at: TIME, updated_at: TIME };
+
+/** Đưa một sự kiện seed (có ghế và merch) vào khu ban tổ chức của mock. */
+function seedPublished() {
+  const event = seedEvents.find((e) => e.title === "Hòa nhạc Giao hưởng Mùa Xuân");
+  const ticketClass = event?.ticket_classes[0];
+  if (!event || !ticketClass) throw new Error("Seed thiếu sự kiện");
+  const { id, organizer_id, venue_id, title, start_at, end_at } = event;
+  state.organizer.events.set(id, {
+    ...META,
+    id,
+    organizer_id,
+    venue_id,
+    title,
+    start_at,
+    end_at,
+    status: "PUBLISHED",
+    description: "",
+    banner_key: null,
+  });
+  for (const c of event.ticket_classes) {
+    state.organizer.ticketClasses.set(c.id, { ...META, ...c, event_id: id });
+  }
+  return { event, ticketClass };
+}
+
+/** Đặt số ghế đã bán, tính từ ghế đầu của hạng đầu tiên. */
+function sellSeats(eventId: string, count: number) {
+  const seats = seatsOf(eventId).slice(0, count);
+  state.sold.set(eventId, new Set(seats.map((seat) => seat.id)));
+}
+
+const classRow = async (name: string) => {
+  const list = await screen.findByRole("list", { name: "Vé theo hạng" }, { timeout: 4000 });
+  return within(list).getByText(name).closest("li") as HTMLElement;
+};
+
+describe("tổng quan của ban tổ chức", () => {
+  it("chưa có sự kiện công khai", async () => {
+    setRefreshSession(DEMO_USERS.organizer.id);
+    renderApp("/organizer/dashboard");
+    expect(
+      await screen.findByText("Chưa có sự kiện nào được công khai.", {}, { timeout: 4000 }),
+    ).toBeTruthy();
+  });
+
+  it("số liệu tự cập nhật khi có đơn mới; mất kết nối thì giữ số cũ và báo lỗi", async () => {
+    const { event, ticketClass } = seedPublished();
+    sellSeats(event.id, 2);
+    setRefreshSession(DEMO_USERS.organizer.id);
+    renderApp("/organizer/dashboard");
+
+    const row = async () => (await classRow(ticketClass.name)).textContent;
+    const revenue = () => screen.getByText("Doanh thu đã thanh toán").parentElement?.textContent;
+    expect(await row()).toContain(`2 / ${ticketClass.capacity}`);
+    expect(revenue()).toContain(formatVnd(2 * ticketClass.price_vnd));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(event.title);
+    expect(await screen.findByRole("list", { name: "Merch còn lại" })).toBeTruthy();
+
+    sellSeats(event.id, 5);
+    await waitFor(async () => expect(await row()).toContain(`5 / ${ticketClass.capacity}`), {
+      timeout: 5000,
+    });
+    expect(revenue()).toContain(formatVnd(5 * ticketClass.price_vnd));
+
+    mockServer.use(http.get("*/finance/v1/organizer/events/:id/stats", () => HttpResponse.error()));
+    await screen.findByText(/^Lỗi: mất kết nối, số liệu lúc/, {}, { timeout: 8000 });
+    expect(await row()).toContain(`5 / ${ticketClass.capacity}`);
+  }, 20_000);
+});

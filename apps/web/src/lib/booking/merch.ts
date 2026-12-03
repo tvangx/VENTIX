@@ -7,10 +7,11 @@ export type Combo = MerchSchemas["schemas"]["ComboResponse"];
 type Quantities = Readonly<Record<string, number>>;
 
 /** Merch đang bán của sự kiện. */
-export function useMerch(eventId: string, enabled = true) {
+export function useMerch(eventId: string, enabled = true, refetchInterval?: number) {
   return useQuery({
     queryKey: ["merch", eventId],
     enabled,
+    refetchInterval,
     queryFn: async ({ signal }) => {
       const all: MerchProduct[] = [];
       let cursor: string | undefined;
