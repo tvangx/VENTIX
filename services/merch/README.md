@@ -48,6 +48,14 @@ Tạo sản phẩm cần event-service chạy (`EVENT_INTERNAL_URL`) để xác 
 
 `GET /v1/products?event_id=` trả merch đang bán của một sự kiện kèm giá và số còn lại, không cần token.
 
+## Combo (V-406)
+
+Đơn có hạng vé của combo và đủ mọi món trong combo thì các món đó được giảm giá. Giá vé giữ nguyên.
+
+- Organizer: `GET`, `POST /v1/organizer/combos`, `DELETE /v1/organizer/combos/{id}`. Muốn sửa thì xóa rồi tạo lại.
+- Khách: `GET /v1/combos?event_id=`.
+- Báo giá tự áp combo theo `ticket_class_ids` booking gửi. Một SKU chỉ có một giá trong đơn, nên mức giảm áp cho mọi món cùng SKU.
+
 ## Giữ kho theo đơn hàng (V-305)
 
 Consumer `merch-stock-v1` đọc `booking.orders`, chỉ xử lý dòng `MERCH`:

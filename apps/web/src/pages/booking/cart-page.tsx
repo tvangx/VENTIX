@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { bookingApi, toProblem } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
 import { isAdmitted, useAdmission } from "@/lib/booking/admission";
-import { useMerch } from "@/lib/booking/merch";
+import { comboPrice, useCombos, useMerch } from "@/lib/booking/merch";
 import { createOrder, isOpenOrder, lastOrderId, useOrder } from "@/lib/booking/orders";
 import { ticketLines } from "@/lib/booking/ticket-lines";
 import { formatClock, formatDateTime, formatVnd } from "@/lib/catalog/format";
@@ -85,6 +85,12 @@ function Cart({ event }: { event: CatalogDetail }) {
   const merchItems = skus
     .map((sku) => ({ sku_id: sku.id, quantity: quantities[sku.id] ?? 0 }))
     .filter((item) => item.quantity > 0);
+  const classIds = new Set([
+    ...seatIds.map((id) => seats.get(id)?.ticket_class_id),
+    ...gaItems.map((item) => item.ticket_class_id),
+  ]);
+  const allCombos = useCombos(event.id).data ?? [];
+  const combos = allCombos.filter((combo) => classIds.has(combo.ticket_class_id));
 
   const items = [
     ...seatIds.map((id) => ({
@@ -99,12 +105,14 @@ function Cart({ event }: { event: CatalogDetail }) {
       quantity: item.quantity,
       unit_price_vnd: prices.get(item.ticket_class_id) ?? 0,
     })),
-    ...merchItems.map((item) => ({
-      item_type: "MERCH",
-      ref_id: item.sku_id,
-      quantity: item.quantity,
-      unit_price_vnd: skus.find((sku) => sku.id === item.sku_id)?.price_vnd ?? 0,
-    })),
+    ...skus
+      .filter((sku) => (quantities[sku.id] ?? 0) > 0)
+      .map((sku) => ({
+        item_type: "MERCH",
+        ref_id: sku.id,
+        quantity: quantities[sku.id] ?? 0,
+        unit_price_vnd: comboPrice(sku, combos, quantities),
+      })),
   ];
   const lines = ticketLines(items, event, seats, products);
 
@@ -247,7 +255,7 @@ function Cart({ event }: { event: CatalogDetail }) {
       ) : null}
 
       {count > 0 ? (
-        <MerchPicker eventId={event.id} quantities={quantities} onChange={change} />
+        <MerchPicker eventId={event.id} combos={combos} quantities={quantities} onChange={change} />
       ) : null}
     </CheckoutLayout>
   );

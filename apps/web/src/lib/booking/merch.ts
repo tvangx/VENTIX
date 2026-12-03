@@ -3,6 +3,8 @@ import { merchApi, type MerchSchemas } from "@/lib/api";
 
 export type MerchProduct = MerchSchemas["schemas"]["PublicProduct"];
 export type MerchSku = MerchSchemas["schemas"]["PublicSku"];
+export type Combo = MerchSchemas["schemas"]["ComboResponse"];
+type Quantities = Readonly<Record<string, number>>;
 
 /** Merch đang bán của sự kiện. */
 export function useMerch(eventId: string, enabled = true) {
@@ -23,6 +25,34 @@ export function useMerch(eventId: string, enabled = true) {
       return all;
     },
   });
+}
+
+export function useCombos(eventId: string) {
+  return useQuery({
+    queryKey: ["combos", eventId],
+    queryFn: async ({ signal }) =>
+      (await merchApi.get("/v1/combos", { query: { event_id: eventId }, signal })).items,
+  });
+}
+
+export function hasCombo(combo: Combo, quantities: Quantities): boolean {
+  return combo.items.every((item) => (quantities[item.sku_id] ?? 0) >= item.quantity);
+}
+
+/**
+ * Giá tạm của SKU sau giảm giá combo, cùng quy tắc với merch-service (combo-price.ts).
+ * Giá cuối cùng do server tính khi tạo đơn.
+ */
+export function comboPrice(
+  sku: Pick<MerchSku, "id" | "price_vnd">,
+  combos: readonly Combo[],
+  quantities: Quantities,
+): number {
+  const discounts = combos
+    .filter((combo) => combo.items.some((item) => item.sku_id === sku.id))
+    .filter((combo) => hasCombo(combo, quantities))
+    .map((combo) => combo.discount_pct);
+  return Math.floor((sku.price_vnd * (100 - Math.max(0, ...discounts))) / 100);
 }
 
 /** Tên phân loại của SKU, ví dụ "M · Đen". */

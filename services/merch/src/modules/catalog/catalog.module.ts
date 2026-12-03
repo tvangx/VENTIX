@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { EventOwnershipClient } from "../../clients/event-ownership.client";
 import { PrismaService } from "../../db/prisma.service";
+import { CombosController, PublicCombosController } from "../combos/combos.controller";
 import { ImageController } from "../images/image.controller";
 import { ImageService } from "../images/image.service";
 import { ImageStorage } from "../images/image.storage";
@@ -19,6 +20,8 @@ import { PublicProductsController } from "./public-products.controller";
     ImageController,
     QuotesController,
     PublicProductsController,
+    CombosController,
+    PublicCombosController,
   ],
   providers: [
     PrismaService,

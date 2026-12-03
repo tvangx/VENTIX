@@ -1,5 +1,6 @@
 import { HttpResponse } from "msw";
 import { SERVICE_PREFIX, type BookingPaths, type BookingSchemas } from "@/lib/api";
+import { comboPrice } from "@/lib/booking/merch";
 import {
   activeHolds,
   currentPhase,
@@ -20,7 +21,7 @@ import {
   type MockOrder,
   type SeatDelta,
 } from "../db";
-import type { SeedEvent } from "../seed";
+import { seedMerch, type SeedEvent } from "../seed";
 import {
   authenticate,
   eventStream,
@@ -49,6 +50,23 @@ function admitted(request: Request, event: SeedEvent, userId: string): boolean {
   return (
     !!grant && grant.userId === userId && grant.eventId === event.id && grant.expiresAt > Date.now()
   );
+}
+
+/** Giá merch trong đơn, đã trừ giảm giá combo. */
+function merchPriceOf(
+  order: Pick<MockOrder, "event_id" | "seat_ids" | "ga_items" | "merch_items">,
+  skuId: string,
+): number {
+  const classIds = [
+    ...order.seat_ids.map((id) => seatById(order.event_id, id)?.ticket_class_id),
+    ...order.ga_items.map((item) => item.ticket_class_id),
+  ];
+  const combos = seedMerch.combos.filter((combo) => classIds.includes(combo.ticket_class_id));
+  const quantities = Object.fromEntries(
+    order.merch_items.map((item) => [item.sku_id, item.quantity]),
+  );
+  const sku = skuById(skuId);
+  return sku ? comboPrice(sku, combos, quantities) : 0;
 }
 
 function seatSnapshot(eventId: string) {
@@ -234,7 +252,13 @@ export const bookingHandlers = [
       if (!sku || !skuBelongsToEvent(sku.id, event.id) || item.quantity > sku.on_hand) {
         return problem(503, "MERCH_UNAVAILABLE", "Sản phẩm không đủ hàng");
       }
-      merchAmount += sku.price_vnd * item.quantity;
+      const cart = {
+        event_id: event.id,
+        seat_ids: seatIds,
+        ga_items: gaItems,
+        merch_items: merchItems,
+      };
+      merchAmount += merchPriceOf(cart, sku.id) * item.quantity;
     }
     const order: MockOrder = {
       id: mockId("40000000"),
@@ -289,7 +313,7 @@ export const bookingHandlers = [
         item_type: "MERCH",
         ref_id: item.sku_id,
         quantity: item.quantity,
-        unit_price_vnd: skuById(item.sku_id)?.price_vnd ?? 0,
+        unit_price_vnd: merchPriceOf(order, item.sku_id),
       })),
     ];
     return HttpResponse.json({
