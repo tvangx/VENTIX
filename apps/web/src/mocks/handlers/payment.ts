@@ -6,14 +6,14 @@ import { authenticate, idempotent, mockService, problem, UUID_RE } from "./typed
 
 const api = mockService<PaymentPaths>(SERVICE_PREFIX.payment);
 
-/** Trang frontend nhận kết quả VNPay (route sẽ làm ở màn checkout; đổi tại đây nếu khác). */
-export const VNPAY_RETURN_PATH = "/payment/vnpay-return";
+/** Trang frontend nhận kết quả VNPay. */
+export const VNPAY_RETURN_PATH = "/payments/return";
 
 function paid(paymentId: string): void {
   const payment = state.payments.get(paymentId);
   const order = payment && state.orders.get(payment.orderId);
-  if (!order || order.status === "PAID") return;
-  order.status = "PAID";
+  if (!order || order.status === "CONFIRMED") return;
+  order.status = "CONFIRMED";
   markOrderSeatsSold(order);
 }
 

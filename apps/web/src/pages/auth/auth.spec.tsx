@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { browser } from "@/lib/auth/auth-api";
 import { NEXT_STORAGE_KEY } from "@/lib/auth/redirect";
+import { API_BASE_URL, REFRESH_PATH } from "@/lib/http/client";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { DEMO_PASSWORD, DEMO_USERS, setRefreshSession, state } from "@/mocks/db";
 import { mockServer } from "@/mocks/node";
@@ -39,6 +40,26 @@ describe("đăng nhập bằng email", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/account"));
     expect(await screen.findByText(DEMO_USERS.user.email)).toBeTruthy();
+    expect(useAuthStore.getState().status).toBe("authenticated");
+  });
+
+  it("khôi phục phiên chậm rồi thất bại → không làm mất phiên vừa đăng nhập", async () => {
+    let finishRestore = () => {};
+    const restoring = new Promise<void>((resolve) => (finishRestore = resolve));
+    mockServer.use(
+      http.post(`${API_BASE_URL}${REFRESH_PATH}`, async () => {
+        await restoring;
+        return new HttpResponse(null, { status: 401 });
+      }),
+    );
+    const calls = recordRequests("/v1/auth/login");
+    const { router } = renderApp("/login?next=%2Faccount");
+    await fillAndSubmit(DEMO_USERS.user.email, DEMO_PASSWORD, /vào cửa/i);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls).toHaveLength(0);
+
+    finishRestore();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/account"));
     expect(useAuthStore.getState().status).toBe("authenticated");
   });
 

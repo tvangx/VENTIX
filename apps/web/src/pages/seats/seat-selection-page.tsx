@@ -427,15 +427,21 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
               </Button>
             ) : picked.length > 0 && !live.busy ? (
               <Button asChild size="lg" className="h-16 text-[19px]">
-                <Link to={`/events/${event.id}/buy`} state={{ keys: selected }}>
-                  Tiếp tục đặt vé
-                </Link>
+                <Link to={`/events/${event.id}/buy`}>Tiếp tục đặt vé</Link>
               </Button>
             ) : (
               <Button type="button" size="lg" className="h-16 text-[19px]" disabled>
                 Tiếp tục đặt vé
               </Button>
             )}
+            {limit > 0 && event.ticket_classes.some((tc) => tc.kind === "GA") ? (
+              <Link
+                to={`/events/${event.id}/buy`}
+                className="self-center rounded-md font-bold underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-[#2dc275]"
+              >
+                Chỉ mua vé đứng
+              </Link>
+            ) : null}
           </aside>
         </div>
       </div>

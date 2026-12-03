@@ -56,7 +56,7 @@ export interface MockOrder {
   seat_ids: string[];
   ga_items: BookingSchemas["schemas"]["GaItemDto"][];
   merch_items: BookingSchemas["schemas"]["MerchItemDto"][];
-  status: "AWAITING_PAYMENT" | "PAID";
+  status: "AWAITING_PAYMENT" | "CONFIRMED";
   ticket_amount_vnd: number;
   merch_amount_vnd: number;
   total_amount_vnd: number;

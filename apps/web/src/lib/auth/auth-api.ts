@@ -1,6 +1,7 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { identityApi } from "@/lib/api";
 import { useAuthStore } from "@/lib/http/auth-store";
+import { restoreSession } from "./session";
 import type { Credentials } from "./validation";
 
 export const ME_QUERY_KEY = ["identity", "me"] as const;
@@ -13,6 +14,8 @@ export const browser = {
 };
 
 export async function login(credentials: Credentials): Promise<void> {
+  // Khôi phục phiên thất bại sẽ xóa refresh cookie: đợi nó xong để không xóa mất phiên sắp tạo.
+  await restoreSession();
   const { access_token } = await identityApi.post("/v1/auth/login", { body: credentials });
   useAuthStore.getState().setAccessToken(access_token);
 }

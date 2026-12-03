@@ -309,7 +309,7 @@ describe("mock booking + payment", () => {
     expect(error).toMatchObject({ status: 404, code: "EVENT_NOT_ON_SALE" });
   });
 
-  it("checkout idempotent → thanh toán MOCK → đơn PAID, ghế thành sold", async () => {
+  it("checkout idempotent → thanh toán MOCK → đơn CONFIRMED, ghế thành sold", async () => {
     const token = await login(DEMO_USERS.user.email);
     const { booking, payment } = clients(token);
     const seats = [seatA as string, seatB as string];
@@ -389,7 +389,7 @@ describe("mock booking + payment", () => {
       headers: { "Idempotency-Key": crypto.randomUUID() },
     });
     const returned = new URL(redirect_url);
-    expect(returned.pathname).toBe("/payment/vnpay-return");
+    expect(returned.pathname).toBe("/payments/return");
     const param = (name: string) => returned.searchParams.get(name) ?? "";
     const result = await payment.get("/v1/payments/vnpay/return", {
       query: {
