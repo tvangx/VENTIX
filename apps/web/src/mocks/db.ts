@@ -1,4 +1,10 @@
-import type { BookingSchemas, FinanceSchemas, IdentitySchemas, TicketSchemas } from "@/lib/api";
+import type {
+  BookingSchemas,
+  FinanceSchemas,
+  IdentitySchemas,
+  ResaleSchemas,
+  TicketSchemas,
+} from "@/lib/api";
 import { initialOrganizerState, type OrganizerMockState } from "./organizer-store";
 import { seedEvents, seedMerch, type SeedEvent, type SeedSalePhase } from "./seed";
 
@@ -88,6 +94,7 @@ interface MockState {
   readNotifications: Set<string>;
   payments: Map<string, { orderId: string; amount: number }>;
   tickets: MockTicket[];
+  listings: ResaleSchemas["schemas"]["ListingView"][];
   queues: Map<string, string[]>;
   admissions: Map<string, { userId: string; eventId: string; expiresAt: number }>;
   dlq: DeadLetterRow[];
@@ -323,6 +330,7 @@ function initialState(): MockState {
     readNotifications: new Set(),
     payments: new Map(),
     tickets: [],
+    listings: [],
     queues: new Map(),
     admissions: new Map(),
     organizer: initialOrganizerState(DEMO_ORGANIZER_ID),

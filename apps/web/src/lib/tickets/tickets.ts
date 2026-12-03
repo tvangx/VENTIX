@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ticketApi, type TicketSchemas } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
 import type { CatalogDetail } from "@/lib/catalog/sale";
+import { seatName } from "@/lib/seatmap/geometry";
+import { usePublicSeats } from "@/lib/seatmap/seat-ids";
 
 export type Ticket = TicketSchemas["schemas"]["TicketView"];
 export type TicketGroup = "upcoming" | "resale" | "past";
@@ -52,6 +54,21 @@ export function useTicketToken({ id, secret_version }: Ticket) {
     refetchInterval: ({ state }) =>
       state.status === "success" && state.data ? state.data.remainingMs : 5000,
   });
+}
+
+/** Hạng vé và chỗ ngồi của vé. */
+export function usePlace(ticket: Ticket, event: CatalogDetail | undefined) {
+  const seats = usePublicSeats(
+    ticket.event_id,
+    event?.seat_map?.version,
+    ticket.item_type === "TICKET_SEAT",
+  );
+  const seat = seats.data?.find((item) => item.seat_id === ticket.seat_id);
+  const classId = seat?.ticket_class_id ?? ticket.ref_id;
+  const className = event?.ticket_classes.find((tc) => tc.id === classId)?.name;
+  const seatLabel = seat && seatName({ rowLabel: seat.row_label, seatNo: seat.seat_no });
+  const label = [className, seatLabel].filter(Boolean).join(" · ");
+  return { seat, className, label, loading: seats.isLoading };
 }
 
 /** Vé còn dùng được luôn nằm ở "Sắp tới", kể cả khi chưa tải được sự kiện. */

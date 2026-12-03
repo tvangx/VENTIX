@@ -4,7 +4,6 @@ import { GuestOnly, RequireAuth } from "@/components/layout/route-guards";
 import { AccountPage } from "@/pages/account";
 import { AuthCallbackPage } from "@/pages/auth/auth-callback";
 import { AuthPage } from "@/pages/auth/auth-page";
-import { ComingSoonPage } from "@/pages/coming-soon";
 import { EventDetailPage } from "@/pages/event/event-detail-page";
 import { ExplorePage } from "@/pages/explore/explore-page";
 import { HomePage } from "@/pages/home";
@@ -12,6 +11,7 @@ import { NotificationsPage } from "@/pages/notifications";
 import { NotFoundPage } from "@/pages/not-found";
 import { CartPage } from "@/pages/booking/cart-page";
 import { OrderPage } from "@/pages/booking/order-page";
+import { ResalePage } from "@/pages/resale-page";
 import { TicketsPage } from "@/pages/booking/tickets-page";
 import { WaitingRoomPage } from "@/pages/booking/waiting-room-page";
 
@@ -31,7 +31,7 @@ export const routes: RouteObject[] = [
           Component: (await import("@/pages/seats/seat-selection-page")).SeatSelectionPage,
         }),
       },
-      { path: "resale", element: <ComingSoonPage title="Sàn bán lại" /> },
+      { path: "resale", element: <ResalePage /> },
       {
         element: <RequireAuth />,
         children: [

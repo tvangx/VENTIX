@@ -6,9 +6,9 @@ import { merchHandlers } from "./merch";
 import { notificationHandlers } from "./notification";
 import { organizerHandlers } from "./organizer";
 import { paymentHandlers } from "./payment";
+import { resaleHandlers } from "./resale";
 import { ticketHandlers } from "./ticket";
 
-// Chỉ service đã có OpenAPI thật. Resale thêm khi có OpenAPI.
 export const handlers = [
   ...identityHandlers,
   ...eventHandlers,
@@ -19,4 +19,5 @@ export const handlers = [
   ...financeHandlers,
   ...merchHandlers,
   ...notificationHandlers,
+  ...resaleHandlers,
 ];
