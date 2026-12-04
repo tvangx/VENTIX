@@ -1144,6 +1144,53 @@
         "summary": "Public server-rendered ticket verification form",
         "tags": ["public-verification"]
       }
+    },
+    "/v1/organizer/events/{eventId}/check-in-stats": {
+      "get": {
+        "operationId": "StatsController_checkIn",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInStatsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid event UUID"
+          },
+          "401": {
+            "description": "JWT required"
+          },
+          "403": {
+            "description": "Role is not ORGANIZER/ADMIN or event belongs to another organizer"
+          },
+          "404": {
+            "description": "Event unknown to ticket-service"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Count checked-in and valid tickets of an event",
+        "tags": ["organizer-stats"]
+      }
     }
   },
   "info": {
@@ -1919,6 +1966,26 @@
           }
         },
         "required": ["ticket_id", "status", "active", "nft"]
+      },
+      "CheckInStatsView": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checked_in": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Số vé ở trạng thái CHECKED_IN"
+          },
+          "total": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Số vé còn hiệu lực (ACTIVE, FROZEN, CHECKED_IN); không tính REVOKED, REFUNDED"
+          }
+        },
+        "required": ["event_id", "checked_in", "total"]
       }
     }
   }
