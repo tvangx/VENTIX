@@ -4,9 +4,9 @@ import { EventLifecycleRepository } from "../modules/organizer/event-lifecycle.r
 import { OrganizerRepository } from "../modules/organizer/organizer.repository";
 import { parseSeatMapLayout } from "../modules/organizer/seat-map.layout";
 
-const organizerId = "a2050000-0000-4000-8000-000000000001";
-const adminId = "a2050000-0000-4000-8000-000000000002";
-const day = 86_400_000;
+export const organizerId = "a2050000-0000-4000-8000-000000000001";
+export const adminId = "a2050000-0000-4000-8000-000000000002";
+export const day = 86_400_000;
 const fixtures = [
   {
     id: "a2050000-0000-4000-8000-000000000101",
