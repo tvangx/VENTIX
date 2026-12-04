@@ -71,7 +71,7 @@ APP=(docker compose -p ticketing-prod --env-file /etc/ticketing/.env.prod --env-
 "${APP[@]}" run --rm --no-deps event node dist/tools/seed.js
 ```
 
-Dữ liệu địa điểm thật (T-209): 24 địa điểm từ Wikidata (CC0) kèm một sự kiện **mẫu** mỗi nơi. Chạy dry-run rồi mới ghi:
+Dữ liệu địa điểm thật (T-209): 62 địa điểm từ Wikidata (CC0) + mô tả Wikipedia (CC BY-SA, có ghi nguồn) kèm một sự kiện **mẫu** mỗi nơi; 38 địa điểm có sức chứa ước tính (ghi rõ trong mô tả). Chưa upload ảnh banner. Chạy dry-run rồi mới ghi:
 
 ```bash
 "${APP[@]}" run --rm --no-deps event node dist/tools/import-venues-cli.js

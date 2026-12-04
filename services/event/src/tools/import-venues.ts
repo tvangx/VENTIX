@@ -13,10 +13,26 @@ export function stableId(kind: string, qid: string): string {
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
 }
 
+const kinds = {
+  stadium: { prefix: "Đại nhạc hội tại", price: 250000 },
+  theatre: { prefix: "Đêm diễn tại", price: 450000 },
+  hall: { prefix: "Đêm nhạc tại", price: 300000 },
+} as const;
+
 function describe(venue: RealVenue) {
-  const title = venue.theatre ? `Đêm diễn tại ${venue.name}` : `Đại nhạc hội tại ${venue.name}`;
-  const price = venue.theatre ? 450000 : 250000;
-  return { title, price };
+  const { prefix, price } = kinds[venue.kind];
+  const about = venue.summary
+    ? ` Về địa điểm: ${venue.summary} (Wikipedia, CC BY-SA 4.0${venue.summaryUrl ? `, ${venue.summaryUrl}` : ""}).`
+    : "";
+  const estimate = venue.capacityEstimated ? " Sức chứa là ước tính." : "";
+  const image = venue.image
+    ? ` Ảnh địa điểm: ${venue.image.author || "Wikimedia Commons"}, ${venue.image.license}, ${venue.image.page}.`
+    : "";
+  return {
+    title: `${prefix} ${venue.name}`,
+    price,
+    description: `Sự kiện mẫu để trình diễn VENTIX. Địa điểm lấy từ ${venueSource.name} (${venueSource.license}), ${venue.qid}.${estimate}${about}${image}`,
+  };
 }
 
 /**
@@ -47,7 +63,7 @@ export async function importVenues(
           },
           skipDuplicates: true,
         });
-        const { title, price } = describe(venue);
+        const { title, price, description } = describe(venue);
         const startAt = new Date(now + (30 + index * 5) * day);
         const created = await tx.event.createMany({
           data: {
@@ -55,7 +71,7 @@ export async function importVenues(
             organizerId,
             venueId,
             title,
-            description: `Sự kiện mẫu để trình diễn VENTIX. Địa điểm lấy từ ${venueSource.name} (${venueSource.license}), ${venue.qid}.`,
+            description,
             startAt,
             endAt: new Date(startAt.getTime() + 3 * 60 * 60 * 1000),
           },
