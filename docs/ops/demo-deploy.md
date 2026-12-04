@@ -71,6 +71,15 @@ APP=(docker compose -p ticketing-prod --env-file /etc/ticketing/.env.prod --env-
 "${APP[@]}" run --rm --no-deps event node dist/tools/seed.js
 ```
 
+Dữ liệu địa điểm thật (T-209): 24 địa điểm từ Wikidata (CC0) kèm một sự kiện **mẫu** mỗi nơi. Chạy dry-run rồi mới ghi:
+
+```bash
+"${APP[@]}" run --rm --no-deps event node dist/tools/import-venues-cli.js
+"${APP[@]}" run --rm --no-deps event node dist/tools/import-venues-cli.js --apply
+```
+
+Idempotent theo ID cố định; chạy lại không đổi dữ liệu có sẵn.
+
 Không ghi trực tiếp Booking/Payment/Ticket để tạo đơn/vé giả. Catalog rỗng trước seed là dữ liệu thật, không phải lỗi tích hợp. Event seed tạo sự kiện công khai và outbox; chờ Booking prefetch/consumer ready. Fixture cũ có thể đã hết hạn; không sửa seed để cưỡng ép mở bán trong T-208.
 
 ## Smoke và nghiệm thu riêng
