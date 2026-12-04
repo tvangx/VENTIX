@@ -71,7 +71,7 @@ APP=(docker compose -p ticketing-prod --env-file /etc/ticketing/.env.prod --env-
 "${APP[@]}" run --rm --no-deps event node dist/tools/seed.js
 ```
 
-Dữ liệu địa điểm thật (T-209): 62 địa điểm từ Wikidata (CC0) + mô tả Wikipedia (CC BY-SA, có ghi nguồn) kèm một sự kiện **mẫu** mỗi nơi; 38 địa điểm có sức chứa ước tính (ghi rõ trong mô tả). Chưa upload ảnh banner. Chạy dry-run rồi mới ghi:
+Dữ liệu địa điểm thật (T-209): 62 địa điểm từ Wikidata (CC0) + mô tả Wikipedia (CC BY-SA, có ghi nguồn) kèm một sự kiện **mẫu** mỗi nơi; 38 địa điểm có sức chứa ước tính (ghi rõ trong mô tả). Banner ảnh xem lệnh bên dưới. Chạy dry-run rồi mới ghi:
 
 ```bash
 "${APP[@]}" run --rm --no-deps event node dist/tools/import-venues-cli.js
@@ -79,6 +79,15 @@ Dữ liệu địa điểm thật (T-209): 62 địa điểm từ Wikidata (CC0)
 ```
 
 Idempotent theo ID cố định; chạy lại không đổi dữ liệu có sẵn.
+
+Banner (sau khi import sự kiện; cần `MINIO_ACCESS_KEY/SECRET_KEY` và egress tới `upload.wikimedia.org`):
+
+```bash
+"${APP[@]}" run --rm --no-deps event node dist/tools/import-banners-cli.js
+"${APP[@]}" run --rm --no-deps event node dist/tools/import-banners-cli.js --apply
+```
+
+Tải ảnh Commons license mở (CC BY/BY-SA/PD), xử lý WebP + thumbnail bằng pipeline banner có sẵn, chỉ gắn cho sự kiện chưa có banner. Lỗi từng ảnh được liệt kê (exit 2) và có thể chạy lại; có nghỉ 1,5 giây giữa các ảnh vì Wikimedia giới hạn tốc độ. Ghi công tác giả nằm trong mô tả sự kiện.
 
 Không ghi trực tiếp Booking/Payment/Ticket để tạo đơn/vé giả. Catalog rỗng trước seed là dữ liệu thật, không phải lỗi tích hợp. Event seed tạo sự kiện công khai và outbox; chờ Booking prefetch/consumer ready. Fixture cũ có thể đã hết hạn; không sửa seed để cưỡng ép mở bán trong T-208.
 
