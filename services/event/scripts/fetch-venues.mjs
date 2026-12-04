@@ -5,16 +5,25 @@ const OPEN = /^(CC0|Public domain|PD|CC[ -]BY(-SA)?[ -]\d)/i;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function get(url, init = {}) {
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 40; i++) {
     const res = await fetch(url, { ...init, headers: { "User-Agent": UA, ...init.headers } });
     if (res.status === 429 || res.status >= 500) {
-      await sleep(Math.min(60000, 5000 * (i + 1)));
+      await sleep(6000 + Math.random() * 6000);
       continue;
     }
     if (!res.ok) throw new Error(`${res.status} ${url.slice(0, 80)}`);
     return res.json();
   }
   throw new Error(`retry exhausted ${url.slice(0, 80)}`);
+}
+
+async function soft(url) {
+  try {
+    return await get(url);
+  } catch (error) {
+    process.stderr.write(`bỏ qua đợt lỗi: ${error.message}\n`);
+    return null;
+  }
 }
 
 const sparql = `
@@ -65,6 +74,7 @@ for (let i = 0; i < withArticle.length; i += 20) {
   const q = await get(
     `https://vi.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&exintro=1&explaintext=1&exlimit=20&redirects=1&titles=${encodeURIComponent(titles)}`,
   );
+  if (!q) continue;
   const pages = Object.values(q.query?.pages ?? {});
   for (const v of chunk) {
     const title = v.article.replaceAll("_", " ");
