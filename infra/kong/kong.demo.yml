@@ -78,6 +78,20 @@ services:
     routes:
       - { name: event, paths: ["/api/event"], strip_path: true }
 
+  # T-209: chỉ đọc ảnh banner công khai (prefix public/) từ MinIO; không lộ bucket khác,
+  # không cho ghi, không cho liệt kê. Upload đi qua API Event bằng presigned URL nội bộ.
+  - name: event-banner-assets
+    url: http://minio:9000/event-banners/public
+    read_timeout: 30000
+    routes:
+      - name: event-banner-assets
+        paths: ["/assets/event-banners/public"]
+        strip_path: true
+        methods: [GET, HEAD]
+    plugins:
+      - name: rate-limiting
+        config: { minute: 1200, policy: local, limit_by: ip }
+
   - name: booking-service
     read_timeout: 3600000
     write_timeout: 3600000

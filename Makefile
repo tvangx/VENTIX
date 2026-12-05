@@ -6,7 +6,7 @@ COMPOSE = $(COMPOSE_INFRA) -f infra/compose/docker-compose.dev-apps.yml
 OBS_ENV ?= /etc/ticketing/.env.obs
 OBS_PROJECT ?= ticketing-prod
 
-.PHONY: help env up up-infra seed down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes
+.PHONY: help env up up-infra seed seed-real down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes
 
 help: ## Liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -26,6 +26,11 @@ seed: env ## Seed dữ liệu mẫu (identity roles, admin nếu có ADMIN_EMAIL
 	$(COMPOSE) exec identity pnpm --filter @ticketing/identity seed
 	$(COMPOSE) exec identity sh -ec 'if [ -n "$$ADMIN_EMAIL" ] && [ -n "$$ADMIN_PASSWORD" ]; then node services/identity/dist/tools/seed-admin.js; else echo "Bỏ qua seed:admin (chưa đặt ADMIN_EMAIL / ADMIN_PASSWORD trong .env)"; fi'
 	$(COMPOSE) exec event node services/event/dist/tools/seed.js
+
+seed-real: env ## Nạp 62 địa điểm thật + sự kiện mẫu + ảnh banner (T-209; cần mạng ra Wikimedia cho ảnh)
+	$(COMPOSE) exec event node services/event/dist/tools/setup-storage-cli.js
+	$(COMPOSE) exec event node services/event/dist/tools/import-venues-cli.js --apply
+	$(COMPOSE) exec event node services/event/dist/tools/import-banners-cli.js --apply
 
 down: ## Tắt hạ tầng (giữ dữ liệu)
 	$(COMPOSE) down

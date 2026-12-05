@@ -62,11 +62,18 @@ services:
       DB_PASSWORD: ${DB_PASSWORD_EVENT:?Set DB_PASSWORD_EVENT}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
       EVENT_OUTBOX_ENABLED: "true"
+      # T-209: kho banner trên MinIO nội bộ; ảnh công khai qua Kong /assets/event-banners.
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_BUCKET: event-banners
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      PUBLIC_ASSET_BASE_URL: ${DEMO_ORIGIN:?Set DEMO_ORIGIN}/assets/event-banners
     depends_on:
       event-migrate: { condition: service_completed_successfully }
       identity: { condition: service_healthy }
       redis: { condition: service_healthy }
       kafka: { condition: service_healthy }
+      minio: { condition: service_started }
   event-migrate:
     <<: *app
     image: ticketing-demo/event:${DEMO_RELEASE:?Set DEMO_RELEASE}

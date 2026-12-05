@@ -192,7 +192,7 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
 }
 
 function CoverTicket({ event, sale }: { event: CatalogDetail; sale: SaleState }) {
-  const src = bannerSrc(event.banner_key);
+  const src = bannerSrc(event.banner_key, event.banner_url);
   const limit = sale.phase?.per_user_limit;
   return (
     <div className="relative md:order-1">
