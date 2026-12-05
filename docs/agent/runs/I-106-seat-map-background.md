@@ -1,6 +1,6 @@
 # Run report — Issue #106 phần 3, event-service: ảnh sơ đồ địa điểm làm nền
 
-- **Ngày:** 2026-12-05 · **Agent/IDE:** Claude Code · **Nhánh:** `feat/event-i106-seat-map-background` · **PR:** xem mục 9
+- **Ngày:** 2026-12-05 · **Agent/IDE:** Claude Code · **Nhánh:** `feat/event-i106-seat-map-background` · **PR:** [#171](https://github.com/tvangx/VENTIX/pull/171)
 - **Trạng thái:** Hoàn thành một phần (event-service xong; thiếu bảng `image_uploads` và job dọn vì chúng chưa tồn tại, xem mục 4; web thuộc Vũ)
 
 ## 1. Kiểm tra điều kiện (Bước 0)
