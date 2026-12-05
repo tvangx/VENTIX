@@ -37,14 +37,18 @@ Advisory lock theo order serialize confirm/refund giữa các topic. Inbox chặ
 
 Xem [openapi.json](./openapi.json) hoặc [finance.yaml](../../docs/api/finance.yaml). Tiền VND và audit id bigint trả bằng **chuỗi số nguyên**, tránh mất chính xác ở dashboard.
 
-| Endpoint                            | Quyền                                            | Kết quả                                                                       |
-| ----------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| GET /v1/organizer/events/{id}/stats | ORGANIZER đúng organizer_id trong JWT hoặc ADMIN | event_id, title, sales[], revenue[]                                           |
-| GET /v1/admin/audit                 | ADMIN                                            | items, next_cursor; cursor id tăng dần, limit 1–200, lọc action/resource_type |
-| GET /v1/admin/audit/verify          | ADMIN                                            | ok, checked, first_broken_id?                                                 |
-| GET /v1/admin/dlq                   | ADMIN                                            | items, next_cursor; cursor UUID, payload/key/headers base64                   |
-| POST /v1/admin/dlq/{id}/replay      | ADMIN                                            | REPLAY_PENDING rồi REPLAYED; gọi lại cùng trạng thái                          |
-| POST /v1/admin/dlq/{id}/discard     | ADMIN                                            | DISCARDED; gọi lại an toàn                                                    |
+| Endpoint                                      | Quyền                                            | Kết quả                                                                                                                 |
+| --------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| GET /v1/organizer/events/{id}/stats           | ORGANIZER đúng organizer_id trong JWT hoặc ADMIN | event_id, title, sales[], revenue[]                                                                                     |
+| GET /v1/organizer/events/{id}/daily-sales     | như /stats                                       | event_id, time_zone, days[]: date (giờ VN), sold, revenue_vnd; không tính đơn đã hoàn tiền; chỉ ngày có đơn             |
+| GET /v1/organizer/events/{id}/orders?limit=20 | như /stats                                       | event_id, orders[]: order_id, created_at, items[], total_vnd, refunded; mới nhất trước, limit 1–200, không có người mua |
+| GET /v1/admin/audit                           | ADMIN                                            | items, next_cursor; cursor id tăng dần, limit 1–200, lọc action/resource_type                                           |
+| GET /v1/admin/audit/verify                    | ADMIN                                            | ok, checked, first_broken_id?                                                                                           |
+| GET /v1/admin/dlq                             | ADMIN                                            | items, next_cursor; cursor UUID, payload/key/headers base64                                                             |
+| POST /v1/admin/dlq/{id}/replay                | ADMIN                                            | REPLAY_PENDING rồi REPLAYED; gọi lại cùng trạng thái                                                                    |
+| POST /v1/admin/dlq/{id}/discard               | ADMIN                                            | DISCARDED; gọi lại an toàn                                                                                              |
+
+`daily-sales` và `orders` đọc `revenue_records` (cùng snapshot REPEATABLE READ với kiểm tra tenant). Ngày theo `Asia/Ho_Chi_Minh` trên `created_at`; `daily-sales` chỉ tính dòng `TICKET` chưa bị đảo (`reversed_at`), `orders` gộp dòng `TICKET` và `MERCH` của một đơn, đơn đã hoàn tiền vẫn hiện với `refunded: true`. Index `(event_id, created_at DESC)` phục vụ hai truy vấn này.
 
 POST replay/discard idempotent theo id dead letter. Không cho discard khi replay đã bắt đầu hoặc replay sau discard. Replay payload sai schema trả 409: sửa producer và phát event hợp lệ, không sửa raw evidence. Relay dùng dlq_replays như Outbox riêng trong DB, giữ nguyên từng byte payload/key/header và message_id; chỉ đánh dấu published sau Kafka ack. Crash giữa ack và commit có thể phát trùng, Inbox chặn. Không xóa Inbox để ép chạy lại nghiệp vụ đã hoàn tất.
 

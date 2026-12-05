@@ -51,10 +51,17 @@ export function cardStatusLabel(card: CatalogCard): string {
 }
 
 /**
- * Ảnh banner: `banner_key` là khóa object (MinIO). Hiện chỉ ảnh seed V-104 có đường dẫn công khai
- * (apps/web/public/seed/banners); khóa khác chưa có URL nên thẻ dùng bìa poster chữ.
+ * Ảnh banner: ưu tiên `banner_url` do API Event trả (ảnh upload qua MinIO, chỉ nhận https, đường dẫn cùng
+ * origin hoặc http://localhost cho dev); nếu không có thì dùng ảnh seed V-104 trong apps/web/public/seed/banners.
+ * Còn lại trả null để thẻ dùng bìa poster chữ.
  */
-export function bannerSrc(bannerKey: string | null): string | null {
+export function bannerSrc(bannerKey: string | null, bannerUrl?: string | null): string | null {
+  if (
+    bannerUrl &&
+    /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/|\/(?!\/))/.test(bannerUrl)
+  ) {
+    return bannerUrl;
+  }
   return bannerKey && /^seed\/banners\/[a-z0-9-]+\.jpg$/.test(bannerKey) ? `/${bannerKey}` : null;
 }
 

@@ -32,6 +32,7 @@ Giữ nguyên `/etc/ticketing/.env.prod` và `/etc/ticketing/cloudflared-token`.
 - `INTERNAL_API_KEY` >=16 ký tự và `ADMISSION_TOKEN_SECRET` >=32 ký tự, giữ ổn định.
 - `TICKET_ACTIVE_KEY_ID` và `TICKET_ENCRYPTION_KEYS`: single-quoted JSON key ring, mỗi key base64 chuẩn của 32 byte; giữ key cũ để đọc vé cũ. Không tự thay khi rollback.
 - `VNPAY_TMN_CODE`: 8 ký tự chữ/số **sandbox**; `VNPAY_HASH_SECRET` lấy từ tài khoản sandbox. Không dùng tiền thật.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (#137): tài khoản SMTP thật cho email vé/đơn của `notification`. `NODE_ENV=production` nên bắt buộc TLS (STARTTLS cổng 587, hoặc 465). Thiếu biến nào thì `demo.sh` dừng ở `compose config`, nên **phải nhập trước lần upgrade đầu tiên có merch/notification**. `SMTP_FROM` phải là địa chỉ mà SMTP cho phép gửi.
 
 Password DB/Redis được lấy trực tiếp từ env infra lúc Tuấn chạy, wrapper encode URL an toàn cho ký tự đặc biệt, mỗi service đúng user/DB. Không cần copy lại password vào env demo. Schema service được validate trước migration/start, lỗi chỉ in tên field; Compose kiểm thiếu env bằng `:?`. Không chạy `compose config` thiếu `--quiet` vào log vì output có thể chứa secret.
 
@@ -80,14 +81,31 @@ Dữ liệu địa điểm thật (T-209): 62 địa điểm từ Wikidata (CC0)
 
 Idempotent theo ID cố định; chạy lại không đổi dữ liệu có sẵn.
 
-Banner (sau khi import sự kiện; cần `MINIO_ACCESS_KEY/SECRET_KEY` và egress tới `upload.wikimedia.org`):
+Banner (T-209) dùng MinIO nội bộ, ảnh công khai qua Kong:
+
+- Overlay Event đã có `MINIO_ENDPOINT=http://minio:9000`, bucket `event-banners`, `PUBLIC_ASSET_BASE_URL=$DEMO_ORIGIN/assets/event-banners`. Event dùng `MINIO_ROOT_USER/PASSWORD` của env hạ tầng (lệch khuyến nghị "credential riêng" ở `vps-setup.md`; tạo user riêng cần `mc admin`, image chưa được xác minh pull — việc theo sau).
+- Kong có route chỉ-đọc `GET/HEAD /assets/event-banners/public/*` tới `minio:9000/event-banners/public`; MinIO không publish port, bucket khác và thao tác ghi/liệt kê không lộ ra ngoài.
+- Frontend dùng `banner_url` do API Event trả (cùng origin hoặc https).
+
+Thứ tự sau khi `demo.sh upgrade` bản mới (Kong cần được nạp lại, script upgrade đã đổi Kong):
 
 ```bash
+# 1. Tạo bucket và policy đọc công khai cho public/* (idempotent)
+"${APP[@]}" run --rm --no-deps event node dist/tools/setup-storage-cli.js
+# 2. Sau khi import sự kiện: tải ảnh Commons license mở -> WebP + thumbnail -> MinIO -> gắn banner_key
 "${APP[@]}" run --rm --no-deps event node dist/tools/import-banners-cli.js
 "${APP[@]}" run --rm --no-deps event node dist/tools/import-banners-cli.js --apply
 ```
 
-Tải ảnh Commons license mở (CC BY/BY-SA/PD), xử lý WebP + thumbnail bằng pipeline banner có sẵn, chỉ gắn cho sự kiện chưa có banner. Lỗi từng ảnh được liệt kê (exit 2) và có thể chạy lại; có nghỉ 1,5 giây giữa các ảnh vì Wikimedia giới hạn tốc độ. Ghi công tác giả nằm trong mô tả sự kiện.
+Ảnh sản phẩm merch (#137) đi cùng đường: overlay `merch` dùng bucket `merch-images`, `PUBLIC_ASSET_BASE_URL=$DEMO_ORIGIN/assets/merch-images`, Kong có route chỉ-đọc `GET/HEAD /assets/merch-images/public/*`. Tạo bucket và policy bằng cùng công cụ của Event (công cụ nhận tên bucket từ `MINIO_BUCKET`):
+
+```bash
+"${APP[@]}" run --rm --no-deps -e MINIO_BUCKET=merch-images event node dist/tools/setup-storage-cli.js
+```
+
+Giới hạn đã biết: MinIO demo không publish port nên presigned PUT từ trình duyệt (đổi ảnh banner/sản phẩm) chưa dùng được trên demo; ảnh nạp bằng công cụ phía server.
+
+Bước 2 cần egress từ container Event tới `upload.wikimedia.org`; ảnh nào lỗi (429...) được liệt kê, lệnh thoát mã 2, chạy lại sau ít phút sẽ gắn phần còn lại. Chỉ gắn cho sự kiện chưa có banner; ghi công tác giả nằm trong mô tả sự kiện. Kiểm tra: mở `https://<origin>/assets/event-banners/public/events/<eventId>/...webp` phải 200, `DELETE`/`PUT` phải bị từ chối, `/assets/event-banners/` (không `public`) phải 404.
 
 Không ghi trực tiếp Booking/Payment/Ticket để tạo đơn/vé giả. Catalog rỗng trước seed là dữ liệu thật, không phải lỗi tích hợp. Event seed tạo sự kiện công khai và outbox; chờ Booking prefetch/consumer ready. Fixture cũ có thể đã hết hạn; không sửa seed để cưỡng ép mở bán trong T-208.
 

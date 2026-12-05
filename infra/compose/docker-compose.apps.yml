@@ -62,11 +62,18 @@ services:
       DB_PASSWORD: ${DB_PASSWORD_EVENT:?Set DB_PASSWORD_EVENT}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
       EVENT_OUTBOX_ENABLED: "true"
+      # T-209: kho banner trên MinIO nội bộ; ảnh công khai qua Kong /assets/event-banners.
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_BUCKET: event-banners
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      PUBLIC_ASSET_BASE_URL: ${DEMO_ORIGIN:?Set DEMO_ORIGIN}/assets/event-banners
     depends_on:
       event-migrate: { condition: service_completed_successfully }
       identity: { condition: service_healthy }
       redis: { condition: service_healthy }
       kafka: { condition: service_healthy }
+      minio: { condition: service_started }
   event-migrate:
     <<: *app
     image: ticketing-demo/event:${DEMO_RELEASE:?Set DEMO_RELEASE}
@@ -171,6 +178,71 @@ services:
     command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     depends_on:
       postgres-ticket: { condition: service_healthy }
+
+  # #137: merch giữ kho theo OrderCreated/OrderConfirmed (V-305); thiếu service này đơn có
+  # merch kẹt PENDING. Ảnh sản phẩm lưu MinIO nội bộ, đọc công khai qua Kong /assets/merch-images.
+  merch:
+    <<: *app
+    image: ticketing-demo/merch:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    environment: &merch-env
+      <<: *env
+      DEMO_SERVICE: merch
+      PORT: 3007
+      DB_PASSWORD: ${DB_PASSWORD_MERCH:?Set DB_PASSWORD_MERCH}
+      MERCH_WORKERS_ENABLED: "true"
+      EVENT_INTERNAL_URL: http://event:3002
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_BUCKET: merch-images
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      PUBLIC_ASSET_BASE_URL: ${DEMO_ORIGIN:?Set DEMO_ORIGIN}/assets/merch-images
+    depends_on:
+      merch-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_healthy }
+      event: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      minio: { condition: service_started }
+  merch-migrate:
+    <<: *app
+    image: ticketing-demo/merch:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    restart: "no"
+    healthcheck: { disable: true }
+    environment: *merch-env
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # #137: email vé/đơn (V-404). NODE_ENV=production bắt buộc SMTP có TLS (requireTLS);
+  # demo không có Mailpit nên SMTP_* là secret bắt buộc, thiếu thì compose config báo lỗi.
+  notification:
+    <<: *app
+    image: ticketing-demo/notification:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    environment: &notification-env
+      <<: *env
+      DEMO_SERVICE: notification
+      PORT: 3008
+      DB_PASSWORD: ${DB_PASSWORD_NOTIFICATION:?Set DB_PASSWORD_NOTIFICATION}
+      NOTIFICATION_WORKERS_ENABLED: "true"
+      IDENTITY_INTERNAL_URL: http://identity:3001
+      WEB_BASE_URL: ${DEMO_ORIGIN:?Set DEMO_ORIGIN}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:?Set SMTP_PORT}
+      SMTP_USER: ${SMTP_USER:?Set SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
+    depends_on:
+      notification-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+  notification-migrate:
+    <<: *app
+    image: ticketing-demo/notification:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    restart: "no"
+    healthcheck: { disable: true }
+    environment: *notification-env
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    depends_on:
+      postgres: { condition: service_healthy }
 
   web:
     <<: *app

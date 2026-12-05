@@ -56,3 +56,7 @@ Không / không.
 ## 9. Việc cần Tuấn làm
 
 - Review của RaynNg (chủ `services/merch`); chạy lại `minio-init` để áp policy; thử upload ảnh sản phẩm từ web.
+
+## 10. Lần chạy 2 — merge `main` (conflict)
+
+- Merge `main` (3dc334e). `dev-apps.yml`: giữ cả `MERCH_WORKERS_ENABLED` (#137) và biến MinIO của PR này. `docker-compose.yml`: giữ policy event-banners (#105) và đổi policy merch từ `mc anonymous set download` sang `set-json` chỉ `s3:GetObject` trên `merch-images/public/*`, cùng mức quyền với #105 (thay cho mô tả ở mục 3).

@@ -133,7 +133,17 @@ services:
       - |
         until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" > /dev/null 2>&1; do sleep 2; done
         mc mb --ignore-existing local/event-banners local/organizer-docs local/merch-images
-        mc anonymous set download local/merch-images/public
+        # I-105: đọc ẩn danh CHỈ object dưới event-banners/public/ (GetObject; không List/Put/Delete).
+        # Policy giống publicReadPolicy() của services/event (setup-storage.ts). staging/ và các bucket khác giữ private.
+        cat > /tmp/event-banners-public-read.json <<'JSON'
+        {"Version":"2012-10-17","Statement":[{"Sid":"PublicReadBannerObjects","Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::event-banners/public/*"]}]}
+        JSON
+        mc anonymous set-json /tmp/event-banners-public-read.json local/event-banners
+        # merch chỉ công khai prefix public/; cùng mức quyền chỉ GetObject như event-banners.
+        cat > /tmp/merch-images-public-read.json <<'JSON'
+        {"Version":"2012-10-17","Statement":[{"Sid":"PublicReadProductImages","Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::merch-images/public/*"]}]}
+        JSON
+        mc anonymous set-json /tmp/merch-images-public-read.json local/merch-images
         echo "minio buckets ready"
     restart: "no"
 

@@ -267,6 +267,16 @@ sự kiện có địa điểm, hạng vé và đợt mở bán. Lệnh dùng ID
 fixture và giữ nguyên dữ liệu của các sự kiện đã tồn tại khi chạy lại.
 Publish ghi sự kiện vào Outbox của Event để relay hiện có phát lên Kafka.
 
+## Dữ liệu thật và banner chạy local (T-209)
+
+Stack dev (`make up`) đã có MinIO (`localhost:9000`, bucket `event-banners`) và Event đã đặt `PUBLIC_ASSET_BASE_URL=http://localhost:9000/event-banners`. Một lệnh nạp địa điểm thật (Wikidata CC0), sự kiện mẫu và ảnh banner Wikimedia Commons license mở:
+
+```sh
+make seed-real
+```
+
+Lệnh chạy ba bước: `setup-storage-cli` (tạo bucket và policy đọc công khai chỉ cho `public/*`), `import-venues-cli --apply`, `import-banners-cli --apply`. Mỗi công cụ không có `--apply` là dry-run. Bước banner cần container Event ra được `upload.wikimedia.org`; ảnh lỗi (429...) được liệt kê, chạy lại là gắn phần còn lại. Kiểm tra: `curl -I` URL `banner_url` của một sự kiện trong `GET /api/event/v1/events` phải 200, và trang chủ web hiện ảnh. Ghi công ảnh nằm trong mô tả sự kiện.
+
 ## API nội bộ hạng vé theo ghế (S-206)
 
 Booking gọi trực tiếp GET /v1/internal/events/{eventId}/seat-classes

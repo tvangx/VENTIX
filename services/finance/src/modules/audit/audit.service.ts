@@ -104,7 +104,7 @@ export class AuditService {
       `SELECT id::text,message_id,actor_id,action,resource_type,resource_id,
       before_state,after_state,prev_hash,hash,created_at FROM audit_logs
       WHERE ($1::bigint IS NULL OR id > $1) AND ($3::text IS NULL OR action=$3)
-      AND ($4::text IS NULL OR resource_type=$4) ORDER BY id LIMIT $2`,
+      AND ($4::text IS NULL OR resource_type=$4) ORDER BY audit_logs.id LIMIT $2`,
       [cursor ?? null, limit + 1, action ?? null, resourceType ?? null],
     );
     return {

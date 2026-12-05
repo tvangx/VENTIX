@@ -285,4 +285,21 @@ describe("payment PostgreSQL + HTTP", () => {
     ).rejects.toMatchObject({ code: "PROVIDER_UNAVAILABLE" });
     expect(await f.row(s.order)).toBeUndefined();
   });
+  it.each(["ORDER", "RESALE"] as const)(
+    "refuses the disabled MOCK gateway for %s payables without inserting a payment",
+    async (purpose) => {
+      const s = purpose === "ORDER" ? await f.seed() : await f.seedResale();
+      const env = envSchema.parse({ ...f.rawEnv, MOCK_PAYMENT_ENABLED: "false" });
+      const svc = new PaymentService(
+        f.repo,
+        env,
+        createLogger("test", { level: "silent" }),
+        f.app.get(MetricsService),
+      );
+      await expect(
+        svc.create(s.user, randomUUID(), s.order, "MOCK", "127.0.0.1", "test", purpose),
+      ).rejects.toMatchObject({ code: "PROVIDER_UNAVAILABLE", status: 503 });
+      expect(await f.row(s.order)).toBeUndefined();
+    },
+  );
 });

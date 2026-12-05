@@ -27,7 +27,7 @@ function whenText(card: CatalogCard): string {
 }
 
 export function EventTicketCard({ card, index }: { card: CatalogCard; index: number }) {
-  const src = bannerSrc(card.banner_key);
+  const src = bannerSrc(card.banner_key, card.banner_url);
   const cover = COVERS[index % COVERS.length];
   return (
     <Link

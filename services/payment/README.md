@@ -104,6 +104,12 @@ tạo payment VNPAY, thanh toán bằng thẻ test chính thức rồi đối ch
 
 ## Mock
 
+Cổng MOCK chỉ dành cho dev/test và **tắt mặc định**: `MOCK_PAYMENT_ENABLED=false` thì
+`POST /v1/payments` với `provider: "MOCK"` (đơn thường lẫn resale) trả `503 PROVIDER_UNAVAILABLE`
+và không tạo payment, giống VNPay khi chưa cấu hình. Service từ chối khởi động nếu bật cờ này khi
+`NODE_ENV=production`. Cờ chỉ chặn việc tạo payment mới; payment MOCK đã có vẫn được worker xử lý.
+`docker-compose.dev-apps.yml` và `.env.example` bật cờ cho local; `docker-compose.apps.yml` (production) không đặt nên luôn tắt.
+
 URL `https://mock.invalid/payments/<id>` là URL giả, không cần mở để hoàn tất payment.
 Delay ngẫu nhiên trong khoảng đóng `[MOCK_DELAY_MS,MOCK_MAX_DELAY_MS]`, mặc định 1000–3000 ms.
 MOCK_SUCCESS_RATE trong [0,1], mặc định 0.95. MOCK_OUTCOME=SUCCESS/FAILURE cho test xác định,
