@@ -1,7 +1,7 @@
 # Run report — ISSUE-158 test quá giờ khi nhiều gói chạy cùng lúc
 
 - **Ngày:** 2026-12-05 · **Nhánh:** `ci/i158-flaky-test-timeout` · **PR:** chưa mở
-- **Trạng thái:** Hoàn thành một phần (chờ quyết định về `--concurrency`)
+- **Trạng thái:** Hoàn thành (Tuấn quyết định chưa thêm `--concurrency`)
 
 ## 1. Kiểm tra điều kiện
 
@@ -36,4 +36,4 @@
 
 ## 9. Việc cần Tuấn / rủi ro
 
-- Có muốn thêm `--concurrency=2` vào `pnpm test` trong `.github/workflows/ci.yml` không? Ưu: giảm tranh chấp CPU. Nhược: bước test chậm hơn. Đề xuất: chưa, quan sát sau khi nâng timeout.
+- Đã trả lời: chưa thêm `--concurrency`. (Câu hỏi gốc: có muốn thêm `--concurrency=2` vào `pnpm test` trong `.github/workflows/ci.yml` không? Ưu: giảm tranh chấp CPU. Nhược: bước test chậm hơn. Đề xuất: chưa, quan sát sau khi nâng timeout.)
