@@ -330,6 +330,10 @@ describe("thẻ sự kiện", () => {
     expect(bannerSrc("public/events/e/a.webp", "/assets/event-banners/public/a.webp")).toBe(
       "/assets/event-banners/public/a.webp",
     );
+    expect(
+      bannerSrc("public/events/e/a.webp", "http://localhost:9000/event-banners/public/a.webp"),
+    ).toBe("http://localhost:9000/event-banners/public/a.webp");
+    expect(bannerSrc("public/events/e/a.webp", "http://localhost.evil.example/a.webp")).toBeNull();
     expect(bannerSrc("public/events/e/a.webp", "javascript:alert(1)")).toBeNull();
     expect(bannerSrc("public/events/e/a.webp", "http://evil.example/a.webp")).toBeNull();
     expect(bannerSrc("public/events/e/a.webp", "//evil.example/a.webp")).toBeNull();
