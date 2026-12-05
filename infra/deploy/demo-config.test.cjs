@@ -29,6 +29,11 @@ const fixtures = {
   TICKET_ENCRYPTION_KEYS: JSON.stringify({ "demo-v1": Buffer.alloc(32, 7).toString("base64") }),
   VNPAY_TMN_CODE: "TEST208X",
   VNPAY_HASH_SECRET: "t208-synthetic-test-not-a-merchant-secret",
+  SMTP_HOST: "smtp.invalid",
+  SMTP_PORT: "587",
+  SMTP_USER: "t208-synthetic-smtp-user",
+  SMTP_PASSWORD: "t208-synthetic-smtp-password",
+  SMTP_FROM: "VENTIX <no-reply@example.invalid>",
 };
 function envFile(values) {
   writeFileSync(
@@ -132,7 +137,7 @@ check(
 );
 for (const [name, svc] of Object.entries(config.services))
   check(!svc.ports?.length, `${name}: no extra published ports in local test`);
-for (const svc of ["identity", "event", "booking", "payment", "ticket"]) {
+for (const svc of ["identity", "event", "booking", "payment", "ticket", "merch", "notification"]) {
   check(
     config.services[svc].depends_on[`${svc}-migrate`].condition ===
       "service_completed_successfully",
@@ -153,6 +158,35 @@ check(
   "Public banner URL goes through Kong",
 );
 check(!config.services.minio.ports?.length, "MinIO stays unpublished");
+// #137: merch giữ kho theo sự kiện đơn; ảnh sản phẩm cũng chỉ đọc công khai qua Kong.
+const merchEnv = config.services.merch.environment;
+check(merchEnv.MERCH_WORKERS_ENABLED === "true", "Merch stock workers enabled");
+check(
+  merchEnv.INTERNAL_API_KEY === config.services.booking.environment.INTERNAL_API_KEY,
+  "Merch internal key matches booking",
+);
+check(
+  config.services.booking.environment.MERCH_INTERNAL_URL === "http://merch:3007",
+  "Booking reaches merch service",
+);
+check(
+  merchEnv.MINIO_ENDPOINT === "http://minio:9000" && merchEnv.MINIO_BUCKET === "merch-images",
+  "Merch uses internal MinIO bucket",
+);
+check(
+  merchEnv.PUBLIC_ASSET_BASE_URL === `${fixtures.DEMO_ORIGIN}/assets/merch-images`,
+  "Public merch image URL goes through Kong",
+);
+const notificationEnv = config.services.notification.environment;
+check(notificationEnv.NOTIFICATION_WORKERS_ENABLED === "true", "Notification workers enabled");
+check(notificationEnv.NODE_ENV === "production", "Notification requires SMTP TLS in production");
+check(notificationEnv.WEB_BASE_URL === fixtures.DEMO_ORIGIN, "Email links use the real web origin");
+check(
+  notificationEnv.IDENTITY_INTERNAL_URL === "http://identity:3001",
+  "Notification reaches identity",
+);
+for (const svc of ["merch", "notification"])
+  check(config.services[svc].environment.DEMO_SERVICE === svc, `${svc} entrypoint service name`);
 {
   const kongConfig = readFileSync(join(__dirname, "../kong/kong.demo.yml"), "utf8");
   const block = kongConfig.slice(kongConfig.indexOf("name: event-banner-assets"));
@@ -162,6 +196,22 @@ check(!config.services.minio.ports?.length, "MinIO stays unpublished");
       block.includes("methods: [GET, HEAD]"),
     "Kong exposes only read-only public/ banner prefix",
   );
+  const merchAssets = kongConfig.slice(kongConfig.indexOf("name: merch-image-assets"));
+  check(
+    merchAssets.includes("url: http://minio:9000/merch-images/public") &&
+      merchAssets.includes('paths: ["/assets/merch-images/public"]') &&
+      merchAssets.includes("methods: [GET, HEAD]"),
+    "Kong exposes only read-only public/ merch image prefix",
+  );
+  for (const [name, port] of [
+    ["merch", 3007],
+    ["notification", 3008],
+  ])
+    check(
+      kongConfig.includes(`url: http://${name}:${port}`) &&
+        kongConfig.includes(`paths: ["/api/${name}"]`),
+      `Kong routes /api/${name}`,
+    );
 }
 for (const key of Object.keys(fixtures)) {
   envFile({ ...fixtures, [key]: "" });
@@ -203,6 +253,8 @@ if (process.argv.includes("--up")) {
       "booking",
       "payment",
       "ticket",
+      "merch",
+      "notification",
       "web",
       "kong",
     ]),
