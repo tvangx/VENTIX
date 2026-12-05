@@ -191,6 +191,61 @@ Tất cả trường dưới đây là tùy chọn:
   (#117): đa giác chỉ nhận `shape`, gửi kèm `rotation` hay `x`/`y` sẽ bị `400 INVALID_PLACEMENT`.
 - Vị trí không ảnh hưởng ghế được sinh ra; không có migration, layout cũ vẫn hợp lệ.
 
+### Ảnh sơ đồ địa điểm làm nền — issue #106 phần 3
+
+CONTRACT CHANGE additive: Organizer tải ảnh sơ đồ địa điểm lên, hiện mờ dưới canvas để kéo thả các
+khu cho khớp. Không đổi bảng, mã ghế hay sự kiện Kafka; layout cũ vẫn hợp lệ.
+
+**Tải ảnh** (dùng lại luồng banner S-605, cùng bucket và `UPLOAD_MAX_BYTES`; không biến môi trường mới):
+
+1. `POST /v1/organizer/events/{eventId}/seat-map-image/presign` với `{ content_type, size_bytes }`
+   (JPEG, PNG hoặc WebP) và `Idempotency-Key` → `upload_id`, URL `PUT` có chữ ký vào
+   `staging/seat-maps/{eventId}/{uploadId}`.
+2. `PUT` file thẳng lên URL đó với đúng `Content-Type`.
+3. `POST …/seat-map-image/confirm` với `{ upload_id }` và `Idempotency-Key` → `{ image_key, image_url, width, height }`.
+   Server kiểm kích thước, `Content-Type` và magic bytes, giải mã bằng sharp, xuất **một** ảnh WebP
+   (cạnh dài tối đa 4096 px, không thumbnail, bỏ metadata) vào `public/seat-maps/{eventId}/{uuid}.webp`
+   rồi xóa staging. Ảnh giả mạo, quá cỡ hoặc hỏng: `400 INVALID_IMAGE_CONTENT` / `IMAGE_TOO_LARGE` /
+   `INVALID_IMAGE_TYPE` và bị xóa khỏi staging. Chưa PUT hoặc đã confirm: `404 UPLOAD_NOT_FOUND`.
+   Sự kiện phải ở DRAFT hoặc REJECTED và thuộc tenant của token (khác tenant: `404`).
+   Confirm song song cho cùng `upload_id` được nối tiếp bằng khóa advisory: chỉ một lượt thắng.
+
+**Gắn vào sơ đồ:** thêm vào `layout` của `POST …/seat-maps`:
+
+```json
+{
+  "layout": {
+    "canvas": { "width": 1000, "height": 800 },
+    "background": {
+      "image_key": "public/seat-maps/{eventId}/{uuid}.webp",
+      "x": 0,
+      "y": 0,
+      "width": 1000,
+      "height": 800,
+      "opacity": 0.4
+    },
+    "zones": []
+  }
+}
+```
+
+- `background` tùy chọn, tính theo `canvas` (bắt buộc có canvas): `x`, `y` ≥ 0, `width`, `height` > 0,
+  `x + width ≤ canvas.width`, `y + height ≤ canvas.height`, `opacity` từ 0 đến 1. Sai: `400 INVALID_BACKGROUND`.
+- `image_key` phải là khóa do bước confirm của **đúng sự kiện này** trả về và object còn tồn tại; khóa
+  của sự kiện khác, khóa banner hay khóa staging bị `400 INVALID_BACKGROUND`.
+- Không có `background` nghĩa là không có nền: gửi layout mới không kèm `background` để xóa nền.
+- Thay hoặc xóa nền: sau khi transaction ghi seat map mới commit, server xóa object `public/` của nền
+  ở phiên bản ngay trước (nếu khác khóa mới). Xóa lỗi chỉ ghi log `warn`, không làm hỏng yêu cầu;
+  replay cùng `Idempotency-Key` không xóa lại. Các phiên bản cũ vẫn lưu `image_key` cũ trong layout
+  nên URL của chúng không còn ảnh.
+- Phản hồi seat map (`POST`/`GET`/danh sách của Organizer, `GET /v1/events/{id}` công khai và
+  `GET /v1/admin/events/{id}`) có thêm `background_url`: dựng từ `PUBLIC_ASSET_BASE_URL` như `banner_url`,
+  `null` khi không có nền hoặc chưa cấu hình `PUBLIC_ASSET_BASE_URL`. Catalog tính URL sau cache.
+  Trong OpenAPI trường này khai báo tùy chọn (additive, client cũ không phải đổi) dù server luôn trả.
+- Không phát sự kiện Kafka; mã ghế và số ghế không đổi.
+- Giới hạn đã biết: chưa có bảng `image_uploads` và job dọn. Ảnh đã confirm nhưng không bao giờ gắn
+  vào layout, và object staging không được PUT-confirm, vẫn nằm lại kho (giống banner S-605).
+
 ## S-203 — Duyệt và công khai sự kiện
 
 | Vai trò   | Endpoint                                            | Chuyển trạng thái                           |

@@ -106,4 +106,19 @@ describe("seat map placement OpenAPI (#117)", () => {
       );
     });
   });
+
+  it("documents the optional layout background (#106) with required fields", () => {
+    expect(schemas.SeatMapBackgroundDto).toMatchObject({
+      required: ["image_key", "x", "y", "width", "height", "opacity"],
+    });
+    expect(property("SeatMapBackgroundDto", "opacity")).toMatchObject({ minimum: 0, maximum: 1 });
+    expect(schemas.SeatMapLayoutDto).not.toMatchObject({
+      required: expect.arrayContaining(["background"]),
+    });
+    expect(property("SeatMapLayoutDto", "background")).toBeDefined();
+    expect(schemas.SeatMapResponse).not.toMatchObject({
+      required: expect.arrayContaining(["background_url"]),
+    });
+    expect(property("SeatMapResponse", "background_url")).toMatchObject({ nullable: true });
+  });
 });

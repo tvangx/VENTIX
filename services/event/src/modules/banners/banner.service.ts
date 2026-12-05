@@ -8,9 +8,9 @@ import { OrganizerWrites, checkEditable, notFound } from "../organizer/organizer
 import type { ConfirmBannerDto, PresignBannerDto } from "./banner.dto";
 import { BannerStorage } from "./banner.storage";
 import { processBanner } from "./banner-image";
+import { verifyStagedImage } from "./staged-image";
 import {
   isBannerContentType,
-  matchesMagicBytes,
   newPublicBannerKeys,
   publicAssetUrl,
   stagingKey,
@@ -93,7 +93,7 @@ export class BannerService {
       "POST events/" + eventId.toLowerCase() + "/banner/confirm",
       { upload_id: dto.upload_id.toLowerCase(), version: dto.version },
       async (tx) => {
-        const source = await this.verifyStaged(staging);
+        const source = await verifyStagedImage(this.storage, this.env.UPLOAD_MAX_BYTES, staging);
         const processed = await processBanner(source).catch(async (error: unknown) => {
           // Qua được bước nhận dạng nhưng không giải mã được: file hỏng, xóa như các ca từ chối khác.
           await this.storage.remove(staging);
@@ -127,31 +127,5 @@ export class BannerService {
         }
       },
     );
-  }
-
-  private async verifyStaged(key: string): Promise<Buffer> {
-    const stored = await this.storage.inspect(key);
-    if (!stored) {
-      throw new ProblemException(
-        "UPLOAD_NOT_FOUND",
-        404,
-        "Không thấy ảnh tải lên (chưa PUT, đã xác nhận hoặc đã hết hạn)",
-      );
-    }
-    const reject = async (code: string, detail: string): Promise<never> => {
-      await this.storage.remove(key);
-      throw new ProblemException(code, 400, detail);
-    };
-    if (stored.size < 1) await reject("INVALID_IMAGE_CONTENT", "Ảnh rỗng");
-    if (stored.size > this.env.UPLOAD_MAX_BYTES) {
-      await reject("IMAGE_TOO_LARGE", `Ảnh tối đa ${this.env.UPLOAD_MAX_BYTES} byte`);
-    }
-    const declared = stored.contentType?.split(";")[0].trim().toLowerCase() ?? "";
-    if (!isBannerContentType(declared)) {
-      await reject("INVALID_IMAGE_TYPE", "Content-Type của ảnh không được hỗ trợ");
-    } else if (!matchesMagicBytes(declared, stored.head)) {
-      await reject("INVALID_IMAGE_CONTENT", "Nội dung file không đúng định dạng ảnh khai báo");
-    }
-    return this.storage.read(key);
   }
 }
