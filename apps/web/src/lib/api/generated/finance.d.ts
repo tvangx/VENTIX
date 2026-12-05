@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizer/events/{id}/daily-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vé bán mỗi ngày theo giờ Việt Nam (Asia/Ho_Chi_Minh), không tính đơn đã hoàn tiền; chỉ trả ngày có đơn */
+        get: operations["FinanceController_dailySales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/events/{id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Đơn đã thanh toán mới nhất (kể cả đã hoàn tiền, có cờ refunded); không có người mua */
+        get: operations["FinanceController_recentOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/audit/verify": {
         parameters: {
             query?: never;
@@ -199,6 +233,49 @@ export interface components {
             title: string;
             sales: components["schemas"]["SalesRow"][];
             revenue: components["schemas"]["RevenueRow"][];
+        };
+        DailySalesRow: {
+            /**
+             * @description Ngày theo giờ Việt Nam (YYYY-MM-DD)
+             * @example 2026-12-05
+             */
+            date: string;
+            /** @description Số vé (tổng quantity), không tính đơn đã hoàn tiền */
+            sold: number;
+            /** @example 220000 */
+            revenue_vnd: string;
+        };
+        DailySalesResponse: {
+            /** Format: uuid */
+            event_id: string;
+            /** @example Asia/Ho_Chi_Minh */
+            time_zone: string;
+            /** @description Tăng dần theo ngày; ngày không có đơn bị bỏ */
+            days: components["schemas"]["DailySalesRow"][];
+        };
+        OrderItemRow: {
+            /** @example TICKET_GA */
+            item_type: string;
+            /** Format: uuid */
+            ticket_class_id: string | null;
+            quantity: number;
+            unit_price_vnd: number;
+        };
+        RecentOrderRow: {
+            /** Format: uuid */
+            order_id: string;
+            /** Format: date-time */
+            created_at: string;
+            items: components["schemas"]["OrderItemRow"][];
+            /** @example 220000 */
+            total_vnd: string;
+            refunded: boolean;
+        };
+        RecentOrdersResponse: {
+            /** Format: uuid */
+            event_id: string;
+            /** @description Mới nhất trước */
+            orders: components["schemas"]["RecentOrderRow"][];
         };
         AuditVerifyResponse: {
             ok: boolean;
@@ -368,6 +445,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StatsResponse"];
                 };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FinanceController_dailySales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailySalesResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FinanceController_recentOrders: {
+        parameters: {
+            query?: {
+                /** @description 1–200, mặc định 20 */
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentOrdersResponse"];
+                };
+            };
+            /** @description INVALID_LIMIT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
             401: {

@@ -17,6 +17,40 @@ export class StatsResponse {
   @ApiProperty({ type: [SalesRow] }) sales!: SalesRow[];
   @ApiProperty({ type: [RevenueRow] }) revenue!: RevenueRow[];
 }
+class DailySalesRow {
+  @ApiProperty({ example: "2026-12-05", description: "Ngày theo giờ Việt Nam (YYYY-MM-DD)" })
+  date!: string;
+  @ApiProperty({ minimum: 0, description: "Số vé (tổng quantity), không tính đơn đã hoàn tiền" })
+  sold!: number;
+  @ApiProperty({ example: "220000", pattern: "^\\d+$" }) revenue_vnd!: string;
+}
+export class DailySalesResponse {
+  @ApiProperty({ format: "uuid" }) event_id!: string;
+  @ApiProperty({ example: "Asia/Ho_Chi_Minh" }) time_zone!: string;
+  @ApiProperty({
+    type: [DailySalesRow],
+    description: "Tăng dần theo ngày; ngày không có đơn bị bỏ",
+  })
+  days!: DailySalesRow[];
+}
+class OrderItemRow {
+  @ApiProperty({ example: "TICKET_GA" }) item_type!: string;
+  @ApiProperty({ type: String, nullable: true, format: "uuid" }) ticket_class_id!: string | null;
+  @ApiProperty({ minimum: 1 }) quantity!: number;
+  @ApiProperty({ minimum: 0 }) unit_price_vnd!: number;
+}
+class RecentOrderRow {
+  @ApiProperty({ format: "uuid" }) order_id!: string;
+  @ApiProperty({ format: "date-time" }) created_at!: string;
+  @ApiProperty({ type: [OrderItemRow] }) items!: OrderItemRow[];
+  @ApiProperty({ example: "220000", pattern: "^\\d+$" }) total_vnd!: string;
+  @ApiProperty() refunded!: boolean;
+}
+export class RecentOrdersResponse {
+  @ApiProperty({ format: "uuid" }) event_id!: string;
+  @ApiProperty({ type: [RecentOrderRow], description: "Mới nhất trước" })
+  orders!: RecentOrderRow[];
+}
 class AuditRow {
   @ApiProperty({ example: "1", description: "bigint dưới dạng chuỗi" }) id!: string;
   @ApiProperty({ format: "uuid" }) message_id!: string;

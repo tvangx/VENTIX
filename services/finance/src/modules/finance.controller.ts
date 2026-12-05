@@ -14,6 +14,8 @@ import { AuditService } from "./audit/audit.service";
 import { DlqService } from "./dlq/dlq.service";
 import {
   StatsResponse,
+  DailySalesResponse,
+  RecentOrdersResponse,
   AuditPage,
   DlqPage,
   DlqActionResponse,
@@ -51,6 +53,35 @@ export class FinanceController {
   @ApiResponse({ status: 404, description: "EVENT_NOT_FOUND" })
   statsForEvent(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.stats.get(id, user);
+  }
+
+  @Get("organizer/events/:id/daily-sales")
+  @Roles("ORGANIZER", "ADMIN")
+  @ApiOperation({
+    summary:
+      "Vé bán mỗi ngày theo giờ Việt Nam (Asia/Ho_Chi_Minh), không tính đơn đã hoàn tiền; chỉ trả ngày có đơn",
+  })
+  @ApiOkResponse({ type: DailySalesResponse })
+  @ApiResponse({ status: 404, description: "EVENT_NOT_FOUND" })
+  dailySales(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.stats.dailySales(id, user);
+  }
+
+  @Get("organizer/events/:id/orders")
+  @Roles("ORGANIZER", "ADMIN")
+  @ApiOperation({
+    summary: "Đơn đã thanh toán mới nhất (kể cả đã hoàn tiền, có cờ refunded); không có người mua",
+  })
+  @ApiQuery({ name: "limit", required: false, description: "1–200, mặc định 20" })
+  @ApiOkResponse({ type: RecentOrdersResponse })
+  @ApiResponse({ status: 400, description: "INVALID_LIMIT" })
+  @ApiResponse({ status: 404, description: "EVENT_NOT_FOUND" })
+  recentOrders(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Query("limit") limit?: string,
+  ) {
+    return this.stats.recentOrders(id, user, page(undefined, limit ?? "20").limit);
   }
 
   @Get("admin/audit/verify")

@@ -84,6 +84,7 @@ model revenue_records {
   version      Int       @default(0)
 
   @@unique([order_id, category])
+  @@index([event_id, created_at(sort: Desc)])
 }
 
 model pending_refunds {
