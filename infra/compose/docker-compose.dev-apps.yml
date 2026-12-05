@@ -56,6 +56,8 @@ services:
         DATABASE_URL="postgresql://ticket_user:${DB_PASSWORD_TICKET:-ticket_dev}@postgres:5432/ticket_db" pnpm --filter @ticketing/ticket exec prisma migrate deploy
         DATABASE_URL="postgresql://resale_user:${DB_PASSWORD_RESALE:-resale_dev}@postgres:5432/resale_db" pnpm --filter @ticketing/resale exec prisma migrate deploy
         DATABASE_URL="postgresql://finance_user:${DB_PASSWORD_FINANCE:-finance_dev}@postgres:5432/finance_db" pnpm --filter @ticketing/finance exec prisma migrate deploy
+        DATABASE_URL="postgresql://merch_user:${DB_PASSWORD_MERCH:-merch_dev}@postgres:5432/merch_db" pnpm --filter @ticketing/merch exec prisma migrate deploy
+        DATABASE_URL="postgresql://notification_user:${DB_PASSWORD_NOTIFICATION:-notification_dev}@postgres:5432/notification_db" pnpm --filter @ticketing/notification exec prisma migrate deploy
 
   # ---- 9 Backend Services ----
   identity:
@@ -206,6 +208,7 @@ services:
       PORT: 3007
       LOG_FILE_PATH: /var/log/ticketing/merch.log
       DATABASE_URL: postgresql://merch_user:${DB_PASSWORD_MERCH:-merch_dev}@postgres:5432/merch_db
+      MERCH_WORKERS_ENABLED: "true"
     command:
       [
         "sh",
@@ -224,6 +227,9 @@ services:
       PORT: 3008
       LOG_FILE_PATH: /var/log/ticketing/notification.log
       DATABASE_URL: postgresql://notification_user:${DB_PASSWORD_NOTIFICATION:-notification_dev}@postgres:5432/notification_db
+      NOTIFICATION_WORKERS_ENABLED: "true"
+      SMTP_HOST: mailpit
+      IDENTITY_INTERNAL_URL: http://identity:3001
     command:
       [
         "sh",
