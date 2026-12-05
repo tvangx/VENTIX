@@ -90,4 +90,26 @@ describe("payment configuration", () => {
   ])("rejects invalid configuration %o", (patch) => {
     expect(() => loadEnv(envSchema, { ...base, ...patch })).toThrow();
   });
+  describe("MOCK_PAYMENT_ENABLED", () => {
+    it("is disabled by default", () => {
+      expect(loadEnv(envSchema, base).MOCK_PAYMENT_ENABLED).toBe(false);
+      expect(loadEnv(envSchema, { ...base, NODE_ENV: "production" }).MOCK_PAYMENT_ENABLED).toBe(
+        false,
+      );
+    });
+    it.each(["development", "test"])("can be enabled when NODE_ENV=%s", (NODE_ENV) => {
+      expect(
+        loadEnv(envSchema, { ...base, NODE_ENV, MOCK_PAYMENT_ENABLED: "true" })
+          .MOCK_PAYMENT_ENABLED,
+      ).toBe(true);
+    });
+    it("refuses to start when enabled with NODE_ENV=production", () => {
+      expect(() =>
+        loadEnv(envSchema, { ...base, NODE_ENV: "production", MOCK_PAYMENT_ENABLED: "true" }),
+      ).toThrow(/MOCK_PAYMENT_ENABLED/);
+    });
+    it("rejects non-boolean values", () => {
+      expect(() => loadEnv(envSchema, { ...base, MOCK_PAYMENT_ENABLED: "yes" })).toThrow();
+    });
+  });
 });

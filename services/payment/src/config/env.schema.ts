@@ -27,6 +27,11 @@ export const envSchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((v) => v === "true"),
+    /** Cổng MOCK chỉ dành cho dev/test; production không được bật (Issue #132). */
+    MOCK_PAYMENT_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     VNPAY_TMN_CODE: z.string().default(""),
     VNPAY_PAYMENT_URL: z
       .enum([
@@ -72,6 +77,12 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     refineAuthEnv(env, ctx);
+    if (env.NODE_ENV === "production" && env.MOCK_PAYMENT_ENABLED)
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["MOCK_PAYMENT_ENABLED"],
+        message: "must not be enabled when NODE_ENV=production",
+      });
     if (env.VNPAY_REFUND_ENABLED && !env.VNPAY_ENABLED)
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
