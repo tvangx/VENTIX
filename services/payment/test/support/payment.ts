@@ -41,6 +41,7 @@ export async function fixture(overrides: Record<string, unknown> = {}) {
     MOCK_MAX_DELAY_MS: 0,
     MOCK_OUTCOME: "SUCCESS",
     MOCK_DUPLICATE_IPN: "true",
+    MOCK_PAYMENT_ENABLED: "true",
     VNPAY_ENABLED: "true",
     VNPAY_TMN_CODE: "TESTCODE",
     VNPAY_HASH_SECRET: "synthetic-test-secret",

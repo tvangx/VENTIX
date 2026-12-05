@@ -12,7 +12,7 @@ import type { Response } from "express";
 import { CatalogDetail, CatalogPage, CatalogQuery } from "./public-catalog.dto";
 import { matchesEtag, responseEtag, PublicCatalogService } from "./public-catalog.service";
 
-const uuid = new ParseUUIDPipe({ version: "4" });
+const uuid = new ParseUUIDPipe();
 
 function conditionalResponse<T>(res: Response, body: T, ifNoneMatch?: string): T | undefined {
   const etag = responseEtag(body);

@@ -19,10 +19,13 @@ import { SeatMapsController } from "./seat-maps.controller";
 import { BannerController } from "../banners/banner.controller";
 import { BannerService } from "../banners/banner.service";
 import { BannerStorage } from "../banners/banner.storage";
+import { SeatMapImageController } from "../seat-map-image/seat-map-image.controller";
+import { SeatMapImageService } from "../seat-map-image/seat-map-image.service";
 
 @Module({
   controllers: [
     BannerController,
+    SeatMapImageController,
     OrganizerVenuesController,
     OrganizerEventsController,
     OrganizerTicketClassesController,
@@ -40,6 +43,7 @@ import { BannerStorage } from "../banners/banner.storage";
     EventLifecycleService,
     BannerStorage,
     BannerService,
+    SeatMapImageService,
   ],
   exports: [PrismaService],
 })

@@ -5,10 +5,12 @@ import { GoogleProvider } from "./google.provider";
 describe("S-103 Google ID token verification", () => {
   let provider: GoogleProvider;
   let privateKey: KeyLike;
+  let otherKey: KeyLike;
   let getKey: ReturnType<typeof createLocalJWKSet>;
   beforeAll(async () => {
-    const pair = await generateKeyPair("RS256");
+    const [pair, other] = await Promise.all([generateKeyPair("RS256"), generateKeyPair("RS256")]);
     privateKey = pair.privateKey;
+    otherKey = other.privateKey;
     getKey = createLocalJWKSet({
       keys: [{ ...(await exportJWK(pair.publicKey)), kid: "google-test", alg: "RS256" }],
     });
@@ -22,7 +24,7 @@ describe("S-103 Google ID token verification", () => {
         GOOGLE_CLIENT_SECRET: "test-secret",
       }),
     );
-  });
+  }, 30_000);
   const token = (
     claims: Record<string, unknown> = {},
     audience = "client-id",
@@ -50,7 +52,6 @@ describe("S-103 Google ID token verification", () => {
   it.each(["nonce", "audience", "expired", "email", "signature"])(
     "rejects %s mismatch",
     async (reason) => {
-      const otherKey = (await generateKeyPair("RS256")).privateKey;
       const jwt = await token(
         reason === "email" ? { email_verified: false } : {},
         reason === "audience" ? "attacker" : "client-id",

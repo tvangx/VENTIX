@@ -10,7 +10,7 @@ export interface ProcessedBanner {
   thumbnail: Buffer;
 }
 
-async function toWebp(input: Buffer, edge: number, quality: number): Promise<Buffer> {
+export async function toWebp(input: Buffer, edge: number, quality: number): Promise<Buffer> {
   // `rotate()` áp EXIF orientation; sharp mặc định bỏ metadata (EXIF/GPS) khỏi đầu ra.
   return sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "error" })
     .rotate()

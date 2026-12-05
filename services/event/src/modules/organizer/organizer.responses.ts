@@ -1,4 +1,4 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import type {
   Event,
   Prisma,
@@ -7,7 +7,9 @@ import type {
   TicketClass,
   Venue,
 } from "../../../generated/client";
+import { publicAssetUrl } from "../banners/banner-file";
 import { MAX_DB_INT, type PageQuery } from "./organizer.dto";
+import { backgroundKeyOf } from "./seat-map.layout";
 
 class ResourceResponse {
   @ApiProperty({ format: "uuid" }) id!: string;
@@ -95,6 +97,15 @@ export function eventResponse(row: Event) {
 export class SeatMapResponse extends ResourceResponse {
   @ApiProperty({ format: "uuid" }) event_id!: string;
   @ApiProperty({ type: "object", additionalProperties: true }) layout!: object;
+  // Tùy chọn trong schema (server luôn trả) để client/mock cũ vẫn biên dịch được: thay đổi additive.
+  @ApiPropertyOptional({
+    type: String,
+    format: "uri",
+    nullable: true,
+    description:
+      "URL ảnh nền công khai của layout.background; null khi không có nền hoặc chưa cấu hình kho ảnh",
+  })
+  background_url?: string | null;
   @ApiProperty({ type: String, format: "date-time", nullable: true }) published_at!: string | null;
 }
 
@@ -103,11 +114,13 @@ export class SeatMapPage {
   @ApiProperty({ type: String, format: "uuid", nullable: true }) next_cursor!: string | null;
 }
 
-export function seatMapResponse(row: SeatMap) {
+/** `assetBaseUrl` là PUBLIC_ASSET_BASE_URL; tính URL ở đây (sau cache) để đổi cấu hình có hiệu lực ngay. */
+export function seatMapResponse(row: SeatMap, assetBaseUrl: string | undefined) {
   return {
     ...resource(row),
     event_id: row.eventId,
     layout: row.layout as Prisma.JsonObject,
+    background_url: publicAssetUrl(assetBaseUrl, backgroundKeyOf(row.layout)),
     published_at: row.publishedAt?.toISOString() ?? null,
   };
 }

@@ -114,6 +114,20 @@ export class BannerStorage implements OnModuleDestroy {
     }
   }
 
+  /** Object có tồn tại không (HEAD). Lỗi kho không phải 404 được báo là kho không sẵn sàng. */
+  async exists(key: string): Promise<boolean> {
+    const client = this.configured();
+    try {
+      await client.send(new HeadObjectCommand({ Bucket: this.env.MINIO_BUCKET, Key: key }), {
+        abortSignal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
+      });
+      return true;
+    } catch (error) {
+      if (isMissing(error)) return false;
+      throw new ProblemException("STORAGE_UNAVAILABLE", 503, "Không kiểm tra được ảnh nền");
+    }
+  }
+
   /** Đọc toàn bộ object (đã được `inspect` xác nhận nhỏ hơn giới hạn). */
   async read(key: string): Promise<Buffer> {
     const client = this.configured();
@@ -149,14 +163,21 @@ export class BannerStorage implements OnModuleDestroy {
 
   /** Xóa object bị từ chối. Lỗi được nuốt vì object mồ côi không làm sai dữ liệu nghiệp vụ. */
   async remove(key: string): Promise<void> {
+    await this.tryRemove(key);
+  }
+
+  /** Như `remove` nhưng báo kết quả để nơi gọi ghi log; không bao giờ ném lỗi. */
+  async tryRemove(key: string): Promise<boolean> {
     const client = this.client;
-    if (!client) return;
+    if (!client) return true;
     try {
       await client.send(new DeleteObjectCommand({ Bucket: this.env.MINIO_BUCKET, Key: key }), {
         abortSignal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
       });
+      return true;
     } catch {
       // Dọn mồ côi là best-effort; xem run report S-201b mục 9.
+      return false;
     }
   }
 }

@@ -99,6 +99,6 @@ test("rollback skips migrations; infra-only stops apps and recreates only Kong",
   assert.doesNotMatch(rollback.calls, /-migrate/);
   const infra = run("infra-only");
   assert.equal(infra.status, 0, infra.stderr);
-  assert.match(infra.calls, /stop identity event booking payment ticket web/);
+  assert.match(infra.calls, /stop identity event booking payment ticket merch notification web/);
   assert.doesNotMatch(infra.calls, / load |run |up .*postgres|up .*cloudflared/);
 });
