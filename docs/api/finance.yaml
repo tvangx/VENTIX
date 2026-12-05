@@ -75,6 +75,70 @@ paths:
       summary: Thống kê event; tiền VND là chuỗi số nguyên để không mất chính xác
       tags:
         - finance
+  /v1/organizer/events/{id}/daily-sales:
+    get:
+      operationId: FinanceController_dailySales
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailySalesResponse"
+        "401":
+          description: JWT thiếu hoặc không hợp lệ (problem+json)
+        "403":
+          description: Sai role hoặc tenant (problem+json)
+        "404":
+          description: EVENT_NOT_FOUND
+      security:
+        - bearer: []
+      summary: Vé bán mỗi ngày theo giờ Việt Nam (Asia/Ho_Chi_Minh), không tính đơn đã
+        hoàn tiền; chỉ trả ngày có đơn
+      tags:
+        - finance
+  /v1/organizer/events/{id}/orders:
+    get:
+      operationId: FinanceController_recentOrders
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: limit
+          required: false
+          in: query
+          description: 1–200, mặc định 20
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecentOrdersResponse"
+        "400":
+          description: INVALID_LIMIT
+        "401":
+          description: JWT thiếu hoặc không hợp lệ (problem+json)
+        "403":
+          description: Sai role hoặc tenant (problem+json)
+        "404":
+          description: EVENT_NOT_FOUND
+      security:
+        - bearer: []
+      summary: Đơn đã thanh toán mới nhất (kể cả đã hoàn tiền, có cờ refunded); không
+        có người mua
+      tags:
+        - finance
   /v1/admin/audit/verify:
     get:
       operationId: FinanceController_verify
@@ -319,6 +383,103 @@ components:
         - title
         - sales
         - revenue
+    DailySalesRow:
+      type: object
+      properties:
+        date:
+          type: string
+          example: 2026-12-05
+          description: Ngày theo giờ Việt Nam (YYYY-MM-DD)
+        sold:
+          type: number
+          minimum: 0
+          description: Số vé (tổng quantity), không tính đơn đã hoàn tiền
+        revenue_vnd:
+          type: string
+          example: "220000"
+          pattern: ^\d+$
+      required:
+        - date
+        - sold
+        - revenue_vnd
+    DailySalesResponse:
+      type: object
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        time_zone:
+          type: string
+          example: Asia/Ho_Chi_Minh
+        days:
+          description: Tăng dần theo ngày; ngày không có đơn bị bỏ
+          type: array
+          items:
+            $ref: "#/components/schemas/DailySalesRow"
+      required:
+        - event_id
+        - time_zone
+        - days
+    OrderItemRow:
+      type: object
+      properties:
+        item_type:
+          type: string
+          example: TICKET_GA
+        ticket_class_id:
+          type: string
+          nullable: true
+          format: uuid
+        quantity:
+          type: number
+          minimum: 1
+        unit_price_vnd:
+          type: number
+          minimum: 0
+      required:
+        - item_type
+        - ticket_class_id
+        - quantity
+        - unit_price_vnd
+    RecentOrderRow:
+      type: object
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemRow"
+        total_vnd:
+          type: string
+          example: "220000"
+          pattern: ^\d+$
+        refunded:
+          type: boolean
+      required:
+        - order_id
+        - created_at
+        - items
+        - total_vnd
+        - refunded
+    RecentOrdersResponse:
+      type: object
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        orders:
+          description: Mới nhất trước
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentOrderRow"
+      required:
+        - event_id
+        - orders
     AuditVerifyResponse:
       type: object
       properties:
