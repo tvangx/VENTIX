@@ -110,3 +110,7 @@ Composite FK của Gate và Staff giữ event/organizer nhất quán. Ticket có
 `ticket_requests` lưu actor/scope/key/fingerprint/response cho replay idempotent, unique theo actor/scope/key. `ticket_order_invalidations` giữ tombstone hủy/hoàn theo order. `outbox_events` và `processed_events` phục vụ Outbox/Inbox theo thư viện chung. Các ID order, event, organizer, staff tham chiếu service khác qua ID.
 
 Log offline có device/source_scan_id/source_fingerprint và FK batch. Composite FK giữ Staff/gate/event/organizer của log, device và batch nhất quán. FK batch deferred để receipt được INSERT sau các log trong cùng transaction, batch và log đều append-only. Source scan unique theo device/scan_id khi offline=true.
+
+## Chuyển quyền resale — S-405
+
+`ticket_transfers` chỉ INSERT (trigger append-only, thu hồi UPDATE/DELETE/TRUNCATE): `resale_order_id` và `listing_id` unique, unique `(ticket_id, secret_version)`, CHECK `secret_version = previous_secret_version + 1` và người bán khác người mua. `ticket_freezes.status` có thêm trạng thái cuối `TRANSFERRED`.

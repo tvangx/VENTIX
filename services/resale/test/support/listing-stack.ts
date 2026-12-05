@@ -7,6 +7,7 @@ import { Env } from "../../../ticket/src/config/env.schema";
 import { confirmedOrder, fixture as ticketFixture } from "../../../ticket/test/support/ticket";
 import { fixture as resaleFixture } from "./resale";
 import { ListingHandler } from "../../src/messaging/listing.handler";
+import { OrderHandler } from "../../src/messaging/order.handler";
 
 export async function listingStack(overrides: Record<string, unknown> = {}) {
   const key = "synthetic_s404_internal_key";
@@ -57,19 +58,23 @@ export async function listingStack(overrides: Record<string, unknown> = {}) {
   });
   await resale.app.listen(0, "127.0.0.1");
   const handler = resale.app.get(ListingHandler);
+  const orderHandler = resale.app.get(OrderHandler);
   const dead: DeadLetter[] = [];
   const inbox = new InboxProcessor({
     db: resale.repo.db,
     consumerName: "resale-listings-v1",
-    handler: (executor, message) => handler.handle(executor, message),
+    handler: async (executor, message) => {
+      await handler.handle(executor, message);
+      await orderHandler.handle(executor, message);
+    },
     maxAttempts: 1,
     deadLetter: async (letter) => {
       dead.push(letter);
     },
   });
-  const deliver = (message: unknown) =>
+  const deliver = (message: unknown, topic = "ticket.events") =>
     inbox.process({
-      topic: "ticket.events",
+      topic,
       partition: 0,
       offset: "0",
       key: null,

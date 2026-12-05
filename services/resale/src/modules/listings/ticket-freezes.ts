@@ -21,6 +21,9 @@ const freezeSchema = z.object({
     .refine((value) => BigInt(value) <= 9223372036854775807n),
   freeze_status: z.enum(["FROZEN", "RELEASED"]),
   ticket_status: z.string(),
+  item_type: z.enum(["TICKET_SEAT", "TICKET_GA"]).nullish(),
+  ref_id: uuid.nullish(),
+  seat_id: uuid.nullish(),
 });
 const refusalSchema = z.object({
   code: z.enum([
@@ -30,6 +33,7 @@ const refusalSchema = z.object({
     "FREEZE_RELEASED",
     "FREEZE_REFERENCE_REUSED",
     "EVENT_CANCELLED",
+    "FREEZE_TRANSFERRED",
   ]),
 });
 export type TicketFreezeView = z.infer<typeof freezeSchema>;

@@ -29,6 +29,7 @@ describe("S-301 real Kafka worker", () => {
           Topics.PAYMENT_EVENTS,
           Topics.EVENT_LIFECYCLE,
           Topics.AUDIT_EVENTS,
+          Topics.RESALE_EVENTS,
           `${Topics.EVENT_LIFECYCLE}.dlq`,
           `${Topics.PAYMENT_EVENTS}.dlq`,
           `${Topics.BOOKING_ORDERS}.dlq`,
