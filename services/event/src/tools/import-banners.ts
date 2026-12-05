@@ -20,23 +20,46 @@ export interface BannerImportResult {
   failed: { qid: string; reason: string }[];
 }
 
-/** Tải ảnh Commons: chỉ HTTPS tới upload.wikimedia.org, giới hạn kích thước, timeout. */
-export const fetchCommonsImage: ImageFetcher = async (url) => {
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Tải ảnh Commons: chỉ HTTPS tới upload.wikimedia.org, giới hạn kích thước, timeout.
+ * Wikimedia giới hạn tốc độ theo IP (429): thử lại với backoff, tôn trọng Retry-After.
+ */
+export async function fetchCommonsImage(
+  url: string,
+  options: { attempts?: number; sleepFn?: (ms: number) => Promise<void> } = {},
+): Promise<Buffer> {
   const parsed = new URL(url);
   // thumb.wikimedia.org và upload.wikimedia.org phục vụ cùng đường dẫn.
   if (parsed.hostname === "thumb.wikimedia.org") parsed.hostname = "upload.wikimedia.org";
   if (parsed.protocol !== "https:" || parsed.hostname !== "upload.wikimedia.org") {
     throw new Error("host ảnh không được phép");
   }
-  const res = await fetch(parsed, {
-    headers: { "User-Agent": USER_AGENT },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = Buffer.from(await res.arrayBuffer());
-  if (body.length > MAX_BYTES) throw new Error("ảnh quá lớn");
-  return body;
-};
+  const attempts = options.attempts ?? 8;
+  const wait = options.sleepFn ?? sleep;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const res = await fetch(parsed, {
+      headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (res.status === 429 || res.status >= 500) {
+      if (attempt === attempts) throw new Error(`HTTP ${res.status}`);
+      const retryAfter = Number(res.headers.get("retry-after"));
+      await wait(
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter, 60) * 1000
+          : Math.min(4000 * attempt, 30_000),
+      );
+      continue;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = Buffer.from(await res.arrayBuffer());
+    if (body.length > MAX_BYTES) throw new Error("ảnh quá lớn");
+    return body;
+  }
+  throw new Error("không tải được ảnh");
+}
 
 /**
  * Gắn banner cho sự kiện mẫu từ ảnh Commons license mở. Sự kiện đã PUBLISHED nên không đi qua
