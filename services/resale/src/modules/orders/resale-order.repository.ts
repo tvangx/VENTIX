@@ -125,7 +125,7 @@ export class ResaleOrderRepository {
   async transition(
     executor: SqlExecutor,
     order: ResaleOrderRow,
-    to: "PAID" | "COMPLETED" | "EXPIRED" | "REFUND_REQUIRED",
+    to: "PAID" | "COMPLETED" | "EXPIRED" | "REFUND_REQUIRED" | "REFUNDED",
     changes: { payment_id?: string; failure_code?: string } = {},
   ): Promise<boolean> {
     const rows = await executor.query(
@@ -176,5 +176,56 @@ export class ResaleOrderRepository {
       [limit],
     );
     return rows.map((row) => row.id);
+  }
+  /** Một yêu cầu hoàn tiền cho mỗi payment_id; trả undefined nếu đã có (replay/trùng). */
+  async insertRefund(
+    executor: SqlExecutor,
+    order: ResaleOrderRow,
+    paymentId: string,
+    reason: string,
+  ): Promise<string | undefined> {
+    const [row] = await executor.query<{ id: string }>(
+      `INSERT INTO resale_refunds (id,resale_order_id,listing_id,payment_id,amount_vnd,reason,status)
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::bigint,$6,'REQUESTED') ON CONFLICT (payment_id) DO NOTHING RETURNING id`,
+      [uuidv7(), order.id, order.listing_id, paymentId, order.amount_vnd, reason],
+    );
+    return row?.id;
+  }
+  async lockRefund(
+    executor: SqlExecutor,
+    paymentId: string,
+  ): Promise<
+    | { id: string; resale_order_id: string; amount_vnd: string; status: string; version: number }
+    | undefined
+  > {
+    const [row] = await executor.query<{
+      id: string;
+      resale_order_id: string;
+      amount_vnd: string;
+      status: string;
+      version: number;
+    }>(
+      "SELECT id,resale_order_id,amount_vnd::text,status,version FROM resale_refunds WHERE payment_id=$1::uuid FOR UPDATE",
+      [paymentId],
+    );
+    return row;
+  }
+  async completeRefund(
+    executor: SqlExecutor,
+    id: string,
+    version: number,
+    refundId: string,
+  ): Promise<boolean> {
+    const rows = await executor.query(
+      "UPDATE resale_refunds SET status='COMPLETED',refund_id=$3::uuid,version=version+1,updated_at=now() WHERE id=$1::uuid AND status='REQUESTED' AND version=$2 RETURNING id",
+      [id, version, refundId],
+    );
+    return rows.length === 1;
+  }
+  async refundEscrow(executor: SqlExecutor, orderId: string): Promise<void> {
+    await executor.query(
+      "UPDATE escrow_holds SET status='REFUNDED',version=version+1,updated_at=now() WHERE resale_order_id=$1::uuid AND status='HELD' RETURNING id",
+      [orderId],
+    );
   }
 }
