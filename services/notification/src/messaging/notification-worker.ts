@@ -16,7 +16,7 @@ import { handleMessage } from "./notify.handler";
 
 const POLL_MS = 1000;
 
-/** Nhận sự kiện đơn hàng và vé, tạo thông báo rồi gửi email. */
+/** Nhận sự kiện đơn hàng, vé và sàn bán lại, tạo thông báo rồi gửi email. */
 @Injectable()
 export class NotificationWorker implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private pool?: Pool;
@@ -45,7 +45,7 @@ export class NotificationWorker implements OnApplicationBootstrap, BeforeApplica
       db,
       groupId: "notification-v1",
       consumerName: "notification-v1",
-      topics: [Topics.BOOKING_ORDERS, Topics.TICKET_EVENTS],
+      topics: [Topics.BOOKING_ORDERS, Topics.TICKET_EVENTS, Topics.RESALE_EVENTS],
       logger: this.logger,
       handler: handleMessage,
     });
