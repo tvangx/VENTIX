@@ -38,6 +38,12 @@ export class FreezeService {
         );
       if (!binding && ticket.owner_user_id !== input.seller_id)
         throw new ProblemException("TICKET_NOT_OWNED", 404, "Seller does not own the ticket");
+      if (binding?.status === "TRANSFERRED")
+        throw new ProblemException(
+          "FREEZE_TRANSFERRED",
+          409,
+          "Listing was sold and the ticket has been transferred",
+        );
       let changed = false;
       if (release) {
         if (!binding) {
@@ -124,8 +130,11 @@ export class FreezeService {
         event_id: binding.event_id,
         organizer_id: binding.organizer_id,
         original_price_vnd: binding.original_price_vnd,
-        freeze_status: binding.status,
+        freeze_status: binding.status as "FROZEN" | "RELEASED",
         ticket_status: ticket.status,
+        item_type: ticket.item_type,
+        ref_id: ticket.ref_id,
+        seat_id: ticket.seat_id,
       };
     });
   }

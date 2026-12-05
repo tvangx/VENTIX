@@ -11,6 +11,9 @@ export interface FreezableTicket {
   status: string;
   version: number;
   event_cancelled: boolean;
+  item_type: string;
+  ref_id: string;
+  seat_id: string | null;
 }
 export interface FreezeBinding {
   id: string;
@@ -19,7 +22,7 @@ export interface FreezeBinding {
   event_id: string;
   organizer_id: string | null;
   original_price_vnd: string;
-  status: "FROZEN" | "RELEASED";
+  status: "FROZEN" | "RELEASED" | "TRANSFERRED";
   version: number;
 }
 
@@ -27,7 +30,7 @@ export interface FreezeBinding {
 export class FreezeRepository {
   async ticket(executor: SqlExecutor, id: string): Promise<FreezableTicket | undefined> {
     const [row] = await executor.query<FreezableTicket>(
-      `SELECT t.id,t.owner_user_id,t.event_id,COALESCE(t.organizer_id,e.organizer_id) AS organizer_id,t.unit_price_vnd::text,t.status,t.version,COALESCE(e.cancelled,false) AS event_cancelled
+      `SELECT t.id,t.owner_user_id,t.event_id,COALESCE(t.organizer_id,e.organizer_id) AS organizer_id,t.unit_price_vnd::text,t.status,t.version,COALESCE(e.cancelled,false) AS event_cancelled,t.item_type,t.ref_id,t.seat_id
       FROM tickets t LEFT JOIN ticket_events e ON e.id=t.event_id WHERE t.id=$1::uuid FOR UPDATE OF t`,
       [id],
     );

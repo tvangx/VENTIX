@@ -1,0 +1,165 @@
+import { Injectable } from "@nestjs/common";
+import { newMessage } from "@ticketing/event-contracts";
+import { OutboxService, ParsedMessage, PermanentError, SqlExecutor } from "@ticketing/outbox-inbox";
+import { Counter } from "prom-client";
+import { MetricsService } from "../metrics/metrics";
+import { ListingRepository } from "../modules/listings/listing.repository";
+import { ResaleOrderRow } from "../modules/orders/resale-order.dto";
+import { ResaleOrderRepository } from "../modules/orders/resale-order.repository";
+
+type Paid = Extract<ParsedMessage, { type: "PaymentSucceeded" }>;
+type Transferred = Extract<ParsedMessage, { type: "TicketTransferred" }>;
+
+/**
+ * Hoàn tất đơn resale từ sự kiện thanh toán và chuyển quyền (S-405).
+ * Mọi ghi DB và Outbox nằm trong transaction của Inbox consumer; khóa theo thứ tự vé → đơn → listing.
+ */
+@Injectable()
+export class OrderHandler {
+  private readonly outbox = new OutboxService();
+  private readonly outcomes: Counter<"outcome">;
+  constructor(
+    private readonly listings: ListingRepository,
+    private readonly orders: ResaleOrderRepository,
+    metrics: MetricsService,
+  ) {
+    this.outcomes = new Counter({
+      name: "resale_order_events_total",
+      help: "Resale order outcomes from payment and ticket events",
+      labelNames: ["outcome"],
+      registers: [metrics.registry],
+    });
+  }
+
+  async handle(executor: SqlExecutor, message: ParsedMessage): Promise<void> {
+    if (message.type === "PaymentSucceeded" && message.data.purpose === "RESALE")
+      await this.paid(executor, message);
+    else if (message.type === "TicketTransferred") await this.transferred(executor, message);
+    // PaymentFailed: đơn vẫn mở đến hạn để người mua thử lại, không đổi trạng thái.
+  }
+
+  private async lockedOrder(
+    executor: SqlExecutor,
+    orderId: string | undefined,
+    tenantId: string | undefined,
+  ): Promise<ResaleOrderRow> {
+    if (!orderId) throw new PermanentError("RESALE_ORDER_REQUIRED");
+    const peek = await this.orders.peek(executor, orderId);
+    if (!peek) throw new PermanentError("RESALE_ORDER_UNKNOWN");
+    await this.listings.lockTicket(executor, peek.ticket_id);
+    const order = await this.orders.lock(executor, orderId);
+    if (!order) throw new PermanentError("RESALE_ORDER_UNKNOWN");
+    if (tenantId && order.organizer_id && tenantId !== order.organizer_id)
+      throw new PermanentError("RESALE_TENANT_CONFLICT");
+    return order;
+  }
+
+  private async paid(executor: SqlExecutor, message: Paid): Promise<void> {
+    const sale = message.data;
+    const order = await this.lockedOrder(executor, sale.resale_order_id, message.tenant_id);
+    // Số tiền kiểm tra với đơn của mình, không tin payload.
+    if (BigInt(sale.amount_vnd) !== BigInt(order.amount_vnd))
+      throw new PermanentError("RESALE_AMOUNT_MISMATCH");
+    if (order.payment_id) {
+      if (order.payment_id === sale.payment_id) {
+        this.outcomes.inc({ outcome: "duplicate" });
+        return;
+      }
+      throw new PermanentError("RESALE_DUPLICATE_PAYMENT");
+    }
+    if (order.status === "EXPIRED") {
+      await this.refundRequired(executor, order, sale.payment_id, "LATE_PAYMENT");
+      return;
+    }
+    if (order.status !== "AWAITING_PAYMENT") throw new PermanentError("RESALE_ORDER_STATE");
+    const listing = await this.orders.lockListing(executor, order.listing_id);
+    if (
+      !listing ||
+      listing.status !== "ACTIVE" ||
+      (await this.orders.invalidated(executor, order.ticket_id))
+    ) {
+      await this.refundRequired(executor, order, sale.payment_id, "LISTING_UNAVAILABLE");
+      return;
+    }
+    if (
+      !(await this.orders.transition(executor, order, "PAID", { payment_id: sale.payment_id })) ||
+      !(await this.orders.sell(executor, listing))
+    )
+      throw new PermanentError("RESALE_STATE_CONFLICT");
+    const escrowId = await this.orders.hold(executor, order, sale.payment_id);
+    const tenant = order.organizer_id ?? message.tenant_id;
+    await this.outbox.add(
+      executor,
+      newMessage(
+        "ResaleCompleted",
+        {
+          resale_order_id: order.id,
+          listing_id: order.listing_id,
+          ticket_id: order.ticket_id,
+          seller_id: order.seller_id,
+          buyer_id: order.buyer_id,
+          amount_vnd: Number(order.amount_vnd),
+        },
+        { trace_id: message.trace_id, tenant_id: tenant },
+      ),
+      order.listing_id,
+    );
+    await this.outbox.add(
+      executor,
+      newMessage(
+        "AuditRecorded",
+        {
+          actor_id: null,
+          action: "RESALE_ESCROW_HELD",
+          resource_type: "escrow_hold",
+          resource_id: escrowId,
+          after_state: {
+            resale_order_id: order.id,
+            payment_id: sale.payment_id,
+            amount_vnd: Number(order.amount_vnd),
+            status: "HELD",
+          },
+        },
+        { trace_id: message.trace_id, tenant_id: tenant },
+      ),
+      escrowId,
+    );
+    this.outcomes.inc({ outcome: "escrow_held" });
+  }
+
+  /**
+   * Thanh toán đến nhưng đơn không còn bán được: không chuyển quyền, không hồi sinh đơn.
+   * Chỉ ghi nhận REFUND_REQUIRED; phát yêu cầu hoàn tiền chờ hợp đồng #82 vào event-contracts (follow-up).
+   */
+  private async refundRequired(
+    executor: SqlExecutor,
+    order: ResaleOrderRow,
+    paymentId: string,
+    code: "LATE_PAYMENT" | "LISTING_UNAVAILABLE",
+  ): Promise<void> {
+    if (
+      !(await this.orders.transition(executor, order, "REFUND_REQUIRED", {
+        payment_id: paymentId,
+        failure_code: code,
+      }))
+    )
+      throw new PermanentError("RESALE_STATE_CONFLICT");
+    this.outcomes.inc({ outcome: code.toLowerCase() });
+  }
+
+  private async transferred(executor: SqlExecutor, message: Transferred): Promise<void> {
+    const sale = message.data;
+    const order = await this.lockedOrder(executor, sale.resale_order_id, message.tenant_id);
+    if (
+      order.ticket_id !== sale.ticket_id ||
+      order.seller_id !== sale.from_user_id ||
+      order.buyer_id !== sale.to_user_id
+    )
+      throw new PermanentError("RESALE_TRANSFER_MISMATCH");
+    if (order.status === "COMPLETED") return;
+    if (order.status !== "PAID") throw new PermanentError("RESALE_ORDER_STATE");
+    if (!(await this.orders.transition(executor, order, "COMPLETED")))
+      throw new PermanentError("RESALE_STATE_CONFLICT");
+    this.outcomes.inc({ outcome: "completed" });
+  }
+}

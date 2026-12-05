@@ -193,3 +193,7 @@ Prometheus/Grafana, rollout backend và chặn metrics qua Kong: [runbook observ
 Quyền: role `ORGANIZER` có `organizer_id` khớp event hoặc `ADMIN`. Organizer khác nhận 403 `TENANT_MISMATCH`, role khác nhận 403, không token nhận 401. Organizer của event lấy từ bảng `ticket_events` (dựng từ `event.lifecycle`), không gọi DB service khác. Event chưa có trong `ticket_events` trả 404 `EVENT_NOT_FOUND`. Response `Cache-Control: private, no-store`.
 
 Chưa có index theo `tickets.event_id` cho vé GA; câu đếm hiện quét theo event qua seq scan trên bảng nhỏ. Nếu số vé lớn và polling dày, thêm index `(event_id, status)` bằng migration riêng.
+
+## Chuyển quyền resale S-405
+
+Consumer `ResaleCompleted` (topic `resale.events`, cùng group `ticket-issuance-v1`) đổi owner của vé FROZEN theo binding listing: `secret_version+1`, secret AES-GCM mới, secret cũ bị thu hồi, vé về `ACTIVE`, binding `TRANSFERRED`, ghi `ticket_transfers` (append-only, unique theo `resale_order_id` và `listing_id`) và phát `TicketTransferred`, tất cả cùng transaction. Message trùng không đổi owner lần hai. Dữ liệu không khớp (người bán, binding, tenant, trạng thái vé) là `PermanentError` và vào DLQ. API freeze nội bộ trả thêm `item_type`, `ref_id`, `seat_id`. Xem ADR-0022.

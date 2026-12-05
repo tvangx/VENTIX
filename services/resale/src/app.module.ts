@@ -15,6 +15,10 @@ import { TicketSource } from "./modules/listings/ticket-source";
 import { ListingOperationRepository } from "./modules/listings/listing-operation.repository";
 import { ListingOperationsService } from "./modules/listings/listing-operations.service";
 import { TicketFreezes } from "./modules/listings/ticket-freezes";
+import { ResaleOrderController } from "./modules/orders/resale-order.controller";
+import { ResaleOrderService } from "./modules/orders/resale-order.service";
+import { ResaleOrderRepository } from "./modules/orders/resale-order.repository";
+import { OrderHandler } from "./messaging/order.handler";
 import { ListingHandler } from "./messaging/listing.handler";
 import { ResaleWorker } from "./messaging/resale-worker";
 
@@ -32,7 +36,13 @@ export class AppModule implements NestModule {
           publicKeyPem: env.AUTH_PUBLIC_KEY_PEM,
         }),
       ],
-      controllers: [HealthController, MetricsController, WhoamiController, ListingController],
+      controllers: [
+        HealthController,
+        MetricsController,
+        WhoamiController,
+        ListingController,
+        ResaleOrderController,
+      ],
       providers: [
         { provide: ENV, useValue: env },
         { provide: LOGGER, useValue: logger },
@@ -43,7 +53,10 @@ export class AppModule implements NestModule {
         ListingOperationRepository,
         ListingOperationsService,
         TicketFreezes,
+        ResaleOrderRepository,
+        ResaleOrderService,
         ListingHandler,
+        OrderHandler,
         ResaleWorker,
       ],
       // global + exports: để các module con (DbModule, …) inject được ENV/LOGGER.
