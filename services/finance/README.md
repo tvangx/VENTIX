@@ -1,4 +1,4 @@
-﻿# Finance service — T-402
+# Finance service — T-402
 
 Cổng 3009; chỉ dùng finance_db qua finance_user. Consume OrderConfirmed, RefundCompleted, lifecycle và AuditRecorded qua @ticketing/outbox-inbox. Không đọc DB service khác.
 
@@ -70,7 +70,51 @@ Docker test dùng image sẵn có postgres:16 và apache/kafka:3.8.0. Chạy tu�
 
 ## Schema và giới hạn
 
-Schema Prisma và migration là mô hình chi tiết finance. Không làm payouts, SSE [C], partial refund hoặc hoàn tiền resale. Frontend polling REST theo V-502. Xem [ADR-0012](../../docs/adr/0012-finance-ledger-vat-audit.md) và [run report](../../docs/agent/runs/T-402.md).
+Schema Prisma và migration là mô hình chi tiết finance. Không làm SSE [C], partial refund, hoàn tiền resale hoặc tự động chuyển khoản qua API ngân hàng (OpenBanking/VietQR). Frontend polling REST theo V-502. Xem [ADR-0012](../../docs/adr/0012-finance-ledger-vat-audit.md), [ADR-0022](../../docs/adr/0022-finance-payout-settlement-accounts.md), [run report T-402](../../docs/agent/runs/T-402.md) và [run report T-406](../../docs/agent/runs/T-406.md).
+
+## T-406 — Tài khoản ngân hàng nhận tiền, đối soát quỹ sàn và luồng Payout
+
+Bổ sung đầy đủ dòng tiền sau bán vé/merch theo [ADR-0022](../../docs/adr/0022-finance-payout-settlement-accounts.md) và [ERD T-406](../../docs/erd/finance-t406.md), giữ nguyên 100% hành vi `SALE`/`REFUND` của T-402 và không thay đổi `packages/event-contracts`.
+
+### Biến môi trường mới
+
+| Biến                           | Mặc định | Ý nghĩa                                                                                      |
+| ------------------------------ | -------- | -------------------------------------------------------------------------------------------- |
+| `PLATFORM_FEE_RATE`            | `0.05`   | Phí nền tảng tính trên `net` (tỷ lệ 0–1, tối đa 4 chữ số thập phân, làm tròn half-up BigInt) |
+| `PAYOUT_HOLD_HOURS`            | `0`      | Số giờ giữ đối soát sau `events_ref.end_at` (dev `0`, production khuyến nghị `24`)           |
+| `FINANCE_BANK_ENCRYPTION_KEYS` | —        | JSON `{ "<key_id>": "<base64-32-bytes>" }` mã hóa AES-256-GCM số tài khoản (bắt buộc ở prod) |
+| `FINANCE_BANK_ACTIVE_KEY_ID`   | —        | Khóa active dùng để mã hóa bản ghi mới; khóa cũ vẫn giải mã được để xoay khóa                |
+
+### Công thức chia tiền & sổ cái mở rộng
+
+- Mỗi đơn: `gross = net + vat` (T-402). Sàn giữ `VAT_PAYABLE_*` và thu phí nền tảng `platform_fee = round_half_up(net * PLATFORM_FEE_RATE)`. Organizer nhận `organizer_share = net - platform_fee`.
+- Phân bổ `platform_fee` xuống từng dòng `payout_items` theo thuật toán largest-remainder xác định (`sum(item_fee) = payout.platform_fee`, `item_fee + item_share = item_net`).
+- Bút toán bổ sung (vẫn qua trigger cân đối `DEFERRABLE INITIALLY DEFERRED` và niêm phong `created_xid`):
+  - `PROVIDER_SETTLEMENT`: `Nợ PLATFORM_CASH / Có PROVIDER_RECEIVABLE` (không vượt `PROVIDER_RECEIVABLE`).
+  - `PAYOUT_ACCRUAL` (khi `APPROVED`): `Nợ REVENUE_TICKET, REVENUE_MERCH / Có PLATFORM_FEE_REVENUE, ORGANIZER_PAYABLE`.
+  - `PAYOUT_REVERSAL` (khi `CANCELLED` sau khi đã duyệt): đảo hoàn toàn `PAYOUT_ACCRUAL`.
+  - `PAYOUT_DISBURSED` (khi `PAID`): `Nợ ORGANIZER_PAYABLE / Có ORGANIZER_CLAWBACK` (nếu có cấn trừ), `Có PLATFORM_CASH` (kiểm tra đủ số dư `PLATFORM_CASH`).
+  - `CLAWBACK` (khi `RefundCompleted` đến sau `PAID`): ngoài bút toán `REFUND` chuẩn, ghi `Nợ PLATFORM_FEE_REVENUE, ORGANIZER_CLAWBACK / Có REVENUE_*` và tạo `organizer_clawbacks` để tự cấn trừ FIFO kỳ sau.
+  - `CLAWBACK_SETTLED` (khi Organizer chuyển trả tay): `Nợ PLATFORM_CASH / Có ORGANIZER_CLAWBACK`.
+- `EventCancelled` và `RefundCompleted` đến khi payout đang `PENDING_APPROVAL`/`APPROVED` sẽ tự động chuyển payout sang `ON_HOLD` để chặn chi trả nhầm.
+
+### API T-406 bàn giao (chi tiết trong [openapi.json](./openapi.json) và [finance.yaml](../../docs/api/finance.yaml))
+
+- **Tài khoản ngân hàng Organizer (mặc định + ghi đè theo sự kiện):**
+  - `GET /v1/organizer/payout-accounts` (ORGANIZER/ADMIN)
+  - `PUT /v1/organizer/payout-accounts/default` (ORGANIZER)
+  - `GET/PUT/DELETE /v1/organizer/events/{eventId}/payout-account` (ORGANIZER; GET cho cả ADMIN)
+- **Payout & Clawback phía Organizer:**
+  - `GET /v1/organizer/events/{eventId}/payout-summary` (ORGANIZER/ADMIN)
+  - `POST /v1/organizer/events/{eventId}/payouts` (ORGANIZER, `Idempotency-Key`)
+  - `GET /v1/organizer/payouts`, `GET /v1/organizer/payouts/{id}`, `GET /v1/organizer/clawbacks` (ORGANIZER)
+- **Quỹ sàn, đối soát cổng thanh toán & quản trị Payout (ADMIN):**
+  - `GET/PUT /v1/admin/finance/platform-account`
+  - `GET /v1/admin/finance/overview`, `GET /v1/admin/finance/events`
+  - `GET/POST /v1/admin/finance/settlements` (`Idempotency-Key`)
+  - `GET /v1/admin/finance/clawbacks`, `POST /v1/admin/finance/clawbacks/{id}/settle` (`Idempotency-Key`)
+  - `GET/POST /v1/admin/payouts`, `GET /v1/admin/payouts/{id}`, `GET /v1/admin/payouts/{id}/bank-details` (giải mã đầy đủ, ghi `AuditRecorded`)
+  - `POST /v1/admin/payouts/{id}/{approve,reject,hold,release-hold,cancel,pay}` (`Idempotency-Key`; `DEMO_SIMULATED` bị cấm ở `production`)
 
 ## S-505 — Hóa đơn mock
 

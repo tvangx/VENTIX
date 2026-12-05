@@ -191,6 +191,402 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizer/payout-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách tài khoản nhận tiền (mặc định + ghi đè theo sự kiện), số tài khoản đã che */
+        get: operations["PayoutTreasuryController_listOrganizerAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/payout-accounts/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cấu hình tài khoản ngân hàng nhận tiền mặc định của Ban tổ chức (mã hóa AES-256-GCM) */
+        put: operations["PayoutTreasuryController_upsertOrganizerDefaultAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/events/{eventId}/payout-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem tài khoản ngân hàng hiệu lực cho sự kiện (ưu tiên ghi đè sự kiện, sau đó mặc định) */
+        get: operations["PayoutTreasuryController_getEventPayoutAccount"];
+        /** Cấu hình tài khoản ngân hàng ghi đè riêng cho một sự kiện (mã hóa AES-256-GCM) */
+        put: operations["PayoutTreasuryController_upsertEventPayoutAccount"];
+        post?: never;
+        /** Xóa tài khoản ghi đè của sự kiện để quay về dùng tài khoản mặc định của Ban tổ chức */
+        delete: operations["PayoutTreasuryController_deleteEventPayoutAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/events/{eventId}/payout-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tổng hợp doanh thu chưa giải ngân, phí nền tảng dự kiến và điều kiện lập payout của sự kiện */
+        get: operations["PayoutTreasuryController_getEventPayoutSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/events/{eventId}/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ban tổ chức gửi yêu cầu đối soát & lập lệnh payout cho sự kiện đã đủ điều kiện */
+        post: operations["PayoutTreasuryController_createOrganizerPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách đợt payout của Ban tổ chức (mới nhất trước) */
+        get: operations["PayoutTreasuryController_listOrganizerPayouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/payouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết đợt payout của Ban tổ chức (kèm các dòng doanh thu & cấn trừ) */
+        get: operations["PayoutTreasuryController_getOrganizerPayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/clawbacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách công nợ thu hồi của Ban tổ chức (do hoàn tiền sau payout) */
+        get: operations["PayoutTreasuryController_listOrganizerClawbacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/platform-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem tài khoản ngân hàng nhận tiền quyết toán của Sàn (số tài khoản đã che) */
+        get: operations["PayoutTreasuryController_getPlatformAccount"];
+        /** Admin cấu hình tài khoản ngân hàng nhận quyết toán của Sàn (mã hóa AES-256-GCM) */
+        put: operations["PayoutTreasuryController_upsertPlatformAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tổng quan dòng tiền & số dư sổ cái toàn sàn (PROVIDER_RECEIVABLE, PLATFORM_CASH, VAT, phí sàn, phải trả Organizer, clawback) */
+        get: operations["PayoutTreasuryController_getAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bảng đối soát doanh thu, tài khoản ngân hàng và trạng thái payout theo từng sự kiện */
+        get: operations["PayoutTreasuryController_listAdminEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lịch sử các đợt đối soát tiền từ cổng thanh toán về ngân hàng Sàn */
+        get: operations["PayoutTreasuryController_listSettlements"];
+        put?: never;
+        /** Ghi nhận tiền từ cổng thanh toán đã về tài khoản ngân hàng Sàn (Nợ PLATFORM_CASH / Có PROVIDER_RECEIVABLE) */
+        post: operations["PayoutTreasuryController_recordSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/clawbacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách công nợ thu hồi từ Ban tổ chức toàn sàn */
+        get: operations["PayoutTreasuryController_listAdminClawbacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/clawbacks/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ghi nhận Ban tổ chức chuyển trả trực tiếp khoản công nợ thu hồi (Nợ PLATFORM_CASH / Có ORGANIZER_CLAWBACK) */
+        post: operations["PayoutTreasuryController_settleClawbackManual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách mọi đợt payout toàn sàn (lọc theo trạng thái/tổ chức/sự kiện) */
+        get: operations["PayoutTreasuryController_listAdminPayouts"];
+        put?: never;
+        /** Admin chủ động lập đợt payout cho một sự kiện */
+        post: operations["PayoutTreasuryController_createAdminPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết đợt payout cho Admin (số tài khoản ở bản này được che) */
+        get: operations["PayoutTreasuryController_getAdminPayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/bank-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Giải mã số tài khoản thụ hưởng đầy đủ để Admin thực hiện chuyển khoản (luôn ghi AuditRecorded) */
+        get: operations["PayoutTreasuryController_getAdminPayoutBankDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duyệt payout (PENDING_APPROVAL -> APPROVED) và ghi bút toán PAYOUT_ACCRUAL */
+        post: operations["PayoutTreasuryController_approvePayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Từ chối payout ở trạng thái PENDING_APPROVAL và nhả lại doanh thu */
+        post: operations["PayoutTreasuryController_rejectPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tạm giữ payout (PENDING_APPROVAL/APPROVED -> ON_HOLD) */
+        post: operations["PayoutTreasuryController_holdPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/release-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gỡ tạm giữ payout (ON_HOLD -> trạng thái trước khi giữ) */
+        post: operations["PayoutTreasuryController_releaseHoldPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hủy payout chưa chi trả (ghi bút toán đảo PAYOUT_REVERSAL nếu đã duyệt và nhả lại doanh thu) */
+        post: operations["PayoutTreasuryController_cancelPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xác nhận đã chuyển khoản payout (APPROVED -> PAID), kiểm tra số dư PLATFORM_CASH và ghi bút toán PAYOUT_DISBURSED */
+        post: operations["PayoutTreasuryController_payPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -346,6 +742,554 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "REPLAY_PENDING" | "REPLAYED" | "DISCARDED";
+        };
+        OrganizerBankAccountResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizer_id: string;
+            /** Format: uuid */
+            event_id: string | null;
+            /** @enum {string} */
+            scope: "ORGANIZER_DEFAULT" | "EVENT_OVERRIDE";
+            bank_code: string;
+            bank_name: string;
+            branch_name: string | null;
+            account_holder_name: string;
+            /** @example ********8901 */
+            account_number_masked: string;
+            /** @example 8901 */
+            account_number_last4: string;
+            tax_code: string | null;
+            note: string | null;
+            /** Format: uuid */
+            updated_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            version: number;
+        };
+        OrganizerBankAccountListResponse: {
+            /** Format: uuid */
+            organizer_id: string;
+            default_account: components["schemas"]["OrganizerBankAccountResponse"] | null;
+            event_overrides: components["schemas"]["OrganizerBankAccountResponse"][];
+        };
+        UpsertOrganizerBankAccountDto: {
+            /**
+             * @description Mã ngân hàng (2–32 ký tự chữ/số)
+             * @example VCB
+             */
+            bank_code: string;
+            /** @example Vietcombank */
+            bank_name: string;
+            /** @example Chi nhánh Hoàn Kiếm */
+            branch_name?: string;
+            /** @example CONG TY TNHH SU KIEN ABC */
+            account_holder_name: string;
+            /**
+             * @description Số tài khoản ngân hàng (6–34 ký tự chữ/số; được mã hóa AES-256-GCM)
+             * @example 012345678901
+             */
+            account_number: string;
+            /** @example 0101234567 */
+            tax_code?: string;
+            /** @example Tài khoản nhận doanh thu chính */
+            note?: string;
+        };
+        EventBankAccountResolutionResponse: {
+            /** Format: uuid */
+            event_id: string;
+            /** Format: uuid */
+            organizer_id: string;
+            /** @enum {string|null} */
+            effective_source: "EVENT_OVERRIDE" | "ORGANIZER_DEFAULT" | null;
+            effective_account: components["schemas"]["OrganizerBankAccountResponse"] | null;
+            event_override: components["schemas"]["OrganizerBankAccountResponse"] | null;
+            organizer_default: components["schemas"]["OrganizerBankAccountResponse"] | null;
+        };
+        DeleteEventBankAccountResponse: {
+            deleted: boolean;
+            /** Format: uuid */
+            event_id: string;
+        };
+        UnsettledBreakdownDto: {
+            record_count: number;
+            gross_vnd: string;
+            vat_vnd: string;
+            net_vnd: string;
+            ticket_net_vnd: string;
+            merch_net_vnd: string;
+            platform_fee_rate: number;
+            estimated_platform_fee_vnd: string;
+            estimated_organizer_share_vnd: string;
+        };
+        EventPayoutSummaryResponse: {
+            /** Format: uuid */
+            event_id: string;
+            /** Format: uuid */
+            organizer_id: string;
+            title: string;
+            /** @enum {string} */
+            event_status: "APPROVED" | "CANCELLED";
+            /** Format: date-time */
+            end_at: string | null;
+            /** Format: date-time */
+            payout_eligible_at: string | null;
+            eligible_now: boolean;
+            /** @enum {string|null} */
+            ineligible_reason: "EVENT_CANCELLED" | "ACTIVE_PAYOUT_EXISTS" | "NO_BANK_ACCOUNT" | "NO_UNSETTLED_REVENUE" | "EVENT_NOT_ENDED" | "HOLD_PERIOD_ACTIVE" | null;
+            /** Format: uuid */
+            active_payout_id: string | null;
+            active_payout_status: string | null;
+            /** @enum {string|null} */
+            effective_bank_source: "EVENT_OVERRIDE" | "ORGANIZER_DEFAULT" | null;
+            effective_bank_account: components["schemas"]["OrganizerBankAccountResponse"] | null;
+            unsettled: components["schemas"]["UnsettledBreakdownDto"];
+            open_clawback_available_vnd: string;
+            total_paid_vnd: string;
+            total_pending_vnd: string;
+        };
+        CreateOrganizerPayoutDto: {
+            /** @example Đề nghị đối soát sau sự kiện */
+            note?: string;
+        };
+        BankSnapshotDto: {
+            bank_code: string;
+            bank_name: string;
+            branch_name: string | null;
+            account_holder_name: string;
+            account_number_masked: string;
+            account_number_last4: string;
+            tax_code: string | null;
+        };
+        PayoutResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizer_id: string;
+            /** Format: uuid */
+            event_id: string;
+            /** @enum {string} */
+            status: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID" | "REJECTED" | "CANCELLED";
+            ledger_accrued: boolean;
+            /** @example 110000 */
+            gross_vnd: string;
+            /** @example 10000 */
+            vat_vnd: string;
+            /** @example 100000 */
+            net_vnd: string;
+            /** @example 100000 */
+            ticket_net_vnd: string;
+            /** @example 0 */
+            merch_net_vnd: string;
+            /** @example 0.05 */
+            platform_fee_rate: number;
+            /** @example 5000 */
+            platform_fee_vnd: string;
+            /** @example 95000 */
+            organizer_share_vnd: string;
+            /** @example 0 */
+            clawback_deducted_vnd: string;
+            /** @example 95000 */
+            payout_amount_vnd: string;
+            record_count: number;
+            /** Format: date-time */
+            period_start: string;
+            /** Format: date-time */
+            period_end: string;
+            /** @enum {string} */
+            bank_account_source: "EVENT_OVERRIDE" | "ORGANIZER_DEFAULT";
+            /** Format: uuid */
+            bank_account_id: string | null;
+            bank_snapshot: components["schemas"]["BankSnapshotDto"];
+            /** Format: uuid */
+            requested_by: string;
+            /** Format: uuid */
+            approved_by: string | null;
+            /** Format: date-time */
+            approved_at: string | null;
+            /** Format: uuid */
+            paid_by: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            bank_reference: string | null;
+            /** @enum {string|null} */
+            transfer_mode: "MANUAL_BANK" | "DEMO_SIMULATED" | null;
+            hold_reason: string | null;
+            rejection_reason: string | null;
+            cancellation_reason: string | null;
+            note: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            version: number;
+        };
+        PayoutPageResponse: {
+            items: components["schemas"]["PayoutResponse"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
+        PayoutItemResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            revenue_record_id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** @enum {string} */
+            category: "TICKET" | "MERCH";
+            gross_vnd: string;
+            net_vnd: string;
+            vat_vnd: string;
+            platform_fee_vnd: string;
+            organizer_share_vnd: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PayoutClawbackOffsetResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clawback_id: string;
+            /** @enum {string} */
+            status: "RESERVED" | "APPLIED" | "RELEASED";
+            amount_vnd: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PayoutDetailResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizer_id: string;
+            /** Format: uuid */
+            event_id: string;
+            /** @enum {string} */
+            status: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID" | "REJECTED" | "CANCELLED";
+            ledger_accrued: boolean;
+            /** @example 110000 */
+            gross_vnd: string;
+            /** @example 10000 */
+            vat_vnd: string;
+            /** @example 100000 */
+            net_vnd: string;
+            /** @example 100000 */
+            ticket_net_vnd: string;
+            /** @example 0 */
+            merch_net_vnd: string;
+            /** @example 0.05 */
+            platform_fee_rate: number;
+            /** @example 5000 */
+            platform_fee_vnd: string;
+            /** @example 95000 */
+            organizer_share_vnd: string;
+            /** @example 0 */
+            clawback_deducted_vnd: string;
+            /** @example 95000 */
+            payout_amount_vnd: string;
+            record_count: number;
+            /** Format: date-time */
+            period_start: string;
+            /** Format: date-time */
+            period_end: string;
+            /** @enum {string} */
+            bank_account_source: "EVENT_OVERRIDE" | "ORGANIZER_DEFAULT";
+            /** Format: uuid */
+            bank_account_id: string | null;
+            bank_snapshot: components["schemas"]["BankSnapshotDto"];
+            /** Format: uuid */
+            requested_by: string;
+            /** Format: uuid */
+            approved_by: string | null;
+            /** Format: date-time */
+            approved_at: string | null;
+            /** Format: uuid */
+            paid_by: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            bank_reference: string | null;
+            /** @enum {string|null} */
+            transfer_mode: "MANUAL_BANK" | "DEMO_SIMULATED" | null;
+            hold_reason: string | null;
+            rejection_reason: string | null;
+            cancellation_reason: string | null;
+            note: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            version: number;
+            items: components["schemas"]["PayoutItemResponse"][];
+            clawback_offsets: components["schemas"]["PayoutClawbackOffsetResponse"][];
+        };
+        ClawbackResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizer_id: string;
+            /** Format: uuid */
+            event_id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            payout_id: string;
+            /** Format: uuid */
+            refund_id: string;
+            amount_vnd: string;
+            settled_vnd: string;
+            reserved_vnd: string;
+            outstanding_vnd: string;
+            available_to_settle_vnd: string;
+            platform_fee_reversed_vnd: string;
+            /** @enum {string} */
+            status: "OPEN" | "PARTIALLY_SETTLED" | "SETTLED";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            version: number;
+        };
+        ClawbackPageResponse: {
+            items: components["schemas"]["ClawbackResponse"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
+        PlatformBankAccountResponse: {
+            /** Format: uuid */
+            id: string;
+            is_active: boolean;
+            bank_code: string;
+            bank_name: string;
+            branch_name: string | null;
+            account_holder_name: string;
+            /** @example ********3344 */
+            account_number_masked: string;
+            /** @example 3344 */
+            account_number_last4: string;
+            /** @enum {string} */
+            gateway_provider: "VNPAY" | "MOMO" | "MOCK";
+            gateway_merchant_label: string | null;
+            note: string | null;
+            /** Format: uuid */
+            updated_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            version: number;
+        };
+        PlatformAccountEnvelopeResponse: {
+            account: components["schemas"]["PlatformBankAccountResponse"] | null;
+        };
+        UpsertPlatformBankAccountDto: {
+            /** @example VCB */
+            bank_code: string;
+            /** @example Vietcombank */
+            bank_name: string;
+            /** @example Sở giao dịch */
+            branch_name?: string;
+            /** @example CONG TY CO PHAN VENTIX */
+            account_holder_name: string;
+            /**
+             * @description Số tài khoản nhận quyết toán của sàn
+             * @example 990011223344
+             */
+            account_number: string;
+            /**
+             * @example VNPAY
+             * @enum {string}
+             */
+            gateway_provider: "VNPAY" | "MOMO" | "MOCK";
+            /**
+             * @description Nhãn hiển thị merchant (không lưu HashSecret)
+             * @example VNPAY-SANDBOX-****AB12
+             */
+            gateway_merchant_label?: string;
+            note?: string;
+        };
+        AdminOverviewConfigDto: {
+            platform_fee_rate: number;
+            payout_hold_hours: number;
+            vat_rate_ticket: number;
+            vat_rate_merch: number;
+            bank_encryption_configured: boolean;
+        };
+        AdminOverviewLedgerDto: {
+            provider_receivable_vnd: string;
+            platform_cash_vnd: string;
+            unallocated_revenue_ticket_vnd: string;
+            unallocated_revenue_merch_vnd: string;
+            unallocated_net_revenue_vnd: string;
+            vat_payable_ticket_vnd: string;
+            vat_payable_merch_vnd: string;
+            vat_payable_total_vnd: string;
+            platform_fee_revenue_vnd: string;
+            organizer_payable_vnd: string;
+            organizer_clawback_vnd: string;
+        };
+        AdminOverviewUnsettledDto: {
+            event_count: number;
+            record_count: number;
+            gross_vnd: string;
+            vat_vnd: string;
+            net_vnd: string;
+            estimated_platform_fee_vnd: string;
+            estimated_organizer_share_vnd: string;
+        };
+        AdminOverviewPayoutBucketDto: {
+            status: string;
+            count: number;
+            gross_vnd: string;
+            net_vnd: string;
+            platform_fee_vnd: string;
+            organizer_share_vnd: string;
+            clawback_deducted_vnd: string;
+            payout_amount_vnd: string;
+        };
+        AdminOverviewClawbackSummaryDto: {
+            open_count: number;
+            outstanding_vnd: string;
+            reserved_vnd: string;
+            available_vnd: string;
+        };
+        AdminFinanceOverviewResponse: {
+            config: components["schemas"]["AdminOverviewConfigDto"];
+            platform_account: components["schemas"]["PlatformBankAccountResponse"] | null;
+            ledger: components["schemas"]["AdminOverviewLedgerDto"];
+            unsettled_revenue: components["schemas"]["AdminOverviewUnsettledDto"];
+            payouts_by_status: components["schemas"]["AdminOverviewPayoutBucketDto"][];
+            open_clawbacks: components["schemas"]["AdminOverviewClawbackSummaryDto"];
+        };
+        AdminFinanceEventRowDto: {
+            /** Format: uuid */
+            event_id: string;
+            /** Format: uuid */
+            organizer_id: string;
+            title: string;
+            /** @enum {string} */
+            status: "APPROVED" | "CANCELLED";
+            /** Format: date-time */
+            start_at: string | null;
+            /** Format: date-time */
+            end_at: string | null;
+            /** Format: date-time */
+            cancelled_at: string | null;
+            has_bank_account: boolean;
+            /** @enum {string|null} */
+            bank_account_source: "EVENT_OVERRIDE" | "ORGANIZER_DEFAULT" | null;
+            bank_account_masked: string | null;
+            gross_vnd: string;
+            vat_vnd: string;
+            net_vnd: string;
+            unsettled_net_vnd: string;
+            unsettled_record_count: number;
+            paid_payout_vnd: string;
+            /** Format: uuid */
+            active_payout_id: string | null;
+            active_payout_status: string | null;
+        };
+        AdminFinanceEventsPageResponse: {
+            items: components["schemas"]["AdminFinanceEventRowDto"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
+        ProviderSettlementResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            provider: "VNPAY" | "MOMO" | "MOCK";
+            /** Format: uuid */
+            platform_account_id: string;
+            platform_account_snapshot: {
+                [key: string]: unknown;
+            };
+            amount_vnd: string;
+            bank_reference: string;
+            /** Format: date-time */
+            period_start: string | null;
+            /** Format: date-time */
+            period_end: string;
+            note: string | null;
+            /** Format: uuid */
+            recorded_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ProviderSettlementPageResponse: {
+            items: components["schemas"]["ProviderSettlementResponse"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
+        RecordProviderSettlementDto: {
+            /**
+             * @example VNPAY
+             * @enum {string}
+             */
+            provider: "VNPAY" | "MOMO" | "MOCK";
+            /** @example 1100000 */
+            amount_vnd: string;
+            /** @example VNPAY-SETTLE-20261205-001 */
+            bank_reference: string;
+            /** Format: date-time */
+            period_start?: string;
+            /** Format: date-time */
+            period_end: string;
+            note?: string;
+        };
+        SettleClawbackDto: {
+            /** @example 95000 */
+            amount_vnd: string;
+            /** @example FT26339-CLAWBACK-01 */
+            bank_reference: string;
+            note?: string;
+        };
+        PayoutBankDetailsResponse: {
+            /** Format: uuid */
+            payout_id: string;
+            /** Format: uuid */
+            organizer_id: string;
+            /** Format: uuid */
+            event_id: string;
+            status: string;
+            payout_amount_vnd: string;
+            bank_code: string;
+            bank_name: string;
+            branch_name: string | null;
+            account_holder_name: string;
+            /** @description Số tài khoản giải mã đầy đủ; truy cập này được ghi AuditRecorded */
+            account_number: string;
+            account_number_masked: string;
+            tax_code: string | null;
+        };
+        CreateAdminPayoutDto: {
+            /** Format: uuid */
+            event_id: string;
+            /** @description Chỉ ADMIN: bỏ qua điều kiện hết sự kiện / thời gian giữ đối soát (bắt buộc kèm note) */
+            force_before_hold_end?: boolean;
+            note?: string;
+        };
+        OptionalNoteDto: {
+            note?: string;
+        };
+        PayoutReasonDto: {
+            /** @example Sai thông tin đối soát */
+            reason: string;
+        };
+        PayPayoutDto: {
+            /**
+             * @example MANUAL_BANK
+             * @enum {string}
+             */
+            transfer_mode: "MANUAL_BANK" | "DEMO_SIMULATED";
+            /**
+             * @description Bắt buộc khi transfer_mode=MANUAL_BANK; tùy chọn khi DEMO_SIMULATED
+             * @example FT26339000123456
+             */
+            bank_reference?: string;
+            note?: string;
         };
     };
     responses: never;
@@ -746,6 +1690,1279 @@ export interface operations {
                 content?: never;
             };
             /** @description Dead letter đã hoặc đang replay */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_listOrganizerAccounts: {
+        parameters: {
+            query?: {
+                /** @description Bắt buộc khi gọi bằng role ADMIN */
+                organizer_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizerBankAccountListResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_upsertOrganizerDefaultAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertOrganizerBankAccountDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizerBankAccountResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_getEventPayoutAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventBankAccountResolutionResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_upsertEventPayoutAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertOrganizerBankAccountDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizerBankAccountResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_deleteEventPayoutAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteEventBankAccountResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_getEventPayoutSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPayoutSummaryResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_createOrganizerPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrganizerPayoutDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_CANCELLED | EVENT_NOT_ENDED | PAYOUT_HOLD_ACTIVE | BANK_ACCOUNT_REQUIRED | NO_UNSETTLED_REVENUE | ACTIVE_PAYOUT_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_listOrganizerPayouts: {
+        parameters: {
+            query?: {
+                event_id?: string;
+                status?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutPageResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_getOrganizerPayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutDetailResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_listOrganizerClawbacks: {
+        parameters: {
+            query?: {
+                status?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClawbackPageResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_getPlatformAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAccountEnvelopeResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_upsertPlatformAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertPlatformBankAccountDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformBankAccountResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_getAdminOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFinanceOverviewResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_listAdminEvents: {
+        parameters: {
+            query?: {
+                organizer_id?: string;
+                status?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFinanceEventsPageResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_listSettlements: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSettlementPageResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_recordSettlement: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordProviderSettlementDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSettlementResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PLATFORM_ACCOUNT_NOT_CONFIGURED | EXCEEDS_PROVIDER_RECEIVABLE | DUPLICATE_BANK_REFERENCE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_listAdminClawbacks: {
+        parameters: {
+            query?: {
+                organizer_id?: string;
+                status?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClawbackPageResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_settleClawbackManual: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleClawbackDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClawbackResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CLAWBACK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CLAWBACK_AMOUNT_EXCEEDS_AVAILABLE | DUPLICATE_BANK_REFERENCE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_listAdminPayouts: {
+        parameters: {
+            query?: {
+                organizer_id?: string;
+                event_id?: string;
+                status?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutPageResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_createAdminPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAdminPayoutDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EVENT_CANCELLED | ACTIVE_PAYOUT_EXISTS | BANK_ACCOUNT_REQUIRED | NO_UNSETTLED_REVENUE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_getAdminPayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutDetailResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_getAdminPayoutBankDetails: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutBankDetailsResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_approvePayout: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionalNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE | EVENT_CANCELLED | PAYOUT_CONTAINS_REFUNDED_ORDERS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_rejectPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutReasonDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_holdPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutReasonDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_releaseHoldPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionalNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE | EVENT_CANCELLED | PAYOUT_CONTAINS_REFUNDED_ORDERS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_cancelPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutReasonDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_payPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayPayoutDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DEMO_PAYOUT_FORBIDDEN (ở production) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE | INSUFFICIENT_PLATFORM_CASH | DUPLICATE_BANK_REFERENCE */
             409: {
                 headers: {
                     [name: string]: unknown;

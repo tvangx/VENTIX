@@ -2,6 +2,23 @@ import { authEnvShape, refineAuthEnv } from "@ticketing/auth-guard";
 import { z } from "zod";
 import { DEFAULT_PORT } from "../service.constants";
 
+const secretKey = z
+  .string()
+  .regex(/^[A-Za-z0-9+/]{43}=$/)
+  .refine((value) => Buffer.from(value, "base64").toString("base64") === value);
+
+const keyRing = z.string().transform((value, context): Record<string, string> => {
+  try {
+    return z.record(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), secretKey).parse(JSON.parse(value));
+  } catch {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Expected JSON with base64 256-bit keys",
+    });
+    return z.NEVER;
+  }
+});
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -13,6 +30,13 @@ export const envSchema = z
     VAT_RATE_TICKET: z.coerce.number().min(0).max(1).multipleOf(0.0001).default(0.1),
     VAT_RATE_MERCH: z.coerce.number().min(0).max(1).multipleOf(0.0001).default(0.1),
     PRICES_INCLUDE_VAT: z.enum(["true"]).default("true"),
+    PLATFORM_FEE_RATE: z.coerce.number().min(0).max(1).multipleOf(0.0001).default(0.05),
+    PAYOUT_HOLD_HOURS: z.coerce.number().int().min(0).max(720).default(0),
+    FINANCE_BANK_ENCRYPTION_KEYS: keyRing.optional(),
+    FINANCE_BANK_ACTIVE_KEY_ID: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/)
+      .optional(),
     FINANCE_WORKERS_ENABLED: z.enum(["true", "false"]).default("false"),
     KAFKA_BROKERS: z.string().min(1).default("localhost:9092"),
     EVENT_SERVICE_URL: z.string().url().default("http://localhost:3002"),
@@ -49,6 +73,33 @@ export const envSchema = z
         path: ["INTERNAL_API_KEY"],
         message: "Required for seat-class prefetch",
       });
+    if (Boolean(env.FINANCE_BANK_ENCRYPTION_KEYS) !== Boolean(env.FINANCE_BANK_ACTIVE_KEY_ID)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["FINANCE_BANK_ACTIVE_KEY_ID"],
+        message: "Configure both FINANCE_BANK_ENCRYPTION_KEYS and FINANCE_BANK_ACTIVE_KEY_ID",
+      });
+    } else if (
+      env.FINANCE_BANK_ENCRYPTION_KEYS &&
+      env.FINANCE_BANK_ACTIVE_KEY_ID &&
+      !Object.hasOwn(env.FINANCE_BANK_ENCRYPTION_KEYS, env.FINANCE_BANK_ACTIVE_KEY_ID)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["FINANCE_BANK_ACTIVE_KEY_ID"],
+        message: "FINANCE_BANK_ACTIVE_KEY_ID must exist in FINANCE_BANK_ENCRYPTION_KEYS",
+      });
+    }
+    if (
+      env.NODE_ENV === "production" &&
+      (!env.FINANCE_BANK_ENCRYPTION_KEYS || !env.FINANCE_BANK_ACTIVE_KEY_ID)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["FINANCE_BANK_ENCRYPTION_KEYS"],
+        message: "Production requires bank account encryption keys",
+      });
+    }
   });
 
 export type Env = z.infer<typeof envSchema>;
