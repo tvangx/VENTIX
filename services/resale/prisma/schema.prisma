@@ -96,7 +96,7 @@ model ResaleOrder {
   disputes    ResaleDispute[]
 
   @@unique([buyerId, requestKey], map: "uq_resale_order_request")
-  @@index([buyerId, id])
+  @@index([buyerId, id], map: "ix_resale_order_buyer")
   @@map("resale_orders")
 }
 
