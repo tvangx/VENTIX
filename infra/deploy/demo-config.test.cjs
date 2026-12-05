@@ -144,6 +144,25 @@ for (const svc of ["identity", "event", "booking", "payment", "ticket"]) {
     `${svc} no seed/reset`,
   );
 }
+// T-209: Event ghi banner vào MinIO nội bộ; ảnh công khai chỉ qua route Kong chỉ-đọc.
+const eventEnv = config.services.event.environment;
+check(eventEnv.MINIO_ENDPOINT === "http://minio:9000", "Event uses internal MinIO");
+check(eventEnv.MINIO_BUCKET === "event-banners", "Event banner bucket");
+check(
+  eventEnv.PUBLIC_ASSET_BASE_URL === `${fixtures.DEMO_ORIGIN}/assets/event-banners`,
+  "Public banner URL goes through Kong",
+);
+check(!config.services.minio.ports?.length, "MinIO stays unpublished");
+{
+  const kongConfig = readFileSync(join(__dirname, "../kong/kong.demo.yml"), "utf8");
+  const block = kongConfig.slice(kongConfig.indexOf("name: event-banner-assets"));
+  check(
+    block.includes("url: http://minio:9000/event-banners/public") &&
+      block.includes('paths: ["/assets/event-banners/public"]') &&
+      block.includes("methods: [GET, HEAD]"),
+    "Kong exposes only read-only public/ banner prefix",
+  );
+}
 for (const key of Object.keys(fixtures)) {
   envFile({ ...fixtures, [key]: "" });
   const result = spawnSync("docker", [...apps, "config", "--quiet"], { encoding: "utf8", env });

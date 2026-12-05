@@ -323,4 +323,18 @@ describe("thẻ sự kiện", () => {
     expect(bannerSrc("seed/banners/../../secret.jpg")).toBeNull();
     expect(bannerSrc(null)).toBeNull();
   });
+
+  it("ưu tiên banner_url https hoặc cùng origin; từ chối giao thức lạ và URL protocol-relative", () => {
+    const url = "https://ventixxx.dpdns.org/assets/event-banners/public/events/e/a.webp";
+    expect(bannerSrc("public/events/e/a.webp", url)).toBe(url);
+    expect(bannerSrc("public/events/e/a.webp", "/assets/event-banners/public/a.webp")).toBe(
+      "/assets/event-banners/public/a.webp",
+    );
+    expect(bannerSrc("public/events/e/a.webp", "javascript:alert(1)")).toBeNull();
+    expect(bannerSrc("public/events/e/a.webp", "http://evil.example/a.webp")).toBeNull();
+    expect(bannerSrc("public/events/e/a.webp", "//evil.example/a.webp")).toBeNull();
+    expect(bannerSrc("seed/banners/neon-pulse-2027.jpg", null)).toBe(
+      "/seed/banners/neon-pulse-2027.jpg",
+    );
+  });
 });

@@ -1,43 +1,50 @@
+import sharp from "sharp";
 import { PrismaService } from "../../src/db/prisma.service";
-import { importBanners, staticBannerKey } from "../../src/tools/import-banners";
+import { importBanners, type BannerSink } from "../../src/tools/import-banners";
 import { importVenues } from "../../src/tools/import-venues";
 import { realVenues } from "../../src/tools/real-venues.data";
 import { testDatabase } from "../helpers/database";
 
-const qids = realVenues
-  .filter((v) => v.image)
-  .slice(0, 3)
-  .map((v) => v.qid);
+const withImage = realVenues.filter((v) => v.image).length;
 
-describe("T-209 import banner tĩnh", () => {
-  it("gắn banner một lần, dry-run không ghi, chạy lại không ghi đè", async () => {
+describe("T-209 import banner", () => {
+  it("gắn banner một lần, bỏ qua lỗi từng ảnh, chạy lại không ghi đè", async () => {
     const database = await testDatabase();
     const prisma = new PrismaService({ DATABASE_URL: database.url });
+    const png = await sharp({ create: { width: 64, height: 32, channels: 3, background: "#345" } })
+      .png()
+      .toBuffer();
+    const stored = new Map<string, Buffer>();
+    const sink: BannerSink = {
+      putPublic: async (key, body) => void stored.set(key, body),
+      remove: async (key) => void stored.delete(key),
+    };
+    let calls = 0;
+    const fetchImage = async () => {
+      calls++;
+      if (calls === 1) throw new Error("HTTP 429");
+      if (calls === 2) return Buffer.from("not an image at all");
+      return png;
+    };
     try {
       await importVenues(prisma, { dryRun: false });
-      await expect(importBanners(prisma, { dryRun: true, qids })).resolves.toEqual({
-        updated: 3,
-        skipped: 0,
-      });
-      expect(await prisma.event.count({ where: { bannerKey: { not: null } } })).toBe(0);
+      const first = await importBanners(prisma, { sink, fetchImage });
+      expect(first.failed).toHaveLength(2);
+      expect(first.uploaded).toBe(withImage - 2);
+      expect(await prisma.event.count({ where: { bannerKey: { not: null } } })).toBe(withImage - 2);
+      expect(stored.size).toBe((withImage - 2) * 2);
 
-      await expect(importBanners(prisma, { dryRun: false, qids })).resolves.toEqual({
-        updated: 3,
-        skipped: 0,
-      });
-      const keys = await prisma.event.findMany({
-        where: { bannerKey: { not: null } },
-        select: { bannerKey: true },
-      });
-      expect(keys.map((k) => k.bannerKey).sort()).toEqual(qids.map(staticBannerKey).sort());
-
-      await expect(importBanners(prisma, { dryRun: false, qids })).resolves.toEqual({
-        updated: 0,
-        skipped: 3,
-      });
-      await expect(importBanners(prisma, { dryRun: false, qids: ["Q999999999"] })).resolves.toEqual(
-        { updated: 0, skipped: 1 },
+      const second = await importBanners(prisma, { sink, fetchImage: async () => png });
+      expect(second.uploaded).toBe(2);
+      expect(await prisma.event.count({ where: { bannerKey: { not: null } } })).toBe(withImage);
+      const keys = (await prisma.event.findMany({ select: { bannerKey: true } })).map(
+        (e) => e.bannerKey,
       );
+      const third = await importBanners(prisma, { sink, fetchImage: async () => png });
+      expect(third.uploaded).toBe(0);
+      expect(
+        (await prisma.event.findMany({ select: { bannerKey: true } })).map((e) => e.bannerKey),
+      ).toEqual(keys);
     } finally {
       await prisma.$disconnect();
       await database.close();

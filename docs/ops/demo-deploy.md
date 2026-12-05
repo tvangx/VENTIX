@@ -80,14 +80,23 @@ Dữ liệu địa điểm thật (T-209): 62 địa điểm từ Wikidata (CC0)
 
 Idempotent theo ID cố định; chạy lại không đổi dữ liệu có sẵn.
 
-Banner (T-209): 37 ảnh Commons license mở nằm sẵn trong `apps/web/public/seed/banners` (đóng gói cùng web, ghi công ở `CREDITS.md`). Frontend chỉ đọc `banner_key` dạng `seed/banners/<tên>.jpg`, nên không cần MinIO hay route công khai. Sau khi deploy **bản web mới** và import sự kiện, gắn khóa banner:
+Banner (T-209) dùng MinIO nội bộ, ảnh công khai qua Kong:
+
+- Overlay Event đã có `MINIO_ENDPOINT=http://minio:9000`, bucket `event-banners`, `PUBLIC_ASSET_BASE_URL=$DEMO_ORIGIN/assets/event-banners`. Event dùng `MINIO_ROOT_USER/PASSWORD` của env hạ tầng (lệch khuyến nghị "credential riêng" ở `vps-setup.md`; tạo user riêng cần `mc admin`, image chưa được xác minh pull — việc theo sau).
+- Kong có route chỉ-đọc `GET/HEAD /assets/event-banners/public/*` tới `minio:9000/event-banners/public`; MinIO không publish port, bucket khác và thao tác ghi/liệt kê không lộ ra ngoài.
+- Frontend dùng `banner_url` do API Event trả (cùng origin hoặc https).
+
+Thứ tự sau khi `demo.sh upgrade` bản mới (Kong cần được nạp lại, script upgrade đã đổi Kong):
 
 ```bash
+# 1. Tạo bucket và policy đọc công khai cho public/* (idempotent)
+"${APP[@]}" run --rm --no-deps event node dist/tools/setup-storage-cli.js
+# 2. Sau khi import sự kiện: tải ảnh Commons license mở -> WebP + thumbnail -> MinIO -> gắn banner_key
 "${APP[@]}" run --rm --no-deps event node dist/tools/import-banners-cli.js
 "${APP[@]}" run --rm --no-deps event node dist/tools/import-banners-cli.js --apply
 ```
 
-Chỉ cập nhật sự kiện chưa có banner (`banner_key IS NULL`), không cần mạng; chạy lại an toàn. Làm mới ảnh (hiếm khi cần): `pnpm --filter @ticketing/event build && node services/event/scripts/fetch-banner-images.mjs` chạy ở máy dev, rồi commit ảnh và `venue-banners.data.ts`.
+Bước 2 cần egress từ container Event tới `upload.wikimedia.org`; ảnh nào lỗi (429...) được liệt kê, lệnh thoát mã 2, chạy lại sau ít phút sẽ gắn phần còn lại. Chỉ gắn cho sự kiện chưa có banner; ghi công tác giả nằm trong mô tả sự kiện. Kiểm tra: mở `https://<origin>/assets/event-banners/public/events/<eventId>/...webp` phải 200, `DELETE`/`PUT` phải bị từ chối, `/assets/event-banners/` (không `public`) phải 404.
 
 Không ghi trực tiếp Booking/Payment/Ticket để tạo đơn/vé giả. Catalog rỗng trước seed là dữ liệu thật, không phải lỗi tích hợp. Event seed tạo sự kiện công khai và outbox; chờ Booking prefetch/consumer ready. Fixture cũ có thể đã hết hạn; không sửa seed để cưỡng ép mở bán trong T-208.
 

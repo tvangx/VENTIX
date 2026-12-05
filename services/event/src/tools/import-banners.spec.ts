@@ -1,17 +1,21 @@
-import { staticBannerKey } from "./import-banners";
-import { venueBannerQids } from "./venue-banners.data";
-import { realVenues } from "./real-venues.data";
+import { fetchCommonsImage, importBanners } from "./import-banners";
 
-describe("T-209 banner tĩnh", () => {
-  it("khóa banner khớp regex của frontend", () => {
-    expect(staticBannerKey("Q1150956")).toBe("seed/banners/q1150956.jpg");
-    for (const qid of realVenues.map((v) => v.qid)) {
-      expect(staticBannerKey(qid)).toMatch(/^seed\/banners\/[a-z0-9-]+\.jpg$/);
-    }
+describe("T-209 import banner (không cần DB)", () => {
+  it("chỉ cho tải từ upload.wikimedia.org qua HTTPS", async () => {
+    await expect(fetchCommonsImage("http://upload.wikimedia.org/a.jpg")).rejects.toThrow();
+    await expect(fetchCommonsImage("https://evil.example/a.jpg")).rejects.toThrow();
+    await expect(
+      fetchCommonsImage("https://upload.wikimedia.org.evil.example/a.jpg"),
+    ).rejects.toThrow();
   });
 
-  it("danh sách ảnh chỉ chứa địa điểm có ảnh license mở", () => {
-    const withImage = new Set(realVenues.filter((v) => v.image).map((v) => v.qid));
-    for (const qid of venueBannerQids) expect(withImage.has(qid)).toBe(true);
+  it("dry-run không tải ảnh và không ghi", async () => {
+    const db = { event: { findUnique: jest.fn().mockResolvedValue({ bannerKey: null }) } };
+    const sink = { putPublic: jest.fn(), remove: jest.fn() };
+    const fetchImage = jest.fn();
+    const result = await importBanners(db as never, { sink, fetchImage, dryRun: true });
+    expect(result.uploaded).toBeGreaterThan(0);
+    expect(fetchImage).not.toHaveBeenCalled();
+    expect(sink.putPublic).not.toHaveBeenCalled();
   });
 });
