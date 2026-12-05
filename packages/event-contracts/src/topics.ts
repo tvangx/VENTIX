@@ -3,7 +3,7 @@ export const Topics = {
   EVENT_LIFECYCLE: "event.lifecycle", // key: event_id
   BOOKING_ORDERS: "booking.orders", // key: order_id
   MERCH_STOCK: "merch.stock", // key: sku_id
-  PAYMENT_EVENTS: "payment.events", // key: order_id
+  PAYMENT_EVENTS: "payment.events", // key: order_id (ResaleRefundCompleted: resale_order_id)
   TICKET_EVENTS: "ticket.events", // key: ticket_id
   RESALE_EVENTS: "resale.events", // key: listing_id
   AUDIT_EVENTS: "audit.events", // key: resource_id
