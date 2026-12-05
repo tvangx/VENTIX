@@ -77,3 +77,8 @@ OpenAPI (`openapi.json`, `docs/api/finance.yaml`), `finance.d.ts` sinh tự đ�
 - Duyệt giả định mục 1 (nhất là gộp merch vào `orders`, chỉ trả ngày có đơn).
 - Báo Vũ: `finance.d.ts` đã sinh lại (vùng của Vũ, chỉ file sinh tự động); web có thể làm hai phần còn thiếu của V-502.
 - Migration chạy trên bảng đã có dữ liệu sẽ khoá ghi `revenue_records` trong lúc tạo index (bảng nhỏ ở giai đoạn này).
+
+## 10. Lần chạy 2 — kiểm chứng lại (2026-12-05)
+
+- `pnpm --filter @ticketing/finance test:int` chạy lại độc lập bằng Testcontainers: PASS 41/41, 8 suite (`organizer-sales.int-spec.ts` pass).
+- Giả định mục 1 (gộp merch vào `orders`, chỉ trả ngày có đơn, ngày theo `Asia/Ho_Chi_Minh`) được giữ theo đề xuất.
