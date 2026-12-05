@@ -24,6 +24,8 @@ export const envSchema = z
     EVENT_INTERNAL_URL: z.string().url().default("http://localhost:3002"),
     // Kho ảnh sản phẩm: MinIO qua giao thức S3, cùng tên biến với event.
     MINIO_ENDPOINT: z.string().url().default("http://localhost:9000"),
+    /** Địa chỉ MinIO mà trình duyệt gọi được, chỉ dùng để ký URL; bỏ trống → MINIO_ENDPOINT. */
+    MINIO_PUBLIC_ENDPOINT: z.string().url().optional(),
     MINIO_BUCKET: z
       .string()
       .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
