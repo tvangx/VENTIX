@@ -51,6 +51,7 @@ model Ticket {
   secrets       TicketSecret[]
   checkins      CheckinLog[]
   freezes       TicketFreeze[]
+  transfers     TicketTransfer[]
   nftMint       NftMint?
 
   @@unique([orderItemId, unitIndex], map: "uq_ticket_order_item_unit")
@@ -87,6 +88,23 @@ model TicketFreeze {
   ticket           Ticket   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
 
   @@map("ticket_freezes")
+}
+
+model TicketTransfer {
+  id                    String   @id @db.Uuid
+  resaleOrderId         String   @unique(map: "uq_ticket_transfer_order") @map("resale_order_id") @db.Uuid
+  listingId             String   @unique(map: "uq_ticket_transfer_listing") @map("listing_id") @db.Uuid
+  ticketId              String   @map("ticket_id") @db.Uuid
+  fromUserId            String   @map("from_user_id") @db.Uuid
+  toUserId              String   @map("to_user_id") @db.Uuid
+  organizerId           String?  @map("organizer_id") @db.Uuid
+  previousSecretVersion Int      @map("previous_secret_version")
+  secretVersion         Int      @map("secret_version")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
+  ticket                Ticket   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@unique([ticketId, secretVersion], map: "uq_ticket_transfer_version")
+  @@map("ticket_transfers")
 }
 
 model TicketEvent {

@@ -55,13 +55,19 @@ export class TicketWorker implements OnApplicationBootstrap, BeforeApplicationSh
       db: this.repo.db,
       groupId: "ticket-issuance-v1",
       consumerName: "ticket-issuance-v1",
-      topics: [Topics.BOOKING_ORDERS, Topics.PAYMENT_EVENTS, Topics.EVENT_LIFECYCLE],
+      topics: [
+        Topics.BOOKING_ORDERS,
+        Topics.PAYMENT_EVENTS,
+        Topics.EVENT_LIFECYCLE,
+        Topics.RESALE_EVENTS,
+      ],
       logger: this.logger,
       handler: async (executor, message) => {
         if (
           message.type !== "OrderConfirmed" &&
           message.type !== "OrderCancelled" &&
           message.type !== "RefundCompleted" &&
+          message.type !== "ResaleCompleted" &&
           message.type !== "EventApproved" &&
           message.type !== "EventUpdated" &&
           message.type !== "EventCancelled"

@@ -20,6 +20,10 @@ export class TicketHandler {
       await this.lifecycle(executor, message);
       return;
     }
+    if (message.type === "ResaleCompleted") {
+      await this.transfer(executor, message);
+      return;
+    }
     if (
       message.type !== "OrderConfirmed" &&
       message.type !== "OrderCancelled" &&
@@ -123,6 +127,134 @@ export class TicketHandler {
       }
     }
   }
+  /**
+   * Chuyển quyền vé sau khi Resale giữ escrow (S-405). Khóa hàng vé trước, binding sau (cùng thứ tự với freeze/check-in).
+   * Khóa nghiệp vụ resale_order_id/listing_id duy nhất nên message trùng (kể cả message_id khác) không đổi owner hai lần.
+   */
+  private async transfer(
+    executor: SqlExecutor,
+    message: Extract<ParsedMessage, { type: "ResaleCompleted" }>,
+  ): Promise<void> {
+    const sale = message.data;
+    const [ticket] = await executor.query<{
+      id: string;
+      owner_user_id: string;
+      organizer_id: string | null;
+      status: string;
+      version: number;
+      secret_version: number;
+      event_cancelled: boolean;
+    }>(
+      `SELECT t.id,t.owner_user_id,COALESCE(t.organizer_id,e.organizer_id) AS organizer_id,t.status,t.version,t.secret_version,COALESCE(e.cancelled,false) AS event_cancelled
+       FROM tickets t LEFT JOIN ticket_events e ON e.id=t.event_id WHERE t.id=$1::uuid FOR UPDATE OF t`,
+      [sale.ticket_id],
+    );
+    if (!ticket) throw new PermanentError("TRANSFER_TICKET_NOT_FOUND");
+    const [done] = await executor.query<{
+      resale_order_id: string;
+      listing_id: string;
+      ticket_id: string;
+      to_user_id: string;
+    }>(
+      "SELECT resale_order_id,listing_id,ticket_id,to_user_id FROM ticket_transfers WHERE resale_order_id=$1::uuid OR listing_id=$2::uuid",
+      [sale.resale_order_id, sale.listing_id],
+    );
+    if (done) {
+      if (
+        done.resale_order_id === sale.resale_order_id &&
+        done.listing_id === sale.listing_id &&
+        done.ticket_id === sale.ticket_id &&
+        done.to_user_id === sale.buyer_id
+      )
+        return;
+      throw new PermanentError("TRANSFER_BUSINESS_KEY_CONFLICT");
+    }
+    if (message.tenant_id && ticket.organizer_id && message.tenant_id !== ticket.organizer_id)
+      throw new PermanentError("TRANSFER_TENANT_CONFLICT");
+    if (sale.seller_id === sale.buyer_id) throw new PermanentError("TRANSFER_SAME_USER");
+    const [binding] = await executor.query<{
+      ticket_id: string;
+      seller_id: string;
+      status: string;
+      version: number;
+    }>(
+      "SELECT ticket_id,seller_id,status,version FROM ticket_freezes WHERE id=$1::uuid FOR UPDATE",
+      [sale.listing_id],
+    );
+    if (!binding || binding.ticket_id !== sale.ticket_id || binding.seller_id !== sale.seller_id)
+      throw new PermanentError("TRANSFER_BINDING_MISMATCH");
+    if (binding.status !== "FROZEN") throw new PermanentError("TRANSFER_FREEZE_NOT_ACTIVE");
+    if (ticket.owner_user_id !== sale.seller_id) throw new PermanentError("TRANSFER_NOT_OWNER");
+    if (ticket.status !== "FROZEN" || ticket.event_cancelled)
+      throw new PermanentError("TRANSFER_TICKET_NOT_TRANSFERABLE");
+    const nextVersion = ticket.secret_version + 1;
+    const moved = await executor.query(
+      `UPDATE tickets SET owner_user_id=$2::uuid,status='ACTIVE',secret_version=$3,version=version+1,updated_at=now()
+       WHERE id=$1::uuid AND status='FROZEN' AND owner_user_id=$4::uuid AND version=$5 AND secret_version=$6 RETURNING id`,
+      [
+        ticket.id,
+        sale.buyer_id,
+        nextVersion,
+        sale.seller_id,
+        ticket.version,
+        ticket.secret_version,
+      ],
+    );
+    if (moved.length !== 1) throw new PermanentError("TRANSFER_STATE_CONFLICT");
+    await executor.query(
+      "UPDATE ticket_secrets SET revoked_at=now() WHERE ticket_id=$1::uuid AND revoked_at IS NULL",
+      [ticket.id],
+    );
+    const secret = randomBytes(20);
+    try {
+      const encrypted = this.secrets.encrypt(ticket.id, nextVersion, secret);
+      await executor.query(
+        "INSERT INTO ticket_secrets (id,ticket_id,version,secret_enc,key_id) VALUES ($1::uuid,$2::uuid,$3,$4,$5)",
+        [uuidv7(), ticket.id, nextVersion, encrypted.ciphertext, encrypted.keyId],
+      );
+    } finally {
+      secret.fill(0);
+    }
+    const closed = await executor.query(
+      "UPDATE ticket_freezes SET status='TRANSFERRED',version=version+1,updated_at=now() WHERE id=$1::uuid AND status='FROZEN' AND version=$2 RETURNING id",
+      [sale.listing_id, binding.version],
+    );
+    if (closed.length !== 1) throw new PermanentError("TRANSFER_STATE_CONFLICT");
+    await executor.query(
+      `INSERT INTO ticket_transfers (id,resale_order_id,listing_id,ticket_id,from_user_id,to_user_id,organizer_id,previous_secret_version,secret_version)
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::uuid,$7::uuid,$8,$9)`,
+      [
+        uuidv7(),
+        sale.resale_order_id,
+        sale.listing_id,
+        ticket.id,
+        sale.seller_id,
+        sale.buyer_id,
+        ticket.organizer_id,
+        ticket.secret_version,
+        nextVersion,
+      ],
+    );
+    await this.outbox.add(
+      executor,
+      newMessage(
+        "TicketTransferred",
+        {
+          ticket_id: ticket.id,
+          from_user_id: sale.seller_id,
+          to_user_id: sale.buyer_id,
+          secret_version: nextVersion,
+          resale_order_id: sale.resale_order_id,
+        },
+        {
+          trace_id: message.trace_id,
+          tenant_id: message.tenant_id ?? ticket.organizer_id ?? undefined,
+        },
+      ),
+      ticket.id,
+    );
+  }
+
   private async lifecycle(
     executor: SqlExecutor,
     message: Extract<ParsedMessage, { type: "EventApproved" | "EventUpdated" | "EventCancelled" }>,
