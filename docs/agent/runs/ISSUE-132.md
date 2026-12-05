@@ -1,7 +1,7 @@
 # Run report — Issue #132 fix(payment): tắt cổng MOCK ở production
 
 - **Ngày:** 2026-12-05 · **Agent/IDE:** Claude Code · **Nhánh:** `fix/payment-i132-disable-mock-gateway` · **PR:** chưa mở
-- **Trạng thái:** Hoàn thành một phần (integration test chưa chạy được: không có Docker)
+- **Trạng thái:** Hoàn thành (test:int/test:conc chạy ở lần chạy 2)
 
 ## 1. Kiểm tra điều kiện (Bước 0)
 
@@ -75,3 +75,10 @@ README payment. STATUS.md: không có dòng cho Issue #132 nên không cập nh�
 - Chạy `pnpm --filter @ticketing/payment test:int test:conc` trên máy có Docker.
 - Môi trường dev/staging nào chạy `NODE_ENV=production` nhưng vẫn cần MOCK sẽ không khởi động được (đúng chủ ý); bản demo dùng `docker-compose.apps.yml` với VNPAY nên không bị ảnh hưởng.
 - Web dev (`VITE_PAYMENT_PROVIDER=MOCK`) cần `MOCK_PAYMENT_ENABLED=true` ở payment; compose dev đã mặc định bật.
+
+## 10. Lần chạy 2 — kiểm chứng có Docker (2026-12-05)
+
+| Lệnh                                         | Kết quả                                                      |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| `pnpm --filter @ticketing/payment test:int`  | PASS 44/44, 7 suite (gồm 2 test mới ORDER/RESALE khi cờ tắt) |
+| `pnpm --filter @ticketing/payment test:conc` | PASS 9/9, 2 suite                                            |
