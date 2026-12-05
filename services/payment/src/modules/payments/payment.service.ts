@@ -127,6 +127,8 @@ export class PaymentService {
         );
       if (provider === "VNPAY" && !this.env.VNPAY_ENABLED)
         throw new ProblemException("PROVIDER_UNAVAILABLE", 503, "VNPay is not configured");
+      if (provider === "MOCK" && !this.env.MOCK_PAYMENT_ENABLED)
+        throw new ProblemException("PROVIDER_UNAVAILABLE", 503, "Mock payment gateway is disabled");
       const amountVnd = Number(payable.amount_vnd);
       if (
         !Number.isSafeInteger(amountVnd) ||
