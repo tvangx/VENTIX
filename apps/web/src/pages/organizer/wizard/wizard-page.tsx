@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -108,12 +109,15 @@ export function OrganizerWizardPage() {
   }
   if (id && query.isError) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-3">
-        <p className="m-0 font-bold">{organizerErrorMessage(query.error)}</p>
-        <Button variant="outline" onClick={reload}>
-          Thử lại
-        </Button>
-      </div>
+      <Alert
+        action={
+          <Button variant="paper" size="sm" onClick={reload}>
+            Thử lại
+          </Button>
+        }
+      >
+        {organizerErrorMessage(query.error)}
+      </Alert>
     );
   }
 
@@ -183,13 +187,9 @@ export function OrganizerWizardPage() {
       <div className="flex flex-wrap gap-10">
         <section
           aria-label={STEP_LABEL[step]}
-          className="flex min-w-0 flex-[999_1_520px] flex-col gap-5"
+          className="flex min-w-0 flex-[999_1_520px] flex-col gap-5 rounded-[24px] border border-foreground/12 bg-card p-5 text-card-foreground shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)] md:p-7"
         >
-          {notice ? (
-            <p role="alert" className="m-0 bg-accent px-4 py-3 font-bold text-accent-foreground">
-              {notice}
-            </p>
-          ) : null}
+          {notice ? <Alert>{notice}</Alert> : null}
           {step === "info" || !shared ? (
             <InfoStep
               key={bundle?.event.version ?? "new"}

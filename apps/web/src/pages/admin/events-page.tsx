@@ -1,3 +1,4 @@
+import { EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
 import { useMemo, useState, type FormEvent } from "react";
 import { SeatMapCanvas } from "@/components/seat-map/seat-map-canvas";
 import { Button } from "@/components/ui/button";
@@ -21,11 +22,15 @@ const count = (value: number) => value.toLocaleString("vi-VN");
 export function AdminEventsPage() {
   const [openId, setOpenId] = useState<string>();
   return (
-    <AdminPage title="Duyệt" emphasis="sự kiện">
+    <AdminPage
+      title="Duyệt"
+      emphasis="sự kiện"
+      description="Kiểm tra thông tin, hạng vé, đợt mở bán và sơ đồ ghế trước khi cho sự kiện lên sàn."
+    >
       <QueryState query={usePendingEvents()}>
         {(items) => {
           const open = items.find((event) => event.id === openId) ?? items[0];
-          if (!open) return <p className="m-0 text-lg">Không có sự kiện nào chờ duyệt.</p>;
+          if (!open) return <EmptyState>Không có sự kiện nào chờ duyệt.</EmptyState>;
           return (
             <>
               {items.length > 1 ? (
@@ -64,26 +69,32 @@ function EventReview({ id }: { id: string }) {
           decide.mutate({ id, version: event.version, decision: "REJECTED", reason });
         };
         return (
-          <div className="flex flex-wrap items-start gap-8">
+          <div className="flex flex-wrap items-start gap-6">
             <EventSummary event={event} />
-            <form onSubmit={reject} className="flex flex-[1_1_280px] flex-col gap-5">
-              <TextAreaField label="Lý do từ chối" name="reason" maxLength={1000} required />
-              <ActionError show={decide.isError} />
-              <div className="flex gap-3">
-                <Button type="submit" variant="outline" disabled={decide.isPending}>
-                  Từ chối
-                </Button>
-                <Button
-                  type="button"
-                  disabled={decide.isPending}
-                  onClick={() =>
-                    decide.mutate({ id, version: event.version, decision: "APPROVED" })
-                  }
-                >
-                  Duyệt
-                </Button>
-              </div>
-            </form>
+            <Panel
+              title="Quyết định"
+              description="Từ chối cần ghi lý do để ban tổ chức sửa lại."
+              className="flex-[1_1_280px] lg:sticky lg:top-6"
+            >
+              <form onSubmit={reject} className="flex flex-col gap-5">
+                <TextAreaField label="Lý do từ chối" name="reason" maxLength={1000} required />
+                <ActionError show={decide.isError} />
+                <div className="flex flex-wrap gap-3">
+                  <Button type="submit" variant="outline" disabled={decide.isPending}>
+                    Từ chối
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={decide.isPending}
+                    onClick={() =>
+                      decide.mutate({ id, version: event.version, decision: "APPROVED" })
+                    }
+                  >
+                    Duyệt
+                  </Button>
+                </div>
+              </form>
+            </Panel>
           </div>
         );
       }}
@@ -103,11 +114,22 @@ function EventSummary({ event }: { event: Review }) {
     [event],
   );
   const total = event.ticket_classes.reduce((sum, item) => sum + item.capacity, 0);
+  const facts = [
+    ["Ban tổ chức", organizer?.company_name ?? "…"],
+    ["Tổng vé", `${count(total)} / sức chứa ${count(event.venue.capacity)}`],
+    ["Bắt đầu", formatDateTime(event.start_at)],
+    ["Kết thúc", formatDateTime(event.end_at)],
+    [
+      "Địa điểm",
+      <>
+        {event.venue.name}
+        <span className="block text-sm font-normal text-muted-foreground">
+          {event.venue.address}
+        </span>
+      </>,
+    ],
+  ] as const;
   const rows: [string, string[]][] = [
-    ["Ban tổ chức", [organizer?.company_name ?? "…"]],
-    ["Thời gian", [`${formatDateTime(event.start_at)} đến ${formatDateTime(event.end_at)}`]],
-    ["Địa điểm", [event.venue.name, event.venue.address]],
-    ["Tổng vé", [`${count(total)} (sức chứa ${count(event.venue.capacity)})`]],
     [
       "Hạng vé",
       event.ticket_classes.map(
@@ -129,22 +151,31 @@ function EventSummary({ event }: { event: Review }) {
     ],
   ];
   return (
-    <article className="flex min-w-0 flex-[999_1_420px] flex-col gap-5 bg-card p-5 text-card-foreground md:p-7">
-      <h2 className="m-0 text-3xl leading-tight font-extrabold break-words">{event.title}</h2>
-      <dl className="m-0 grid grid-cols-[96px_minmax(0,1fr)] gap-x-5 gap-y-3">
-        {rows.map(([name, lines]) => (
-          <div key={name} className="contents">
-            <dt className="font-semibold">{name}</dt>
-            <dd className="m-0 break-words">
-              {lines.map((line) => (
-                <div key={line}>{line}</div>
-              ))}
-            </dd>
-          </div>
-        ))}
-      </dl>
+    <Panel as="article" title={event.title} className="flex-[999_1_420px]">
+      <InfoGrid items={facts} />
+      {rows.map(([name, lines]) => (
+        <div key={name} className="flex flex-col gap-2">
+          <h3 className="m-0 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+            {name}
+          </h3>
+          <ul className="m-0 flex list-none flex-col divide-y divide-foreground/10 rounded-[14px] border border-foreground/12 p-0">
+            {lines.map((line) => (
+              <li key={line} className="px-4 py-2.5 font-semibold break-words">
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       {event.description ? (
-        <p className="m-0 break-words whitespace-pre-line">{event.description}</p>
+        <div className="flex flex-col gap-2">
+          <h3 className="m-0 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+            Mô tả
+          </h3>
+          <p className="m-0 rounded-[14px] bg-field px-4 py-3 break-words whitespace-pre-line">
+            {event.description}
+          </p>
+        </div>
       ) : null}
       {geometry ? (
         <div className="relative h-[320px] overflow-hidden rounded-[24px]">
@@ -159,6 +190,6 @@ function EventSummary({ event }: { event: Review }) {
           />
         </div>
       ) : null}
-    </article>
+    </Panel>
   );
 }

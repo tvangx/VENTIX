@@ -91,7 +91,7 @@ export function ReviewStep({
         {checks.map((c) => (
           <li
             key={c.step}
-            className="flex flex-wrap items-center justify-between gap-3 bg-card px-4 py-3"
+            className="flex flex-wrap items-center justify-between gap-3 bg-card px-4 py-3 rounded-[18px]"
           >
             <span className="min-w-0">
               <b className="flex items-center gap-1.5">

@@ -1,3 +1,5 @@
+import { Building2, CalendarCheck, Inbox, ScrollText, Undo2 } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Outlet } from "react-router-dom";
@@ -6,11 +8,11 @@ import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth/auth-api";
 
 const NAV = [
-  ["/admin/events", "Duyệt sự kiện"],
-  ["/admin/organizers", "Duyệt ban tổ chức"],
-  ["/admin/refunds", "Hoàn tiền"],
-  ["/admin/audit", "Nhật ký"],
-  ["/admin/dlq", "Tin lỗi"],
+  ["/admin/events", "Duyệt sự kiện", CalendarCheck],
+  ["/admin/organizers", "Duyệt ban tổ chức", Building2],
+  ["/admin/refunds", "Hoàn tiền", Undo2],
+  ["/admin/audit", "Nhật ký", ScrollText],
+  ["/admin/dlq", "Tin lỗi", Inbox],
 ] as const;
 
 /** Khu quản trị (V-105 `Admin-D`/`Admin-M`). Server kiểm tra quyền ở từng API. */
@@ -38,17 +40,24 @@ export function AdminLayout() {
 export function AdminPage({
   title,
   emphasis,
+  description,
   children,
 }: {
   title: string;
   emphasis: string;
+  description?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="flex max-w-5xl flex-col gap-8">
-      <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[60px]">
-        {title} <span className="font-serif font-medium text-emphasis italic">{emphasis}</span>
-      </h1>
+    <section className="flex w-full flex-col gap-6">
+      <div className="flex flex-col gap-2 border-b border-foreground/10 pb-5">
+        <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[60px]">
+          {title} <span className="font-serif font-medium text-emphasis italic">{emphasis}</span>
+        </h1>
+        {description ? (
+          <p className="m-0 max-w-[65ch] text-muted-foreground">{description}</p>
+        ) : null}
+      </div>
       {children}
     </section>
   );
@@ -71,21 +80,20 @@ export function QueryState<T>({
     );
   }
   return (
-    <div className="flex flex-col items-start gap-3">
-      <p role="alert" className="m-0 font-bold">
-        Lỗi: chưa tải được dữ liệu.
-      </p>
-      <Button type="button" variant="outline" onClick={() => void query.refetch()}>
-        Thử lại
-      </Button>
-    </div>
+    <Alert
+      action={
+        <Button type="button" variant="paper" size="sm" onClick={() => void query.refetch()}>
+          Thử lại
+        </Button>
+      }
+    >
+      Lỗi: chưa tải được dữ liệu.
+    </Alert>
   );
 }
 
 export function ActionError({ show }: { show: boolean }) {
   return show ? (
-    <p role="alert" className="m-0 font-bold">
-      Lỗi: chưa thực hiện được. Dữ liệu đã được tải lại, hãy kiểm tra rồi thử lại.
-    </p>
+    <Alert>Lỗi: chưa thực hiện được. Dữ liệu đã được tải lại, hãy kiểm tra rồi thử lại.</Alert>
   ) : null;
 }

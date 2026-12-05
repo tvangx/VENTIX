@@ -1,7 +1,41 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { eventApi } from "@/lib/api";
-import { toCatalogQuery, type ExploreFilters } from "./filters";
+import { toCatalogQuery, type CatalogQuery, type ExploreFilters } from "./filters";
+import { provinceOf } from "./provinces";
+
+type CatalogPage = Awaited<ReturnType<typeof fetchCatalogPage>>;
+
+function fetchCatalogPage(query: CatalogQuery, signal?: AbortSignal) {
+  return eventApi.get("/v1/events", { query, signal });
+}
+
+/** Tất cả các trang của một truy vấn danh sách (dùng khi phải lọc ở trình duyệt). */
+export async function allCatalogPages(
+  query: CatalogQuery,
+  signal?: AbortSignal,
+): Promise<CatalogPage["items"]> {
+  const items: CatalogPage["items"] = [];
+  let cursor: string | undefined;
+  do {
+    const page: CatalogPage = await fetchCatalogPage(cursor ? { ...query, cursor } : query, signal);
+    items.push(...page.items);
+    cursor = page.next_cursor ?? undefined;
+  } while (cursor);
+  return items;
+}
+
+/** Giá thấp nhất giảm dần; sự kiện chưa có giá xuống cuối; cùng giá thì diễn ra trước đứng trước. */
+export function byPriceDesc<T extends { min_ticket_price_vnd: number | null; start_at: string }>(
+  items: readonly T[],
+): T[] {
+  return [...items].sort((a, b) => {
+    const pa = a.min_ticket_price_vnd;
+    const pb = b.min_ticket_price_vnd;
+    if (pa !== pb) return pb === null ? -1 : pa === null ? 1 : pb - pa;
+    return a.start_at.localeCompare(b.start_at);
+  });
+}
 
 export const catalogKeys = {
   list: (filters: ExploreFilters) => ["catalog", "list", filters] as const,
@@ -19,6 +53,16 @@ export function useCatalogList(filters: ExploreFilters) {
       // Trang đầu chốt mốc thời gian; trang sau dùng lại mốc này.
       const now = pageParam?.now ?? Date.now();
       const query = toCatalogQuery(filters, now);
+      if (filters.province || filters.sort === "price_desc") {
+        // Event-service chưa lọc theo tỉnh và chưa sắp giá giảm dần: lấy hết kết quả của các bộ lọc
+        // khác rồi lọc, sắp tại chỗ.
+        let items = await allCatalogPages(query, signal);
+        if (filters.province) {
+          items = items.filter((card) => provinceOf(card)?.slug === filters.province);
+        }
+        if (filters.sort === "price_desc") items = byPriceDesc(items);
+        return { items, next_cursor: null, now };
+      }
       const page = await eventApi.get("/v1/events", {
         query: pageParam ? { ...query, cursor: pageParam.cursor } : query,
         signal,

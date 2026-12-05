@@ -42,6 +42,7 @@ import {
   autoPlace,
   gaId,
   khuId,
+  resizeCanvas,
   setPlacement,
   type PlacementId,
   type PlacementState,
@@ -326,315 +327,339 @@ export function SeatMapStep({
         />
       )}
 
-      {standing.length > 0 ? (
-        <section aria-label="Khu đứng" className="flex flex-col gap-3 bg-card p-4 md:p-5">
-          <h3 className="m-0 text-lg font-bold">Khu đứng</h3>
-          <p className="m-0 text-[15px]">
-            Ví dụ: “Khu đứng A – sát sân khấu, bên trái”, “Fanzone – giữa sân”. Khu đứng nằm sát sân
-            khấu; khu trên cùng của danh sách ở bên trái sơ đồ.
-          </p>
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {gaAreas.map((area, ai) => {
-              const ticketClass = standing.find((c) => c.id === area.ticketClassId);
-              const issue = gaIssue(ai);
+      {/* Màn rộng: cột trái sửa block/khu, cột phải sơ đồ dính theo khi cuộn để vừa sửa vừa xem. */}
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:items-start">
+        <div className="flex min-w-0 flex-col gap-5">
+          {standing.length > 0 ? (
+            <section
+              aria-label="Khu đứng"
+              className="flex flex-col gap-3 bg-card p-4 md:p-5 rounded-[18px]"
+            >
+              <h3 className="m-0 text-lg font-bold">Khu đứng</h3>
+              <p className="m-0 text-[15px]">
+                Ví dụ: “Khu đứng A – sát sân khấu, bên trái”, “Fanzone – giữa sân”. Khu đứng nằm sát
+                sân khấu; khu trên cùng của danh sách ở bên trái sơ đồ.
+              </p>
+              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                {gaAreas.map((area, ai) => {
+                  const ticketClass = standing.find((c) => c.id === area.ticketClassId);
+                  const issue = gaIssue(ai);
+                  return (
+                    <li key={area.ticketClassId} className="flex flex-col gap-1">
+                      <div className="flex items-end gap-2">
+                        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">
+                          <span className="flex items-center gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="size-3 shrink-0 rounded-full"
+                              style={{
+                                background: classColors.get(area.ticketClassId) ?? "transparent",
+                              }}
+                            />
+                            Khu đứng của hạng {ticketClass?.name ?? ""} ·{" "}
+                            {(ticketClass?.capacity ?? 0).toLocaleString("vi-VN")} vé
+                          </span>
+                          <input
+                            className={input}
+                            value={area.name}
+                            maxLength={NAME_MAX}
+                            disabled={readOnly}
+                            aria-invalid={issue ? true : undefined}
+                            onChange={(e) =>
+                              setGaAreas((list) =>
+                                list.map((a, i) => (i === ai ? { ...a, name: e.target.value } : a)),
+                              )
+                            }
+                          />
+                        </label>
+                        {readOnly || gaAreas.length < 2 ? null : (
+                          <MoveButtons
+                            index={ai}
+                            count={gaAreas.length}
+                            upLabel={`Đưa khu đứng ${area.name.trim() || ai + 1} sang trái`}
+                            downLabel={`Đưa khu đứng ${area.name.trim() || ai + 1} sang phải`}
+                            onMove={(step) => setGaAreas((list) => moveItem(list, ai, step))}
+                          />
+                        )}
+                      </div>
+                      {issue ? <p className="m-0 text-sm font-bold">{issue.message}</p> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+
+          {seated.length > 0 && standing.length > 0 ? (
+            <h3 className="m-0 text-lg font-bold">Khu có ghế</h3>
+          ) : null}
+
+          {readOnly || seated.length === 0 ? null : (
+            <QuickGenerate
+              classes={seated}
+              onGenerate={(plans) => {
+                // Tạo nhanh là làm lại từ đầu: Khu mới không có vị trí nên bỏ luôn vị trí cũ.
+                const next = draftFromLayout(buildLayout(plans));
+                setDraft(next);
+                setGaAreas((list) => withoutPlacement([], list).gaAreas);
+                setFrame({});
+                setOpen(openKeys(next));
+              }}
+            />
+          )}
+
+          <ul aria-label="Các block" className="m-0 flex list-none flex-col gap-4 p-0">
+            {draft.map((block, bi) => {
+              const blockIssues = issuesAt((i) => i.path.level === "block" && i.path.block === bi);
+              const label = block.name.trim() || `block ${bi + 1}`;
               return (
-                <li key={area.ticketClassId} className="flex flex-col gap-1">
-                  <div className="flex items-end gap-2">
-                    <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">
-                      <span className="flex items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className="size-3 shrink-0 rounded-full"
-                          style={{
-                            background: classColors.get(area.ticketClassId) ?? "transparent",
-                          }}
+                <li key={block.key}>
+                  <div
+                    role="group"
+                    aria-label={label}
+                    className="flex flex-col gap-3 bg-card p-4 md:p-5 rounded-[18px]"
+                  >
+                    <div className="flex flex-wrap items-end gap-3">
+                      <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1 text-sm font-semibold">
+                        Tên block
+                        <input
+                          className={cn(input, "h-11 text-base font-bold")}
+                          value={block.name}
+                          maxLength={NAME_MAX}
+                          disabled={readOnly}
+                          aria-invalid={blockIssues.length > 0 || undefined}
+                          onChange={(e) => setBlock(bi, (b) => ({ ...b, name: e.target.value }))}
                         />
-                        Khu đứng của hạng {ticketClass?.name ?? ""} ·{" "}
-                        {(ticketClass?.capacity ?? 0).toLocaleString("vi-VN")} vé
+                      </label>
+                      <span className="pb-2 text-[15px]">
+                        {block.khus.length} khu ·{" "}
+                        {block.khus.reduce((s, k) => s + khuSeats(k), 0).toLocaleString("vi-VN")}{" "}
+                        ghế
                       </span>
-                      <input
-                        className={input}
-                        value={area.name}
-                        maxLength={NAME_MAX}
-                        disabled={readOnly}
-                        aria-invalid={issue ? true : undefined}
-                        onChange={(e) =>
-                          setGaAreas((list) =>
-                            list.map((a, i) => (i === ai ? { ...a, name: e.target.value } : a)),
-                          )
-                        }
-                      />
-                    </label>
-                    {readOnly || gaAreas.length < 2 ? null : (
-                      <MoveButtons
-                        index={ai}
-                        count={gaAreas.length}
-                        upLabel={`Đưa khu đứng ${area.name.trim() || ai + 1} sang trái`}
-                        downLabel={`Đưa khu đứng ${area.name.trim() || ai + 1} sang phải`}
-                        onMove={(step) => setGaAreas((list) => moveItem(list, ai, step))}
-                      />
+                      {readOnly || draft.length < 2 ? null : (
+                        <MoveButtons
+                          index={bi}
+                          count={draft.length}
+                          upLabel={`Đưa ${label} lên trước (gần sân khấu hơn)`}
+                          downLabel={`Đưa ${label} ra sau (xa sân khấu hơn)`}
+                          onMove={(step) => setDraft((d) => moveItem(d, bi, step))}
+                        />
+                      )}
+                      {readOnly ? null : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setDraft((d) => d.filter((_, i) => i !== bi))}
+                        >
+                          Xóa {label}
+                        </Button>
+                      )}
+                    </div>
+                    <Issues items={blockIssues} />
+
+                    <ul
+                      aria-label={`Các khu của ${label}`}
+                      className="m-0 flex list-none flex-col gap-2 p-0"
+                    >
+                      {block.khus.map((khu, ki) => (
+                        <li key={khu.key} className="flex items-start gap-2">
+                          <KhuEditor
+                            khu={khu}
+                            classes={seated}
+                            classColors={classColors}
+                            readOnly={readOnly}
+                            open={open.has(khu.key)}
+                            onToggle={(v) => toggle(khu.key, v)}
+                            issues={issuesAt(
+                              (i) =>
+                                (i.path.level === "khu" || i.path.level === "row") &&
+                                i.path.block === bi &&
+                                i.path.khu === ki,
+                            )}
+                            onName={(name) => setKhu(bi, ki, (k) => ({ ...k, name }))}
+                            onRow={(ri, changes) => setRow(bi, ki, ri, changes)}
+                            onRemoveRow={(ri) =>
+                              setKhu(bi, ki, (k) => ({
+                                ...k,
+                                rows: k.rows.filter((_, i) => i !== ri),
+                              }))
+                            }
+                            onAddRows={(n) => addRows(bi, ki, n)}
+                            onRemove={() =>
+                              setBlock(bi, (b) => ({
+                                ...b,
+                                khus: b.khus.filter((_, i) => i !== ki),
+                              }))
+                            }
+                          />
+                          {readOnly || block.khus.length < 2 ? null : (
+                            <MoveButtons
+                              index={ki}
+                              count={block.khus.length}
+                              upLabel={`Đưa khu ${khu.name.trim() || ki + 1} sang trái`}
+                              downLabel={`Đưa khu ${khu.name.trim() || ki + 1} sang phải`}
+                              onMove={(step) =>
+                                setBlock(bi, (b) => ({ ...b, khus: moveItem(b.khus, ki, step) }))
+                              }
+                            />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {readOnly ? null : (
+                      <div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => addKhu(bi)}
+                        >
+                          + Thêm khu vào {label}
+                        </Button>
+                      </div>
                     )}
                   </div>
-                  {issue ? <p className="m-0 text-sm font-bold">{issue.message}</p> : null}
                 </li>
               );
             })}
           </ul>
-        </section>
-      ) : null}
+          {readOnly || seated.length === 0 ? null : (
+            <div>
+              <Button type="button" variant="secondary" onClick={addBlock}>
+                + Thêm block
+              </Button>
+            </div>
+          )}
 
-      {seated.length > 0 && standing.length > 0 ? (
-        <h3 className="m-0 text-lg font-bold">Khu có ghế</h3>
-      ) : null}
-
-      {readOnly || seated.length === 0 ? null : (
-        <QuickGenerate
-          classes={seated}
-          onGenerate={(plans) => {
-            // Tạo nhanh là làm lại từ đầu: Khu mới không có vị trí nên bỏ luôn vị trí cũ.
-            const next = draftFromLayout(buildLayout(plans));
-            setDraft(next);
-            setGaAreas((list) => withoutPlacement([], list).gaAreas);
-            setFrame({});
-            setOpen(openKeys(next));
-          }}
-        />
-      )}
-
-      <ul aria-label="Các block" className="m-0 flex list-none flex-col gap-4 p-0">
-        {draft.map((block, bi) => {
-          const blockIssues = issuesAt((i) => i.path.level === "block" && i.path.block === bi);
-          const label = block.name.trim() || `block ${bi + 1}`;
-          return (
-            <li key={block.key}>
-              <div
-                role="group"
-                aria-label={label}
-                className="flex flex-col gap-3 bg-card p-4 md:p-5"
-              >
-                <div className="flex flex-wrap items-end gap-3">
-                  <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1 text-sm font-semibold">
-                    Tên block
-                    <input
-                      className={cn(input, "h-11 text-base font-bold")}
-                      value={block.name}
-                      maxLength={NAME_MAX}
-                      disabled={readOnly}
-                      aria-invalid={blockIssues.length > 0 || undefined}
-                      onChange={(e) => setBlock(bi, (b) => ({ ...b, name: e.target.value }))}
-                    />
-                  </label>
-                  <span className="pb-2 text-[15px]">
-                    {block.khus.length} khu ·{" "}
-                    {block.khus.reduce((s, k) => s + khuSeats(k), 0).toLocaleString("vi-VN")} ghế
+          <div className="flex flex-col gap-2">
+            {seated.length > 0 ? (
+              <p data-testid="seat-totals" className="m-0 font-semibold">
+                Tổng {check.totalSeats.toLocaleString("vi-VN")} ghế
+                {seated.map((c) => (
+                  <span key={c.id} className="font-normal">
+                    {" · "}
+                    {c.name} {(check.seatsByClass.get(c.id) ?? 0).toLocaleString("vi-VN")}/
+                    {c.capacity.toLocaleString("vi-VN")}
                   </span>
-                  {readOnly || draft.length < 2 ? null : (
-                    <MoveButtons
-                      index={bi}
-                      count={draft.length}
-                      upLabel={`Đưa ${label} lên trước (gần sân khấu hơn)`}
-                      downLabel={`Đưa ${label} ra sau (xa sân khấu hơn)`}
-                      onMove={(step) => setDraft((d) => moveItem(d, bi, step))}
-                    />
-                  )}
-                  {readOnly ? null : (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setDraft((d) => d.filter((_, i) => i !== bi))}
-                    >
-                      Xóa {label}
-                    </Button>
-                  )}
-                </div>
-                <Issues items={blockIssues} />
-
-                <ul
-                  aria-label={`Các khu của ${label}`}
-                  className="m-0 flex list-none flex-col gap-2 p-0"
-                >
-                  {block.khus.map((khu, ki) => (
-                    <li key={khu.key} className="flex items-start gap-2">
-                      <KhuEditor
-                        khu={khu}
-                        classes={seated}
-                        classColors={classColors}
-                        readOnly={readOnly}
-                        open={open.has(khu.key)}
-                        onToggle={(v) => toggle(khu.key, v)}
-                        issues={issuesAt(
-                          (i) =>
-                            (i.path.level === "khu" || i.path.level === "row") &&
-                            i.path.block === bi &&
-                            i.path.khu === ki,
-                        )}
-                        onName={(name) => setKhu(bi, ki, (k) => ({ ...k, name }))}
-                        onRow={(ri, changes) => setRow(bi, ki, ri, changes)}
-                        onRemoveRow={(ri) =>
-                          setKhu(bi, ki, (k) => ({ ...k, rows: k.rows.filter((_, i) => i !== ri) }))
-                        }
-                        onAddRows={(n) => addRows(bi, ki, n)}
-                        onRemove={() =>
-                          setBlock(bi, (b) => ({ ...b, khus: b.khus.filter((_, i) => i !== ki) }))
-                        }
-                      />
-                      {readOnly || block.khus.length < 2 ? null : (
-                        <MoveButtons
-                          index={ki}
-                          count={block.khus.length}
-                          upLabel={`Đưa khu ${khu.name.trim() || ki + 1} sang trái`}
-                          downLabel={`Đưa khu ${khu.name.trim() || ki + 1} sang phải`}
-                          onMove={(step) =>
-                            setBlock(bi, (b) => ({ ...b, khus: moveItem(b.khus, ki, step) }))
-                          }
-                        />
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                ))}
+              </p>
+            ) : null}
+            <Issues items={mapIssues} />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:pr-1">
+          {placed && frame.canvas ? (
+            <section
+              aria-label="Vị trí trên sơ đồ"
+              data-testid="placement-note"
+              className="flex flex-col gap-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[18px]">
+                <p className="m-0 text-[15px]">
+                  {readOnly
+                    ? "Sơ đồ có vị trí và hình dạng riêng cho sân khấu và từng khu."
+                    : "Kéo hình trên sơ đồ để dời. Bấm chọn một hình để đổi cỡ, xoay bằng tay nắm; với đa giác, kéo chấm ở đỉnh, bấm đúp vào chấm để bỏ đỉnh. Kéo tay nắm xanh ở cạnh phải, cạnh dưới hoặc góc khung để đổi kích thước nơi tổ chức. Lăn chuột để phóng to, kéo nền để dời khung nhìn."}
+                </p>
                 {readOnly ? null : (
-                  <div>
-                    <Button type="button" size="sm" variant="secondary" onClick={() => addKhu(bi)}>
-                      + Thêm khu vào {label}
+                  <div className="flex flex-wrap gap-2">
+                    {missingPlacement ? (
+                      <Button type="button" variant="secondary" onClick={placeMissing}>
+                        Đặt vị trí cho khu mới
+                      </Button>
+                    ) : null}
+                    <Button type="button" variant="outline" onClick={clearPlacement}>
+                      Bỏ vị trí, tự xếp lại
                     </Button>
                   </div>
                 )}
               </div>
-            </li>
-          );
-        })}
-      </ul>
-      {readOnly || seated.length === 0 ? null : (
-        <div>
-          <Button type="button" variant="secondary" onClick={addBlock}>
-            + Thêm block
-          </Button>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-2">
-        {seated.length > 0 ? (
-          <p data-testid="seat-totals" className="m-0 font-semibold">
-            Tổng {check.totalSeats.toLocaleString("vi-VN")} ghế
-            {seated.map((c) => (
-              <span key={c.id} className="font-normal">
-                {" · "}
-                {c.name} {(check.seatsByClass.get(c.id) ?? 0).toLocaleString("vi-VN")}/
-                {c.capacity.toLocaleString("vi-VN")}
-              </span>
-            ))}
-          </p>
-        ) : null}
-        <Issues items={mapIssues} />
-      </div>
-
-      {placed && frame.canvas ? (
-        <section
-          aria-label="Vị trí trên sơ đồ"
-          data-testid="placement-note"
-          className="flex flex-col gap-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4">
-            <p className="m-0 text-[15px]">
-              {readOnly
-                ? "Sơ đồ có vị trí và hình dạng riêng cho sân khấu và từng khu."
-                : "Kéo hình trên sơ đồ để dời. Bấm chọn một hình để đổi cỡ, xoay bằng tay nắm; với đa giác, kéo chấm ở đỉnh, bấm đúp vào chấm để bỏ đỉnh. Lăn chuột để phóng to, kéo nền để dời khung nhìn."}
-            </p>
-            {readOnly ? null : (
-              <div className="flex flex-wrap gap-2">
-                {missingPlacement ? (
-                  <Button type="button" variant="secondary" onClick={placeMissing}>
-                    Đặt vị trí cho khu mới
-                  </Button>
-                ) : null}
-                <Button type="button" variant="outline" onClick={clearPlacement}>
-                  Bỏ vị trí, tự xếp lại
-                </Button>
+              <div className="relative h-[420px] overflow-hidden rounded-[24px] md:h-[560px]">
+                <PlacementEditor
+                  canvas={frame.canvas}
+                  items={placementItems}
+                  geometry={geometry?.placed ? geometry : null}
+                  classColors={classColors}
+                  selected={selectedPlace}
+                  onSelect={setSelectedPlace}
+                  onChange={(id, placement) =>
+                    applyPlacement(setPlacement(placementState, id, placement))
+                  }
+                  onCanvasChange={(size) => applyPlacement(resizeCanvas(placementState, size))}
+                  readOnly={readOnly}
+                  background={background}
+                  grid={snapToGrid ? gridStep(frame.canvas) : null}
+                  overlapping={overlapping}
+                  label={placementLabel(placementItems)}
+                  className="size-full"
+                />
               </div>
-            )}
-          </div>
-          <div className="relative h-[420px] overflow-hidden rounded-[24px] md:h-[560px]">
-            <PlacementEditor
-              canvas={frame.canvas}
-              items={placementItems}
-              geometry={geometry?.placed ? geometry : null}
-              classColors={classColors}
-              selected={selectedPlace}
-              onSelect={setSelectedPlace}
-              onChange={(id, placement) =>
-                applyPlacement(setPlacement(placementState, id, placement))
-              }
-              readOnly={readOnly}
-              background={background}
-              grid={snapToGrid ? gridStep(frame.canvas) : null}
-              overlapping={overlapping}
-              label={placementLabel(placementItems)}
-              className="size-full"
-            />
-          </div>
-          <PlacementPanel
-            state={placementState}
-            items={placementItems}
-            selected={selectedPlace}
-            readOnly={readOnly}
-            onSelect={setSelectedPlace}
-            onState={applyPlacement}
-            background={background}
-            onBackground={setBackground}
-            snapToGrid={snapToGrid}
-            onSnapToGrid={setSnapToGrid}
-            overlaps={overlaps}
-            onReset={() => {
-              setSelectedPlace(null);
-              applyPlacement(autoPlace({ ...withoutPlacement(draft, gaAreas), frame: {} }));
-            }}
-          />
-        </section>
-      ) : (
-        <>
-          {placed ? (
-            <div
-              data-testid="placement-note"
-              className="flex flex-wrap items-center justify-between gap-3 bg-card p-4"
-            >
-              <p className="m-0 text-[15px]">
-                Sơ đồ đã lưu có vị trí nhưng thiếu khung sơ đồ. Bỏ vị trí để sơ đồ tự xếp lại.
-              </p>
-              {readOnly ? null : (
-                <Button type="button" variant="outline" onClick={clearPlacement}>
-                  Bỏ vị trí, tự xếp lại
-                </Button>
-              )}
-            </div>
-          ) : readOnly || (seated.length === 0 && standing.length === 0) ? null : (
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4">
-              <p className="m-0 text-[15px]">
-                Sơ đồ đang tự xếp vòng cung quanh sân khấu. Muốn tự đặt vị trí, hình dạng cho sân
-                khấu và từng khu thì bật chế độ kéo thả.
-              </p>
-              <Button type="button" variant="outline" onClick={placeMissing}>
-                Tự đặt vị trí (kéo thả)
-              </Button>
-            </div>
-          )}
-          {geometry ? (
-            <div className="relative h-[320px] overflow-hidden rounded-[24px] md:h-[420px]">
-              <SeatMapCanvas
-                geometry={geometry}
-                classColors={classColors}
-                statuses={NO_STATUS}
-                selected={NO_SELECTION}
-                onSeatPress={noop}
-                label={previewLabel(geometry)}
-                className="size-full"
+              <PlacementPanel
+                state={placementState}
+                items={placementItems}
+                selected={selectedPlace}
+                readOnly={readOnly}
+                onSelect={setSelectedPlace}
+                onState={applyPlacement}
+                background={background}
+                onBackground={setBackground}
+                snapToGrid={snapToGrid}
+                onSnapToGrid={setSnapToGrid}
+                overlaps={overlaps}
+                onReset={() => {
+                  setSelectedPlace(null);
+                  applyPlacement(autoPlace({ ...withoutPlacement(draft, gaAreas), frame: {} }));
+                }}
               />
-            </div>
-          ) : seated.length > 0 || draft.length > 0 ? (
-            <p className="m-0 bg-card px-4 py-6 text-center">Sửa hết lỗi để xem trước sơ đồ.</p>
-          ) : null}
-        </>
-      )}
+            </section>
+          ) : (
+            <>
+              {placed ? (
+                <div
+                  data-testid="placement-note"
+                  className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[18px]"
+                >
+                  <p className="m-0 text-[15px]">
+                    Sơ đồ đã lưu có vị trí nhưng thiếu khung sơ đồ. Bỏ vị trí để sơ đồ tự xếp lại.
+                  </p>
+                  {readOnly ? null : (
+                    <Button type="button" variant="outline" onClick={clearPlacement}>
+                      Bỏ vị trí, tự xếp lại
+                    </Button>
+                  )}
+                </div>
+              ) : readOnly || (seated.length === 0 && standing.length === 0) ? null : (
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[18px]">
+                  <p className="m-0 text-[15px]">
+                    Sơ đồ đang tự xếp vòng cung quanh sân khấu. Muốn tự đặt vị trí, hình dạng cho
+                    sân khấu và từng khu thì bật chế độ kéo thả.
+                  </p>
+                  <Button type="button" variant="outline" onClick={placeMissing}>
+                    Tự đặt vị trí (kéo thả)
+                  </Button>
+                </div>
+              )}
+              {geometry ? (
+                <div className="relative h-[320px] overflow-hidden rounded-[24px] md:h-[420px]">
+                  <SeatMapCanvas
+                    geometry={geometry}
+                    classColors={classColors}
+                    statuses={NO_STATUS}
+                    selected={NO_SELECTION}
+                    onSeatPress={noop}
+                    label={previewLabel(geometry)}
+                    className="size-full"
+                  />
+                </div>
+              ) : seated.length > 0 || draft.length > 0 ? (
+                <p className="m-0 bg-card px-4 py-6 text-center rounded-[18px]">
+                  Sửa hết lỗi để xem trước sơ đồ.
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
 
       <p role="status" className="m-0 font-semibold">
         {bundle.seatMap
@@ -784,11 +809,11 @@ function KhuEditor({
       open={open}
       onToggle={(e) => onToggle(e.currentTarget.open)}
       className={cn(
-        "min-w-0 flex-1 bg-background",
+        "min-w-0 flex-1 rounded-[16px] bg-background",
         issues.length > 0 && "outline-2 -outline-offset-2 outline-foreground outline-dashed",
       )}
     >
-      <summary className="cursor-pointer px-4 py-3 font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
+      <summary className="cursor-pointer rounded-[16px] px-4 py-3 font-bold outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
         Khu {title}
         <span className="font-normal">
           {" "}
@@ -904,7 +929,7 @@ function KhuEditor({
                           type="button"
                           aria-label={`Xóa hàng ${name}`}
                           onClick={() => onRemoveRow(ri)}
-                          className="size-10 cursor-pointer rounded-full border-2 border-foreground bg-transparent text-base text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                          className="size-10 cursor-pointer rounded-full border-2 border-foreground bg-transparent text-base text-foreground outline-none transition-colors hover:border-emphasis hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
                         >
                           <X aria-hidden="true" className="mx-auto size-4" />
                         </button>
@@ -991,8 +1016,8 @@ function QuickGenerate({
     classes.map((c) => ({ id: c.id, name: c.name, capacity: c.capacity })),
   );
   return (
-    <details className="border-[3px] border-dashed border-foreground">
-      <summary className="cursor-pointer px-4 py-3 font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
+    <details className="rounded-[18px] border-2 border-dashed border-foreground/30">
+      <summary className="cursor-pointer rounded-[16px] px-4 py-3 font-bold outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
         Tạo nhanh từ hạng vé
       </summary>
       <div role="group" aria-label="Tạo nhanh" className="flex flex-col gap-3 px-4 pb-4">

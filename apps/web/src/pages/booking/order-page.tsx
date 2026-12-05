@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useMemo } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -72,11 +73,11 @@ export function OrderPage() {
     const missing = !id || toProblem(order.error)?.status === 404;
     return (
       <CheckoutLayout step={3} title={missing ? "Không tìm thấy" : "Lỗi tải"} emphasis="đơn hàng">
-        <p role="alert" className="m-0 text-lg font-bold">
+        <Alert>
           {missing
             ? "Không tìm thấy đơn trong trình duyệt này. Nếu đã thanh toán, vé sẽ nằm trong “Vé của tôi”."
             : "Lỗi: chưa tải được đơn hàng."}
-        </p>
+        </Alert>
         {missing ? (
           <Button asChild>
             <Link to="/tickets">Vé của tôi</Link>
@@ -144,11 +145,7 @@ export function OrderPage() {
                   : "Thanh toán"}
             </Button>
           ) : null}
-          {payment.isError ? (
-            <p role="alert" className="m-0 font-bold">
-              {paymentErrorMessage(payment.error)}
-            </p>
-          ) : null}
+          {payment.isError ? <Alert>{paymentErrorMessage(payment.error)}</Alert> : null}
           {status === "CONFIRMED" ? (
             <Button asChild size="lg" className="h-16 text-[19px]">
               <Link to="/tickets">Xem vé của tôi</Link>

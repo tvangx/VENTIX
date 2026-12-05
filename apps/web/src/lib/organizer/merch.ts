@@ -63,21 +63,76 @@ const productBody = (form: FormData) => ({
   status: form.get("status") === "INACTIVE" ? ("INACTIVE" as const) : ("ACTIVE" as const),
 });
 
-export const createProduct = (eventId: string, form: FormData) =>
-  api.post("/v1/organizer/products", {
-    body: { event_id: eventId, ...productBody(form) },
+/** Ảnh sản phẩm: cùng giới hạn với server merch (JPEG/PNG/WebP, 5 MiB). */
+export const PRODUCT_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+export function productImageError(file: File): string | null {
+  if (!(PRODUCT_IMAGE_TYPES as readonly string[]).includes(file.type))
+    return "Chỉ nhận ảnh JPEG, PNG hoặc WebP.";
+  if (file.size === 0) return "Tệp ảnh rỗng.";
+  if (file.size > PRODUCT_IMAGE_MAX_BYTES) return "Ảnh lớn hơn 5 MB.";
+  return null;
+}
+
+export interface VariantInput {
+  variant: string;
+  price_vnd: number;
+  on_hand: number;
+}
+
+export interface NewProductInput {
+  name: string;
+  category_id: string;
+  description: string;
+  variants: readonly VariantInput[];
+  low_stock_threshold: number;
+  image: File | null;
+}
+
+/**
+ * Tạo sản phẩm cùng các phân loại (giá, tồn kho) và ảnh trong một lần bấm. Server không có lệnh gộp
+ * nên gọi lần lượt; bước sau lỗi thì sản phẩm vẫn còn và ban tổ chức sửa tiếp trên thẻ sản phẩm.
+ */
+export async function createProductWithVariants(eventId: string, input: NewProductInput) {
+  const product = await api.post("/v1/organizer/products", {
+    body: {
+      event_id: eventId,
+      name: input.name,
+      category_id: input.category_id,
+      description: input.description,
+      status: "ACTIVE",
+    },
     headers: newKey(),
   });
+  for (const v of input.variants) {
+    await api.post("/v1/organizer/products/{productId}/skus", {
+      path: { productId: product.id },
+      body: {
+        sku_code: `SKU-${crypto.randomUUID().toUpperCase()}`,
+        attributes: v.variant ? { variant: v.variant } : {},
+        price_vnd: v.price_vnd,
+        on_hand: v.on_hand,
+        low_stock_threshold: input.low_stock_threshold,
+      },
+      headers: newKey(),
+    });
+  }
+  if (input.image) await uploadProductImage(product.id, product.version, input.image);
+  return product;
+}
 
-export async function updateProduct(product: Product, form: FormData) {
+export async function updateProduct(product: Product, form: FormData, image?: File | null) {
   const saved = await api.patch("/v1/organizer/products/{id}", {
     path: { id: product.id },
     body: { ...productBody(form), version: product.version },
     headers: newKey(),
   });
-  const file = form.get("image");
-  if (!(file instanceof File) || file.size === 0) return;
-  const path = { productId: product.id };
+  if (image) await uploadProductImage(product.id, saved.version, image);
+}
+
+async function uploadProductImage(productId: string, version: number, file: File) {
+  const path = { productId };
   const ticket = await api.post("/v1/organizer/products/{productId}/image/presign", {
     path,
     body: {
@@ -89,7 +144,7 @@ export async function updateProduct(product: Product, form: FormData) {
   await putFile(ticket, file);
   await api.post("/v1/organizer/products/{productId}/image/confirm", {
     path,
-    body: { upload_id: ticket.upload_id, version: saved.version },
+    body: { upload_id: ticket.upload_id, version },
     headers: newKey(),
   });
 }

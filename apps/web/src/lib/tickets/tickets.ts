@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ticketApi, type TicketSchemas } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
+import { VN_OFFSET_MS } from "@/lib/catalog/format";
 import type { CatalogDetail } from "@/lib/catalog/sale";
 import { seatName } from "@/lib/seatmap/geometry";
 import { usePublicSeats } from "@/lib/seatmap/seat-ids";
@@ -92,4 +93,31 @@ export function calendarUrl(event: CatalogDetail): string {
     location: `${event.venue.name}, ${event.venue.address}`,
   });
   return `https://calendar.google.com/calendar/render?${query}`;
+}
+
+export interface TicketBundle {
+  /** `event_id|ngày diễn (giờ VN)`. */
+  key: string;
+  eventId: string;
+  tickets: Ticket[];
+}
+
+/**
+ * Gộp vé cùng sự kiện, cùng ngày diễn (giờ Việt Nam) thành một nhóm, giữ thứ tự vé đầu tiên của mỗi
+ * nhóm. Chưa tải được sự kiện thì gộp theo sự kiện.
+ */
+export function bundleTickets(
+  tickets: readonly Ticket[],
+  eventOf: (ticket: Ticket) => CatalogDetail | undefined,
+): TicketBundle[] {
+  const bundles = new Map<string, TicketBundle>();
+  for (const ticket of tickets) {
+    const start = eventOf(ticket)?.start_at;
+    const day = start ? new Date(Date.parse(start) + VN_OFFSET_MS).toISOString().slice(0, 10) : "";
+    const key = `${ticket.event_id}|${day}`;
+    const bundle = bundles.get(key);
+    if (bundle) bundle.tickets.push(ticket);
+    else bundles.set(key, { key, eventId: ticket.event_id, tickets: [ticket] });
+  }
+  return [...bundles.values()];
 }

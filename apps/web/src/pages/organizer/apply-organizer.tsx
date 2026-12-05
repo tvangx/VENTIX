@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -116,11 +117,7 @@ export function ApplyOrganizer() {
           required
         />
       )}
-      {send.isError ? (
-        <p role="alert" className="m-0 font-bold">
-          Lỗi: chưa gửi được. Kiểm tra thông tin rồi thử lại.
-        </p>
-      ) : null}
+      {send.isError ? <Alert>Lỗi: chưa gửi được. Kiểm tra thông tin rồi thử lại.</Alert> : null}
       <Button type="submit" size="lg" className="self-start" disabled={send.isPending}>
         {id === null ? "Tiếp tục" : "Gửi hồ sơ"}
       </Button>

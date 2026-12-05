@@ -95,7 +95,11 @@ export function PlacementPanel({
     onState(setPlacement(state, id, fn));
 
   return (
-    <div className="flex flex-col gap-4 bg-card p-4" role="group" aria-label="Chỉnh vị trí">
+    <div
+      className="flex flex-col gap-4 bg-card p-4 rounded-[18px]"
+      role="group"
+      aria-label="Chỉnh vị trí"
+    >
       <div className="flex flex-wrap items-end gap-3">
         <NumberField
           label="Khung rộng"

@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Menu, X } from "lucide-react";
+import { Briefcase, Menu, ShieldCheck, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LogoLink } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
-import { logout } from "@/lib/auth/auth-api";
+import { logout, useMe } from "@/lib/auth/auth-api";
 import { loginPathFor } from "@/lib/auth/redirect";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,19 @@ function navClass({ isActive }: { isActive: boolean }) {
     "rounded-md underline-offset-8 outline-none hover:text-stage-emphasis focus-visible:ring-[3px] focus-visible:ring-stage-emphasis/70",
     isActive && "text-stage-emphasis underline decoration-2",
   );
+}
+
+/** Lối vào khu làm việc theo quyền: Hậu trường (ban tổ chức), Quản trị (admin). */
+function useWorkspaces() {
+  const me = useMe().data;
+  const links: { to: string; label: string; icon: typeof Briefcase }[] = [];
+  if (me?.memberships.some((m) => m.role === "ORGANIZER")) {
+    links.push({ to: "/organizer", label: "Hậu trường", icon: Briefcase });
+  }
+  if (me?.roles.includes("ADMIN")) {
+    links.push({ to: "/admin", label: "Quản trị", icon: ShieldCheck });
+  }
+  return links;
 }
 
 function useLogout() {
@@ -52,6 +65,7 @@ export function SiteHeader() {
   }, [menuOpen]);
 
   const authed = status === "authenticated";
+  const workspaces = useWorkspaces();
 
   return (
     <header className="relative border-b-2 border-stage-rule bg-stage text-stage-foreground dark:border-b">
@@ -73,6 +87,20 @@ export function SiteHeader() {
           <ThemeToggle />
           {authed ? (
             <>
+              {workspaces.map(({ to, label, icon: Icon }) => (
+                <Button
+                  key={to}
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="hover:bg-stage-foreground/15"
+                >
+                  <Link to={to}>
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </Link>
+                </Button>
+              ))}
               <NotificationBell />
               <Button asChild variant="paper" size="sm">
                 <Link to="/account">Tài khoản</Link>
@@ -134,6 +162,11 @@ export function SiteHeader() {
               Tài khoản
             </NavLink>
           ) : null}
+          {workspaces.map(({ to, label }) => (
+            <NavLink key={to} to={to} className={cn(navClass, "py-3")}>
+              {label}
+            </NavLink>
+          ))}
         </nav>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <ThemeToggle />

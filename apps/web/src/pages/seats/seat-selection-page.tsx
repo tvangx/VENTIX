@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Maximize2, Minus, Plus, X } from "lucide-react";
@@ -611,9 +612,7 @@ function Notice({
         <br />
         <span className="font-serif font-medium text-emphasis italic">{emphasis}</span>
       </h1>
-      <p role="alert" className="m-0 max-w-[50ch] text-lg font-bold">
-        {message}
-      </p>
+      <Alert className="max-w-[50ch]">{message}</Alert>
       <div className="flex flex-wrap gap-3">
         {onRetry ? (
           <Button type="button" onClick={onRetry}>

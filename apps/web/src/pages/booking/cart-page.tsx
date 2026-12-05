@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -23,9 +24,7 @@ export function CartPage() {
   if (detail.isError) {
     return (
       <CheckoutLayout step={2} title="Lỗi tải" emphasis="sự kiện này">
-        <p role="alert" className="m-0 text-lg font-bold">
-          Lỗi: chưa tải được thông tin sự kiện.
-        </p>
+        <Alert>Lỗi: chưa tải được thông tin sự kiện.</Alert>
         <Button type="button" onClick={() => void detail.refetch()}>
           Thử lại
         </Button>
@@ -152,11 +151,7 @@ function Cart({ event }: { event: CatalogDetail }) {
               </p>
             ) : null}
           </Receipt>
-          {order.isError ? (
-            <p role="alert" className="m-0 font-bold">
-              {orderErrorMessage(order.error)}
-            </p>
-          ) : null}
+          {order.isError ? <Alert>{orderErrorMessage(order.error)}</Alert> : null}
           {admission.data?.status === "waiting" ? (
             <Button asChild size="lg" className="h-16 text-[19px]">
               <Link to={`/events/${event.id}/queue`}>Chưa tới lượt · Mở phòng chờ</Link>
@@ -173,11 +168,11 @@ function Cart({ event }: { event: CatalogDetail }) {
             </Button>
           )}
           {admission.isError && !admitted ? (
-            <p role="alert" className="m-0 font-bold">
+            <Alert>
               {toProblem(admission.error)?.code === "EVENT_NOT_ON_SALE"
                 ? "Sự kiện hiện không có đợt bán nào đang mở."
                 : "Lỗi: chưa kiểm tra được lượt mua vé. Tải lại trang để thử lại."}
-            </p>
+            </Alert>
           ) : null}
         </>
       }
@@ -198,9 +193,7 @@ function Cart({ event }: { event: CatalogDetail }) {
         </p>
         {failed.length > 0 ? (
           <>
-            <p role="alert" className="m-0 font-bold">
-              Lỗi: chưa tải được ghế bạn đang giữ.
-            </p>
+            <Alert>Lỗi: chưa tải được ghế bạn đang giữ.</Alert>
             <Button type="button" onClick={() => failed.forEach((query) => void query.refetch())}>
               Thử lại
             </Button>
@@ -234,7 +227,7 @@ function Cart({ event }: { event: CatalogDetail }) {
               return (
                 <li
                   key={tc.id}
-                  className="flex flex-wrap items-center justify-between gap-3 bg-card px-5 py-4 text-card-foreground"
+                  className="flex flex-wrap items-center justify-between gap-3 bg-card px-5 py-4 text-card-foreground rounded-[18px]"
                 >
                   <span>
                     <b className="text-xl">{tc.name}</b>

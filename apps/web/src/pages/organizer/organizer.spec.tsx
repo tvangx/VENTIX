@@ -82,6 +82,14 @@ function setTime(label: string | RegExp, value: string, scope: HTMLElement = doc
   fireEvent.change(within(scope).getByLabelText(label), { target: { value } });
 }
 
+/** Ô ngày + giờ tách đôi (DateTimeField): đặt cả hai từ giá trị "YYYY-MM-DDTHH:mm". */
+function setDateTime(label: string, value: string, scope: HTMLElement = document.body) {
+  const [date = "", time = ""] = value.split("T");
+  const lower = label.toLowerCase();
+  setTime(`Ngày ${lower}`, date, scope);
+  setTime(`Giờ ${lower}`, time, scope);
+}
+
 async function addClass(
   user: ReturnType<typeof userEvent.setup>,
   name: string,
@@ -115,6 +123,49 @@ describe("hậu trường ban tổ chức", () => {
 });
 
 describe("wizard tạo sự kiện", () => {
+  it("lịch diễn: nhiều ngày lưu được, không có giờ kết thúc thì lưu 23:59 ngày kết thúc", async () => {
+    const user = userEvent.setup();
+    asOrganizer("/organizer/events/new");
+    await user.type(await screen.findByLabelText("Tên sự kiện"), "Lễ hội 3 ngày");
+    setTime("Ngày bắt đầu", "2027-04-01");
+    setTime("Giờ bắt đầu", "09:00");
+    // Tự chọn ngày kết thúc khác: đổi ngày bắt đầu sau đó không ghi đè nữa.
+    setTime("Ngày kết thúc", "2027-04-03");
+    setTime("Ngày bắt đầu", "2027-04-02");
+    expect((screen.getByLabelText("Ngày kết thúc") as HTMLInputElement).value).toBe("2027-04-03");
+    setTime("Ngày bắt đầu", "2027-04-01");
+
+    // Thiếu giờ kết thúc → báo ngay tại ô.
+    await user.selectOptions(screen.getByLabelText("Địa điểm"), "Nhà thi đấu Ánh Sao");
+    await user.click(screen.getByRole("button", { name: "Lưu và tiếp: Hạng vé →" }));
+    expect(await screen.findByText(/Nhập giờ kết thúc/)).toBeTruthy();
+
+    const toggle = screen.getByRole("switch", { name: /Đặt giờ kết thúc/ });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.queryByLabelText("Giờ kết thúc")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Lưu và tiếp: Hạng vé →" }));
+    await screen.findByRole("heading", { level: 2, name: "Hạng vé" });
+    expect([...state.organizer.events.values()][0]).toMatchObject({
+      start_at: "2027-04-01T02:00:00.000Z",
+      end_at: "2027-04-03T16:59:00.000Z", // 23:59 ngày 03.04 giờ Việt Nam
+    });
+  });
+
+  it("lịch diễn: kết thúc trước giờ bắt đầu cùng ngày thì gợi ý chọn hôm sau", async () => {
+    const user = userEvent.setup();
+    asOrganizer("/organizer/events/new");
+    await user.type(await screen.findByLabelText("Tên sự kiện"), "Đêm nhạc");
+    setTime("Ngày bắt đầu", "2027-04-01");
+    setTime("Giờ bắt đầu", "21:00");
+    setTime("Giờ kết thúc", "01:00");
+    await user.selectOptions(screen.getByLabelText("Địa điểm"), "Nhà thi đấu Ánh Sao");
+    await user.click(screen.getByRole("button", { name: "Lưu và tiếp: Hạng vé →" }));
+    expect(await screen.findByText(/chọn ngày kết thúc là hôm sau/)).toBeTruthy();
+    expect(state.organizer.events.size).toBe(0);
+  });
+
   it("đủ các bước: thông tin → hạng vé → sơ đồ → đợt bán → banner → gửi duyệt", async () => {
     const user = userEvent.setup();
     const { router } = asOrganizer("/organizer/events");
@@ -127,8 +178,11 @@ describe("wizard tạo sự kiện", () => {
     expect(state.organizer.events.size).toBe(0);
     await user.type(screen.getByLabelText("Tên sự kiện"), "Neon Pulse 2027");
     await user.type(screen.getByLabelText("Mô tả"), "Đêm EDM");
-    setTime("Bắt đầu", "2027-03-13T20:00");
-    setTime("Kết thúc", "2027-03-13T23:00");
+    setTime("Ngày bắt đầu", "2027-03-13");
+    setTime("Giờ bắt đầu", "20:00");
+    // Sự kiện trong ngày: ngày kết thúc tự điền theo ngày bắt đầu, chỉ cần nhập giờ.
+    expect((screen.getByLabelText("Ngày kết thúc") as HTMLInputElement).value).toBe("2027-03-13");
+    setTime("Giờ kết thúc", "23:00");
     await user.selectOptions(screen.getByLabelText("Địa điểm"), "Nhà thi đấu Ánh Sao");
     await user.click(screen.getByRole("button", { name: "Lưu và tiếp: Hạng vé →" }));
 
@@ -188,11 +242,11 @@ describe("wizard tạo sự kiện", () => {
     // 4. Đợt mở bán: phải kết thúc trước giờ diễn.
     await screen.findByRole("heading", { level: 2, name: "Đợt mở bán" });
     const phase = screen.getByRole("group", { name: "Đợt mới" });
-    setTime("Mở bán", "2027-03-01T10:00", phase);
-    setTime("Đóng bán", "2027-03-13T21:00", phase);
+    setDateTime("Mở bán", "2027-03-01T10:00", phase);
+    setDateTime("Đóng bán", "2027-03-13T21:00", phase);
     await user.click(within(phase).getByRole("button", { name: "Lưu đợt mới" }));
     expect(text(within(phase).getByText("Đợt bán phải kết thúc trước giờ diễn"))).toBeTruthy();
-    setTime("Đóng bán", "2027-03-13T19:00", phase);
+    setDateTime("Đóng bán", "2027-03-13T19:00", phase);
     await user.click(within(phase).getByRole("button", { name: "Lưu đợt mới" }));
     await screen.findByRole("group", { name: "Đợt 1" });
     expect([...state.organizer.salePhases.values()][0]).toMatchObject({

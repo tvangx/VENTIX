@@ -139,3 +139,116 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
 }
+
+/* Chuyển động dùng chung. Mọi animation tắt khi người dùng bật "giảm chuyển động". */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes bell-ring {
+  0%,
+  80%,
+  100% {
+    transform: rotate(0);
+  }
+  84% {
+    transform: rotate(14deg);
+  }
+  88% {
+    transform: rotate(-12deg);
+  }
+  92% {
+    transform: rotate(8deg);
+  }
+  96% {
+    transform: rotate(-4deg);
+  }
+}
+/* Thẻ nổi lên khi rê chuột (danh sách, ô số liệu ở hậu trường và quản trị). */
+@utility lift {
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/*
+ * Ô <select> của trình duyệt: ô đóng có hover; trình duyệt hỗ trợ "customizable select"
+ * (Chrome/Edge 135+) thì danh sách bật ra cũng bo tròn, có hover và dấu chọn, cùng kiểu `Dropdown`.
+ * Trình duyệt khác giữ danh sách mặc định.
+ */
+select:not(:disabled) {
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+select:not(:disabled):hover {
+  border-color: var(--color-emphasis);
+}
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select::picker-icon {
+    transition: rotate 200ms;
+  }
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+  ::picker(select) {
+    margin-block: 6px;
+    padding: 6px;
+    border: 2px solid color-mix(in oklab, var(--color-foreground) 10%, transparent);
+    border-radius: 18px;
+    background: var(--color-card);
+    color: var(--color-card-foreground);
+    box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.45);
+  }
+  select option {
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-weight: 600;
+    transition: background-color 120ms;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--color-accent);
+    color: var(--color-accent-foreground);
+    outline: none;
+  }
+  select option::checkmark {
+    color: var(--color-emphasis);
+  }
+}

@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/catalog/format";
@@ -25,20 +26,14 @@ export function NotificationsPage() {
           </Button>
         ) : null}
       </div>
-      {markAllRead.isError ? (
-        <p role="alert" className="m-0 font-bold">
-          Lỗi: chưa đánh dấu được. Hãy thử lại.
-        </p>
-      ) : null}
+      {markAllRead.isError ? <Alert>Lỗi: chưa đánh dấu được. Hãy thử lại.</Alert> : null}
       {notifications.isPending ? (
         <p role="status" className="m-0">
           Đang tải thông báo…
         </p>
       ) : notifications.isError && !notifications.data ? (
         <>
-          <p role="alert" className="m-0 text-lg font-bold">
-            Lỗi: chưa tải được thông báo.
-          </p>
+          <Alert>Lỗi: chưa tải được thông báo.</Alert>
           <Button type="button" onClick={() => void notifications.refetch()}>
             Thử lại
           </Button>
@@ -52,8 +47,10 @@ export function NotificationsPage() {
               <Link
                 to={item.link}
                 className={cn(
-                  "flex flex-col gap-1 px-5 py-4 no-underline outline-none focus-visible:ring-4 focus-visible:ring-ring",
-                  item.read ? "bg-card text-card-foreground" : "bg-tier-1 text-tier-1-foreground",
+                  "lift flex flex-col gap-1 rounded-[18px] border px-5 py-4 no-underline outline-none focus-visible:ring-4 focus-visible:ring-ring",
+                  item.read
+                    ? "border-foreground/12 bg-card text-card-foreground"
+                    : "border-transparent bg-tier-1 text-tier-1-foreground",
                 )}
               >
                 <b className="text-xl">

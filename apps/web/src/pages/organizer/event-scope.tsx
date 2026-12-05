@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/panel";
 import { Fragment, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { formatDate } from "@/lib/catalog/format";
@@ -33,10 +34,10 @@ export function EventScope({
             (e) => e.status === "PUBLISHED" && Date.parse(e.end_at) > query.dataUpdatedAt,
           ) ??
           events[events.length - 1];
-        if (!event) return <p className="m-0 text-lg">{empty}</p>;
+        if (!event) return <EmptyState>{empty}</EmptyState>;
         return (
-          <div className="flex max-w-5xl flex-col gap-8">
-            <div className="flex flex-col items-start gap-3">
+          <div className="flex w-full flex-col gap-6">
+            <div className="flex flex-col items-start gap-3 border-b border-foreground/10 pb-5">
               <h1 className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.05em] break-words md:text-[56px]">
                 {title ?? event.title}
               </h1>
@@ -44,7 +45,7 @@ export function EventScope({
                 aria-label="Sự kiện"
                 value={event.id}
                 onChange={(e) => setParams({ event: e.target.value })}
-                className="h-11 max-w-full rounded-full bg-card px-4 font-bold text-card-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                className="h-11 max-w-full cursor-pointer rounded-full border-2 border-foreground/15 bg-card px-4 font-bold text-card-foreground outline-none transition-colors hover:border-emphasis focus-visible:ring-[3px] focus-visible:ring-ring"
               >
                 {events.map((e) => (
                   <option key={e.id} value={e.id}>

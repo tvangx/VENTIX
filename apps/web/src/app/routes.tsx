@@ -1,3 +1,4 @@
+import { MerchStorePage } from "@/pages/merch/merch-store-page";
 import { Navigate, type RouteObject } from "react-router-dom";
 import { RootLayout } from "@/components/layout/root-layout";
 import { GuestOnly, RequireAuth } from "@/components/layout/route-guards";
@@ -38,6 +39,7 @@ export const routes: RouteObject[] = guarded([
         }),
       },
       { path: "resale", element: <ResalePage /> },
+      { path: "merch", element: <MerchStorePage /> },
       {
         element: <RequireAuth />,
         children: [

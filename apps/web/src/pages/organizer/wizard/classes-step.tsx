@@ -184,7 +184,9 @@ function ClassRow({
       aria-label={current ? `Hạng ${label}` : "Hạng vé mới"}
       className={cn(
         "flex flex-col",
-        current ? "bg-card" : "border-[3px] border-dashed border-foreground",
+        current
+          ? "rounded-[18px] border border-foreground/12 bg-card shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)]"
+          : "rounded-[18px] border-2 border-dashed border-foreground/30",
       )}
     >
       <div className="flex">

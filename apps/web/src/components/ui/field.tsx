@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/alert";
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { Input } from "./input";
 
@@ -29,11 +30,7 @@ export function Field({ label, error, hint, aside, ...inputProps }: FieldProps) 
         aria-describedby={describedBy}
         {...inputProps}
       />
-      {error ? (
-        <p id={errorId} className="text-sm font-bold text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
       {hint ? (
         <p id={hintId} className="text-sm text-muted-foreground">
           {hint}

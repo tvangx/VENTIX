@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Alert } from "@/components/ui/alert";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { useMerch } from "@/lib/booking/merch";
+import { MerchCard } from "@/pages/merch/merch-card";
 import { ArrowLeft, Share2 } from "lucide-react";
 import { StageBeams } from "@/components/brand/stage-beams";
 import { Button } from "@/components/ui/button";
@@ -64,11 +67,11 @@ export function EventDetailPage() {
           <br />
           <span className="font-serif font-medium text-emphasis italic">sự kiện này</span>
         </h1>
-        <p role="alert" className="m-0 max-w-[50ch] text-lg font-bold">
+        <Alert className="max-w-[50ch]">
           {missing
             ? "Lỗi: sự kiện không tồn tại hoặc chưa được công khai."
             : "Lỗi: chưa tải được thông tin sự kiện. Thử lại sau ít phút."}
-        </p>
+        </Alert>
         <div className="flex flex-wrap gap-3">
           {missing ? null : (
             <Button type="button" onClick={() => void detail.refetch()}>
@@ -141,6 +144,7 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
 
       <TicketClassesSection event={event} />
       <SalePhasesSection event={event} sale={sale} now={now} />
+      <MerchSection eventId={event.id} />
 
       <section className="mx-auto grid max-w-[1312px] gap-8 px-4 py-14 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:px-8 md:py-20 xl:px-16">
         <div className="flex flex-col gap-4">
@@ -383,6 +387,44 @@ function SalePhasesSection({
           );
         })}
       </ol>
+    </section>
+  );
+}
+
+/** Merch đang bán của sự kiện; đặt cùng vé ở bước giỏ hàng. Có neo `#merch` cho link từ cửa hàng. */
+function MerchSection({ eventId }: { eventId: string }) {
+  const merch = useMerch(eventId);
+  const { hash } = useLocation();
+  const items = merch.data ?? [];
+  useEffect(() => {
+    if (hash === "#merch" && items.length > 0) {
+      document.getElementById("merch")?.scrollIntoView?.({ block: "start" });
+    }
+  }, [hash, items.length]);
+  if (items.length === 0) return null;
+  return (
+    <section
+      id="merch"
+      aria-label="Merch của sự kiện"
+      className="scroll-mt-24 bg-stage text-stage-foreground"
+    >
+      <div className="mx-auto flex max-w-[1312px] flex-col gap-8 px-4 py-14 md:px-8 md:py-20 xl:px-16">
+        <div className="flex flex-col gap-3">
+          <h2 className="m-0 text-[44px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
+            Merch <span className="font-serif font-medium text-stage-emphasis italic">đi kèm</span>
+          </h2>
+          <p className="m-0 max-w-[60ch] text-lg opacity-85">
+            Chọn merch ở bước giỏ hàng khi mua vé; nhận tại quầy merch ngày diễn.
+          </p>
+        </div>
+        <ul className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4">
+          {items.map((product) => (
+            <li key={product.id}>
+              <MerchCard product={product} />
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

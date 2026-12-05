@@ -1,3 +1,5 @@
+import { Alert } from "@/components/ui/alert";
+import { Badge, Panel } from "@/components/ui/panel";
 import { skuName, useMerch } from "@/lib/booking/merch";
 import { formatVnd } from "@/lib/catalog/format";
 import type { OrgEvent } from "@/lib/organizer/api";
@@ -41,13 +43,19 @@ function Sales({ organizerId, eventId }: { organizerId: string; eventId: string 
         const sold = sales.reduce((sum, row) => sum + row.sold, 0);
         return (
           <>
-            <p className="m-0 font-bold">
-              {stats.isError
-                ? `Lỗi: mất kết nối, số liệu lúc ${updatedAt}`
-                : `Trực tiếp · ${updatedAt}`}
-            </p>
+            {stats.isError ? (
+              <Alert tone="warning">{`Lỗi: mất kết nối, số liệu lúc ${updatedAt}`}</Alert>
+            ) : (
+              <p className="m-0 inline-flex items-center gap-2 font-bold">
+                <span aria-hidden="true" className="relative flex size-2.5">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
+                  <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
+                </span>
+                {`Trực tiếp · ${updatedAt}`}
+              </p>
+            )}
             <div className="grid gap-5 md:grid-cols-[2fr_1fr]">
-              <div className="flex flex-col gap-2 bg-[#11804a] p-6 text-white">
+              <div className="lift flex flex-col gap-2 rounded-[20px] bg-[#11804a] p-6 text-white">
                 <span className="font-semibold">Doanh thu đã thanh toán</span>
                 <b className="text-[40px] leading-none font-extrabold tracking-[-0.05em] md:text-[60px]">
                   {formatVnd(gross("TICKET") + gross("MERCH"))}
@@ -56,24 +64,26 @@ function Sales({ organizerId, eventId }: { organizerId: string; eventId: string 
                   vé {formatVnd(gross("TICKET"))} · merch {formatVnd(gross("MERCH"))}
                 </span>
               </div>
-              <div className="flex flex-col gap-2 bg-[#a7e8c5] p-6 text-[#1c1c20]">
+              <div className="lift flex flex-col gap-2 rounded-[20px] bg-[#a7e8c5] p-6 text-[#1c1c20]">
                 <span className="font-semibold">Vé đã bán</span>
                 <b className="text-[40px] leading-none font-extrabold md:text-5xl">
                   {sold.toLocaleString("vi-VN")}
                 </b>
               </div>
             </div>
-            <section className="flex flex-col gap-4 bg-card p-6 text-card-foreground">
-              <h2 className="m-0 text-2xl font-extrabold">Vé theo hạng</h2>
+            <Panel title="Vé theo hạng" description="Số vé đã bán trên tổng số vé của từng hạng.">
               <QueryState query={classes}>
                 {(rows) => (
-                  <ul aria-label="Vé theo hạng" className="m-0 flex list-none flex-col gap-4 p-0">
+                  <ul aria-label="Vé theo hạng" className="m-0 flex list-none flex-col gap-1 p-0">
                     {[...rows]
                       .sort((a, b) => b.price_vnd - a.price_vnd)
                       .map((c) => {
                         const count = sales.find((s) => s.ticket_class_id === c.id)?.sold ?? 0;
                         return (
-                          <li key={c.id} className="flex flex-col gap-1.5">
+                          <li
+                            key={c.id}
+                            className="flex flex-col gap-1.5 rounded-[12px] px-3 py-3 transition-colors hover:bg-accent"
+                          >
                             <span className="flex flex-wrap justify-between gap-x-4">
                               <span>
                                 <b>{c.name}</b> · {formatVnd(c.price_vnd)}
@@ -83,9 +93,12 @@ function Sales({ organizerId, eventId }: { organizerId: string; eventId: string 
                                 {c.capacity.toLocaleString("vi-VN")}
                               </b>
                             </span>
-                            <span aria-hidden="true" className="h-3 overflow-hidden bg-muted">
+                            <span
+                              aria-hidden="true"
+                              className="h-3 overflow-hidden rounded-full bg-muted"
+                            >
                               <span
-                                className="block h-full rounded-r bg-emphasis"
+                                className="block h-full rounded-full bg-emphasis transition-[width] duration-700"
                                 style={{ width: `${(count / c.capacity) * 100}%` }}
                               />
                             </span>
@@ -95,7 +108,7 @@ function Sales({ organizerId, eventId }: { organizerId: string; eventId: string 
                   </ul>
                 )}
               </QueryState>
-            </section>
+            </Panel>
           </>
         );
       }}
@@ -106,21 +119,30 @@ function Sales({ organizerId, eventId }: { organizerId: string; eventId: string 
 function MerchStock({ eventId }: { eventId: string }) {
   const merch = useMerch(eventId, true, STATS_INTERVAL_MS);
   return (
-    <section className="flex flex-col gap-4 bg-card p-6 text-card-foreground">
-      <h2 className="m-0 text-2xl font-extrabold">Merch còn lại</h2>
+    <Panel title="Merch còn lại" description="Tồn kho theo từng mẫu, cập nhật trực tiếp.">
       <QueryState query={merch}>
         {(products) =>
           products.length === 0 ? (
             <p className="m-0">Sự kiện này không bán merch.</p>
           ) : (
-            <ul aria-label="Merch còn lại" className="m-0 flex list-none flex-col gap-2 p-0">
+            <ul
+              aria-label="Merch còn lại"
+              className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[14px] border border-foreground/12 p-0"
+            >
               {products.flatMap((product) =>
                 product.skus.map((sku) => (
-                  <li key={sku.id} className="flex justify-between gap-4">
+                  <li
+                    key={sku.id}
+                    className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-accent"
+                  >
                     <span>{skuName(product, sku)}</span>
-                    <b className="shrink-0">
-                      {sku.available > 0 ? sku.available.toLocaleString("vi-VN") : "Hết hàng"}
-                    </b>
+                    {sku.available > 0 ? (
+                      <b className="shrink-0 tabular-nums">
+                        {sku.available.toLocaleString("vi-VN")}
+                      </b>
+                    ) : (
+                      <Badge tone="muted">Hết hàng</Badge>
+                    )}
                   </li>
                 )),
               )}
@@ -128,6 +150,6 @@ function MerchStock({ eventId }: { eventId: string }) {
           )
         }
       </QueryState>
-    </section>
+    </Panel>
   );
 }

@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth/auth-api";
@@ -21,9 +22,7 @@ export function AccountPage() {
       {me.isPending ? <p role="status">Đang tải…</p> : null}
       {me.isError ? (
         <div className="flex flex-col items-start gap-4">
-          <p role="alert" className="m-0 text-lg font-bold">
-            {authErrorMessage(me.error)}
-          </p>
+          <Alert>{authErrorMessage(me.error)}</Alert>
           <Button type="button" onClick={() => void me.refetch()}>
             Thử lại
           </Button>

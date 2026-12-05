@@ -1,5 +1,6 @@
 import type { EventPaths } from "@/lib/api";
 import { VN_OFFSET_MS } from "./format";
+import { PROVINCE_BY_SLUG } from "./provinces";
 
 // Bộ lọc trang Khám phá nằm trong query string của URL (chia sẻ link, quay lại vẫn giữ) và được
 // đổi sang query của GET /v1/events (event-service, S-204). Giá trị lạ trên URL bị bỏ qua thay vì
@@ -19,9 +20,11 @@ export const PRICE_BANDS = {
 } as const satisfies Record<string, { label: string; min?: number; max?: number }>;
 export type PriceBand = keyof typeof PRICE_BANDS;
 
+/** `price_desc` event-service chưa hỗ trợ: sắp ở trình duyệt (xem `useCatalogList`). */
 export const SORTS = {
   start_at: "Sắp diễn ra",
   price_asc: "Giá thấp trước",
+  price_desc: "Giá cao trước",
 } as const;
 export type ExploreSort = keyof typeof SORTS;
 
@@ -46,6 +49,8 @@ export interface ExploreFilters {
   to: string | null;
   price: PriceBand | null;
   status: SaleStatus | null;
+  /** Slug tỉnh/thành (34 đơn vị mới); lọc ở trình duyệt, xem `provinces.ts`. */
+  province: string | null;
   sort: ExploreSort;
 }
 
@@ -56,6 +61,7 @@ export const DEFAULT_FILTERS: ExploreFilters = {
   to: null,
   price: null,
   status: null,
+  province: null,
   sort: "start_at",
 };
 
@@ -85,6 +91,7 @@ export function parseFilters(params: URLSearchParams): ExploreFilters {
     to: from && to && to < from ? from : to,
     price: pick(params.get("price"), Object.keys(PRICE_BANDS) as PriceBand[]),
     status: pick(params.get("status"), Object.keys(SALE_STATUS_OPTIONS) as SaleStatus[]),
+    province: PROVINCE_BY_SLUG.has(params.get("province") ?? "") ? params.get("province") : null,
     sort: pick(params.get("sort"), Object.keys(SORTS) as ExploreSort[]) ?? DEFAULT_FILTERS.sort,
   };
 }
@@ -100,12 +107,13 @@ export function filtersToSearch(filters: ExploreFilters): URLSearchParams {
   }
   if (filters.price) params.set("price", filters.price);
   if (filters.status) params.set("status", filters.status);
+  if (filters.province) params.set("province", filters.province);
   if (filters.sort !== DEFAULT_FILTERS.sort) params.set("sort", filters.sort);
   return params;
 }
 
 export function hasActiveFilters(filters: ExploreFilters): boolean {
-  return Boolean(filters.q || filters.date || filters.price || filters.status);
+  return Boolean(filters.q || filters.date || filters.price || filters.status || filters.province);
 }
 
 /** Ngày (theo giờ Việt Nam) của thời điểm `now`, dạng YYYY-MM-DD. */
@@ -160,7 +168,7 @@ export function dateRange(
 export function toCatalogQuery(filters: ExploreFilters, now: number): CatalogQuery {
   const band = filters.price ? PRICE_BANDS[filters.price] : null;
   return {
-    sort: filters.sort,
+    sort: filters.sort === "price_desc" ? "price_asc" : filters.sort,
     ...(filters.q ? { q: filters.q } : {}),
     ...dateRange(filters, now),
     ...(band && "min" in band ? { min_price_vnd: band.min } : {}),

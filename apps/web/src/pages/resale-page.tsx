@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useId, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
@@ -80,9 +81,7 @@ function Market() {
         </p>
       ) : market.isError && !market.data ? (
         <>
-          <p role="alert" className="m-0 text-lg font-bold">
-            Lỗi: chưa tải được vé bán lại.
-          </p>
+          <Alert>Lỗi: chưa tải được vé bán lại.</Alert>
           <Button type="button" onClick={() => void market.refetch()}>
             Thử lại
           </Button>
@@ -168,7 +167,7 @@ function SellForm() {
   const sellable = all.filter((ticket) => ticketGroup(ticket, eventOf(ticket), now) === "upcoming");
   const ticket = sellable.find((item) => item.id === picked) ?? sellable[0];
   return (
-    <section className="flex flex-col gap-5 bg-card p-6 text-card-foreground">
+    <section className="flex flex-col gap-5 bg-card p-6 text-card-foreground rounded-[18px]">
       <h2 className="m-0 text-4xl leading-none font-extrabold tracking-[-0.04em]">
         Bán <span className="font-serif font-medium text-emphasis italic">vé của bạn</span>
       </h2>
@@ -177,9 +176,7 @@ function SellForm() {
           Đang tải vé…
         </p>
       ) : tickets.isError && !tickets.data ? (
-        <p role="alert" className="m-0 font-bold">
-          Lỗi: chưa tải được vé của bạn.
-        </p>
+        <Alert>Lỗi: chưa tải được vé của bạn.</Alert>
       ) : !ticket ? (
         <p className="m-0">Bạn không có vé nào bán được.</p>
       ) : (
@@ -210,11 +207,7 @@ function SellForm() {
           <p className="m-0 text-sm">
             Mã QR của vé bị khóa trong lúc bán. Bạn hủy bán được khi vé chưa có người mua.
           </p>
-          {sell.isError ? (
-            <p role="alert" className="m-0 font-bold">
-              Lỗi: chưa đăng bán được vé. Hãy thử lại.
-            </p>
-          ) : null}
+          {sell.isError ? <Alert>Lỗi: chưa đăng bán được vé. Hãy thử lại.</Alert> : null}
           <Button type="submit" size="lg" disabled={sell.isPending}>
             {sell.isPending ? "Đang đăng bán…" : "Đăng bán"}
           </Button>
@@ -262,11 +255,7 @@ function MyListings() {
       <h2 className="m-0 text-4xl leading-none font-extrabold tracking-[-0.04em]">
         Bạn <span className="font-serif font-medium text-emphasis italic">đang bán</span>
       </h2>
-      {cancel.isError ? (
-        <p role="alert" className="m-0 font-bold">
-          Lỗi: chưa hủy bán được. Hãy thử lại.
-        </p>
-      ) : null}
+      {cancel.isError ? <Alert>Lỗi: chưa hủy bán được. Hãy thử lại.</Alert> : null}
       <ul aria-label="Vé bạn đang bán" className="m-0 flex list-none flex-col gap-3 p-0">
         {listings.map((listing) => (
           <MyListing

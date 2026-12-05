@@ -1,3 +1,4 @@
+import { Badge, EmptyState, Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { useDeadLetters, useReplay } from "@/lib/admin";
 import { formatDateTime } from "@/lib/catalog/format";
@@ -6,35 +7,45 @@ import { ActionError, AdminPage, QueryState } from "./admin-layout";
 export function AdminDlqPage() {
   const replay = useReplay();
   return (
-    <AdminPage title="Tin" emphasis="lỗi">
-      <p className="m-0">Tin nhắn giữa các dịch vụ chưa xử lý được (DLQ).</p>
+    <AdminPage
+      title="Tin"
+      emphasis="lỗi"
+      description="Tin nhắn giữa các dịch vụ chưa xử lý được (DLQ)."
+    >
       <ActionError show={replay.isError} />
       <QueryState query={useDeadLetters()}>
         {(items) =>
           items.length === 0 ? (
-            <p className="m-0 text-lg">Không có tin lỗi nào.</p>
+            <EmptyState>Không có tin lỗi nào.</EmptyState>
           ) : (
             <ul aria-label="Tin lỗi" className="m-0 flex list-none flex-col gap-3 p-0">
               {items.map((item) => (
-                <li
+                <Panel
+                  as="li"
+                  interactive
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 bg-card px-5 py-4 text-card-foreground"
+                  title={<span className="font-mono text-lg">{item.original_topic}</span>}
+                  description={formatDateTime(item.created_at)}
+                  actions={
+                    <Badge tone={item.status === "PENDING" ? "neutral" : "positive"}>
+                      {item.status === "PENDING" ? "Chờ xử lý" : "Đang phát lại"}
+                    </Badge>
+                  }
                 >
-                  <span className="min-w-0 flex-1 basis-60 break-words">
-                    <b>{item.original_topic}</b> · {formatDateTime(item.created_at)}
-                    <br />
+                  <p className="m-0 rounded-[12px] bg-field px-4 py-3 font-mono text-sm break-words">
                     {item.error}
-                  </span>
+                  </p>
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="self-end"
                     disabled={replay.isPending || item.status !== "PENDING"}
                     onClick={() => replay.mutate(item.id)}
                   >
                     {item.status === "PENDING" ? "Phát lại" : "Đang phát lại"}
                   </Button>
-                </li>
+                </Panel>
               ))}
             </ul>
           )

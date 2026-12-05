@@ -1,3 +1,5 @@
+import { FileText, FileWarning } from "lucide-react";
+import { Badge, EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { useDecideOrganizer, useOrganizerProfile, usePendingOrganizers } from "@/lib/admin";
 import { identityApi, type IdentitySchemas } from "@/lib/api";
@@ -8,11 +10,15 @@ type Application = IdentitySchemas["schemas"]["ApplicationResponseDto"];
 
 export function AdminOrganizersPage() {
   return (
-    <AdminPage title="Duyệt" emphasis="ban tổ chức">
+    <AdminPage
+      title="Duyệt"
+      emphasis="ban tổ chức"
+      description="Xem giấy phép kinh doanh trước khi duyệt. Hồ sơ chưa có giấy phép thì không duyệt được."
+    >
       <QueryState query={usePendingOrganizers()}>
         {(items) =>
           items.length === 0 ? (
-            <p className="m-0 text-lg">Không có hồ sơ nào chờ duyệt.</p>
+            <EmptyState>Không có hồ sơ nào chờ duyệt.</EmptyState>
           ) : (
             <ul aria-label="Hồ sơ chờ duyệt" className="m-0 flex list-none flex-col gap-4 p-0">
               {items.map((item) => (
@@ -46,26 +52,42 @@ function ApplicationCard({ application }: { application: Application }) {
     }
   };
   return (
-    <li className="flex flex-col items-start gap-3 bg-card p-5 text-card-foreground">
-      <h2 className="m-0 text-2xl font-extrabold break-words">{application.company_name}</h2>
-      <p className="m-0">
-        Mã số thuế: {application.tax_code ?? "không có"} · Gửi{" "}
-        {formatDateTime(application.created_at)}
-      </p>
-      {documents?.map((document) => (
-        <Button
-          key={document.id}
-          type="button"
-          variant="link"
-          className="h-11 px-0"
-          onClick={() => void openDocument(document.id)}
-        >
-          Xem giấy phép
-        </Button>
-      ))}
-      {documents?.length === 0 ? <p className="m-0 font-bold">Chưa có giấy phép.</p> : null}
+    <Panel as="li" interactive title={application.company_name} actions={<Badge>Chờ duyệt</Badge>}>
+      <InfoGrid
+        columns={3}
+        items={[
+          ["Mã số thuế", application.tax_code ?? "Không có"],
+          ["Ngày gửi", formatDateTime(application.created_at)],
+          [
+            "Giấy phép",
+            documents === undefined ? (
+              "…"
+            ) : documents.length === 0 ? (
+              <span className="inline-flex items-center gap-1.5">
+                <FileWarning aria-hidden="true" className="size-4" />
+                Chưa có giấy phép.
+              </span>
+            ) : (
+              <span className="flex flex-col items-start">
+                {documents.map((document) => (
+                  <Button
+                    key={document.id}
+                    type="button"
+                    variant="link"
+                    className="h-8 px-0"
+                    onClick={() => void openDocument(document.id)}
+                  >
+                    <FileText aria-hidden="true" />
+                    Xem giấy phép
+                  </Button>
+                ))}
+              </span>
+            ),
+          ],
+        ]}
+      />
       <ActionError show={decide.isError} />
-      <div className="flex gap-3">
+      <div className="flex flex-wrap justify-end gap-3">
         <Button
           type="button"
           variant="outline"
@@ -82,6 +104,6 @@ function ApplicationCard({ application }: { application: Application }) {
           Duyệt
         </Button>
       </div>
-    </li>
+    </Panel>
   );
 }

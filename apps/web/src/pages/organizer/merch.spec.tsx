@@ -33,6 +33,13 @@ function poster() {
 
 const card = (name: string) => screen.findByRole("region", { name }, { timeout: 4000 });
 
+/** Mở phần đang đóng (nút có aria-expanded) trong vùng. */
+async function open(scope: HTMLElement, name: string) {
+  await userEvent.click(
+    within(scope).getAllByRole("button", { name, expanded: false })[0] as HTMLElement,
+  );
+}
+
 async function fill(scope: HTMLElement, label: string, value: string) {
   const input = within(scope).getByLabelText(label);
   await userEvent.clear(input);
@@ -47,6 +54,7 @@ describe("merch và kho", () => {
 
     const region = await card(POSTER);
     expect(within(region).getByText("Sắp hết hàng")).toBeTruthy();
+    await open(region, "Nhập kho, sửa giá");
     expect(screen.getByText(/Poster ký tặng bản giới hạn \(còn 3\)/)).toBeTruthy();
 
     await fill(region, "Thêm vào kho", "-5");
@@ -63,6 +71,7 @@ describe("merch và kho", () => {
     const { sku } = poster();
     renderApp("/organizer/merch");
     const region = await card(POSTER);
+    await open(region, "Nhập kho, sửa giá");
     const row = within(region).getByRole("button", { name: "Lưu giá và ngưỡng" })
       .parentElement as HTMLElement;
     Object.assign(sku, { price_vnd: 111000, version: 1 });
@@ -70,34 +79,45 @@ describe("merch và kho", () => {
     await fill(row, "Giá (VND)", "222000");
     await userEvent.click(within(region).getByRole("button", { name: "Lưu giá và ngưỡng" }));
     expect((await within(region).findByRole("alert")).textContent).toContain("thay đổi ở nơi khác");
-    await within(region).findByText(/111\.000đ/);
+    expect((await within(region).findAllByText(/111\.000đ/)).length).toBeGreaterThan(0);
 
     const fresh = within(region).getByRole("button", { name: "Lưu giá và ngưỡng" })
       .parentElement as HTMLElement;
     await fill(fresh, "Giá (VND)", "222000");
     await userEvent.click(within(region).getByRole("button", { name: "Lưu giá và ngưỡng" }));
-    await within(region).findByText(/222\.000đ/);
+    expect((await within(region).findAllByText(/222\.000đ/)).length).toBeGreaterThan(0);
   });
 
   it("thêm sản phẩm, thêm phân loại rồi ngừng bán", async () => {
     renderApp("/organizer/merch");
     await card(POSTER);
-    const form = screen.getByRole("button", { name: "Thêm sản phẩm" }).parentElement as HTMLElement;
+    await userEvent.click(screen.getByRole("button", { name: "Sản phẩm mới" }));
+    const form = await screen.findByRole("region", { name: "Sản phẩm mới" });
     await waitFor(() => within(form).getByLabelText("Tên sản phẩm"));
     await fill(form, "Tên sản phẩm", "Mũ lưỡi trai");
-    await userEvent.click(within(form).getByRole("button", { name: "Thêm sản phẩm" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Tạo sản phẩm" }));
+    expect((await within(form).findByRole("alert")).textContent).toContain("Nhập giá");
+    await fill(form, "Giá phân loại 1", "90000");
+    await fill(form, "Số lượng phân loại 1", "30");
+    await userEvent.click(within(form).getByRole("button", { name: "Tạo sản phẩm" }));
 
     const region = await card("Mũ lưỡi trai");
-    const add = within(region).getByRole("button", { name: "Thêm phân loại" })
-      .parentElement as HTMLElement;
+    expect(await within(region).findByText("Một loại")).toBeTruthy();
+    expect(within(region).getByText(/còn 30 sản phẩm/)).toBeTruthy();
+    await open(region, "Thêm phân loại");
+    const submit = within(region)
+      .getAllByRole("button", { name: "Thêm phân loại" })
+      .find((b) => b.getAttribute("type") === "submit");
+    const add = submit?.parentElement as HTMLElement;
     await fill(add, "Phân loại", "Đen");
     await fill(add, "Số lượng trong kho", "50");
     await fill(add, "Giá (VND)", "150000");
-    await userEvent.click(within(add).getByRole("button", { name: "Thêm phân loại" }));
+    await userEvent.click(submit as HTMLElement);
     expect((await within(region).findByText("Đen")).parentElement?.textContent).toBe(
       "Đen · 150.000đ",
     );
 
+    await open(region, "Sửa sản phẩm");
     await userEvent.selectOptions(within(region).getByLabelText("Trạng thái"), "Ngừng bán");
     await userEvent.click(within(region).getByRole("button", { name: "Lưu sản phẩm" }));
     await within(region).findByRole("heading", { name: "Mũ lưỡi trai (ngừng bán)" });
