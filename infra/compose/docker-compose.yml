@@ -139,6 +139,11 @@ services:
         {"Version":"2012-10-17","Statement":[{"Sid":"PublicReadBannerObjects","Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::event-banners/public/*"]}]}
         JSON
         mc anonymous set-json /tmp/event-banners-public-read.json local/event-banners
+        # merch chỉ công khai prefix public/; cùng mức quyền chỉ GetObject như event-banners.
+        cat > /tmp/merch-images-public-read.json <<'JSON'
+        {"Version":"2012-10-17","Statement":[{"Sid":"PublicReadProductImages","Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::merch-images/public/*"]}]}
+        JSON
+        mc anonymous set-json /tmp/merch-images-public-read.json local/merch-images
         echo "minio buckets ready"
     restart: "no"
 

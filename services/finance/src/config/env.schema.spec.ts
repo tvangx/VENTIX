@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { loadEnv } from "@ticketing/common";
 import { envSchema } from "./env.schema";
 
@@ -8,6 +9,8 @@ const base = {
   AUTH_JWKS_URI: "http://localhost:3001/.well-known/jwks.json",
   PORT: "3099",
 };
+
+const sampleKey = randomBytes(32).toString("base64");
 
 describe("envSchema", () => {
   it("validates invoice retry and lease bounds and defaults worker off", () => {
@@ -33,6 +36,48 @@ describe("envSchema", () => {
       /INTERNAL_API_KEY/,
     );
     expect(loadEnv(envSchema, base).PRICES_INCLUDE_VAT).toBe("true");
+  });
+  it("validates T-406 platform fee rate, payout hold hours, and bank encryption key ring", () => {
+    const defaults = loadEnv(envSchema, base);
+    expect(defaults.PLATFORM_FEE_RATE).toBe(0.05);
+    expect(defaults.PAYOUT_HOLD_HOURS).toBe(0);
+
+    expect(() => loadEnv(envSchema, { ...base, PLATFORM_FEE_RATE: "0.12345" })).toThrow(
+      /PLATFORM_FEE_RATE/,
+    );
+    expect(() => loadEnv(envSchema, { ...base, PLATFORM_FEE_RATE: "1.1" })).toThrow(
+      /PLATFORM_FEE_RATE/,
+    );
+    expect(() => loadEnv(envSchema, { ...base, PAYOUT_HOLD_HOURS: "-1" })).toThrow(
+      /PAYOUT_HOLD_HOURS/,
+    );
+    expect(() =>
+      loadEnv(envSchema, {
+        ...base,
+        FINANCE_BANK_ENCRYPTION_KEYS: JSON.stringify({ k1: sampleKey }),
+      }),
+    ).toThrow(/FINANCE_BANK_ACTIVE_KEY_ID/);
+    expect(() =>
+      loadEnv(envSchema, {
+        ...base,
+        FINANCE_BANK_ENCRYPTION_KEYS: JSON.stringify({ k1: sampleKey }),
+        FINANCE_BANK_ACTIVE_KEY_ID: "missing",
+      }),
+    ).toThrow(/FINANCE_BANK_ACTIVE_KEY_ID/);
+    expect(() =>
+      loadEnv(envSchema, {
+        ...base,
+        NODE_ENV: "production",
+      }),
+    ).toThrow(/FINANCE_BANK_ENCRYPTION_KEYS/);
+
+    const prod = loadEnv(envSchema, {
+      ...base,
+      NODE_ENV: "production",
+      FINANCE_BANK_ENCRYPTION_KEYS: JSON.stringify({ k1: sampleKey }),
+      FINANCE_BANK_ACTIVE_KEY_ID: "k1",
+    });
+    expect(prod.FINANCE_BANK_ACTIVE_KEY_ID).toBe("k1");
   });
   it("accepts a valid configuration and applies defaults", () => {
     const env = loadEnv(envSchema, base);

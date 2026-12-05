@@ -9,10 +9,16 @@ import { HealthController } from "./health/health.controller";
 import { MetricsController, MetricsMiddleware, MetricsService } from "./metrics/metrics";
 import { WhoamiController } from "./modules/whoami/whoami.controller";
 import { FinanceController } from "./modules/finance.controller";
+import { PayoutTreasuryController } from "./modules/payout-treasury.controller";
 import { FinanceRepository } from "./modules/finance.repository";
 import { StatsService } from "./modules/stats/stats.service";
 import { AuditService } from "./modules/audit/audit.service";
 import { DlqService } from "./modules/dlq/dlq.service";
+import { BankAccountCrypto } from "./modules/crypto/bank-account.crypto";
+import { FinanceIdempotencyService } from "./modules/idempotency/idempotency.service";
+import { BankAccountsService } from "./modules/bank-accounts/bank-accounts.service";
+import { TreasuryService } from "./modules/treasury/treasury.service";
+import { PayoutsService } from "./modules/payouts/payouts.service";
 import { FinanceHandler } from "./messaging/finance.handler";
 import { SeatPrefetch } from "./messaging/seat-prefetch";
 import { FinanceWorker } from "./messaging/finance-worker";
@@ -33,12 +39,23 @@ export class AppModule implements NestModule {
           publicKeyPem: env.AUTH_PUBLIC_KEY_PEM,
         }),
       ],
-      controllers: [HealthController, MetricsController, WhoamiController, FinanceController],
+      controllers: [
+        HealthController,
+        MetricsController,
+        WhoamiController,
+        FinanceController,
+        PayoutTreasuryController,
+      ],
       providers: [
         { provide: ENV, useValue: env },
         { provide: LOGGER, useValue: logger },
         MetricsService,
         FinanceRepository,
+        BankAccountCrypto,
+        FinanceIdempotencyService,
+        BankAccountsService,
+        TreasuryService,
+        PayoutsService,
         StatsService,
         AuditService,
         DlqService,
