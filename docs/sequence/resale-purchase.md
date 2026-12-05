@@ -26,6 +26,7 @@ Nhánh lỗi:
 - Đơn quá hạn (job quét, SKIP LOCKED) → `EXPIRED`; thanh toán đến sau đó → `REFUND_REQUIRED` (không hồi sinh đơn, không chuyển quyền).
 - Listing đã hủy/vé bị thu hồi hoặc check-in giữa lúc chờ thanh toán → `REFUND_REQUIRED`.
 - Số tiền, tenant hoặc `resale_order_id` không khớp → `PermanentError` → DLQ, không đổi trạng thái.
+- Ticket không chuyển quyền được → `TicketTransferFailed` → đơn `REFUND_REQUIRED`, `ResaleRefundRequested` reason `TRANSFER_FAILED`.
 - Các nhánh `REFUND_REQUIRED` và thanh toán trùng phát `ResaleRefundRequested` cùng transaction; `ResaleRefundCompleted` từ Payment đóng đơn `REFUNDED` (ADR-0023).
 
 ## Giải ngân — S-501

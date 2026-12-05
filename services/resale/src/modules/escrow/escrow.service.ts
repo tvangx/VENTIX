@@ -115,7 +115,8 @@ export class EscrowService {
         return toView(existing);
       }
       const hold = await this.escrow.lockEscrow(executor, order.id);
-      if (!hold || hold.status !== "HELD")
+      // Đơn đang hoàn tiền (REFUND_REQUIRED/REFUNDED) không còn là đối tượng khiếu nại.
+      if (!hold || hold.status !== "HELD" || !["PAID", "COMPLETED"].includes(order.status))
         throw new ProblemException("ESCROW_NOT_HELD", 409, "No held escrow for this order");
       if (hold.disputed)
         throw new ProblemException("DISPUTE_ALREADY_OPEN", 409, "A dispute is already open");

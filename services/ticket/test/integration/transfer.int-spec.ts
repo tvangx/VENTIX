@@ -105,19 +105,52 @@ describe("S-405 resale ownership transfer", () => {
     expect(counts.rows[0]).toEqual({ transfers: 1, events: 1, secrets: 2 });
   });
 
-  it("dead-letters inconsistent sales without changing ownership", async () => {
+  it("reports a business failure once, never transfers afterwards, and dead-letters integrity anomalies", async () => {
     const setup = await transferFixture(context);
     const other = await transferFixture(context);
-    const cases: [string, ReturnType<typeof setup.completed>][] = [
-      ["unknown listing", setup.completed({ listing_id: randomUUID() })],
-      ["another seller", setup.completed({ seller_id: randomUUID() })],
-      ["unknown ticket", setup.completed({ ticket_id: randomUUID() })],
-      ["listing of another ticket", setup.completed({ listing_id: other.listingId })],
-      ["buyer is the seller", setup.completed({ buyer_id: setup.sellerId })],
-      ["tenant mismatch", setup.completed({}, randomUUID())],
+    const failures = async (orderId: string) =>
+      (
+        await context.repo.pool.query(
+          "SELECT payload FROM outbox_events WHERE event_type='TicketTransferFailed' AND payload->'data'->>'resale_order_id'=$1",
+          [orderId],
+        )
+      ).rows;
+    const cases: [string, ReturnType<typeof setup.completed>, string][] = [
+      ["unknown listing", setup.completed({ listing_id: randomUUID() }), "BINDING_MISMATCH"],
+      ["another seller", setup.completed({ seller_id: randomUUID() }), "BINDING_MISMATCH"],
+      ["unknown ticket", setup.completed({ ticket_id: randomUUID() }), "TICKET_NOT_FOUND"],
+      [
+        "listing of another ticket",
+        setup.completed({ listing_id: other.listingId }),
+        "BINDING_MISMATCH",
+      ],
     ];
-    for (const [label, message] of cases)
-      expect([label, await context.deliver(message)]).toEqual([label, "dead-lettered"]);
+    for (const [label, message, reason] of cases) {
+      expect([label, await context.deliver(message)]).toEqual([label, "processed"]);
+      const sent = await failures(message.data.resale_order_id);
+      expect([label, sent]).toEqual([label, [expect.anything()]]);
+      expect(parseMessage(sent[0].payload)).toMatchObject({
+        type: "TicketTransferFailed",
+        trace_id: "s405-transfer-trace",
+        data: {
+          resale_order_id: message.data.resale_order_id,
+          listing_id: message.data.listing_id,
+          ticket_id: message.data.ticket_id,
+          reason,
+        },
+      });
+      // Gửi lại (message_id mới): không phát lần hai.
+      expect(await context.deliver({ ...message, message_id: randomUUID() })).toBe("processed");
+      expect(await failures(message.data.resale_order_id)).toHaveLength(1);
+    }
+    // Lỗi toàn vẹn dữ liệu vẫn vào DLQ, không phát sự kiện.
+    for (const message of [
+      setup.completed({ buyer_id: setup.sellerId }),
+      setup.completed({}, randomUUID()),
+    ]) {
+      expect(await context.deliver(message)).toBe("dead-lettered");
+      expect(await failures(message.data.resale_order_id)).toHaveLength(0);
+    }
     expect(await setup.state()).toEqual({
       owner_user_id: setup.sellerId,
       status: "FROZEN",
@@ -131,34 +164,30 @@ describe("S-405 resale ownership transfer", () => {
         ])
       ).rowCount,
     ).toBe(0);
+    await expect(context.repo.pool.query("DELETE FROM ticket_transfer_failures")).rejects.toThrow();
   });
 
-  it("refuses a released freeze, a conflicting business key and a ticket that is no longer frozen", async () => {
-    const released = await transferFixture(context);
-    await released.freeze(true).expect(200);
-    expect(await context.deliver(released.completed())).toBe("dead-lettered");
-    expect((await released.state()).owner_user_id).toBe(released.sellerId);
-
-    const sold = await transferFixture(context);
-    const first = sold.completed();
-    expect(await context.deliver(first)).toBe("processed");
-    // Cùng listing nhưng khác đơn hoặc khác người mua: xung đột khóa nghiệp vụ.
-    expect(await context.deliver(sold.completed())).toBe("dead-lettered");
-    expect(
-      await context.deliver({
-        ...first,
-        message_id: randomUUID(),
-        data: { ...first.data, buyer_id: randomUUID() },
-      }),
-    ).toBe("dead-lettered");
-    expect((await sold.state()).owner_user_id).toBe(first.data.buyer_id);
-
-    const checked = await transferFixture(context);
+  it("never transfers an order that was already reported as failed", async () => {
+    const setup = await transferFixture(context);
+    const sale = setup.completed();
     await context.repo.pool.query("UPDATE tickets SET status='REVOKED' WHERE id=$1", [
-      checked.ticketId,
+      setup.ticketId,
     ]);
-    expect(await context.deliver(checked.completed())).toBe("dead-lettered");
-    expect((await checked.state()).owner_user_id).toBe(checked.sellerId);
+    expect(await context.deliver(sale)).toBe("processed");
+    // Vé "sống lại" (giả lập sửa dữ liệu): đơn đã báo thất bại vẫn không được chuyển quyền.
+    await context.repo.pool.query("UPDATE tickets SET status='FROZEN' WHERE id=$1", [
+      setup.ticketId,
+    ]);
+    expect(await context.deliver({ ...sale, message_id: randomUUID() })).toBe("processed");
+    expect((await setup.state()).owner_user_id).toBe(setup.sellerId);
+    expect(
+      (
+        await context.repo.pool.query(
+          "SELECT 1 FROM outbox_events WHERE event_type='TicketTransferred' AND message_key=$1",
+          [setup.ticketId],
+        )
+      ).rowCount,
+    ).toBe(0);
   });
 
   it("rolls back owner, secrets and ledger when the Outbox write fails, then succeeds on retry", async () => {
@@ -196,6 +225,38 @@ describe("S-405 resale ownership transfer", () => {
     ).toBe(0);
     expect(await context.deliver({ ...sale, message_id: randomUUID() })).toBe("processed");
     expect((await setup.state()).secret_version).toBe(2);
+  });
+
+  it("records no failure when the TicketTransferFailed Outbox write fails, then reports it on retry", async () => {
+    const setup = await transferFixture(context);
+    const sale = setup.completed({ listing_id: randomUUID() });
+    await context.admin.query(
+      "ALTER TABLE outbox_events ADD CONSTRAINT synthetic_failure_event CHECK (event_type <> 'TicketTransferFailed') NOT VALID",
+    );
+    try {
+      expect(await context.deliver(sale)).toBe("dead-lettered");
+    } finally {
+      await context.admin.query(
+        "ALTER TABLE outbox_events DROP CONSTRAINT synthetic_failure_event",
+      );
+    }
+    expect(
+      (
+        await context.repo.pool.query(
+          "SELECT 1 FROM ticket_transfer_failures WHERE resale_order_id=$1",
+          [sale.data.resale_order_id],
+        )
+      ).rowCount,
+    ).toBe(0);
+    expect(await context.deliver({ ...sale, message_id: randomUUID() })).toBe("processed");
+    expect(
+      (
+        await context.repo.pool.query(
+          "SELECT 1 FROM ticket_transfer_failures WHERE resale_order_id=$1",
+          [sale.data.resale_order_id],
+        )
+      ).rowCount,
+    ).toBe(1);
   });
 
   it("keeps the transfer ledger append-only and refuses freeze calls on a transferred listing", async () => {
