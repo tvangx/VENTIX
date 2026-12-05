@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { startFakeS3, type FakeS3 } from "../helpers/fake-s3";
+import { envSchema } from "../../src/config/env.schema";
+import { ImageStorage } from "../../src/modules/images/image.storage";
+import { PNG_BYTES, startFakeS3, type FakeS3 } from "../helpers/fake-s3";
 import { realImage } from "../helpers/images";
 import { PRODUCTS, merchApp, type MerchApp } from "../helpers/merch-app";
 
@@ -70,6 +72,43 @@ describe("product image upload (integration)", () => {
     const replay = await send("post", `${path}/confirm`, body, key).expect(200);
     expect(replay.body).toEqual(confirmed.body);
     expect(publicKeys(id)).toHaveLength(2);
+  });
+
+  it("signs upload URLs for the browser-facing endpoint, keeps server calls internal", async () => {
+    const storage = (endpoints: { MINIO_ENDPOINT: string; MINIO_PUBLIC_ENDPOINT?: string }) =>
+      new ImageStorage(
+        envSchema.parse({
+          DATABASE_URL: app.db.url,
+          AUTH_ISSUER: "https://identity.test",
+          AUTH_AUDIENCE: "ticketing-api",
+          AUTH_JWKS_URI: "http://identity.test/jwks.json",
+          MINIO_ACCESS_KEY: "test",
+          MINIO_SECRET_KEY: "test-secret",
+          ...endpoints,
+        }),
+      );
+    const key = `staging/products/${randomUUID()}/${randomUUID()}`;
+
+    // URL presign trỏ tới endpoint công khai và PUT được qua đó.
+    const outward = storage({
+      MINIO_ENDPOINT: "http://minio.invalid:9000",
+      MINIO_PUBLIC_ENDPOINT: s3.endpoint,
+    });
+    const { url, headers } = await outward.presignUpload(key, "image/png", PNG_BYTES.length);
+    expect(new URL(url).origin).toBe(s3.endpoint);
+    expect((await fetch(url, { method: "PUT", headers, body: PNG_BYTES })).status).toBe(200);
+
+    // Lời gọi phía server vẫn đi qua MINIO_ENDPOINT.
+    const inward = storage({
+      MINIO_ENDPOINT: s3.endpoint,
+      MINIO_PUBLIC_ENDPOINT: "http://public.invalid:9000",
+    });
+    expect((await inward.inspect(key))?.size).toBe(PNG_BYTES.length);
+    const signed = await inward.presignUpload(key, "image/png", PNG_BYTES.length);
+    expect(new URL(signed.url).origin).toBe("http://public.invalid:9000");
+
+    outward.onModuleDestroy();
+    inward.onModuleDestroy();
   });
 
   it("rejects disguised files and removes them", async () => {

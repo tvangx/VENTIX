@@ -206,6 +206,12 @@ services:
       PORT: 3007
       LOG_FILE_PATH: /var/log/ticketing/merch.log
       DATABASE_URL: postgresql://merch_user:${DB_PASSWORD_MERCH:-merch_dev}@postgres:5432/merch_db
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT: http://localhost:9000
+      MINIO_BUCKET: merch-images
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin_dev}
+      PUBLIC_ASSET_BASE_URL: http://localhost:9000/merch-images
     command:
       [
         "sh",
@@ -215,6 +221,7 @@ services:
     depends_on:
       dev-migrate: { condition: service_completed_successfully }
       identity: { condition: service_started }
+      minio-init: { condition: service_completed_successfully }
 
   notification:
     <<: *dev-backend

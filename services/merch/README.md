@@ -42,6 +42,8 @@ Cần token role `ORGANIZER` có `organizer_id`. Mọi thao tác ghi cần heade
 | `products/{id}/skus`, `products/{id}/skus/{skuId}`    | CRUD SKU                                                     |
 | `POST products/{id}/skus/{skuId}/stock-adjustments`   | tăng/giảm tồn kho, không xuống dưới số hàng đang giữ cho đơn |
 
+Service chạy trong Docker thì đặt `MINIO_PUBLIC_ENDPOINT` là địa chỉ MinIO mà trình duyệt gọi được; chỉ dùng để ký URL presigned.
+
 Tạo sản phẩm cần event-service chạy (`EVENT_INTERNAL_URL`) để xác minh sự kiện thuộc Organizer.
 
 ## API công khai
