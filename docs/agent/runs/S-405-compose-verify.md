@@ -18,3 +18,7 @@
 - Lần chạy đầu script gửi `EventApproved` v1: Payment đưa vào `event.lifecycle.dlq` ("Refund lifecycle requires v2") đúng theo thiết kế; Event service thật phát v2.
 - Chưa chạy trong container: `make up` (build image dev 9 service + 2 frontend + observability) và đi qua Kong `:8000`. Build image chạy `pnpm install` trong container; môi trường này giới hạn mạng cho tiến trình trong container nên không thử. Ba service chạy trực tiếp trên máy thay thế. Chưa có Booking/Event/Identity/Finance thật trong luồng; Payment dùng MOCK.
 - Script điều khiển không commit (đặt ở scratchpad); nếu muốn thành `scripts/verify-resale-flow.*` thì cần giao.
+
+## Cập nhật: script đã commit
+
+Script điều khiển được đưa vào repo: `scripts/verify-resale-flow.sh` (+ `.mjs`), chạy bằng `make verify-resale`. Yêu cầu: `make up-infra && make verify` và `pnpm build`. Script kiểm tra hạ tầng/cổng, chạy `prisma migrate deploy` bằng role riêng (bỏ qua bằng `SKIP_MIGRATE=1`), dựng ba service từ bản build, chạy 16 kiểm tra của ba luồng rồi dọn tiến trình (log giữ lại khi lỗi, hoặc khi `KEEP_LOGS=1`). Đã chạy thật: 16/16 đạt, không còn tiến trình sót; đường lỗi (thiếu hạ tầng, cổng bận) thoát mã 2 với hướng dẫn.
