@@ -27,3 +27,21 @@ Nhánh lỗi:
 - Listing đã hủy/vé bị thu hồi hoặc check-in giữa lúc chờ thanh toán → `REFUND_REQUIRED`.
 - Số tiền, tenant hoặc `resale_order_id` không khớp → `PermanentError` → DLQ, không đổi trạng thái.
 - Các nhánh `REFUND_REQUIRED` và thanh toán trùng phát `ResaleRefundRequested` cùng transaction; `ResaleRefundCompleted` từ Payment đóng đơn `REFUNDED` (ADR-0023).
+
+## Giải ngân — S-501
+
+```mermaid
+sequenceDiagram
+  participant K as Kafka
+  participant R as Resale
+  participant RD as resale_db
+  participant A as Admin
+  K-->>R: EventApproved/Updated (end_at), TicketCheckedIn
+  R->>RD: resale_events.end_at, escrow.buyer_checked_in_at
+  loop mỗi RESALE_ESCROW_RELEASE_POLL_MS
+    R->>RD: UPDATE escrow HELD→RELEASED nếu COMPLETED, không disputed, (check-in hoặc end_at+24h)
+    R->>RD: AuditRecorded Outbox cùng transaction
+  end
+  R->>RD: Mở khiếu nại → escrow.disputed=true (chặn giải ngân)
+  A->>R: resolve RELEASE → escrow RELEASED (ADMIN)
+```

@@ -513,6 +513,204 @@
         "summary": "Read a resale order as its buyer or seller",
         "tags": ["resale-orders"]
       }
+    },
+    "/v1/resale-orders/{orderId}/disputes": {
+      "post": {
+        "operationId": "EscrowController_open",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenDisputeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "JWT required"
+          },
+          "404": {
+            "description": "Order absent or belongs to other users"
+          },
+          "409": {
+            "description": "ESCROW_NOT_HELD, DISPUTE_ALREADY_OPEN or request key reused"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open a dispute on a resale order while its escrow is held; an open dispute blocks release",
+        "tags": ["resale-disputes"]
+      }
+    },
+    "/v1/admin/resale-disputes": {
+      "get": {
+        "operationId": "AdminEscrowController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["OPEN", "RESOLVED"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "JWT required"
+          },
+          "403": {
+            "description": "ADMIN role required"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List resale disputes (ADMIN with organizer_id sees only its own)",
+        "tags": ["admin-resale-disputes"]
+      }
+    },
+    "/v1/admin/resale-disputes/{disputeId}/resolve": {
+      "post": {
+        "operationId": "AdminEscrowController_resolve",
+        "parameters": [
+          {
+            "name": "disputeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveDisputeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "JWT required"
+          },
+          "403": {
+            "description": "ADMIN role required"
+          },
+          "404": {
+            "description": "Dispute absent or outside the admin's tenant"
+          },
+          "409": {
+            "description": "DISPUTE_NOT_OPEN or concurrent change"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Resolve an open dispute in favour of the seller: releases the escrow. Leaving it OPEN keeps the escrow held",
+        "tags": ["admin-resale-disputes"]
+      }
     }
   },
   "info": {
@@ -750,6 +948,96 @@
           "expires_at",
           "version"
         ]
+      },
+      "OpenDisputeRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": ["reason"]
+      },
+      "DisputeView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resale_order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "opened_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["OPEN", "RESOLVED"]
+          },
+          "decision": {
+            "type": "string",
+            "enum": ["RELEASE"],
+            "nullable": true
+          },
+          "resolution": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "resale_order_id",
+          "opened_by",
+          "reason",
+          "status",
+          "decision",
+          "resolution",
+          "version"
+        ]
+      },
+      "DisputePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisputeView"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": ["items", "next_cursor"]
+      },
+      "ResolveDisputeRequest": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": ["RELEASE"],
+            "description": "RELEASE: cho giải ngân cho người bán. Hoàn tiền cho người mua chưa hỗ trợ (chờ chính sách xử lý vé sau hoàn tiền)"
+          },
+          "resolution": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": ["decision", "resolution"]
       }
     }
   }
