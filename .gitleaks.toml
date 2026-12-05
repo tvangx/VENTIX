@@ -1,0 +1,13 @@
+# T-503. Mở rộng bộ luật mặc định của gitleaks; chỉ thêm ngoại lệ có lý do.
+title = "ticketing-platform gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Giá trị giả dành cho dev/test, không phải bí mật thật"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)demo\.env\.example$''',
+  '''pnpm-lock\.yaml$''',
+]

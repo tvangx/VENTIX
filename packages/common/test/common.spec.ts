@@ -1,6 +1,6 @@
 import { HttpException } from "@nestjs/common";
 import { Writable } from "node:stream";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -50,6 +50,61 @@ describe("loadEnv", () => {
     } catch (e) {
       expect((e as Error).message).not.toContain("abc-secret");
     }
+  });
+});
+
+describe("loadEnv *_FILE secrets (T-503)", () => {
+  const schema = z.object({ DB_PASSWORD: z.string().min(1), PORT: z.coerce.number().default(1) });
+  async function secret(content: string): Promise<string> {
+    const path = join(await mkdtemp(join(tmpdir(), "ticketing-secret-")), "s");
+    await writeFile(path, content);
+    return path;
+  }
+
+  it("reads X from X_FILE and strips exactly one trailing newline", async () => {
+    const path = await secret("p@ss word\n\n");
+    expect(loadEnv(schema, { DB_PASSWORD_FILE: path }).DB_PASSWORD).toBe("p@ss word\n");
+    expect(loadEnv(schema, { DB_PASSWORD_FILE: await secret("abc\r\n") }).DB_PASSWORD).toBe("abc");
+  });
+
+  it("rejects X and X_FILE set together without leaking the value", async () => {
+    const path = await secret("from-file-secret");
+    expect(() => loadEnv(schema, { DB_PASSWORD: "direct-secret", DB_PASSWORD_FILE: path })).toThrow(
+      /DB_PASSWORD: set both/,
+    );
+    try {
+      loadEnv(schema, { DB_PASSWORD: "direct-secret", DB_PASSWORD_FILE: path });
+    } catch (e) {
+      const message = (e as Error).message;
+      expect(message).not.toContain("direct-secret");
+      expect(message).not.toContain("from-file-secret");
+    }
+  });
+
+  it("fails fast on an unreadable file, naming the variable but not the path", () => {
+    try {
+      loadEnv(schema, { DB_PASSWORD_FILE: "/nonexistent/secret-path" });
+      throw new Error("expected loadEnv to throw");
+    } catch (e) {
+      const message = (e as Error).message;
+      expect(message).toMatch(/DB_PASSWORD_FILE/);
+      expect(message).not.toContain("/nonexistent/secret-path");
+    }
+  });
+
+  it("ignores an empty X_FILE and leaves the required-variable error to the schema", () => {
+    expect(() => loadEnv(schema, { DB_PASSWORD_FILE: "" })).toThrow(/DB_PASSWORD/);
+  });
+
+  it("does not treat a *_FILE key that the schema declares as a secret file", () => {
+    const seed = z.object({ SEED_SEATS_FILE: z.string().min(1) });
+    expect(loadEnv(seed, { SEED_SEATS_FILE: "/nonexistent/seats.json" })).toEqual({
+      SEED_SEATS_FILE: "/nonexistent/seats.json",
+    });
+    const refined = seed.superRefine(() => undefined);
+    expect(loadEnv(refined, { SEED_SEATS_FILE: "/nonexistent/seats.json" }).SEED_SEATS_FILE).toBe(
+      "/nonexistent/seats.json",
+    );
   });
 });
 

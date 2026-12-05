@@ -60,6 +60,15 @@ services:
     url: http://identity:3001
     routes:
       - { name: identity, paths: ["/api/identity"], strip_path: true }
+      # T-503: đăng nhập/đăng ký/làm mới token chịu brute force và credential stuffing nên có
+      # quota riêng (theo IP) thấp hơn mặc định của service. Lookahead giữ nguyên /v1/auth/... cho upstream.
+      - name: identity-auth-credentials
+        paths: ["~/api/identity(?=(?i:/v1/auth/(?:login|register|refresh))(?:/|$))"]
+        regex_priority: 100
+        strip_path: true
+        plugins:
+          - name: rate-limiting
+            config: { minute: 20, policy: local, limit_by: ip }
     plugins:
       - &public-body-limit
         name: request-size-limiting

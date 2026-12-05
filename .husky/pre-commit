@@ -1,1 +1,5 @@
 pnpm exec lint-staged
+# T-503: quét bí mật trong phần staged nếu máy có cài gitleaks (không bắt buộc; CI luôn quét).
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --staged --config .gitleaks.toml --redact --no-banner
+fi

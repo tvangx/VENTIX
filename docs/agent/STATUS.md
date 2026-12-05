@@ -38,7 +38,7 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | T-405  | 4    | Payment cho đơn resale (C7)                                         | T-302, T-303, S-405        | Done       | #61 | Đã merge; 54 test pass; producer giả S-405; xem runs/T-405.md |
 | T-501  | 5    | Dashboard + Loki + Jaeger                                           | T-404                      | In review  | #119, #120 | #119, #120 đã merge; PR sửa PostgreSQL exporter đa cluster trước rollout EC2 đang mở; Tuấn miễn 2 người review riêng |
 | T-502  | 5    | Chaos S4 + sửa lỗi                                                  | T-403                      | Todo       |     | Bạn chạy kịch bản thật                                 |
-| T-503  | 5    | Hardening                                                           | —                          | Todo       |     |                                                        |
+| T-503  | 5    | Hardening                                                           | —                          | In review  |     | Làm một phần (phương án A): chưa chạy ZAP/Trivy image, chưa có Docker secrets prod, 20 lỗi audit high; xem runs/T-503.md |
 | T-504  | 5    | Load test vòng 2 + soak                                             | T-502, T-501, T-503        | Todo       |     | Bạn chạy k6 từ máy thứ hai                             |
 | T-505  | 5    | Pipeline deploy                                                     | T-207, T-403               | Todo       |     | Cổng G3; bạn tạo environments + secrets                |
 | T-601  | 6    | Deploy production                                                   | T-505                      | Todo       |     |                                                        |
