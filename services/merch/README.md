@@ -73,3 +73,15 @@ Cần `MERCH_WORKERS_ENABLED=true` và `KAFKA_BROKERS`; tắt thì đơn có mer
 
 `POST /v1/internal/quotes` trả giá hiện tại của các SKU cho booking, không giữ hàng. Cần header `X-Internal-Key`
 khớp `INTERNAL_API_KEY`. Kong chặn đường dẫn này. Hợp đồng: [merch-quotes.yaml](../../docs/api/internal/merch-quotes.yaml).
+
+## Merch mẫu cho sự kiện T-209
+
+Nạp 3 sản phẩm mẫu (áo thun 4 size, poster A3, túi tote) cho mỗi sự kiện mẫu của T-209: 62 sự kiện, 186 sản phẩm, 372 SKU, kèm tồn kho và sổ kho `INITIAL`. Tên địa điểm lấy từ Wikidata (CC0); sản phẩm, giá (90.000–250.000 đ) và tồn kho là dữ liệu trình diễn, mô tả ghi "Hàng mẫu ... không phải hàng thật". Không có nguồn dữ liệu merch mở đủ sạch nên không dùng dữ liệu cào.
+
+```sh
+make seed-real   # local: gồm cả địa điểm, banner và merch
+# hoặc riêng merch (không có --apply là dry-run):
+docker compose exec merch node services/merch/dist/tools/import-sample-merch-cli.js --apply
+```
+
+Công cụ dùng ID cố định theo mã Wikidata của địa điểm; sản phẩm đã có thì bỏ qua cả SKU/tồn kho, nên chạy lại không đổi dữ liệu. Merch không đọc DB của Event: danh sách `eventId` nằm trong `src/tools/sample-merch.data.ts` (sinh từ cùng công thức `stableId("event", qid)` của Event; test kiểm tra khớp). Cần import sự kiện (Event) trước để merch hiện ra theo sự kiện.
