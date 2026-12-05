@@ -106,6 +106,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizer/events/{eventId}/seat-map-image/presign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xin URL PUT có chữ ký để tải ảnh nền sơ đồ thẳng lên kho ảnh */
+        post: operations["SeatMapImageController_presign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizer/events/{eventId}/seat-map-image/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xác nhận ảnh đã tải lên, xử lý thành WebP công khai và trả image_key để đặt làm nền */
+        post: operations["SeatMapImageController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizer/venues": {
         parameters: {
             query?: never;
@@ -474,6 +508,43 @@ export interface components {
             /** @description Phiên bản mới của sự kiện */
             version: number;
         };
+        PresignSeatMapImageDto: {
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp";
+            /** @description Số byte của file; tối đa theo UPLOAD_MAX_BYTES */
+            size_bytes: number;
+        };
+        PresignSeatMapImageResponse: {
+            /** Format: uuid */
+            upload_id: string;
+            /** @enum {string} */
+            method: "PUT";
+            url: string;
+            /** @description Header bắt buộc gửi kèm khi PUT */
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+            max_bytes: number;
+        };
+        ConfirmSeatMapImageDto: {
+            /**
+             * Format: uuid
+             * @description upload_id nhận từ bước presign
+             */
+            upload_id: string;
+        };
+        ConfirmSeatMapImageResponse: {
+            /** @description Gửi giá trị này vào layout.background.image_key khi tạo seat map */
+            image_key: string;
+            /** Format: uri */
+            image_url: string | null;
+            /** @description Chiều rộng sau xử lý (px) */
+            width: number;
+            /** @description Chiều cao sau xử lý (px) */
+            height: number;
+        };
         VenueResponse: {
             /** Format: uuid */
             id: string;
@@ -671,6 +742,11 @@ export interface components {
             layout: {
                 [key: string]: unknown;
             };
+            /**
+             * Format: uri
+             * @description URL ảnh nền công khai của layout.background; null khi không có nền hoặc chưa cấu hình kho ảnh
+             */
+            background_url?: string | null;
             /** Format: date-time */
             published_at: string | null;
         };
@@ -682,6 +758,18 @@ export interface components {
         SeatMapCanvasDto: {
             width: number;
             height: number;
+        };
+        SeatMapBackgroundDto: {
+            /** @description image_key do bước confirm của /seat-map-image trả về, phải thuộc đúng sự kiện này. Bỏ trường `background` để xóa nền */
+            image_key: string;
+            /** @description Cạnh trái, theo tọa độ canvas */
+            x: number;
+            /** @description Cạnh trên, theo tọa độ canvas */
+            y: number;
+            width: number;
+            height: number;
+            /** @description Độ đậm của ảnh nền khi vẽ */
+            opacity: number;
         };
         SeatMapRowDto: {
             label: string;
@@ -713,6 +801,8 @@ export interface components {
             /** @description Hệ tọa độ (gốc trên-trái, y xuống); bắt buộc khi có stage hoặc position */
             canvas?: components["schemas"]["SeatMapCanvasDto"];
             stage?: components["schemas"]["SeatMapBoxPlacementDto"] | components["schemas"]["SeatMapPolygonPlacementDto"];
+            /** @description Ảnh nền để đối chiếu khi vẽ sơ đồ; cần canvas và nằm gọn trong canvas. Lỗi: 400 INVALID_BACKGROUND */
+            background?: components["schemas"]["SeatMapBackgroundDto"];
             /** @description Được phép rỗng nếu có ga_areas (sự kiện toàn vé đứng) */
             zones: components["schemas"]["SeatMapZoneDto"][];
             ga_areas?: components["schemas"]["SeatMapGaAreaDto"][];
@@ -1055,6 +1145,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfirmBannerResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Trạng thái, phiên bản, khóa ghi hoặc quan hệ bị xung đột */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapImageController_presign: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresignSeatMapImageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresignSeatMapImageResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+            /** @description Trạng thái, phiên bản, khóa ghi hoặc quan hệ bị xung đột */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OrganizerProblemResponse"];
+                };
+            };
+        };
+    };
+    SeatMapImageController_confirm: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSeatMapImageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmSeatMapImageResponse"];
                 };
             };
             /** @description Dữ liệu không hợp lệ */

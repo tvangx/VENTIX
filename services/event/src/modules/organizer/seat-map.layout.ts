@@ -1,5 +1,6 @@
 import { ProblemException } from "@ticketing/common";
 import { z } from "zod";
+import { SEAT_MAP_IMAGE_KEY } from "../seat-map-image/seat-map-image-file";
 
 const name = z.string().trim().min(1).max(128);
 const row = z
@@ -35,10 +36,21 @@ const zone = z.object({ name, blocks: z.array(block).min(1).max(100) }).strict()
 const gaArea = z
   .object({ name, ticket_class_id: z.string().uuid(), position: placement.optional() })
   .strict();
+const background = z
+  .object({
+    image_key: z.string().max(512).regex(SEAT_MAP_IMAGE_KEY),
+    x: coordinate,
+    y: coordinate,
+    width: length,
+    height: length,
+    opacity: z.number().min(0).max(1),
+  })
+  .strict();
 const layoutSchema = z
   .object({
     canvas: canvas.optional(),
     stage: placement.optional(),
+    background: background.optional(),
     zones: z.array(zone).max(100),
     ga_areas: z.array(gaArea).max(100).optional(),
   })
@@ -53,6 +65,9 @@ const PLACEMENT_KEYS = new Set<string | number>(["canvas", "stage", "position"])
 export function parseSeatMapLayout(value: unknown): { layout: SeatMapLayout; seatCount: number } {
   const parsed = layoutSchema.safeParse(value);
   if (!parsed.success) {
+    if (parsed.error.issues.every((issue) => issue.path[0] === "background")) {
+      throw invalidBackground();
+    }
     if (parsed.error.issues.every((issue) => issue.path.some((key) => PLACEMENT_KEYS.has(key)))) {
       throw invalidPlacement();
     }
@@ -60,6 +75,7 @@ export function parseSeatMapLayout(value: unknown): { layout: SeatMapLayout; sea
   }
   const layout = parsed.data;
   checkPlacements(layout);
+  checkBackground(layout);
   const zoneNames = new Set<string>();
   let seatCount = 0;
   const gaClassIds = new Set<string>();
@@ -97,6 +113,12 @@ export function parseSeatMapLayout(value: unknown): { layout: SeatMapLayout; sea
   return { layout, seatCount };
 }
 
+/** Khóa ảnh nền của layout đã lưu; `null` nếu không có hoặc layout cũ không hợp lệ hình thức. */
+export function backgroundKeyOf(layout: unknown): string | null {
+  const key = (layout as { background?: { image_key?: unknown } } | null)?.background?.image_key;
+  return typeof key === "string" && SEAT_MAP_IMAGE_KEY.test(key) ? key : null;
+}
+
 export function gaClassIdsOf(layout: SeatMapLayout): string[] {
   return (layout.ga_areas ?? []).map((area) => area.ticket_class_id);
 }
@@ -118,6 +140,16 @@ function checkPlacements(layout: SeatMapLayout) {
   if (!bounds || placements.some((item) => !fitsCanvas(item, bounds))) throw invalidPlacement();
 }
 
+/** Ảnh nền nằm gọn trong canvas theo tọa độ canvas (không xoay); không canvas thì không có gốc tọa độ. */
+function checkBackground(layout: SeatMapLayout) {
+  const bg = layout.background;
+  if (!bg) return;
+  const bounds = layout.canvas;
+  if (!bounds || bg.x + bg.width > bounds.width || bg.y + bg.height > bounds.height) {
+    throw invalidBackground();
+  }
+}
+
 // rect/ellipse chỉ kiểm khung trước khi xoay: góc khung sau khi xoay được phép ra ngoài canvas.
 function fitsCanvas(item: Placement, bounds: Canvas) {
   if ("x" in item) {
@@ -131,6 +163,14 @@ function invalidPlacement() {
     "INVALID_PLACEMENT",
     400,
     "Canvas hoặc vị trí, hình dạng trên sơ đồ không hợp lệ",
+  );
+}
+
+function invalidBackground() {
+  return new ProblemException(
+    "INVALID_BACKGROUND",
+    400,
+    "Ảnh nền sơ đồ không hợp lệ (cần canvas, tọa độ trong canvas, kích thước > 0, opacity 0–1)",
   );
 }
 

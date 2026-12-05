@@ -295,6 +295,24 @@ class SeatMapGaAreaDto {
   position?: SeatMapPlacement;
 }
 
+class SeatMapBackgroundDto {
+  @ApiProperty({
+    maxLength: 512,
+    pattern: "^public/seat-maps/[0-9a-f-]{36}/[0-9a-f-]{36}\\.webp$",
+    description:
+      "image_key do bước confirm của /seat-map-image trả về, phải thuộc đúng sự kiện này. Bỏ trường `background` để xóa nền",
+  })
+  image_key!: string;
+  @ApiProperty({ minimum: 0, maximum: 10000, description: "Cạnh trái, theo tọa độ canvas" })
+  x!: number;
+  @ApiProperty({ minimum: 0, maximum: 10000, description: "Cạnh trên, theo tọa độ canvas" })
+  y!: number;
+  @ApiProperty({ minimum: 0, exclusiveMinimum: true, maximum: 10000 }) width!: number;
+  @ApiProperty({ minimum: 0, exclusiveMinimum: true, maximum: 10000 }) height!: number;
+  @ApiProperty({ minimum: 0, maximum: 1, description: "Độ đậm của ảnh nền khi vẽ" })
+  opacity!: number;
+}
+
 class SeatMapLayoutDto {
   @ApiPropertyOptional({
     type: SeatMapCanvasDto,
@@ -304,6 +322,13 @@ class SeatMapLayoutDto {
 
   @ApiPropertyOptional(placementSchema())
   stage?: SeatMapPlacement;
+
+  @ApiPropertyOptional({
+    type: SeatMapBackgroundDto,
+    description:
+      "Ảnh nền để đối chiếu khi vẽ sơ đồ; cần canvas và nằm gọn trong canvas. Lỗi: 400 INVALID_BACKGROUND",
+  })
+  background?: SeatMapBackgroundDto;
 
   @ApiProperty({
     type: [SeatMapZoneDto],

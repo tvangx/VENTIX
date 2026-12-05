@@ -1,5 +1,9 @@
-import { Injectable } from "@nestjs/common";
-import { ProblemException } from "@ticketing/common";
+import { Inject, Injectable } from "@nestjs/common";
+import { Logger, ProblemException } from "@ticketing/common";
+import { ENV, LOGGER } from "../../app.tokens";
+import type { Env } from "../../config/env.schema";
+import { BannerStorage } from "../banners/banner.storage";
+import { isSeatMapImageKeyOf } from "../seat-map-image/seat-map-image-file";
 import type {
   CreateVenueDto,
   UpdateVenueDto,
@@ -29,6 +33,14 @@ function required<T>(row: T | null): T {
   return row;
 }
 
+function invalidBackgroundKey() {
+  return new ProblemException(
+    "INVALID_BACKGROUND",
+    400,
+    "image_key không thuộc sự kiện này; hãy dùng image_key do bước confirm trả về",
+  );
+}
+
 function requireChanges(dto: object) {
   if (!Object.entries(dto).some(([name, value]) => name !== "version" && value !== undefined)) {
     throw new ProblemException("EMPTY_PATCH", 400, "Cần ít nhất một trường thay đổi");
@@ -38,29 +50,80 @@ function requireChanges(dto: object) {
 @Injectable()
 export class OrganizerService {
   constructor(
+    @Inject(ENV) private readonly env: Env,
+    @Inject(LOGGER) private readonly logger: Logger,
     private readonly repo: OrganizerRepository,
     private readonly writes: OrganizerWrites,
+    private readonly storage: BannerStorage,
   ) {}
 
   async listSeatMaps(tenant: string, eventId: string, query: PageQuery) {
     required(await this.repo.event(tenant, eventId));
-    return page(await this.repo.listSeatMaps(tenant, eventId, query), query, seatMapResponse);
+    return page(await this.repo.listSeatMaps(tenant, eventId, query), query, (row) =>
+      seatMapResponse(row, this.env.PUBLIC_ASSET_BASE_URL),
+    );
   }
 
   async getSeatMap(tenant: string, eventId: string, version: number) {
-    return seatMapResponse(required(await this.repo.seatMap(tenant, eventId, version)));
+    return seatMapResponse(
+      required(await this.repo.seatMap(tenant, eventId, version)),
+      this.env.PUBLIC_ASSET_BASE_URL,
+    );
   }
 
-  createSeatMap(tenant: string, eventId: string, dto: CreateSeatMapDto, key: string | undefined) {
+  async createSeatMap(
+    tenant: string,
+    eventId: string,
+    dto: CreateSeatMapDto,
+    key: string | undefined,
+  ) {
     const { layout } = parseSeatMapLayout(dto.layout);
-    return this.writes.run(
+    const backgroundKey = layout.background?.image_key ?? null;
+    if (backgroundKey) {
+      // Khóa phải thuộc đúng sự kiện này: không trỏ (rồi xóa) ảnh của sự kiện hay tenant khác.
+      if (!isSeatMapImageKeyOf(eventId, backgroundKey)) throw invalidBackgroundKey();
+      // Kiểm tenant trước khi hỏi kho để không dò sự tồn tại ảnh của tenant khác.
+      required(await this.repo.event(tenant, eventId));
+    }
+    const replaced: { key: string | null } = { key: null };
+    const result = await this.writes.run(
       tenant,
       key,
       "POST events/" + eventId + "/seat-maps",
       layout,
-      async (tx) => seatMapResponse(await this.repo.createSeatMap(tx, tenant, eventId, layout)),
+      async (tx) => {
+        if (backgroundKey && !(await this.storage.exists(backgroundKey))) {
+          throw new ProblemException(
+            "INVALID_BACKGROUND",
+            400,
+            "Ảnh nền chưa được tải lên và xác nhận (hoặc đã bị thay thế)",
+          );
+        }
+        const { map, previousBackgroundKey } = await this.repo.createSeatMap(
+          tx,
+          tenant,
+          eventId,
+          layout,
+        );
+        // Chỉ ghi nhận khi lần ghi này thật sự chạy (replay Idempotency-Key không vào đây).
+        replaced.key =
+          previousBackgroundKey !== backgroundKey &&
+          previousBackgroundKey !== null &&
+          isSeatMapImageKeyOf(eventId, previousBackgroundKey)
+            ? previousBackgroundKey
+            : null;
+        return seatMapResponse(map, this.env.PUBLIC_ASSET_BASE_URL);
+      },
       60000,
     );
+    // Xóa sau khi transaction đã commit; lỗi xóa chỉ log vì không làm sai dữ liệu nghiệp vụ.
+    if (replaced.key && !(await this.storage.tryRemove(replaced.key))) {
+      this.logger.warn(
+        { event_id: eventId, image_key: replaced.key },
+        "không xóa được ảnh nền sơ đồ cũ sau khi thay/xóa nền",
+      );
+    }
+    return result;
   }
 
   async listVenues(tenant: string, query: PageQuery) {

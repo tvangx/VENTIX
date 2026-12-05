@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ProblemException } from "@ticketing/common";
-import type { Event, Prisma } from "../../../generated/client";
+import type { Event, Prisma, SeatMap } from "../../../generated/client";
 import { PrismaService } from "../../db/prisma.service";
 import type {
   CreateEventDto,
@@ -14,7 +14,7 @@ import type {
   UpdateVenueDto,
 } from "./organizer.dto";
 import { checkEditable, checkRange, checkVersion, notFound } from "./organizer-writes";
-import { gaClassIdsOf, type SeatMapLayout } from "./seat-map.layout";
+import { backgroundKeyOf, gaClassIdsOf, type SeatMapLayout } from "./seat-map.layout";
 
 function pageQuery(query: PageQuery) {
   return { take: query.limit + 1, orderBy: { id: "asc" as const } };
@@ -68,7 +68,7 @@ export class OrganizerRepository {
     organizerId: string,
     eventId: string,
     layout: SeatMapLayout,
-  ) {
+  ): Promise<{ map: SeatMap; previousBackgroundKey: string | null }> {
     await this.lockEditableEvent(tx, organizerId, eventId);
     const classIds = new Set<string>();
     for (const zone of layout.zones) {
@@ -138,7 +138,7 @@ export class OrganizerRepository {
         }
       }
     }
-    return map;
+    return { map, previousBackgroundKey: backgroundKeyOf(latest?.layout) };
   }
 
   listVenues(organizerId: string, query: PageQuery) {

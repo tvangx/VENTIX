@@ -1,5 +1,7 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { ProblemException } from "@ticketing/common";
+import { ENV } from "../../app.tokens";
+import type { Env } from "../../config/env.schema";
 import type { CancelEventDto, DecideEventDto } from "./event-lifecycle.dto";
 import { EventLifecycleRepository } from "./event-lifecycle.repository";
 import type { PageQuery, VersionDto } from "./organizer.dto";
@@ -16,6 +18,7 @@ import { notFound, OrganizerWrites } from "./organizer-writes";
 @Injectable()
 export class EventLifecycleService {
   constructor(
+    @Inject(ENV) private readonly env: Env,
     private readonly repo: EventLifecycleRepository,
     private readonly writes: OrganizerWrites,
   ) {}
@@ -32,7 +35,9 @@ export class EventLifecycleService {
       venue: venueResponse(event.venue),
       ticket_classes: event.ticketClasses.map(ticketClassResponse),
       sale_phases: event.salePhases.map(salePhaseResponse),
-      seat_map: event.seatMaps[0] ? seatMapResponse(event.seatMaps[0]) : null,
+      seat_map: event.seatMaps[0]
+        ? seatMapResponse(event.seatMaps[0], this.env.PUBLIC_ASSET_BASE_URL)
+        : null,
     };
   }
 

@@ -14,6 +14,8 @@ interface StoredObject {
 export async function startFakeS3() {
   const objects = new Map<string, StoredObject>();
   const requests: string[] = [];
+  /** Đường dẫn chứa một chuỗi trong tập này sẽ bị DELETE trả 500 (mô phỏng kho lỗi khi dọn). */
+  const failDeletes = new Set<string>();
   const server: Server = createServer((req, res) => {
     const path = decodeURIComponent((req.url ?? "/").split("?")[0]);
     requests.push(`${req.method} ${path}`);
@@ -28,6 +30,9 @@ export async function startFakeS3() {
           cacheControl: req.headers["cache-control"] as string | undefined,
         });
         res.writeHead(200, { ETag: '"fake"' }).end();
+      } else if (req.method === "DELETE" && [...failDeletes].some((part) => path.includes(part))) {
+        res.writeHead(500, { "Content-Type": "application/xml" });
+        res.end("<Error><Code>InternalError</Code></Error>");
       } else if (req.method === "DELETE") {
         objects.delete(path);
         res.writeHead(204).end();
@@ -66,6 +71,7 @@ export async function startFakeS3() {
     endpoint,
     objects,
     requests,
+    failDeletes,
     /** Đặt object trực tiếp, bỏ qua URL presign. */
     put(bucket: string, key: string, body: Buffer, contentType: string) {
       objects.set(`/${bucket}/${key}`, { body, contentType });

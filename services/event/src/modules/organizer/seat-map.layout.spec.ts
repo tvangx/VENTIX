@@ -1,4 +1,4 @@
-import { gaClassIdsOf, parseSeatMapLayout } from "./seat-map.layout";
+import { backgroundKeyOf, gaClassIdsOf, parseSeatMapLayout } from "./seat-map.layout";
 
 const ticketClassId = "00000000-0000-4000-8000-000000000001";
 
@@ -162,5 +162,97 @@ describe("seat map layout", () => {
     it("reports INVALID_SEAT_MAP when other fields are also invalid", () => {
       rejects({ ...placed({ ...box, width: 0 }), extra: true }, "INVALID_SEAT_MAP");
     });
+  });
+});
+
+describe("seat map background (#106)", () => {
+  const eventId = "0b9b7a3e-4c1d-4e2f-9a6b-1d2c3e4f5a6b";
+  const imageKey = `public/seat-maps/${eventId}/7f1d6c2a-3b4e-4a5f-8c9d-0e1f2a3b4c5d.webp`;
+  const canvas = { width: 1000, height: 800 };
+  const background = { image_key: imageKey, x: 0, y: 0, width: 1000, height: 800, opacity: 0.5 };
+  const base = {
+    zones: [
+      {
+        name: "A",
+        blocks: [{ name: "B", rows: [{ label: "R", seats: 10, ticket_class_id: ticketClassId }] }],
+      },
+    ],
+  };
+
+  function rejects(value: unknown) {
+    expect(() => parseSeatMapLayout(value)).toThrow(
+      expect.objectContaining({ code: "INVALID_BACKGROUND", status: 400 }),
+    );
+  }
+
+  it("keeps layouts without a background valid and unchanged", () => {
+    expect(parseSeatMapLayout(base).layout).toEqual(base);
+    expect(backgroundKeyOf(base)).toBeNull();
+  });
+
+  it("accepts a background inside the canvas, including opacity 0 and 1", () => {
+    for (const opacity of [0, 0.25, 1]) {
+      const value = { ...base, canvas, background: { ...background, opacity } };
+      expect(parseSeatMapLayout(value).layout).toEqual(value);
+    }
+    const partial = { ...background, x: 100, y: 50, width: 400, height: 300 };
+    expect(() => parseSeatMapLayout({ ...base, canvas, background: partial })).not.toThrow();
+    expect(backgroundKeyOf({ ...base, canvas, background })).toBe(imageKey);
+  });
+
+  it("composes with stage and positions", () => {
+    const box = { shape: "rect", x: 10, y: 10, width: 100, height: 50 };
+    const [zone] = base.zones;
+    const value = {
+      canvas,
+      background,
+      stage: box,
+      zones: [{ ...zone, blocks: [{ ...zone.blocks[0], position: box }] }],
+    };
+    expect(() => parseSeatMapLayout(value)).not.toThrow();
+  });
+
+  it("requires a canvas", () => {
+    rejects({ ...base, background });
+  });
+
+  it("rejects a background that leaves the canvas", () => {
+    rejects({ ...base, canvas, background: { ...background, x: 1 } });
+    rejects({ ...base, canvas, background: { ...background, y: 1 } });
+    rejects({ ...base, canvas, background: { ...background, width: 1001 } });
+    rejects({ ...base, canvas, background: { ...background, height: 801 } });
+    rejects({ ...base, canvas, background: { ...background, x: -1 } });
+  });
+
+  it("rejects non-positive size and out-of-range opacity", () => {
+    rejects({ ...base, canvas, background: { ...background, width: 0 } });
+    rejects({ ...base, canvas, background: { ...background, height: -5 } });
+    rejects({ ...base, canvas, background: { ...background, opacity: 1.01 } });
+    rejects({ ...base, canvas, background: { ...background, opacity: -0.01 } });
+  });
+
+  it("rejects missing fields, unknown fields and malformed image keys", () => {
+    const withoutOpacity: Partial<typeof background> = { ...background };
+    delete withoutOpacity.opacity;
+    rejects({ ...base, canvas, background: withoutOpacity });
+    rejects({ ...base, canvas, background: { ...background, extra: true } });
+    rejects({ ...base, canvas, background: { ...background, image_key: "public/events/x.webp" } });
+    rejects({
+      ...base,
+      canvas,
+      background: { ...background, image_key: `public/seat-maps/${eventId}/../../x.webp` },
+    });
+    rejects({
+      ...base,
+      canvas,
+      background: { ...background, image_key: `staging/seat-maps/${eventId}/${eventId}` },
+    });
+    rejects({ ...base, canvas, background: null });
+  });
+
+  it("does not hide other layout errors behind INVALID_BACKGROUND", () => {
+    expect(() =>
+      parseSeatMapLayout({ ...base, canvas, background, zones: [{ name: "A", blocks: [] }] }),
+    ).toThrow(expect.objectContaining({ code: "INVALID_SEAT_MAP" }));
   });
 });

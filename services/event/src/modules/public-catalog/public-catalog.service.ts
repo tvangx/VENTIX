@@ -13,6 +13,7 @@ import {
   ticketClassResponse,
   venueResponse,
 } from "../organizer/organizer.responses";
+import { backgroundKeyOf } from "../organizer/seat-map.layout";
 import { CatalogCache, catalogDetailKey, catalogListKey } from "./catalog-cache";
 import { readCatalogCursor } from "./catalog-cursor";
 import type { CatalogCard, CatalogQuery } from "./public-catalog.dto";
@@ -128,7 +129,8 @@ export class PublicCatalogService {
         venue: venueResponse(row.venue),
         ticket_classes: row.ticketClasses.map(ticketClassResponse),
         sale_phases: row.salePhases.map(salePhaseResponse),
-        seat_map: row.seatMaps[0] ? seatMapResponse(row.seatMaps[0]) : null,
+        // URL ảnh nền tính sau cache (cùng lý do banner_url), nên ở đây để null.
+        seat_map: row.seatMaps[0] ? seatMapResponse(row.seatMaps[0], undefined) : null,
       };
     });
     this.metrics.catalogCache.inc({ result: result.hit ? "hit" : "miss" });
@@ -136,8 +138,16 @@ export class PublicCatalogService {
     if (!result.value || !published.has(id)) {
       throw new ProblemException("EVENT_NOT_FOUND", 404, "Không tìm thấy sự kiện công khai");
     }
+    const seatMap = result.value.seat_map;
     return {
       ...result.value,
+      seat_map: seatMap && {
+        ...seatMap,
+        background_url: publicAssetUrl(
+          this.env.PUBLIC_ASSET_BASE_URL,
+          backgroundKeyOf(seatMap.layout),
+        ),
+      },
       banner_url: publicAssetUrl(this.env.PUBLIC_ASSET_BASE_URL, result.value.banner_key),
       thumbnail_url: publicAssetUrl(
         this.env.PUBLIC_ASSET_BASE_URL,
