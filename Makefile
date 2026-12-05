@@ -27,10 +27,11 @@ seed: env ## Seed dữ liệu mẫu (identity roles, admin nếu có ADMIN_EMAIL
 	$(COMPOSE) exec identity sh -ec 'if [ -n "$$ADMIN_EMAIL" ] && [ -n "$$ADMIN_PASSWORD" ]; then node services/identity/dist/tools/seed-admin.js; else echo "Bỏ qua seed:admin (chưa đặt ADMIN_EMAIL / ADMIN_PASSWORD trong .env)"; fi'
 	$(COMPOSE) exec event node services/event/dist/tools/seed.js
 
-seed-real: env ## Nạp 62 địa điểm thật + sự kiện mẫu + ảnh banner (T-209; cần mạng ra Wikimedia cho ảnh)
+seed-real: env ## Nạp 62 địa điểm thật + sự kiện mẫu + ảnh banner + merch mẫu (T-209; cần mạng ra Wikimedia cho ảnh)
 	$(COMPOSE) exec event node services/event/dist/tools/setup-storage-cli.js
 	$(COMPOSE) exec event node services/event/dist/tools/import-venues-cli.js --apply
 	$(COMPOSE) exec event node services/event/dist/tools/import-banners-cli.js --apply
+	$(COMPOSE) exec merch node services/merch/dist/tools/import-sample-merch-cli.js --apply
 
 down: ## Tắt hạ tầng (giữ dữ liệu)
 	$(COMPOSE) down

@@ -103,6 +103,15 @@ Thứ tự sau khi `demo.sh upgrade` bản mới (Kong cần được nạp lạ
 "${APP[@]}" run --rm --no-deps -e MINIO_BUCKET=merch-images event node dist/tools/setup-storage-cli.js
 ```
 
+Merch mẫu cho 62 sự kiện T-209 (3 sản phẩm/sự kiện, 186 sản phẩm, 372 SKU, tồn kho đầu kỳ). Đây là dữ liệu **mẫu**, không phải dữ liệu thật. Chạy **sau** import sự kiện (ID sự kiện tính cùng công thức), dry-run rồi mới ghi, idempotent theo ID cố định:
+
+```bash
+"${APP[@]}" run --rm --no-deps merch node dist/tools/import-sample-merch-cli.js
+"${APP[@]}" run --rm --no-deps merch node dist/tools/import-sample-merch-cli.js --apply
+```
+
+Kiểm tra: `GET https://<origin>/api/merch/v1/products?event_id=<eventId>` trả 3 sản phẩm kèm SKU. Chưa có ảnh sản phẩm hay combo vé + merch.
+
 Giới hạn đã biết: MinIO demo không publish port nên presigned PUT từ trình duyệt (đổi ảnh banner/sản phẩm) chưa dùng được trên demo; ảnh nạp bằng công cụ phía server.
 
 Bước 2 cần egress từ container Event tới `upload.wikimedia.org`; ảnh nào lỗi (429...) được liệt kê, lệnh thoát mã 2, chạy lại sau ít phút sẽ gắn phần còn lại. Chỉ gắn cho sự kiện chưa có banner; ghi công tác giả nằm trong mô tả sự kiện. Kiểm tra: mở `https://<origin>/assets/event-banners/public/events/<eventId>/...webp` phải 200, `DELETE`/`PUT` phải bị từ chối, `/assets/event-banners/` (không `public`) phải 404.
