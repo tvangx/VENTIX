@@ -1,0 +1,41 @@
+# Ghi công ảnh banner địa điểm (T-209)
+
+Ảnh từ Wikimedia Commons, giữ nguyên license gốc (CC BY, CC BY-SA hoặc Public domain); đã resize và nén JPEG.
+
+- `q10751146.jpg` — Cung Văn hóa Hữu nghị Hà Nội; Ltn12345; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Cung%20V%C4%83n%20h%C3%B3a%20H%E1%BB%AFu%20ngh%E1%BB%8B%20Vi%E1%BB%87t%20-%20X%C3%B4%2012-Jun-22%2012.jpg
+- `q10751147.jpg` — Cung Văn hóa Lao động Thành phố Hồ Chí Minh; Tun Tun Win; CC BY 2.0; https://commons.wikimedia.org/wiki/File:Rong%20Vang%20Water%20Puppet%20Theater.jpg
+- `q10751151.jpg` — Cung thi đấu điền kinh trong nhà Mỹ Đình; AxitTDTbenzoic; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Hanoi%20Indoor%20Games%20Gymnasium%202022.jpg
+- `q10800798.jpg` — Nhà Văn hóa Thanh Niên Thành phố Hồ Chí Minh; trungydang; CC BY 3.0; https://commons.wikimedia.org/wiki/File:Duong%20Pham%20ngoc%20thach%2C%20q1%20tphcmvn%20-%20panoramio.jpg
+- `q10800814.jpg` — Nhà hát Bến Thành; Mickey Đại Phát; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:B%E1%BA%BFn%20Th%C3%A0nh%20Theatre.jpg
+- `q10800831.jpg` — Nhà hát Hòa Bình; Nguyễn Thanh Quang; CC BY-SA 3.0; https://commons.wikimedia.org/wiki/File:Nh%C3%A0%20h%C3%A1t%20H%C3%B2a%20B%C3%ACnh.JPG
+- `q10812079.jpg` — Rạp Công Nhân; Phan Minh Tuấn; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:R%E1%BA%A1p%20C%C3%B4ng%20Nh%C3%A2n%2C%20Tr%C3%A0ng%20Ti%E1%BB%81n%2C%20H%C3%A0%20N%E1%BB%99i%20001.JPG
+- `q10822667.jpg` — Sân vận động Ninh Bình; Kien1980v (thảo luận); Public domain; https://commons.wikimedia.org/wiki/File:Ninh%20B%C3%ACnh%20Stadium%20in%202008.jpg
+- `q10822672.jpg` — Sân vận động Tiền Giang; Hồ Tấn Lộc; Public domain; https://commons.wikimedia.org/wiki/File:S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20Ti%E1%BB%81n%20Giang%206.jpg
+- `q109436207.jpg` — Sân vận động Việt Trì; Khoirp1; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:SvdVietTri.jpg
+- `q113449918.jpg` — Sân vận động Hà Tĩnh; AxitTDTbenzoic; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:H%C3%A0%20T%C4%A9nh%20Stadium.jpg
+- `q1150956.jpg` — Sân vận động quốc gia Mỹ Đình; NamHyHoangPhong đã đưa vào phạm vi công cộng; CC BY 3.0; https://commons.wikimedia.org/wiki/File:Kh%C3%A1n%20%C4%91%C3%A0i%20B%20-%20S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20Qu%E1%BB%91c%20gia%20M%E1%BB%B9%20%C4%90%C3%ACnh.jpg
+- `q1186043.jpg` — Nhà hát Lớn Hà Nội; xiquinhosilva; CC BY 2.0; https://commons.wikimedia.org/wiki/File:Hanoi%20Opera%20House%2C%2024%20December%202016.jpg
+- `q123262429.jpg` — Vietnam Contempory Art Theatre - Lotus Water Puppet Center; Geoleplubo; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Lotus-Water-Puppet(1)-Hano%C3%AF.JPG
+- `q1817188.jpg` — Sân vận động Hàng Đẫy; Banhtrung1; CC BY-SA 3.0; https://commons.wikimedia.org/wiki/File:H%C3%A0ng%20%C4%90%E1%BA%ABy%20Stadium%20Gate.jpg
+- `q18207285.jpg` — Nhà thi đấu Phú Thọ; John arneVN; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:PhuThoFutsal.jpg
+- `q19457544.jpg` — Sân vận động Cẩm Phả; ThoseDaysAreGone; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20C%E1%BA%A9m%20Ph%E1%BA%A3.jpg
+- `q1949129.jpg` — Nhà hát Sài Gòn; Bahnfrend; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Municipal%20Theatre%20of%20Ho%20Chi%20Minh%20City%2C%202023%20(01).jpg
+- `q2051647.jpg` — Sân vận động Thống Nhất; Vinhtantran; CC BY-SA 3.0; https://commons.wikimedia.org/wiki/File:Th%E1%BB%91ng%20Nh%E1%BA%A5t%20Stadium.JPG
+- `q28197235.jpg` — Sân vận động Hòa Xuân; John arneVN; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Hoa%20Xuan%20Stadium.jpg
+- `q3277621.jpg` — Sân vận động Vinh; Boyconga278; CC BY-SA 3.0; https://commons.wikimedia.org/wiki/File:S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20Vinh%208.JPG
+- `q3277766.jpg` — Sân vận động Lạch Tray; Ahmedd; CC BY 3.0; https://commons.wikimedia.org/wiki/File:San%20LachTray.jpg
+- `q36176312.jpg` — Trung tâm Chiếu phim Quốc gia; Quenhitran; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Vietnam%20National%20Cinema%20Center%2C%20Hanoi%20(IMG%200027).JPG
+- `q4115591.jpg` — Sân vận động Thiên Trường; ThoseDaysAreGone; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20Thi%C3%AAn%20Tr%C6%B0%E1%BB%9Dng.jpg
+- `q48815314.jpg` — Nhà Thiếu nhi Thành phố Hồ Chí Minh; Tokeisan (talk); Public domain; https://commons.wikimedia.org/wiki/File:T%C6%B0%E1%BB%A3ng%20H%E1%BB%93%20Ch%C3%AD%20Minh%20%E1%BB%9F%20S%C3%A0i%20G%C3%B2n.JPG
+- `q5095075.jpg` — Sân vận động Chi Lăng; Gabriel Hutchinson; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Chi%20Lang%20Stadium.jpg
+- `q5574748.jpg` — Sân vận động Gò Đậu; Eternal Dragon; CC BY-SA 3.0; https://commons.wikimedia.org/wiki/File:SV%C4%90%20G%C3%B2%20%C4%90%E1%BA%ADu.JPG
+- `q5639462.jpg` — Nhà hát lớn Hải Phòng; HoangTuanAnh; CC BY-SA 3.0; https://commons.wikimedia.org/wiki/File:03-OPERA%20HOUSE.jpg
+- `q5929707.jpg` — Sân vận động Tự Do; Lưu Ly (thảo luận); Public domain; https://commons.wikimedia.org/wiki/File:S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20T%E1%BB%B1%20Do.jpg
+- `q5930497.jpg` — Sân vận động Long An; AxitTDTbenzoic; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Long%20An%20Stadium.jpg
+- `q7023325.jpg` — Sân vận động 19 tháng 8; Flickr user Vintrantran; CC BY-SA 2.0; https://commons.wikimedia.org/wiki/File:NhaTrangStd.png
+- `q7204458.jpg` — Sân vận động Pleiku; Cyberdemon313; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Pleiku%20stadium.jpg
+- `q7273047.jpg` — Sân vận động Qui Nhơn; Hdnktf; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Quy%20Nhon%20Stadium.jpg
+- `q76815565.jpg` — Nhà thi đấu Tây Hồ; AxitTDTbenzoic; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:T%C3%A2y%20H%E1%BB%93%20District%20Sporting%20Hall%202022.jpg
+- `q7682018.jpg` — Nhà thi đấu Tân Bình; Biodin; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Tan%20Binh%20Gymnasium.jpg
+- `q7710351.jpg` — Sân vận động Thanh Hóa; Ducduy091295; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:San-thanh-hoa-thay-da-doi-thit-truoc-them-flc-cup-2016.jpg
+- `q99472085.jpg` — Nhà hát Sông Hương; Nhiếp ảnh gia Ropin Nguyễn; CC BY-SA 4.0; https://commons.wikimedia.org/wiki/File:Nh%C3%A0%20h%C3%A1t%20S%C3%B4ng%20H%C6%B0%C6%A1ng%202.jpg

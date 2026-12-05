@@ -80,14 +80,14 @@ Dữ liệu địa điểm thật (T-209): 62 địa điểm từ Wikidata (CC0)
 
 Idempotent theo ID cố định; chạy lại không đổi dữ liệu có sẵn.
 
-Banner (sau khi import sự kiện; cần `MINIO_ACCESS_KEY/SECRET_KEY` và egress tới `upload.wikimedia.org`):
+Banner (T-209): 37 ảnh Commons license mở nằm sẵn trong `apps/web/public/seed/banners` (đóng gói cùng web, ghi công ở `CREDITS.md`). Frontend chỉ đọc `banner_key` dạng `seed/banners/<tên>.jpg`, nên không cần MinIO hay route công khai. Sau khi deploy **bản web mới** và import sự kiện, gắn khóa banner:
 
 ```bash
 "${APP[@]}" run --rm --no-deps event node dist/tools/import-banners-cli.js
 "${APP[@]}" run --rm --no-deps event node dist/tools/import-banners-cli.js --apply
 ```
 
-Tải ảnh Commons license mở (CC BY/BY-SA/PD), xử lý WebP + thumbnail bằng pipeline banner có sẵn, chỉ gắn cho sự kiện chưa có banner. Lỗi từng ảnh được liệt kê (exit 2) và có thể chạy lại; có nghỉ 1,5 giây giữa các ảnh vì Wikimedia giới hạn tốc độ. Ghi công tác giả nằm trong mô tả sự kiện.
+Chỉ cập nhật sự kiện chưa có banner (`banner_key IS NULL`), không cần mạng; chạy lại an toàn. Làm mới ảnh (hiếm khi cần): `pnpm --filter @ticketing/event build && node services/event/scripts/fetch-banner-images.mjs` chạy ở máy dev, rồi commit ảnh và `venue-banners.data.ts`.
 
 Không ghi trực tiếp Booking/Payment/Ticket để tạo đơn/vé giả. Catalog rỗng trước seed là dữ liệu thật, không phải lỗi tích hợp. Event seed tạo sự kiện công khai và outbox; chờ Booking prefetch/consumer ready. Fixture cũ có thể đã hết hạn; không sửa seed để cưỡng ép mở bán trong T-208.
 
