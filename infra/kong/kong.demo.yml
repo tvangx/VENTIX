@@ -139,6 +139,32 @@ services:
     routes:
       - { name: ticket, paths: ["/api/ticket"], strip_path: true }
 
+  # #137: web gọi /api/merch (giỏ hàng, quản lý merch) và /api/notification (chuông thông báo).
+  - name: merch-service
+    url: http://merch:3007
+    plugins: *public-plugins
+    routes:
+      - { name: merch, paths: ["/api/merch"], strip_path: true }
+
+  # Giống event-banner-assets: chỉ đọc ảnh sản phẩm dưới merch-images/public.
+  - name: merch-image-assets
+    url: http://minio:9000/merch-images/public
+    read_timeout: 30000
+    routes:
+      - name: merch-image-assets
+        paths: ["/assets/merch-images/public"]
+        strip_path: true
+        methods: [GET, HEAD]
+    plugins:
+      - name: rate-limiting
+        config: { minute: 1200, policy: local, limit_by: ip }
+
+  - name: notification-service
+    url: http://notification:3008
+    plugins: *public-plugins
+    routes:
+      - { name: notification, paths: ["/api/notification"], strip_path: true }
+
   - name: web-service
     url: http://web:8080
     routes:
