@@ -15,7 +15,7 @@
 
 ## Rủi ro / chưa làm
 
-- Vé của người bán vẫn ở trạng thái hiện tại của Ticket: nếu vẫn FROZEN (binding/ticket hợp lệ nhưng lỗi khác) cần gỡ freeze bằng quy trình vận hành; chưa tự động unfreeze.
+- ~~Vé người bán có thể kẹt FROZEN~~: đã phân tích ở `S-405-no-auto-unfreeze.md`, không cần unfreeze tự động.
 - Chưa có hoàn tiền khiếu nại (chờ chính sách vé sau hoàn tiền) và escrow sự kiện hủy.
 - Cần 2 người đọc: nhánh `failTransfer`/chặn chuyển quyền sau thất bại (Ticket), `transferFailed` (Resale), migration append-only.
 

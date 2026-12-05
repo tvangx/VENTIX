@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
-import { parseMessage } from "@ticketing/event-contracts";
+import { newMessage, parseMessage } from "@ticketing/event-contracts";
 import { fixture } from "../support/ticket";
 import { transferFixture, internalKey } from "../support/resale-transfer";
 
@@ -257,6 +257,63 @@ describe("S-405 resale ownership transfer", () => {
         )
       ).rowCount,
     ).toBe(1);
+  });
+
+  it("a failed sale never strands a ticket that could be unfrozen, and never touches another listing's freeze", async () => {
+    const binding = async (id: string) =>
+      (
+        await context.repo.pool.query<{ status: string }>(
+          "SELECT status FROM ticket_freezes WHERE id=$1",
+          [id],
+        )
+      ).rows[0].status;
+
+    // Freeze đã nhả: vé đã ACTIVE từ lúc nhả, thất bại không đổi gì.
+    const released = await transferFixture(context);
+    await released.freeze(true).expect(200);
+    expect(await context.deliver(released.completed())).toBe("processed");
+    expect(await released.state()).toMatchObject({
+      status: "ACTIVE",
+      owner_user_id: released.sellerId,
+    });
+    expect(await binding(released.listingId)).toBe("RELEASED");
+
+    // Đơn trỏ tới listing của vé khác: freeze hợp lệ của listing đó không bị đụng tới.
+    const victim = await transferFixture(context);
+    const foreign = released.completed({ listing_id: victim.listingId });
+    expect(await context.deliver(foreign)).toBe("processed");
+    expect(await victim.state()).toMatchObject({
+      status: "FROZEN",
+      owner_user_id: victim.sellerId,
+    });
+    expect(await binding(victim.listingId)).toBe("FROZEN");
+    const sold = victim.completed();
+    expect(await context.deliver(sold)).toBe("processed");
+    expect((await victim.state()).owner_user_id).toBe(sold.data.buyer_id);
+
+    // Sự kiện đã hủy: vé giữ FROZEN theo ADR-0016 (không tự mở khóa); nhả freeze không đổi quy tắc đó.
+    const cancelled = await transferFixture(context);
+    expect(
+      await context.deliver(
+        newMessage(
+          "EventCancelled",
+          {
+            event_id: cancelled.order.data.event_id,
+            organizer_id: cancelled.order.tenant_id!,
+            reason: "synthetic",
+          },
+          { tenant_id: cancelled.order.tenant_id },
+        ),
+      ),
+    ).toBe("processed");
+    expect(await context.deliver(cancelled.completed())).toBe("processed");
+    expect(await cancelled.state()).toMatchObject({
+      status: "FROZEN",
+      owner_user_id: cancelled.sellerId,
+    });
+    await cancelled.freeze(true).expect(200);
+    expect(await cancelled.state()).toMatchObject({ status: "FROZEN" });
+    expect(await binding(cancelled.listingId)).toBe("RELEASED");
   });
 
   it("keeps the transfer ledger append-only and refuses freeze calls on a transferred listing", async () => {
