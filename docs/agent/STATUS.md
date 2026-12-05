@@ -58,7 +58,7 @@ S-504 In review cho xoay khóa Identity/Ticket. Địa chỉ giao hàng chờ mo
 
 S-602 In review, khôi phục build Ticket sau lần tích hợp S-401/S-502. Xem [run report](runs/S-602.md).
 
-S-603 In review tài liệu domain, xem [run report](runs/S-603.md). Lô Sơn #85/#86/#87/#88 có CI xanh tại lần đối chiếu 2026-11-13, chờ review. S-405 In review, S-501 chờ S-405, S-601 chờ xác nhận G3.
+S-603 In review tài liệu domain, xem [run report](runs/S-603.md). Lô Sơn #85/#86/#87/#88 có CI xanh tại lần đối chiếu 2026-11-13, chờ review. S-405 In review, S-501 In review (nhánh `feat/resale-s501-escrow-release`, xếp chồng sau S-405), S-601 chờ xác nhận G3.
 
 | ID    | Người | Tên                                                       | Tuấn cần khi                             |
 | ----- | ----- | --------------------------------------------------------- | ---------------------------------------- |

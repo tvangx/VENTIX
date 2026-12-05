@@ -4,6 +4,7 @@ import { OutboxService, ParsedMessage, PermanentError, SqlExecutor } from "@tick
 import { Counter } from "prom-client";
 import { MetricsService } from "../metrics/metrics";
 import { ListingRepository } from "../modules/listings/listing.repository";
+import { EscrowRepository } from "../modules/escrow/escrow.repository";
 import { ResaleOrderRow } from "../modules/orders/resale-order.dto";
 import { ResaleOrderRepository } from "../modules/orders/resale-order.repository";
 
@@ -23,6 +24,7 @@ export class OrderHandler {
   constructor(
     private readonly listings: ListingRepository,
     private readonly orders: ResaleOrderRepository,
+    private readonly escrow: EscrowRepository,
     metrics: MetricsService,
   ) {
     this.outcomes = new Counter({
@@ -38,6 +40,23 @@ export class OrderHandler {
       await this.paid(executor, message);
     else if (message.type === "TicketTransferred") await this.transferred(executor, message);
     else if (message.type === "ResaleRefundCompleted") await this.refunded(executor, message);
+    else if (message.type === "TicketCheckedIn") {
+      await this.listings.lockTicket(executor, message.data.ticket_id.toLowerCase());
+      await this.escrow.markCheckedIn(
+        executor,
+        message.data.ticket_id.toLowerCase(),
+        message.data.scanned_at,
+      );
+    } else if (message.type === "EventApproved" || message.type === "EventUpdated")
+      await this.escrow.upsertEvent(
+        executor,
+        message.data.event_id,
+        "end_at" in message.data ? message.data.end_at : null,
+        message.data.event_version,
+        false,
+      );
+    else if (message.type === "EventCancelled")
+      await this.escrow.upsertEvent(executor, message.data.event_id, null, 0, true);
     // PaymentFailed: đơn vẫn mở đến hạn để người mua thử lại, không đổi trạng thái.
   }
 

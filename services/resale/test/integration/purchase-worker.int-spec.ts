@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { newMessage, parseMessage, Topics } from "@ticketing/event-contracts";
 import { startKafka } from "../../../ticket/test/support/kafka";
 import { listingStack } from "../support/listing-stack";
-import { sale } from "../support/purchase-stack";
+import { sale, settle } from "../support/purchase-stack";
 
 async function eventually(check: () => Promise<boolean>): Promise<void> {
   const deadline = Date.now() + 30000;
@@ -26,6 +26,7 @@ describe("S-405 real Kafka: payment → escrow → ResaleCompleted → TicketTra
           Topics.TICKET_EVENTS,
           `${Topics.TICKET_EVENTS}.dlq`,
           Topics.PAYMENT_EVENTS,
+          Topics.EVENT_LIFECYCLE,
           `${Topics.PAYMENT_EVENTS}.dlq`,
           Topics.RESALE_EVENTS,
           Topics.AUDIT_EVENTS,
@@ -39,6 +40,7 @@ describe("S-405 real Kafka: payment → escrow → ResaleCompleted → TicketTra
       RESALE_WORKERS_ENABLED: "true",
       KAFKA_BROKERS: broker.brokers.join(","),
       RESALE_ORDER_SWEEP_POLL_MS: 100,
+      RESALE_ESCROW_RELEASE_POLL_MS: 100,
     });
   });
   afterAll(async () => {
@@ -204,6 +206,41 @@ describe("S-405 real Kafka: payment → escrow → ResaleCompleted → TicketTra
       await eventually(async () => (await current.orderRow(order.id)).status === "REFUNDED");
     } finally {
       await observer.disconnect();
+      await producer.disconnect();
+    }
+  });
+
+  it("releases escrow through the real worker after event.lifecycle reports an event that ended over 24 hours ago", async () => {
+    const producer = broker.kafka.producer();
+    await producer.connect();
+    try {
+      const current = await sale(context);
+      const done = await settle(context, current);
+      expect((await done.escrow()).status).toBe("HELD");
+      await producer.send({
+        topic: Topics.EVENT_LIFECYCLE,
+        acks: -1,
+        messages: [
+          {
+            key: current.listing.event_id,
+            value: JSON.stringify(
+              newMessage("EventApproved", {
+                event_id: current.listing.event_id,
+                organizer_id: current.seller.order.tenant_id,
+                title: "Synthetic",
+                start_at: "2026-11-12T00:00:00.000Z",
+                end_at: new Date(Date.now() - 48 * 3600_000).toISOString(),
+                event_version: 1,
+                ticket_classes: [],
+                sale_phases: [],
+              }),
+            ),
+          },
+        ],
+      });
+      await eventually(async () => (await done.escrow()).status === "RELEASED");
+      expect(await done.escrow()).toMatchObject({ release_reason: "EVENT_ENDED" });
+    } finally {
       await producer.disconnect();
     }
   });

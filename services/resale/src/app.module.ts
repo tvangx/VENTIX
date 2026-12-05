@@ -18,6 +18,9 @@ import { TicketFreezes } from "./modules/listings/ticket-freezes";
 import { ResaleOrderController } from "./modules/orders/resale-order.controller";
 import { ResaleOrderService } from "./modules/orders/resale-order.service";
 import { ResaleOrderRepository } from "./modules/orders/resale-order.repository";
+import { AdminEscrowController, EscrowController } from "./modules/escrow/escrow.controller";
+import { EscrowRepository } from "./modules/escrow/escrow.repository";
+import { EscrowService } from "./modules/escrow/escrow.service";
 import { OrderHandler } from "./messaging/order.handler";
 import { ListingHandler } from "./messaging/listing.handler";
 import { ResaleWorker } from "./messaging/resale-worker";
@@ -42,6 +45,8 @@ export class AppModule implements NestModule {
         WhoamiController,
         ListingController,
         ResaleOrderController,
+        EscrowController,
+        AdminEscrowController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -54,6 +59,8 @@ export class AppModule implements NestModule {
         ListingOperationsService,
         TicketFreezes,
         ResaleOrderRepository,
+        EscrowRepository,
+        EscrowService,
         ResaleOrderService,
         ListingHandler,
         OrderHandler,

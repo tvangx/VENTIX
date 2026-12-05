@@ -62,6 +62,12 @@ Các bảng listing_operations và resale_ticket_invalidations lưu receipt/tomb
 
 Worker (`RESALE_WORKERS_ENABLED=true`) consume `payment.events` và `ticket.events`: `PaymentSucceeded{purpose:RESALE}` giữ escrow `HELD`, đặt đơn `PAID`, listing `SOLD` và phát `ResaleCompleted`; `TicketTransferred` đặt đơn `COMPLETED`. Thanh toán đến muộn hoặc listing không còn bán được đặt đơn `REFUND_REQUIRED`; thanh toán thứ hai cho đơn đã có thanh toán được hoàn riêng. Mỗi trường hợp ghi `resale_refunds` (unique `payment_id`) và phát `ResaleRefundRequested` (key `listing_id`) cùng transaction; `ResaleRefundCompleted` từ Payment đóng yêu cầu và đặt đơn/escrow sang `REFUNDED` nếu là khoản của đơn (ADR-0023). Job quét đơn quá hạn chạy mỗi `RESALE_ORDER_SWEEP_POLL_MS`; `RESALE_ORDER_TTL_SECONDS` là hạn thanh toán. `GET /v1/listings` và `/me` trả thêm `item_type`, `ref_id`, `seat_id`. Metric `resale_order_events_total{outcome}`, `resale_orders_expired_total`. Chi tiết ở ADR-0022 và docs/sequence/resale-purchase.md.
 
+## Giải ngân escrow và khiếu nại S-501
+
+Job (worker, mỗi `RESALE_ESCROW_RELEASE_POLL_MS`) chuyển `escrow_holds` từ `HELD` sang `RELEASED` theo ADR-0017: đơn đã chuyển quyền (`COMPLETED`), không có khiếu nại mở, và người mua đã check-in (`release_reason=BUYER_CHECKED_IN`) hoặc đã qua `RESALE_ESCROW_RELEASE_DELAY_HOURS` (mặc định 24) kể từ `end_at` của sự kiện (`EVENT_ENDED`). `end_at` lấy từ `event.lifecycle` (EventApproved/EventUpdated v2, bản mới hơn thắng); sự kiện đã hủy không giải ngân theo thời gian. Check-in lấy từ `TicketCheckedIn` của đơn mới nhất còn hiệu lực của vé. Mỗi lần giải ngân ghi `AuditRecorded` cùng transaction; **chi trả thực tế chưa có** (cần adapter/finance và hợp đồng, xem ADR-0022/0017).
+
+`POST /v1/resale-orders/:orderId/disputes` (người mua hoặc bán, Idempotency-Key, `{reason}`) mở khiếu nại khi escrow còn `HELD` và chặn giải ngân. ADMIN: `GET /v1/admin/resale-disputes` và `POST /v1/admin/resale-disputes/:id/resolve {decision:"RELEASE",resolution}` (cho giải ngân ngay, `release_reason=ADMIN`). "Giữ" nghĩa là để khiếu nại ở `OPEN`. Hoàn tiền người mua qua khiếu nại **chưa hỗ trợ** vì chưa có chính sách xử lý vé sau hoàn tiền. Metric `resale_escrow_released_total`.
+
 ## Kiểm thử S-304 và S-404
 
 Unit kiểm tra trần 120%, làm tròn giá lẻ, zero và giá lớn. Integration PostgreSQL 16 qua Testcontainers dùng role resale_user NOSUPERUSER, Ticket HTTP stub có verify JWT thật để kiểm tra owner và pagination. Concurrency 50 insert cùng ticket chỉ tạo được một listing ACTIVE.
