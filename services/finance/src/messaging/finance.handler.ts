@@ -6,17 +6,20 @@ import { ENV } from "../app.tokens";
 import { Env } from "../config/env.schema";
 import { AuditService } from "../modules/audit/audit.service";
 import { digest } from "../modules/audit/canonical";
+import { postLedgerTransaction } from "../modules/ledger/ledger.helper";
 import { splitVat } from "../modules/ledger/vat";
 
 type Item = EventMessage<"OrderConfirmed">["data"]["items"][number] & { ticket_class_id?: string };
 interface Revenue {
   id: string;
+  organizer_id: string;
   category: "TICKET" | "MERCH";
   event_id: string;
   gross_vnd: string;
   net_vnd: string;
   vat_vnd: string;
   items: Item[];
+  payout_id: string | null;
   reversed_at: Date | null;
 }
 
@@ -43,18 +46,30 @@ export class FinanceHandler {
       }
       const seatVersion = "seat_map_version" in d ? d.seat_map_version : 0;
       await exec.query(
-        `INSERT INTO events_ref (id,event_id,organizer_id,title,event_version,seat_map_version,pricing_ready,ticket_classes)
-        VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::jsonb)
-        ON CONFLICT (event_id) DO UPDATE SET organizer_id=EXCLUDED.organizer_id,title=EXCLUDED.title,
-        event_version=EXCLUDED.event_version,seat_map_version=EXCLUDED.seat_map_version,
-        pricing_ready=CASE WHEN events_ref.seat_map_version=EXCLUDED.seat_map_version THEN events_ref.pricing_ready ELSE EXCLUDED.pricing_ready END,
-        ticket_classes=EXCLUDED.ticket_classes,updated_at=now(),version=events_ref.version+1
+        `INSERT INTO events_ref (
+          id, event_id, organizer_id, title, start_at, end_at, status,
+          event_version, seat_map_version, pricing_ready, ticket_classes
+        )
+        VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::timestamptz, $6::timestamptz, 'APPROVED', $7, $8, $9, $10::jsonb)
+        ON CONFLICT (event_id) DO UPDATE SET
+          organizer_id=EXCLUDED.organizer_id,
+          title=EXCLUDED.title,
+          start_at=EXCLUDED.start_at,
+          end_at=EXCLUDED.end_at,
+          event_version=EXCLUDED.event_version,
+          seat_map_version=EXCLUDED.seat_map_version,
+          pricing_ready=CASE WHEN events_ref.seat_map_version=EXCLUDED.seat_map_version THEN events_ref.pricing_ready ELSE EXCLUDED.pricing_ready END,
+          ticket_classes=EXCLUDED.ticket_classes,
+          updated_at=now(),
+          version=events_ref.version+1
         WHERE events_ref.event_version < EXCLUDED.event_version RETURNING id`,
         [
           randomUUID(),
           d.event_id,
           d.organizer_id,
           d.title,
+          d.start_at,
+          d.end_at,
           d.event_version,
           seatVersion,
           !d.ticket_classes.some((c) => c.kind === "SEATED"),
@@ -63,47 +78,127 @@ export class FinanceHandler {
       );
       return;
     }
+
+    if (message.type === "EventCancelled") {
+      await this.handleEventCancelled(exec, message);
+      return;
+    }
+
     if (message.type !== "OrderConfirmed" && message.type !== "RefundCompleted") return;
     const d = message.data;
-    // Cùng order qua hai topic: serialize cả confirm/refund và các message_id khác nhau.
-    await exec.query("SELECT pg_advisory_xact_lock(hashtextextended($1,402))", [d.order_id]);
+
     if (message.type === "OrderConfirmed") {
+      // Cùng order qua hai topic: serialize cả confirm/refund và các message_id khác nhau.
+      await exec.query("SELECT pg_advisory_xact_lock(hashtextextended($1,402))", [d.order_id]);
       await this.confirm(exec, message);
       const pending = await exec.query<{ message: EventMessage<"RefundCompleted"> }>(
         "SELECT message FROM pending_refunds WHERE order_id=$1::uuid ORDER BY created_at,id",
         [d.order_id],
       );
-      for (const row of pending) await this.refund(exec, row.message);
+      for (const row of pending) await this.refund(exec, row.message, false);
       await exec.query("DELETE FROM pending_refunds WHERE order_id=$1::uuid RETURNING id", [
         d.order_id,
       ]);
-    } else {
-      const order = await exec.query("SELECT id FROM finance_orders WHERE id=$1::uuid", [
-        d.order_id,
+      return;
+    }
+
+    // RefundCompleted: theo thứ tự khóa ADR-0022 (organizer -> event -> order) để không deadlock với PayoutService.
+    const [existingRev] = await exec.query<{ organizer_id: string; event_id: string }>(
+      "SELECT organizer_id, event_id FROM revenue_records WHERE order_id=$1::uuid LIMIT 1",
+      [d.order_id],
+    );
+    const lockedOrgEvent = Boolean(existingRev);
+    if (existingRev) {
+      await exec.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 406))", [
+        `finance:org:${existingRev.organizer_id.toLowerCase()}`,
       ]);
-      if (!order.length) {
-        const refund = message.data;
-        const existing = await exec.query<{ message: unknown }>(
-          "SELECT message FROM pending_refunds WHERE id=$1::uuid",
-          [refund.refund_id],
-        );
-        if (
-          existing.length &&
-          digest((existing[0].message as EventMessage<"RefundCompleted">).data) !== digest(refund)
-        )
-          throw new PermanentError("Conflicting refund payload");
-        await exec.query(
-          `INSERT INTO pending_refunds (id,order_id,payment_id,amount_vnd,message)
-          VALUES ($1::uuid,$2::uuid,$3::uuid,$4::bigint,$5::jsonb) ON CONFLICT DO NOTHING RETURNING id`,
-          [
-            refund.refund_id,
-            refund.order_id,
-            refund.payment_id,
-            refund.amount_vnd,
-            JSON.stringify(message),
-          ],
-        );
-      } else await this.refund(exec, message);
+      await exec.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 406))", [
+        `finance:evt:${existingRev.event_id.toLowerCase()}`,
+      ]);
+    }
+    await exec.query("SELECT pg_advisory_xact_lock(hashtextextended($1,402))", [d.order_id]);
+
+    const order = await exec.query("SELECT id FROM finance_orders WHERE id=$1::uuid", [d.order_id]);
+    if (!order.length) {
+      const refund = message.data;
+      const existing = await exec.query<{ message: unknown }>(
+        "SELECT message FROM pending_refunds WHERE id=$1::uuid",
+        [refund.refund_id],
+      );
+      if (
+        existing.length &&
+        digest((existing[0].message as EventMessage<"RefundCompleted">).data) !== digest(refund)
+      )
+        throw new PermanentError("Conflicting refund payload");
+      await exec.query(
+        `INSERT INTO pending_refunds (id,order_id,payment_id,amount_vnd,message)
+        VALUES ($1::uuid,$2::uuid,$3::uuid,$4::bigint,$5::jsonb) ON CONFLICT DO NOTHING RETURNING id`,
+        [
+          refund.refund_id,
+          refund.order_id,
+          refund.payment_id,
+          refund.amount_vnd,
+          JSON.stringify(message),
+        ],
+      );
+    } else {
+      await this.refund(exec, message, lockedOrgEvent);
+    }
+  }
+
+  private async handleEventCancelled(
+    exec: SqlExecutor,
+    message: EventMessage<"EventCancelled">,
+  ): Promise<void> {
+    const d = message.data;
+    await exec.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 406))", [
+      `finance:org:${d.organizer_id.toLowerCase()}`,
+    ]);
+    await exec.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 406))", [
+      `finance:evt:${d.event_id.toLowerCase()}`,
+    ]);
+    const [existing] = await exec.query<{ organizer_id: string; event_version: number }>(
+      "SELECT organizer_id, event_version FROM events_ref WHERE event_id=$1::uuid FOR UPDATE",
+      [d.event_id],
+    );
+    if (!existing) return;
+    if (existing.organizer_id.toLowerCase() !== d.organizer_id.toLowerCase()) {
+      throw new PermanentError("EventCancelled organizer mismatch");
+    }
+    const incomingVersion = "event_version" in d ? d.event_version : existing.event_version;
+    if ("event_version" in d && incomingVersion < existing.event_version) return;
+
+    await exec.query(
+      `UPDATE events_ref
+      SET status='CANCELLED', cancelled_at=COALESCE(cancelled_at, now()),
+          event_version=GREATEST(event_version, $2), updated_at=now(), version=version+1
+      WHERE event_id=$1::uuid RETURNING id`,
+      [d.event_id, incomingVersion],
+    );
+
+    const heldPayouts = await exec.query<{ id: string; status: string }>(
+      `UPDATE payouts
+      SET status='ON_HOLD', hold_reason=$2, updated_at=now(), version=version+1
+      WHERE event_id=$1::uuid AND status IN ('PENDING_APPROVAL','APPROVED')
+      RETURNING id, status`,
+      [d.event_id, `EVENT_CANCELLED:${d.reason}`],
+    );
+    for (const p of heldPayouts) {
+      await this.outbox.add(
+        exec,
+        newMessage(
+          "AuditRecorded",
+          {
+            actor_id: null,
+            action: "PAYOUT_HELD_BY_EVENT_CANCEL",
+            resource_type: "payout",
+            resource_id: p.id,
+            after_state: { status: "ON_HOLD", event_id: d.event_id, reason: d.reason },
+          },
+          { trace_id: message.trace_id, tenant_id: d.organizer_id },
+        ),
+        p.id,
+      );
     }
   }
 
@@ -186,12 +281,20 @@ export class FinanceHandler {
     }
   }
 
-  private async refund(exec: SqlExecutor, message: EventMessage<"RefundCompleted">) {
+  private async refund(
+    exec: SqlExecutor,
+    message: EventMessage<"RefundCompleted">,
+    lockedOrgEvent: boolean,
+  ) {
     const d = message.data;
     const rows = await exec.query<Revenue>(
       "SELECT * FROM revenue_records WHERE order_id=$1::uuid ORDER BY CASE category WHEN 'TICKET' THEN 0 ELSE 1 END FOR UPDATE",
       [d.order_id],
     );
+    const payoutIdPrecheck = rows.find((r) => r.payout_id !== null)?.payout_id ?? null;
+    if (payoutIdPrecheck && !lockedOrgEvent) {
+      throw new Error("Concurrent payout attached during refund; retry with org/event lock");
+    }
     const [order] = await exec.query<{ payment_id: string }>(
       "SELECT payment_id FROM finance_orders WHERE id=$1::uuid",
       [d.order_id],
@@ -245,6 +348,133 @@ export class FinanceHandler {
       "UPDATE revenue_records SET reversed_at=now(),updated_at=now(),version=version+1 WHERE order_id=$1::uuid AND reversed_at IS NULL RETURNING id",
       [d.order_id],
     );
+
+    // T-406: xử lý đơn đã gắn vào một đợt payout.
+    const payoutId = rows.find((r) => r.payout_id !== null)?.payout_id ?? null;
+    if (!payoutId) return;
+
+    const [payout] = await exec.query<{
+      id: string;
+      organizer_id: string;
+      event_id: string;
+      status: string;
+      version: number;
+    }>(
+      "SELECT id, organizer_id, event_id, status, version FROM payouts WHERE id=$1::uuid FOR UPDATE",
+      [payoutId],
+    );
+    if (!payout) return;
+
+    if (payout.status === "PENDING_APPROVAL" || payout.status === "APPROVED") {
+      await exec.query(
+        `UPDATE payouts
+        SET status='ON_HOLD', hold_reason=$2, updated_at=now(), version=version+1
+        WHERE id=$1::uuid AND version=$3 RETURNING id`,
+        [payout.id, `ORDER_REFUNDED:${d.order_id}`, payout.version],
+      );
+      await this.outbox.add(
+        exec,
+        newMessage(
+          "AuditRecorded",
+          {
+            actor_id: null,
+            action: "PAYOUT_HELD_BY_REFUND",
+            resource_type: "payout",
+            resource_id: payout.id,
+            before_state: { status: payout.status },
+            after_state: { status: "ON_HOLD", order_id: d.order_id, refund_id: d.refund_id },
+          },
+          { trace_id: message.trace_id, tenant_id: payout.organizer_id },
+        ),
+        payout.id,
+      );
+      return;
+    }
+
+    if (payout.status === "PAID") {
+      const items = await exec.query<{
+        category: "TICKET" | "MERCH";
+        net_vnd: string;
+        platform_fee_vnd: string;
+        organizer_share_vnd: string;
+      }>(
+        `SELECT category, net_vnd::text, platform_fee_vnd::text, organizer_share_vnd::text
+        FROM payout_items
+        WHERE payout_id=$1::uuid AND order_id=$2::uuid`,
+        [payout.id, d.order_id],
+      );
+      let ticketNet = 0n;
+      let merchNet = 0n;
+      let feeReversed = 0n;
+      let organizerClawback = 0n;
+      for (const item of items) {
+        const net = BigInt(item.net_vnd);
+        if (item.category === "TICKET") ticketNet += net;
+        else merchNet += net;
+        feeReversed += BigInt(item.platform_fee_vnd);
+        organizerClawback += BigInt(item.organizer_share_vnd);
+      }
+      if (ticketNet + merchNet > 0n) {
+        await postLedgerTransaction(exec, {
+          referenceId: d.order_id,
+          kind: "CLAWBACK",
+          refType: "CLAWBACK",
+          entries: [
+            { account: "PLATFORM_FEE_REVENUE", debitVnd: feeReversed },
+            { account: "ORGANIZER_CLAWBACK", debitVnd: organizerClawback },
+            { account: "REVENUE_TICKET", creditVnd: ticketNet },
+            { account: "REVENUE_MERCH", creditVnd: merchNet },
+          ],
+        });
+      }
+      if (organizerClawback > 0n) {
+        const clawbackId = randomUUID();
+        const inserted = await exec.query<{ id: string }>(
+          `INSERT INTO organizer_clawbacks (
+            id, organizer_id, event_id, order_id, payout_id, refund_id,
+            amount_vnd, settled_vnd, reserved_vnd, platform_fee_reversed_vnd, status
+          ) VALUES (
+            $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::uuid,
+            $7::bigint, 0, 0, $8::bigint, 'OPEN'
+          ) ON CONFLICT (order_id) DO NOTHING RETURNING id`,
+          [
+            clawbackId,
+            payout.organizer_id,
+            payout.event_id,
+            d.order_id,
+            payout.id,
+            d.refund_id,
+            organizerClawback.toString(),
+            feeReversed.toString(),
+          ],
+        );
+        if (inserted.length) {
+          await this.outbox.add(
+            exec,
+            newMessage(
+              "AuditRecorded",
+              {
+                actor_id: null,
+                action: "ORGANIZER_CLAWBACK_CREATED",
+                resource_type: "organizer_clawback",
+                resource_id: clawbackId,
+                after_state: {
+                  organizer_id: payout.organizer_id,
+                  event_id: payout.event_id,
+                  order_id: d.order_id,
+                  payout_id: payout.id,
+                  refund_id: d.refund_id,
+                  amount_vnd: organizerClawback.toString(),
+                  platform_fee_reversed_vnd: feeReversed.toString(),
+                },
+              },
+              { trace_id: message.trace_id, tenant_id: payout.organizer_id },
+            ),
+            clawbackId,
+          );
+        }
+      }
+    }
   }
 
   private async entry(
