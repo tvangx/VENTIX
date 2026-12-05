@@ -25,3 +25,7 @@ Resale ghi `REFUND_REQUIRED` cho thanh toán đến muộn, listing không còn 
 ## Hệ quả
 
 Sau khi duyệt: (1) Payment xử lý yêu cầu; (2) task resale phát `ResaleRefundRequested` từ đơn `REFUND_REQUIRED` và nhận `ResaleRefundCompleted` để đặt `escrow_holds`/đơn sang `REFUNDED`. Gói contracts này chưa có consumer nào, nên merge không đổi hành vi hệ thống.
+
+## Tiến độ cài đặt
+
+Phía Payment đã cài đặt trên nhánh `feat/payment-s405-resale-refund` (xếp chồng lên #176): consumer xác minh và tạo refund idempotent, phát `ResaleRefundCompleted` khi adapter hoàn tất. Phía Resale (phát yêu cầu, nhận kết quả) chưa làm. Refund lỗi/NEEDS_MANUAL hiện chỉ dùng cơ chế vận hành sẵn có của Payment (retry tay), chưa có sự kiện thất bại.

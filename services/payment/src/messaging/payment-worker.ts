@@ -63,7 +63,7 @@ export class PaymentWorker implements OnApplicationBootstrap, BeforeApplicationS
         kafka,
         groupId: "payment-refunds",
         consumerName: "payment-refunds",
-        topics: [Topics.BOOKING_ORDERS, Topics.EVENT_LIFECYCLE],
+        topics: [Topics.BOOKING_ORDERS, Topics.EVENT_LIFECYCLE, Topics.RESALE_EVENTS],
         db: this.repo.db,
         logger: this.logger,
         handler: refundHandler,
