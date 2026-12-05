@@ -60,3 +60,7 @@ Không / không.
 ## 10. Lần chạy 2 — merge `main` (conflict)
 
 - Merge `main` (3dc334e). `dev-apps.yml`: giữ cả `MERCH_WORKERS_ENABLED` (#137) và biến MinIO của PR này. `docker-compose.yml`: giữ policy event-banners (#105) và đổi policy merch từ `mc anonymous set download` sang `set-json` chỉ `s3:GetObject` trên `merch-images/public/*`, cùng mức quyền với #105 (thay cho mô tả ở mục 3).
+- Sau đó merge tiếp `main` (2c960b4), không conflict.
+- Kiểm chứng sau merge (chạy thật): turbo build/lint/typecheck/test merch 20/20; merch `test:int` 36/36; `format:check` pass; `docker compose config` hợp lệ. MinIO thật (stack tạm riêng): đọc ẩn danh `merch-images/public/x` → 200, `staging/x` → 403, list bucket → 403.
+- `node --test infra/deploy/demo-config.test.cjs infra/deploy/deploy.test.cjs infra/obs/config.test.cjs`: 17 pass, 1 fail (`infra/obs/config.test.cjs`, "prod+tunnel+apps base config valid without observability"); lỗi tương tự trên bản sạch của `origin/main`, ngoài phạm vi PR.
+- Chưa chạy lại `test:conc` sau merge.
