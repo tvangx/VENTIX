@@ -9,9 +9,12 @@ import { fixture as resaleFixture } from "./resale";
 import { ListingHandler } from "../../src/messaging/listing.handler";
 import { OrderHandler } from "../../src/messaging/order.handler";
 
-export async function listingStack(overrides: Record<string, unknown> = {}) {
+export async function listingStack(
+  overrides: Record<string, unknown> = {},
+  ticketOverrides: Record<string, unknown> = {},
+) {
   const key = "synthetic_s404_internal_key";
-  const ticket = await ticketFixture({ INTERNAL_API_KEY: key });
+  const ticket = await ticketFixture({ INTERNAL_API_KEY: key, ...ticketOverrides });
   await ticket.app.listen(0, "127.0.0.1");
   const target = await ticket.app.getUrl();
   const upstream = { mode: "ok" };
