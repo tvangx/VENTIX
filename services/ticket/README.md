@@ -197,3 +197,5 @@ Chưa có index theo `tickets.event_id` cho vé GA; câu đếm hiện quét the
 ## Chuyển quyền resale S-405
 
 Consumer `ResaleCompleted` (topic `resale.events`, cùng group `ticket-issuance-v1`) đổi owner của vé FROZEN theo binding listing: `secret_version+1`, secret AES-GCM mới, secret cũ bị thu hồi, vé về `ACTIVE`, binding `TRANSFERRED`, ghi `ticket_transfers` (append-only, unique theo `resale_order_id` và `listing_id`) và phát `TicketTransferred`, tất cả cùng transaction. Message trùng không đổi owner lần hai. Dữ liệu không khớp (người bán, binding, tenant, trạng thái vé) là `PermanentError` và vào DLQ. API freeze nội bộ trả thêm `item_type`, `ref_id`, `seat_id`. Xem ADR-0022.
+
+Lỗi nghiệp vụ khi chuyển quyền (vé/binding không khớp, freeze đã nhả, không còn sở hữu, vé đã thu hồi/hủy) được ghi vào `ticket_transfer_failures` (chỉ INSERT, unique `resale_order_id`) và phát `TicketTransferFailed` một lần; đơn đã báo thất bại không bao giờ chuyển quyền. Lỗi toàn vẹn dữ liệu vẫn vào DLQ (đề xuất hợp đồng, ADR-0023).

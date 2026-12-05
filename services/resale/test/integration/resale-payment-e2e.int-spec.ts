@@ -272,4 +272,48 @@ describe("S-405/S-501 Resale + Payment + Ticket over real Kafka", () => {
       ).rows[0],
     ).toEqual({ owner_user_id: current.seller.order.data.user_id, secret_version: 1 });
   });
+
+  it("ticket unusable at transfer time → TicketTransferFailed → TRANSFER_FAILED refund → order REFUNDED, buyer never gets the ticket", async () => {
+    const current = await sale(stack);
+    // Vé bị thu hồi phía Ticket sau khi niêm yết, trước khi Resale biết (giả lập cửa sổ đua).
+    await stack.ticket.repo.pool.query("UPDATE tickets SET status='REVOKED' WHERE id=$1", [
+      current.listing.ticket_id,
+    ]);
+    const order = await current.order();
+    await payFor(current.buyerId, order.id);
+
+    await eventually(
+      async () => (await current.orderRow(order.id)).status === "REFUNDED",
+      "order REFUNDED",
+    );
+    const payment = await pay.row(order.id);
+    expect(await current.orderRow(order.id)).toMatchObject({
+      payment_id: payment.id,
+      failure_code: "TRANSFER_FAILED",
+    });
+    expect(
+      (
+        await pay.repo.pool.query("SELECT status,reason FROM refunds WHERE payment_id=$1", [
+          payment.id,
+        ])
+      ).rows,
+    ).toEqual([{ status: "SUCCEEDED", reason: "TRANSFER_FAILED" }]);
+    await expectCount("PaymentSucceeded", order.id, 1);
+    await expectCount("ResaleCompleted", order.id, 1);
+    await expectCount("TicketTransferFailed", order.id, 1);
+    await expectCount("ResaleRefundRequested", order.id, 1);
+    await expectCount("ResaleRefundCompleted", order.id, 1);
+    await expectCount("TicketTransferred", order.id, 0);
+    expect(
+      await current.sql("SELECT status FROM escrow_holds WHERE resale_order_id=$1", [order.id]),
+    ).toEqual([{ status: "REFUNDED" }]);
+    expect(
+      (
+        await stack.ticket.repo.pool.query(
+          "SELECT owner_user_id,secret_version FROM tickets WHERE id=$1",
+          [current.listing.ticket_id],
+        )
+      ).rows[0],
+    ).toEqual({ owner_user_id: current.seller.order.data.user_id, secret_version: 1 });
+  });
 });

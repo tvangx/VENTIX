@@ -29,3 +29,9 @@ Sau khi duyệt: (1) Payment xử lý yêu cầu; (2) task resale phát `ResaleR
 ## Tiến độ cài đặt
 
 Phía Payment đã cài đặt trên nhánh `feat/payment-s405-resale-refund` (xếp chồng lên #176): consumer xác minh và tạo refund idempotent, phát `ResaleRefundCompleted` khi adapter hoàn tất. Phía Resale đã cài đặt trên nhánh `feat/resale-s405-refund-request` (xếp chồng tiếp): phát `ResaleRefundRequested` cho thanh toán đến muộn, listing không còn bán được và thanh toán thứ hai (reason `LISTING_UNAVAILABLE`); nhận `ResaleRefundCompleted` để đặt đơn/escrow `REFUNDED`. Chưa làm `TRANSFER_FAILED` (Ticket chưa có sự kiện chuyển quyền thất bại, chuyển bằng timeout có thể hoàn tiền trong khi vé vẫn sang người mua) và `ADMIN_DISPUTE`/`EVENT_CANCELLED` (S-501). Refund lỗi/NEEDS_MANUAL hiện chỉ dùng cơ chế vận hành sẵn có của Payment (retry tay), chưa có sự kiện thất bại.
+
+## TRANSFER_FAILED (đề xuất bổ sung, 2026-12-05)
+
+Thêm `TicketTransferFailed` v1 trên `ticket.events` (key `ticket_id`): `resale_order_id`, `listing_id`, `ticket_id`, `reason` ∈ `TICKET_NOT_FOUND | BINDING_MISMATCH | FREEZE_NOT_ACTIVE | NOT_OWNER | TICKET_NOT_TRANSFERABLE`. Ticket phát tối đa một lần mỗi `resale_order_id` (bảng `ticket_transfer_failures`, chỉ INSERT) cho các lỗi nghiệp vụ không thể thành công về sau; sau đó đơn đó không bao giờ được chuyển quyền. Lỗi toàn vẹn dữ liệu (tenant, xung đột khóa nghiệp vụ/trạng thái, người mua = người bán) vẫn vào DLQ. Resale nhận sự kiện: đơn `PAID` → `REFUND_REQUIRED` (`failure_code=TRANSFER_FAILED`), đóng listing đã SOLD, phát `ResaleRefundRequested` reason `TRANSFER_FAILED` cho khoản thanh toán của đơn; escrow giữ `HELD` tới khi `ResaleRefundCompleted` rồi sang `REFUNDED`, không bao giờ giải ngân. Đơn đã `COMPLETED` mà nhận thất bại là mâu thuẫn → DLQ.
+
+Hệ quả cần biết: vé của người bán vẫn ở trạng thái Ticket hiện tại (nếu vẫn FROZEN thì phải gỡ freeze bằng quy trình vận hành); chưa có tự động unfreeze.

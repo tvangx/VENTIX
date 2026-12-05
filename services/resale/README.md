@@ -68,6 +68,8 @@ Job (worker, mỗi `RESALE_ESCROW_RELEASE_POLL_MS`) chuyển `escrow_holds` từ
 
 `POST /v1/resale-orders/:orderId/disputes` (người mua hoặc bán, Idempotency-Key, `{reason}`) mở khiếu nại khi escrow còn `HELD` và chặn giải ngân. ADMIN: `GET /v1/admin/resale-disputes` và `POST /v1/admin/resale-disputes/:id/resolve {decision:"RELEASE",resolution}` (cho giải ngân ngay, `release_reason=ADMIN`). "Giữ" nghĩa là để khiếu nại ở `OPEN`. Hoàn tiền người mua qua khiếu nại **chưa hỗ trợ** vì chưa có chính sách xử lý vé sau hoàn tiền. Metric `resale_escrow_released_total`.
 
+`TicketTransferFailed` (Ticket không chuyển quyền được) đưa đơn `PAID` sang `REFUND_REQUIRED`, đóng listing và phát `ResaleRefundRequested` reason `TRANSFER_FAILED`; escrow giữ `HELD` đến khi hoàn xong rồi sang `REFUNDED`, không bao giờ giải ngân (ADR-0023).
+
 ## Kiểm thử S-304 và S-404
 
 Unit kiểm tra trần 120%, làm tròn giá lẻ, zero và giá lớn. Integration PostgreSQL 16 qua Testcontainers dùng role resale_user NOSUPERUSER, Ticket HTTP stub có verify JWT thật để kiểm tra owner và pagination. Concurrency 50 insert cùng ticket chỉ tạo được một listing ACTIVE.

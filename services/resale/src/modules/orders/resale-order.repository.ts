@@ -228,4 +228,10 @@ export class ResaleOrderRepository {
       [orderId],
     );
   }
+  async closeSoldListing(executor: SqlExecutor, listingId: string): Promise<void> {
+    await executor.query(
+      "UPDATE listings SET status='CANCELLED',version=version+1,updated_at=now() WHERE id=$1::uuid AND status='SOLD' RETURNING id",
+      [listingId],
+    );
+  }
 }

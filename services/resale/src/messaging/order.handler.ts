@@ -10,6 +10,7 @@ import { ResaleOrderRepository } from "../modules/orders/resale-order.repository
 
 type Paid = Extract<ParsedMessage, { type: "PaymentSucceeded" }>;
 type Transferred = Extract<ParsedMessage, { type: "TicketTransferred" }>;
+type Failed = Extract<ParsedMessage, { type: "TicketTransferFailed" }>;
 type Refunded = Extract<ParsedMessage, { type: "ResaleRefundCompleted" }>;
 type RefundReason = (typeof RESALE_REFUND_REASONS)[number];
 
@@ -39,6 +40,7 @@ export class OrderHandler {
     if (message.type === "PaymentSucceeded" && message.data.purpose === "RESALE")
       await this.paid(executor, message);
     else if (message.type === "TicketTransferred") await this.transferred(executor, message);
+    else if (message.type === "TicketTransferFailed") await this.transferFailed(executor, message);
     else if (message.type === "ResaleRefundCompleted") await this.refunded(executor, message);
     else if (message.type === "TicketCheckedIn") {
       await this.listings.lockTicket(executor, message.data.ticket_id.toLowerCase());
@@ -178,7 +180,7 @@ export class OrderHandler {
     order: ResaleOrderRow,
     paymentId: string,
     reason: RefundReason,
-    message: Paid,
+    message: { trace_id?: string; tenant_id?: string },
   ): Promise<void> {
     // Chỉ phát khi tạo mới: khóa nghiệp vụ payment_id chặn trùng dù message_id khác.
     if (!(await this.orders.insertRefund(executor, order, paymentId, reason))) {
@@ -223,6 +225,31 @@ export class OrderHandler {
       await this.orders.refundEscrow(executor, order.id);
     }
     this.outcomes.inc({ outcome: "refunded" });
+  }
+
+  /**
+   * Ticket báo không thể chuyển quyền: đơn đã PAID nhưng người mua sẽ không nhận vé. Không chuyển quyền nữa,
+   * đặt đơn REFUND_REQUIRED và hoàn khoản thanh toán của đơn (ADR-0023). Escrow giữ HELD tới khi Payment hoàn xong.
+   */
+  private async transferFailed(executor: SqlExecutor, message: Failed): Promise<void> {
+    const failure = message.data;
+    const order = await this.lockedOrder(executor, failure.resale_order_id, message.tenant_id);
+    if (order.listing_id !== failure.listing_id || order.ticket_id !== failure.ticket_id)
+      throw new PermanentError("RESALE_TRANSFER_FAILURE_MISMATCH");
+    if ((["REFUND_REQUIRED", "REFUNDED"] as string[]).includes(order.status)) return;
+    // COMPLETED nghĩa là vé đã sang người mua: báo thất bại mâu thuẫn, cần người xử lý.
+    if (order.status !== "PAID" || !order.payment_id)
+      throw new PermanentError("RESALE_ORDER_STATE");
+    if (
+      !(await this.orders.transition(executor, order, "REFUND_REQUIRED", {
+        failure_code: "TRANSFER_FAILED",
+      }))
+    )
+      throw new PermanentError("RESALE_STATE_CONFLICT");
+    // Listing đã SOLD nhưng vé không sang người mua: đóng listing để không hiển thị như đã bán.
+    await this.orders.closeSoldListing(executor, order.listing_id);
+    await this.requestRefund(executor, order, order.payment_id, "TRANSFER_FAILED", message);
+    this.outcomes.inc({ outcome: "transfer_failed" });
   }
 
   private async transferred(executor: SqlExecutor, message: Transferred): Promise<void> {

@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import request from "supertest";
 import { newMessage, parseMessage } from "@ticketing/event-contracts";
+import { EscrowService } from "../../src/modules/escrow/escrow.service";
 import { ResaleOrderService } from "../../src/modules/orders/resale-order.service";
 import { listingStack } from "../support/listing-stack";
-import { sale, Stack } from "../support/purchase-stack";
+import { sale, settle, Stack } from "../support/purchase-stack";
 
 describe("S-405 resale refund requests and completion", () => {
   let stack: Stack;
@@ -168,5 +170,111 @@ describe("S-405 resale refund requests and completion", () => {
     ).toHaveLength(0);
     expect(await current.pay({ ...payment, message_id: randomUUID() })).toBe("processed");
     expect(await requests(current, order.id)).toHaveLength(1);
+  });
+
+  describe("TRANSFER_FAILED", () => {
+    const failedMessage = (
+      current: Awaited<ReturnType<typeof sale>>,
+      orderId: string,
+      overrides: Record<string, unknown> = {},
+    ) =>
+      newMessage(
+        "TicketTransferFailed",
+        {
+          resale_order_id: orderId,
+          listing_id: current.listing.id,
+          ticket_id: current.listing.ticket_id,
+          reason: "TICKET_NOT_TRANSFERABLE" as const,
+          ...overrides,
+        },
+        { trace_id: "s405-transfer-failed-trace", tenant_id: current.seller.order.tenant_id },
+      );
+    async function paidOrder() {
+      const current = await sale(stack);
+      const order = await current.order();
+      const payment = current.succeeded(order.id);
+      expect(await current.pay(payment)).toBe("processed");
+      return { current, order, payment };
+    }
+
+    it("turns a paid order into a TRANSFER_FAILED refund once, keeps the escrow held, then closes it on completion", async () => {
+      const { current, order, payment } = await paidOrder();
+      const failure = failedMessage(current, order.id);
+      expect(await stack.deliver(failure)).toBe("processed");
+      expect(await stack.deliver(failure)).toBe("duplicate");
+      expect(await stack.deliver({ ...failure, message_id: randomUUID() })).toBe("processed");
+      expect(await current.orderRow(order.id)).toMatchObject({
+        status: "REFUND_REQUIRED",
+        failure_code: "TRANSFER_FAILED",
+        payment_id: payment.data.payment_id,
+      });
+      expect(await current.listingStatus()).toBe("CANCELLED");
+      const sent = await requests(current, order.id);
+      expect(sent).toHaveLength(1);
+      expect(parseMessage(sent[0].payload)).toMatchObject({
+        trace_id: "s405-transfer-failed-trace",
+        data: { payment_id: payment.data.payment_id, amount_vnd: 120, reason: "TRANSFER_FAILED" },
+      });
+      // Escrow vẫn giữ và không bao giờ giải ngân dù sự kiện đã kết thúc.
+      await current.sql(
+        "INSERT INTO resale_events (id,end_at,event_version) VALUES ($1,now()-interval '72 hours',1) ON CONFLICT (id) DO NOTHING",
+        [current.listing.event_id],
+      );
+      await stack.resale.app.get(EscrowService).releaseDue();
+      expect(
+        await current.sql("SELECT status FROM escrow_holds WHERE resale_order_id=$1", [order.id]),
+      ).toEqual([{ status: "HELD" }]);
+      expect(
+        await stack.deliver(completed(order.id, payment.data.payment_id), "payment.events"),
+      ).toBe("processed");
+      expect((await current.orderRow(order.id)).status).toBe("REFUNDED");
+      expect(
+        await current.sql("SELECT status FROM escrow_holds WHERE resale_order_id=$1", [order.id]),
+      ).toEqual([{ status: "REFUNDED" }]);
+    });
+
+    it("dead-letters failures that contradict the order and refuses disputes on a refunding order", async () => {
+      const { current, order } = await paidOrder();
+      for (const message of [
+        failedMessage(current, randomUUID()),
+        failedMessage(current, order.id, { listing_id: randomUUID() }),
+        failedMessage(current, order.id, { ticket_id: randomUUID() }),
+      ])
+        expect(await stack.deliver(message)).toBe("dead-lettered");
+      expect((await current.orderRow(order.id)).status).toBe("PAID");
+
+      const other = await sale(stack);
+      const done = await settle(stack, other);
+      // Đơn đã COMPLETED (vé đã sang người mua) mà Ticket báo thất bại: mâu thuẫn, không đụng tiền.
+      expect(await stack.deliver(failedMessage(other, done.order.id))).toBe("dead-lettered");
+      expect((await done.escrow()).status).toBe("HELD");
+      expect(await other.orderRow(done.order.id)).toMatchObject({ status: "COMPLETED" });
+
+      await stack.deliver(failedMessage(current, order.id));
+      await request(stack.resale.app.getHttpServer())
+        .post(`/v1/resale-orders/${order.id}/disputes`)
+        .auth(current.buyerToken, { type: "bearer" })
+        .set("Idempotency-Key", randomUUID())
+        .send({ reason: "x" })
+        .expect(409);
+    });
+
+    it("rolls back the order change when the refund request cannot reach the Outbox", async () => {
+      const { current, order } = await paidOrder();
+      await stack.resale.admin.query(
+        "ALTER TABLE outbox_events ADD CONSTRAINT synthetic_tf_failure CHECK (event_type <> 'ResaleRefundRequested') NOT VALID",
+      );
+      try {
+        expect(await stack.deliver(failedMessage(current, order.id))).toBe("dead-lettered");
+      } finally {
+        await stack.resale.admin.query(
+          "ALTER TABLE outbox_events DROP CONSTRAINT synthetic_tf_failure",
+        );
+      }
+      expect((await current.orderRow(order.id)).status).toBe("PAID");
+      expect(await current.listingStatus()).toBe("SOLD");
+      expect(await stack.deliver({ ...failedMessage(current, order.id) })).toBe("processed");
+      expect((await current.orderRow(order.id)).status).toBe("REFUND_REQUIRED");
+    });
   });
 });

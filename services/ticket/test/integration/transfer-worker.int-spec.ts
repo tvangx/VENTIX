@@ -47,13 +47,14 @@ describe("S-405 real Kafka: ResaleCompleted → ownership transfer", () => {
     await broker?.stop();
   });
 
-  it("transfers once for duplicate deliveries, publishes TicketTransferred and dead-letters a broken sale", async () => {
+  it("transfers once for duplicate deliveries, publishes TicketTransferred, reports a business failure and dead-letters a tenant-mismatched sale", async () => {
     const setup = await transferFixture(context);
     // Vé/gate của fixture được phát hành bằng Inbox thủ công; worker thật chỉ xử lý resale.events.
     const observer = broker.kafka.consumer({ groupId: `ticket-observer-${randomUUID()}` });
     const producer = broker.kafka.producer();
     const transferred: ReturnType<typeof parseMessage>[] = [];
     const dead: string[] = [];
+    const failures: ReturnType<typeof parseMessage>[] = [];
     await observer.connect();
     await producer.connect();
     try {
@@ -69,17 +70,21 @@ describe("S-405 real Kafka: ResaleCompleted → ownership transfer", () => {
           }
           const parsed = parseMessage(JSON.parse(message.value!.toString()));
           if (parsed.type === "TicketTransferred") transferred.push(parsed);
+          if (parsed.type === "TicketTransferFailed") failures.push(parsed);
         },
       });
       const sale = setup.completed();
-      const broken = setup.completed({ seller_id: randomUUID() });
+      const broken = setup.completed({ listing_id: randomUUID() }, randomUUID());
+      const failing = setup.completed({ listing_id: randomUUID() });
       await producer.send({
         topic: Topics.RESALE_EVENTS,
         acks: -1,
-        messages: [sale, sale, { ...sale, message_id: randomUUID() }, broken].map((message) => ({
-          key: setup.listingId,
-          value: JSON.stringify(message),
-        })),
+        messages: [sale, sale, { ...sale, message_id: randomUUID() }, broken, failing].map(
+          (message) => ({
+            key: setup.listingId,
+            value: JSON.stringify(message),
+          }),
+        ),
       });
       await eventually(async () => transferred.length >= 1);
       await eventually(async () => (await setup.state()).secret_version === 2);
@@ -89,6 +94,12 @@ describe("S-405 real Kafka: ResaleCompleted → ownership transfer", () => {
         owner_user_id: sale.data.buyer_id,
         status: "ACTIVE",
         secret_version: 2,
+      });
+      await eventually(async () => failures.length >= 1);
+      expect(failures).toHaveLength(1);
+      expect(failures[0].data).toMatchObject({
+        resale_order_id: failing.data.resale_order_id,
+        reason: "BINDING_MISMATCH",
       });
       expect(transferred).toHaveLength(1);
       expect(transferred[0].data).toMatchObject({
