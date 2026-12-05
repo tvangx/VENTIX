@@ -19,6 +19,7 @@ export interface RefundClaim {
   sent_at: Date;
   trace_id: string;
   ref_id: string;
+  purpose: "ORDER" | "RESALE";
   provider: "MOCK" | "VNPAY";
   redirect_url: string;
   provider_txn_id: string;
@@ -49,7 +50,7 @@ export class RefundRepository {
       const [row] = await exec.query<
         Omit<RefundClaim, "sent_at" | "reconcile"> & { sent_at: Date | null }
       >(
-        `SELECT r.*,p.ref_id,p.provider,p.redirect_url,
+        `SELECT r.*,p.ref_id,p.purpose,p.provider,p.redirect_url,
         COALESCE((SELECT raw_payload->>'provider_txn_id' FROM payment_transactions t WHERE t.payment_id=p.id AND kind='PAY' LIMIT 1),'') AS provider_txn_id
         FROM refunds r JOIN payments p ON p.id=r.payment_id
         WHERE r.status='PENDING' AND (r.next_attempt_at IS NULL OR r.next_attempt_at<=clock_timestamp())
@@ -127,7 +128,23 @@ export class RefundRepository {
         ],
       );
       if (!changed.length) return;
-      if (status === "SUCCEEDED")
+      if (status === "SUCCEEDED" && row.purpose === "RESALE")
+        // Chỉ phát khi adapter đã hoàn tất; key = resale_order_id (ADR-0023).
+        await new OutboxService().add(
+          exec,
+          newMessage(
+            "ResaleRefundCompleted",
+            {
+              refund_id: row.id,
+              payment_id: row.payment_id,
+              resale_order_id: row.ref_id,
+              amount_vnd: Number(row.amount_vnd),
+            },
+            { trace_id: row.trace_id },
+          ),
+          row.ref_id,
+        );
+      else if (status === "SUCCEEDED")
         await new OutboxService().add(
           exec,
           newMessage(

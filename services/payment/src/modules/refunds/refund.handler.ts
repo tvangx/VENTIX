@@ -61,8 +61,43 @@ export async function createRefunds(
   }
 }
 
+/**
+ * Yêu cầu hoàn tiền đơn resale (hợp đồng #82, ADR-0023). Payment tự xác minh với DB của mình, không tin payload:
+ * payment phải là RESALE đã SUCCEEDED, đúng đơn và đúng số tiền. `refunds.payment_id` unique làm khóa idempotent,
+ * nên message trùng (kể cả message_id mới) không tạo refund thứ hai.
+ */
+async function requestResaleRefund(
+  exec: SqlExecutor,
+  message: Extract<Parameters<InboxHandler>[1], { type: "ResaleRefundRequested" }>,
+): Promise<void> {
+  const d = message.data;
+  const [payment] = await exec.query<{
+    purpose: string;
+    ref_id: string;
+    amount_vnd: string;
+    status: string;
+  }>("SELECT purpose,ref_id,amount_vnd::text,status FROM payments WHERE id=$1::uuid FOR SHARE", [
+    d.payment_id,
+  ]);
+  if (!payment) throw new PermanentError("Resale refund payment unknown");
+  if (payment.purpose !== "RESALE" || payment.ref_id !== d.resale_order_id.toLowerCase())
+    throw new PermanentError("Resale refund payment/order mismatch");
+  if (payment.status !== "SUCCEEDED") throw new PermanentError("Resale refund payment not paid");
+  if (BigInt(payment.amount_vnd) !== BigInt(d.amount_vnd))
+    throw new PermanentError("Resale refund amount mismatch");
+  await exec.query(
+    `INSERT INTO refunds(id,payment_id,batch_id,amount_vnd,reason,trace_id)
+    VALUES($1::uuid,$2::uuid,NULL,$3::bigint,$4,$5) ON CONFLICT(payment_id) DO NOTHING RETURNING id`,
+    [uuidv7(), d.payment_id, d.amount_vnd, d.reason, message.trace_id ?? message.message_id],
+  );
+}
+
 /** Inbox gọi handler này trong cùng transaction với processed_events. */
 export const refundHandler: InboxHandler = async (exec, message) => {
+  if (message.type === "ResaleRefundRequested") {
+    await requestResaleRefund(exec, message);
+    return;
+  }
   if (message.type === "OrderCancelled") {
     if (message.data.reason !== "LATE_PAYMENT") return;
     await lockRefundEvent(exec, message.data.event_id);
