@@ -1909,6 +1909,21 @@
           },
           "ticket_status": {
             "type": "string"
+          },
+          "item_type": {
+            "type": "string",
+            "enum": ["TICKET_SEAT", "TICKET_GA"],
+            "description": "Loại vé tại thời điểm niêm yết"
+          },
+          "ref_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "seat_id (TICKET_SEAT) hoặc ticket_class_id (TICKET_GA)"
+          },
+          "seat_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
           }
         },
         "required": [
@@ -1919,7 +1934,10 @@
           "organizer_id",
           "original_price_vnd",
           "freeze_status",
-          "ticket_status"
+          "ticket_status",
+          "item_type",
+          "ref_id",
+          "seat_id"
         ]
       },
       "PublicNftDto": {

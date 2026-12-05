@@ -44,3 +44,35 @@ erDiagram
 Mỗi bảng có created_at/updated_at theo migration. Unique ACTIVE ticket trong listings, unique seller/scope/request_key và unique ticket đang PENDING/FROZEN/RELEASING trong listing_operations. Các ID ngoài DB giữ dạng reference. Snapshot organizer nullable để hỗ trợ listing S-304 đã có.
 
 Ticket DB giữ ticket_freezes với ID bằng listing ID, FK nội bộ ticket_id, snapshot seller/event/organizer/giá, trạng thái FROZEN/RELEASED và version. Partial unique một binding FROZEN mỗi ticket. Chi tiết phục hồi ở ADR-0016.
+
+## Mua và escrow — S-405
+
+```mermaid
+erDiagram
+  LISTINGS ||--o{ RESALE_ORDERS : "listing_id"
+  RESALE_ORDERS ||--o| ESCROW_HOLDS : "resale_order_id"
+  RESALE_ORDERS {
+    uuid id PK
+    uuid listing_id FK
+    uuid ticket_id "ref ticket_db"
+    uuid seller_id
+    uuid buyer_id
+    bigint amount_vnd "giá listing lúc tạo đơn"
+    text status "AWAITING_PAYMENT|PAID|COMPLETED|EXPIRED|REFUND_REQUIRED"
+    uuid request_key "unique cùng buyer_id"
+    uuid payment_id "ref payment_db, unique"
+    text failure_code
+    timestamptz expires_at
+    int version
+  }
+  ESCROW_HOLDS {
+    uuid id PK
+    uuid resale_order_id FK "unique"
+    uuid payment_id "unique"
+    bigint amount_vnd
+    text status "HELD|RELEASED|REFUNDED"
+    int version
+  }
+```
+
+`listings` có thêm snapshot `item_type`, `ref_id`, `seat_id` lấy từ Ticket lúc niêm yết. Partial unique `uq_resale_order_live_listing` cho phép một đơn AWAITING_PAYMENT/PAID/COMPLETED mỗi listing. `escrow_holds` do S-405 tạo ở trạng thái HELD; S-501 chuyển RELEASED/REFUNDED.

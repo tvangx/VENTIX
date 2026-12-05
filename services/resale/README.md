@@ -56,6 +56,12 @@ Cấu hình `INTERNAL_API_KEY` chung với Ticket và `TICKET_SERVICE_URL`. Time
 
 Các bảng listing_operations và resale_ticket_invalidations lưu receipt/tombstone. Tạo/hủy listing và sự kiện cùng transaction. Unique ACTIVE và unique operation đang dở theo ticket chống thao tác cạnh tranh. Chi tiết ở ADR-0016 và docs/sequence/resale-listing.md.
 
+## Mua, escrow và chuyển quyền S-405
+
+`POST /v1/listings/:listingId/purchase` (JWT người mua, UUID `Idempotency-Key`) tạo đơn `AWAITING_PAYMENT` ở giá server của listing và phát `ResaleOrderAwaitingPayment`; người mua thanh toán qua payment-service bằng `resale_order_id`. `GET /v1/resale-orders/:orderId` cho người mua hoặc người bán đọc trạng thái. Lỗi: 404 `LISTING_NOT_FOUND`, 409 `LISTING_NOT_AVAILABLE`/`LISTING_RESERVED`/`TICKET_NOT_AVAILABLE`/`IDEMPOTENCY_KEY_REUSED`, 422 `CANNOT_BUY_OWN_LISTING`.
+
+Worker (`RESALE_WORKERS_ENABLED=true`) consume `payment.events` và `ticket.events`: `PaymentSucceeded{purpose:RESALE}` giữ escrow `HELD`, đặt đơn `PAID`, listing `SOLD` và phát `ResaleCompleted`; `TicketTransferred` đặt đơn `COMPLETED`. Thanh toán đến muộn hoặc listing không còn bán được đặt đơn `REFUND_REQUIRED` (chưa phát yêu cầu hoàn tiền, xem ADR-0022). Job quét đơn quá hạn chạy mỗi `RESALE_ORDER_SWEEP_POLL_MS`; `RESALE_ORDER_TTL_SECONDS` là hạn thanh toán. `GET /v1/listings` và `/me` trả thêm `item_type`, `ref_id`, `seat_id`. Metric `resale_order_events_total{outcome}`, `resale_orders_expired_total`. Chi tiết ở ADR-0022 và docs/sequence/resale-purchase.md.
+
 ## Kiểm thử S-304 và S-404
 
 Unit kiểm tra trần 120%, làm tròn giá lẻ, zero và giá lớn. Integration PostgreSQL 16 qua Testcontainers dùng role resale_user NOSUPERUSER, Ticket HTTP stub có verify JWT thật để kiểm tra owner và pagination. Concurrency 50 insert cùng ticket chỉ tạo được một listing ACTIVE.

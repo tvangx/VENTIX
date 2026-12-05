@@ -108,6 +108,12 @@ export class ListingOperationsService {
           409,
           "Sold listing cannot be cancelled",
         );
+      if (await this.repo.reserved(executor, listing.id))
+        throw new ProblemException(
+          "LISTING_RESERVED",
+          409,
+          "A buyer has an open order for this listing",
+        );
       if (await this.repo.pending(executor, listing.ticket_id))
         throw new ProblemException(
           "LISTING_OPERATION_PENDING",
@@ -215,6 +221,9 @@ export class ListingOperationsService {
           organizer_id: binding.organizer_id,
           original_price_vnd: binding.original_price_vnd,
           max_percent: cap,
+          item_type: binding.item_type ?? null,
+          ref_id: binding.ref_id ?? null,
+          seat_id: binding.seat_id ?? null,
         };
       } catch (error) {
         if (

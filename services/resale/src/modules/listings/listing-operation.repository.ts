@@ -20,6 +20,9 @@ export interface ListingOperation {
   organizer_id: string | null;
   original_price_vnd: string | null;
   max_percent: number | null;
+  item_type: string | null;
+  ref_id: string | null;
+  seat_id: string | null;
   response: ListingView | null;
   failure_code: string | null;
   failure_status: number | null;
@@ -35,15 +38,18 @@ export type OperationChanges = Partial<
     | "organizer_id"
     | "original_price_vnd"
     | "max_percent"
+    | "item_type"
+    | "ref_id"
+    | "seat_id"
     | "response"
     | "failure_code"
     | "failure_status"
   >
 >;
 const operationColumns =
-  "id,seller_id,scope,request_key,fingerprint,kind,state,ticket_id,listing_id,ask_price_vnd::text,event_id,organizer_id,original_price_vnd::text,max_percent,response,failure_code,failure_status,attempts,trace_id,version";
+  "id,seller_id,scope,request_key,fingerprint,kind,state,ticket_id,listing_id,ask_price_vnd::text,event_id,organizer_id,original_price_vnd::text,max_percent,item_type,ref_id,seat_id,response,failure_code,failure_status,attempts,trace_id,version";
 const listingColumns =
-  "id,ticket_id,event_id,original_price_vnd::text,ask_price_vnd::text,max_percent,status,version";
+  "id,ticket_id,event_id,original_price_vnd::text,ask_price_vnd::text,max_percent,status,item_type,ref_id,seat_id,version";
 
 @Injectable()
 export class ListingOperationRepository {
@@ -93,6 +99,17 @@ export class ListingOperationRepository {
         await executor.query(
           "SELECT id FROM listing_operations WHERE ticket_id=$1::uuid AND state IN ('PENDING','FROZEN','RELEASING') LIMIT 1",
           [ticketId],
+        )
+      ).length > 0
+    );
+  }
+  /** Listing đang có đơn mua còn hiệu lực (chờ thanh toán, đã trả hoặc hoàn tất): không được hủy. */
+  async reserved(executor: SqlExecutor, listingId: string): Promise<boolean> {
+    return (
+      (
+        await executor.query(
+          "SELECT id FROM resale_orders WHERE listing_id=$1::uuid AND status IN ('AWAITING_PAYMENT','PAID','COMPLETED') LIMIT 1",
+          [listingId],
         )
       ).length > 0
     );
@@ -165,7 +182,7 @@ export class ListingOperationRepository {
     const next = { ...operation, ...changes, version: operation.version + 1 };
     const rows = await executor.query(
       `UPDATE listing_operations SET state=$2,event_id=$3::uuid,organizer_id=$4::uuid,original_price_vnd=$5::bigint,max_percent=$6,
-      response=$7::jsonb,failure_code=$8,failure_status=$9,version=version+1,updated_at=now()
+      response=$7::jsonb,failure_code=$8,failure_status=$9,item_type=$12,ref_id=$13::uuid,seat_id=$14::uuid,version=version+1,updated_at=now()
       WHERE id=$1::uuid AND state=$10 AND version=$11 RETURNING id`,
       [
         operation.id,
@@ -179,6 +196,9 @@ export class ListingOperationRepository {
         next.failure_status,
         operation.state,
         operation.version,
+        next.item_type,
+        next.ref_id,
+        next.seat_id,
       ],
     );
     if (rows.length !== 1)
@@ -216,8 +236,8 @@ export class ListingOperationRepository {
   }
   async createListing(executor: SqlExecutor, operation: ListingOperation): Promise<ListingView> {
     const [row] = await executor.query<ListingView>(
-      `INSERT INTO listings (id,ticket_id,seller_id,event_id,organizer_id,original_price_vnd,ask_price_vnd,max_percent,status)
-      VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::bigint,$7::bigint,$8,'ACTIVE') RETURNING ${listingColumns}`,
+      `INSERT INTO listings (id,ticket_id,seller_id,event_id,organizer_id,original_price_vnd,ask_price_vnd,max_percent,status,item_type,ref_id,seat_id)
+      VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::bigint,$7::bigint,$8,'ACTIVE',$9,$10::uuid,$11::uuid) RETURNING ${listingColumns}`,
       [
         operation.listing_id,
         operation.ticket_id,
@@ -227,6 +247,9 @@ export class ListingOperationRepository {
         operation.original_price_vnd,
         operation.ask_price_vnd,
         operation.max_percent,
+        operation.item_type,
+        operation.ref_id,
+        operation.seat_id,
       ],
     );
     return row;

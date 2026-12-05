@@ -24,6 +24,7 @@ describe("S-404 real Kafka Inbox/Outbox and recovery worker", () => {
         topics: [
           Topics.TICKET_EVENTS,
           `${Topics.TICKET_EVENTS}.dlq`,
+          Topics.PAYMENT_EVENTS,
           Topics.RESALE_EVENTS,
           Topics.AUDIT_EVENTS,
         ].map((topic) => ({ topic, numPartitions: 1 })),

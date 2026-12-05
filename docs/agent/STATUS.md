@@ -5,7 +5,7 @@ Trạng thái: `Todo` · `Doing` · `In review` · `Done` · `Blocked` · `Human
 
 Đối chiếu task Tuấn ngày 2026-11-25 theo ủy quyền trực tiếp của Tuấn: đã xác minh GitHub `merged=true`, base `main` và merge commit cho 10 task được chuyển từ Doing/In review sang Done. T-102/T-103 bổ sung link PR đã merge. T-207 giữ In review vì phần bổ sung ở [#109](https://github.com/tvangx/VENTIX/pull/109) chưa merge; base [#47](https://github.com/tvangx/VENTIX/pull/47) đã merge. Done ghi nhận phần triển khai đã merge; các giới hạn kiểm chứng thực tế vẫn được giữ trong ghi chú/run report. Bằng chứng chi tiết: [lần chạy 3 T-207](runs/T-207.md#12-lần-chạy-3--đối-chiếu-status-theo-yêu-cầu-tuấn-2026-11-25).
 
-Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lượt cập nhật task Tuấn này): S-301 đã merge #70; S-302–S-404 ở #85 đang chờ reviewer dù CI xanh. S-502 đang triển khai độc lập trên main, xem [run report S-502](runs/S-502.md) và [SON_STATUS](SON_STATUS.md). S-405/S-501 chờ #82; chưa nghiệm thu G3 theo snapshot này.
+Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lượt cập nhật task Tuấn này): S-301 đã merge #70; S-302–S-404 ở #85 đang chờ reviewer dù CI xanh. S-502 đang triển khai độc lập trên main, xem [run report S-502](runs/S-502.md) và [SON_STATUS](SON_STATUS.md). S-405 In review ở nhánh `feat/resale-s405-purchase-escrow` (không còn chờ #82 cho đường chính); S-501 chờ S-405 merge; chưa nghiệm thu G3 theo snapshot này.
 
 | ID     | Tuần | Tên                                                                 | Phụ thuộc                  | Trạng thái | PR  | Ghi chú                                                |
 | ------ | ---- | ------------------------------------------------------------------- | -------------------------- | ---------- | --- | ------------------------------------------------------ |
@@ -36,6 +36,7 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | T-403  | 4    | Load test vòng 1 + tối ưu                                           | G2, T-304 (T-404 nên xong) | Todo       |     | Bạn chạy k6 từ máy thứ hai                             |
 | T-404  | 4    | Prometheus + Grafana                                                | T-102                      | Done       | #114 | Đã merge tại 74fb557 (#114); local pass, chờ ảnh/EC2    |
 | T-405  | 4    | Payment cho đơn resale (C7)                                         | T-302, T-303, S-405        | Done       | #61 | Đã merge; 54 test pass; producer giả S-405; xem runs/T-405.md |
+| T-406  | 4    | Finance: TK ngân hàng PII, đối soát quỹ sàn, Payout & Clawback      | T-402                      | Done       | #180 | Đã merge #180 tại 454c304; mã lõi (sổ cái, AES-256-GCM, payout, clawback); CONTRACT CHANGE additive OpenAPI finance; xem runs/T-406.md; UI bàn giao #183–#187 |
 | T-501  | 5    | Dashboard + Loki + Jaeger                                           | T-404                      | In review  | #119, #120 | #119, #120 đã merge; PR sửa PostgreSQL exporter đa cluster trước rollout EC2 đang mở; Tuấn miễn 2 người review riêng |
 | T-502  | 5    | Chaos S4 + sửa lỗi                                                  | T-403                      | Todo       |     | Bạn chạy kịch bản thật                                 |
 | T-503  | 5    | Hardening                                                           | —                          | Todo       |     |                                                        |
@@ -58,7 +59,7 @@ S-504 In review cho xoay khóa Identity/Ticket. Địa chỉ giao hàng chờ mo
 
 S-602 In review, khôi phục build Ticket sau lần tích hợp S-401/S-502. Xem [run report](runs/S-602.md).
 
-S-603 In review tài liệu domain, xem [run report](runs/S-603.md). Lô Sơn #85/#86/#87/#88 có CI xanh tại lần đối chiếu 2026-11-13, chờ review. S-405/S-501 chờ #82, S-601 chờ xác nhận G3.
+S-603 In review tài liệu domain, xem [run report](runs/S-603.md). Lô Sơn #85/#86/#87/#88 có CI xanh tại lần đối chiếu 2026-11-13, chờ review. S-405 In review, S-501 chờ S-405, S-601 chờ xác nhận G3.
 
 | ID    | Người | Tên                                                       | Tuấn cần khi                             |
 | ----- | ----- | --------------------------------------------------------- | ---------------------------------------- |
@@ -71,7 +72,7 @@ S-603 In review tài liệu domain, xem [run report](runs/S-603.md). Lô Sơn #8
 | S-404 | Sơn   | Listing create/cancel/search, freeze và recovery        | In review #81, xem runs/S-404.md         |
 | V-305 | Vũ    | Merch reserve/commit theo `OrderCreated`/`OrderConfirmed` | G2                                       |
 | V-306 | Vũ    | API nội bộ `quotes` (SKU lẻ)                              | T-301 (có thể dùng server giả)           |
-| S-405 | Sơn   | Resale mua (+ `ResaleOrderAwaitingPayment`)               | Blocked hợp đồng refund #82, xem runs/S-405.md |
+| S-405 | Sơn   | Resale mua (+ `ResaleOrderAwaitingPayment`)               | In review (nhánh `feat/resale-s405-purchase-escrow`), #82 đã đóng ("chốt") nhưng hợp đồng refund chưa vào `event-contracts`, nhánh hoàn tiền chỉ ghi `REFUND_REQUIRED`; xem runs/S-405.md, ADR-0022 |
 | S-605 | Sơn   | Upload ảnh banner (presign/confirm, WebP, URL công khai)  | Todo, đã chốt A + A 2026-11-24, chờ lệnh cài đặt ([spec](../specs/s-605-image-upload.md), [run](runs/S-605.md)); V-201 cần URL ảnh |
 | S-505 | Sơn   | Hóa đơn (dùng bảng `invoices` của T-402)                  | G3                                       |
 | V-501 | Vũ    | Admin portal (refund, audit, DLQ)                         | T-401, T-402 (DLQ: có thể dùng Kafka UI) |

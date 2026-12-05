@@ -14,6 +14,9 @@ export const envSchema = z
     RESALE_WORKERS_ENABLED: z.enum(["true", "false"]).default("false"),
     RESALE_RECOVERY_ENABLED: z.enum(["true", "false"]).default("false"),
     RESALE_RECOVERY_POLL_MS: z.coerce.number().int().min(100).max(60000).default(1000),
+    /** Thời gian giữ listing cho một đơn chờ thanh toán trước khi hết hạn. */
+    RESALE_ORDER_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
+    RESALE_ORDER_SWEEP_POLL_MS: z.coerce.number().int().min(100).max(300000).default(5000),
     KAFKA_BROKERS: z
       .string()
       .regex(/^[^,\s]+(?::\d+)?(\s*,\s*[^,\s]+(?::\d+)?)*$/)

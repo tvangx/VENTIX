@@ -64,6 +64,27 @@ export class ListingView {
   @ApiProperty() ask_price_vnd!: string;
   @ApiProperty() max_percent!: number;
   @ApiProperty({ enum: ["ACTIVE", "SOLD", "CANCELLED", "EXPIRED"] }) status!: string;
+  @ApiProperty({
+    enum: ["TICKET_SEAT", "TICKET_GA"],
+    nullable: true,
+    description: "Loại vé lúc niêm yết; null với listing tạo trước S-405",
+  })
+  item_type!: string | null;
+  @ApiProperty({
+    type: String,
+    format: "uuid",
+    nullable: true,
+    description:
+      "TICKET_SEAT: seat_id; TICKET_GA: ticket_class_id. Dùng để tra hạng vé/khu qua API công khai của event-service",
+  })
+  ref_id!: string | null;
+  @ApiProperty({
+    type: String,
+    format: "uuid",
+    nullable: true,
+    description: "seat_id của ghế (chỉ TICKET_SEAT); tra số ghế qua GET /v1/events/{id}/seats",
+  })
+  seat_id!: string | null;
   @ApiProperty() version!: number;
 }
 
