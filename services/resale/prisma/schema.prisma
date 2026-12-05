@@ -92,10 +92,29 @@ model ResaleOrder {
   updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz
   listing     Listing      @relation(fields: [listingId], references: [id], onDelete: Restrict)
   escrow      EscrowHold?
+  refunds     ResaleRefund[]
 
   @@unique([buyerId, requestKey], map: "uq_resale_order_request")
   @@index([buyerId, id])
   @@map("resale_orders")
+}
+
+model ResaleRefund {
+  id            String      @id @db.Uuid
+  resaleOrderId String      @map("resale_order_id") @db.Uuid
+  listingId     String      @map("listing_id") @db.Uuid
+  paymentId     String      @unique(map: "uq_resale_refund_payment") @map("payment_id") @db.Uuid
+  amountVnd     BigInt      @map("amount_vnd")
+  reason        String
+  status        String
+  refundId      String?     @map("refund_id") @db.Uuid
+  version       Int         @default(1)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime    @default(now()) @map("updated_at") @db.Timestamptz
+  order         ResaleOrder @relation(fields: [resaleOrderId], references: [id], onDelete: Restrict)
+
+  @@index([resaleOrderId], map: "ix_resale_refund_order")
+  @@map("resale_refunds")
 }
 
 model EscrowHold {

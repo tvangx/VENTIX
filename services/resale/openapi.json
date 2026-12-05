@@ -722,8 +722,15 @@
           },
           "status": {
             "type": "string",
-            "enum": ["AWAITING_PAYMENT", "PAID", "COMPLETED", "EXPIRED", "REFUND_REQUIRED"],
-            "description": "AWAITING_PAYMENT: chờ thanh toán; PAID: tiền đang giữ escrow, chờ chuyển quyền vé; COMPLETED: vé đã sang người mua; EXPIRED: hết hạn; REFUND_REQUIRED: thanh toán đến muộn/listing không còn, cần hoàn tiền"
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PAID",
+              "COMPLETED",
+              "EXPIRED",
+              "REFUND_REQUIRED",
+              "REFUNDED"
+            ],
+            "description": "AWAITING_PAYMENT: chờ thanh toán; PAID: tiền đang giữ escrow, chờ chuyển quyền vé; COMPLETED: vé đã sang người mua; EXPIRED: hết hạn; REFUND_REQUIRED: thanh toán đến muộn/listing không còn, đã yêu cầu hoàn tiền; REFUNDED: Payment đã hoàn tiền"
           },
           "expires_at": {
             "type": "string",

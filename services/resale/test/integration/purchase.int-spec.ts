@@ -228,9 +228,10 @@ describe("S-405 purchase, escrow and ownership transfer", () => {
       await current.sql("SELECT 1 FROM escrow_holds WHERE resale_order_id=$1", [order.id]),
     ).toHaveLength(0);
 
-    // Thanh toán đúng, sau đó một thanh toán thứ hai khác payment_id cho cùng đơn.
+    // Thanh toán đúng, sau đó một thanh toán thứ hai khác payment_id cho cùng đơn (đã có escrow).
     expect(await current.pay(current.succeeded(order.id))).toBe("processed");
-    expect(await current.pay(current.succeeded(order.id))).toBe("dead-lettered");
+    // Thanh toán thứ hai không vào DLQ nữa: được hoàn riêng (xem resale-refund.int-spec).
+    expect(await current.pay(current.succeeded(order.id))).toBe("processed");
     expect(
       await current.sql("SELECT 1 FROM escrow_holds WHERE resale_order_id=$1", [order.id]),
     ).toHaveLength(1);
