@@ -33,14 +33,15 @@ OpenTelemetry chỉ bật khi đặt `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 ## Thông báo (V-404)
 
-Consumer `notification-v1` đọc `booking.orders` và `ticket.events`, tạo thông báo theo mẫu trong bảng `templates`:
+Consumer `notification-v1` đọc `booking.orders`, `ticket.events` và `resale.events`, tạo thông báo theo mẫu trong bảng `templates`:
 
-| Sự kiện          | Email | Trên web |
-| ---------------- | ----- | -------- |
-| `OrderConfirmed` | có    | có       |
-| `TicketIssued`   | có    | có       |
-| `OrderCancelled` | có    | có       |
-| `OrderExpired`   | không | có       |
+| Sự kiện                                                   | Email | Trên web |
+| --------------------------------------------------------- | ----- | -------- |
+| `OrderConfirmed`                                          | có    | có       |
+| `TicketIssued`                                            | có    | có       |
+| `OrderCancelled`                                          | có    | có       |
+| `OrderExpired`                                            | không | có       |
+| `ResalePayoutPaid` (người bán nhận tiền bán vé, ADR-0025) | có    | có       |
 
 - `dedupe_key` gồm loại thông báo, mã đơn và kênh: đơn nhiều vé hay sự kiện phát lại vẫn chỉ ra một email.
 - Email lỗi được gửi lại tối đa 5 lần. Email của sự kiện quá một ngày bị bỏ.

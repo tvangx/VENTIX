@@ -28,3 +28,23 @@ describe("S-501 ResaleEscrowReleased contract", () => {
     expect(() => parseMessage({ ...released(), version: 2 })).toThrow();
   });
 });
+
+describe("S-501 ResalePayoutPaid contract", () => {
+  const paid = (overrides: Record<string, unknown> = {}) =>
+    newMessage("ResalePayoutPaid", {
+      payout_id: randomUUID(),
+      resale_order_id: randomUUID(),
+      listing_id: randomUUID(),
+      seller_id: randomUUID(),
+      amount_vnd: 114000,
+      ...overrides,
+    });
+  it("is accepted on resale.events and validates its fields", () => {
+    const message = paid();
+    expect(parseMessage(message)).toEqual(message);
+    expect(topicOf.ResalePayoutPaid).toBe(Topics.RESALE_EVENTS);
+    expect(() => parseMessage(paid({ amount_vnd: -1 }))).toThrow();
+    expect(() => parseMessage(paid({ seller_id: "x" }))).toThrow();
+    expect(() => parseMessage({ ...paid(), version: 2 })).toThrow();
+  });
+});

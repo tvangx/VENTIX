@@ -23,11 +23,42 @@ export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): 
     case "ResaleCompleted": {
       // Người bán và người mua mỗi người một thông báo, cùng khóa chống trùng theo đơn resale.
       const { resale_order_id, listing_id, ticket_id, amount_vnd } = message.data;
-      const values = { resale_order_id, listing_id, ticket_id, amount: vnd(amount_vnd) };
-      await insert(exec, "resale-sold", message.data.seller_id, resale_order_id, values, message);
-      await insert(exec, "resale-bought", message.data.buyer_id, resale_order_id, values, message);
+      const refs = { resale_order_id, listing_id, ticket_id };
+      const values = { amount: vnd(amount_vnd) };
+      const at = message.occurred_at;
+      await createFor(
+        exec,
+        at,
+        "resale-sold",
+        message.data.seller_id,
+        resale_order_id,
+        values,
+        refs,
+      );
+      await createFor(
+        exec,
+        at,
+        "resale-bought",
+        message.data.buyer_id,
+        resale_order_id,
+        values,
+        refs,
+      );
       return;
     }
+    case "ResalePayoutPaid":
+      // Mỗi payout báo một lần cho mỗi kênh; khóa dedupe theo payout_id.
+      return createFor(
+        exec,
+        message.occurred_at,
+        "resale-payout-paid",
+        message.data.seller_id,
+        message.data.payout_id,
+        {
+          amount: vnd(message.data.amount_vnd),
+        },
+        { payout_id: message.data.payout_id, resale_order_id: message.data.resale_order_id },
+      );
     case "OrderExpired":
     case "OrderCancelled": {
       const [owner] = await exec.query<{ user_id: string }>(
@@ -40,8 +71,8 @@ export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): 
   }
 }
 
-/** Thông báo về một đơn hàng: payload có mã đơn và sự kiện cho link và nội dung. */
-function create(
+/** Một thông báo cho mỗi kênh có mẫu nội dung. */
+async function create(
   exec: SqlExecutor,
   message: { occurred_at: string; data: { order_id: string; event_id: string } },
   code: string,
@@ -49,17 +80,20 @@ function create(
   values: Record<string, string> = {},
 ): Promise<void> {
   const { order_id, event_id } = message.data;
-  return insert(exec, code, userId, order_id, { order_id, event_id, ...values }, message);
+  await createFor(exec, message.occurred_at, code, userId, order_id, values, {
+    order_id,
+    event_id,
+  });
 }
 
-/** Một thông báo cho mỗi kênh có mẫu nội dung; `refId` cùng mã mẫu chống tạo trùng. */
-async function insert(
+async function createFor(
   exec: SqlExecutor,
+  occurredAt: string,
   code: string,
   userId: string,
-  refId: string,
-  payload: Record<string, string>,
-  message: { occurred_at: string },
+  dedupeRef: string,
+  values: Record<string, string>,
+  refs: Record<string, string>,
 ): Promise<void> {
   await exec.query(
     `INSERT INTO notifications (id, user_id, template_id, channel, payload, status, dedupe_key, created_at)
@@ -68,6 +102,6 @@ async function insert(
        concat_ws(':', code, $4::uuid, channel), $5::timestamptz
      FROM templates WHERE code = $1
      ON CONFLICT (dedupe_key) DO NOTHING`,
-    [code, userId, JSON.stringify(payload), refId, message.occurred_at],
+    [code, userId, JSON.stringify({ ...refs, ...values }), dedupeRef, occurredAt],
   );
 }

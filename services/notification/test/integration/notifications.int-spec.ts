@@ -204,4 +204,39 @@ describe("notifications (integration)", () => {
     expect(await row()).toEqual({ status: "SENT", attempts: 2 });
     expect(await inbox(userId)).toHaveLength(1);
   });
+
+  it("tells the seller once, per channel, when a resale payout is paid", async () => {
+    const sellerId = randomUUID();
+    const payoutId = randomUUID();
+    const paid = newMessage("ResalePayoutPaid", {
+      payout_id: payoutId,
+      resale_order_id: randomUUID(),
+      listing_id: randomUUID(),
+      seller_id: sellerId,
+      amount_vnd: 114000,
+    });
+    for (const message of [paid, paid, { ...paid, message_id: randomUUID() }]) await emit(message);
+    const user = await as(sellerId);
+    const items = await user.list();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: "Tiền bán vé đã được chuyển", read: false });
+    expect(items[0].body).toContain("114.000đ");
+    // Một email, gửi được sau khi biết email người bán.
+    await sendAll();
+    await Promise.all([sendAll(), sendAll()]);
+    expect(await inbox(sellerId)).toHaveLength(1);
+    // Payout khác của cùng người bán là thông báo riêng.
+    await emit(
+      newMessage("ResalePayoutPaid", {
+        payout_id: randomUUID(),
+        resale_order_id: randomUUID(),
+        listing_id: randomUUID(),
+        seller_id: sellerId,
+        amount_vnd: 5000,
+      }),
+    );
+    expect(await user.list()).toHaveLength(2);
+    // Người khác không thấy.
+    expect(await (await as(randomUUID())).list()).toHaveLength(0);
+  });
 });
