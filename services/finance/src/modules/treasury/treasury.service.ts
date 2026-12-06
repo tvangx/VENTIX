@@ -208,6 +208,7 @@ export class TreasuryService {
           organizer_clawback_vnd: balances.organizerClawback.toString(),
           seller_payable_vnd: balances.sellerPayable.toString(),
           unclaimed_seller_funds_vnd: balances.unclaimedSellerFunds.toString(),
+          platform_other_income_vnd: balances.platformOtherIncome.toString(),
         },
         unsettled_revenue: {
           event_count: unsettled.event_count,

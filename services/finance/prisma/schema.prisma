@@ -450,6 +450,10 @@ model ResalePayout {
   rejectReason       String?   @map("reject_reason")
   rejectedBy         String?   @map("rejected_by") @db.Uuid
   rejectedAt         DateTime? @map("rejected_at") @db.Timestamptz
+  unclaimedResolution String?  @map("unclaimed_resolution")
+  resolvedBy         String?   @map("resolved_by") @db.Uuid
+  resolvedAt         DateTime? @map("resolved_at") @db.Timestamptz
+  resolutionNote     String?   @map("resolution_note")
   version            Int       @default(1)
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz

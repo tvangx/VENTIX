@@ -2189,6 +2189,16 @@
             }
           },
           {
+            "name": "resolution",
+            "required": false,
+            "in": "query",
+            "description": "Lọc payout REJECTED theo bước xử lý quỹ chờ xử lý (UNRESOLVED = chưa xử lý)",
+            "schema": {
+              "enum": ["UNRESOLVED", "RETURN_APPROVED", "RETURNED", "FORFEITED"],
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -2594,6 +2604,212 @@
           }
         ],
         "summary": "Từ chối vĩnh viễn payout (PENDING_APPROVAL/APPROVED/ON_HOLD → REJECTED): chuyển sang quỹ chờ xử lý, xóa snapshot tài khoản",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}/unclaimed/forfeit": {
+      "post": {
+        "operationId": "ResalePayoutsController_forfeit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForfeitResalePayoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_PAYOUT_STATE | PAYOUT_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sung công tiền của payout REJECTED chưa xử lý (UNCLAIMED_SELLER_FUNDS → PLATFORM_OTHER_INCOME), bắt buộc lý do",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}/unclaimed/return": {
+      "post": {
+        "operationId": "ResalePayoutsController_approveReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_PAYOUT_STATE | SELLER_ACCOUNT_REQUIRED | PAYOUT_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Duyệt trả lại tiền cho người bán (payout REJECTED chưa xử lý → RETURN_APPROVED), chụp tài khoản HIỆN TẠI của người bán",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}/unclaimed/return/pay": {
+      "post": {
+        "operationId": "ResalePayoutsController_payReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayResalePayoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_PAYOUT_STATE | DUPLICATE_BANK_REFERENCE | INSUFFICIENT_PLATFORM_CASH"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ghi nhận đã chuyển khoản trả lại người bán (RETURN_APPROVED → RETURNED) kèm mã giao dịch ngân hàng; báo người bán",
         "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
       }
     },
@@ -4274,6 +4490,10 @@
           "unclaimed_seller_funds_vnd": {
             "type": "string",
             "description": "Tiền payout bị từ chối, chờ xử lý ngoài hệ thống (trả lại người bán hoặc sung công)"
+          },
+          "platform_other_income_vnd": {
+            "type": "string",
+            "description": "Thu nhập khác của sàn (tiền payout bị từ chối được sung công)"
           }
         },
         "required": [
@@ -4289,7 +4509,8 @@
           "organizer_payable_vnd",
           "organizer_clawback_vnd",
           "seller_payable_vnd",
-          "unclaimed_seller_funds_vnd"
+          "unclaimed_seller_funds_vnd",
+          "platform_other_income_vnd"
         ]
       },
       "AdminOverviewUnsettledDto": {
@@ -4923,6 +5144,17 @@
             "nullable": true,
             "description": "Lý do từ chối khi REJECTED (chỉ Admin thấy; người bán nhận null)"
           },
+          "unclaimed_resolution": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["RETURN_APPROVED", "RETURNED", "FORFEITED"],
+            "description": "Xử lý tiền của payout REJECTED: RETURN_APPROVED (đã chụp tài khoản, chờ chuyển khoản), RETURNED (đã trả lại người bán), FORFEITED (sung công); null khi chưa xử lý"
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lý do sung công (chỉ Admin thấy; người bán nhận null)"
+          },
           "bank": {
             "nullable": true,
             "allOf": [
@@ -4970,6 +5202,8 @@
           "hold_reason",
           "held_from",
           "reject_reason",
+          "unclaimed_resolution",
+          "resolution_note",
           "bank",
           "approved_at",
           "paid_at",
@@ -5052,6 +5286,17 @@
           "reason": {
             "type": "string",
             "description": "Lý do từ chối vĩnh viễn (ghi audit, chỉ Admin thấy)",
+            "maxLength": 500
+          }
+        },
+        "required": ["reason"]
+      },
+      "ForfeitResalePayoutDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Lý do sung công tiền payout bị từ chối (ghi audit, chỉ Admin thấy)",
             "maxLength": 500
           }
         },

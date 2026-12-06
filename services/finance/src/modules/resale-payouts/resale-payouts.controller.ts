@@ -23,6 +23,7 @@ import {
 import { AuthUser, CurrentUser, Roles } from "@ticketing/auth-guard";
 import { ProblemException } from "@ticketing/common";
 import {
+  ForfeitResalePayoutDto,
   HoldResalePayoutDto,
   RejectResalePayoutDto,
   PayResalePayoutDto,
@@ -39,6 +40,15 @@ function parseLimit(limit = "50"): number {
     throw new ProblemException("INVALID_LIMIT", 400, "Limit phải từ 1 đến 200");
   return Number(limit);
 }
+function parseResolution(resolution: string | undefined): string | undefined {
+  if (
+    resolution !== undefined &&
+    !["UNRESOLVED", "RETURN_APPROVED", "RETURNED", "FORFEITED"].includes(resolution)
+  )
+    throw new ProblemException("INVALID_RESOLUTION", 400, "resolution không hợp lệ");
+  return resolution;
+}
+
 function parseStatus(status: string | undefined): string | undefined {
   if (
     status !== undefined &&
@@ -109,17 +119,25 @@ export class ResalePayoutsController {
     required: false,
     enum: ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID", "REJECTED"],
   })
+  @ApiQuery({
+    name: "resolution",
+    required: false,
+    enum: ["UNRESOLVED", "RETURN_APPROVED", "RETURNED", "FORFEITED"],
+    description: "Lọc payout REJECTED theo bước xử lý quỹ chờ xử lý (UNRESOLVED = chưa xử lý)",
+  })
   @ApiQuery({ name: "cursor", required: false })
   @ApiQuery({ name: "limit", required: false })
   @ApiOkResponse({ type: ResalePayoutPageResponse })
   list(
     @CurrentUser() user: AuthUser,
     @Query("status") status?: string,
+    @Query("resolution") resolution?: string,
     @Query("cursor") cursor?: string,
     @Query("limit") limit?: string,
   ) {
     return this.payouts.list(user, {
       status: parseStatus(status),
+      resolution: parseResolution(resolution),
       cursor,
       limit: parseLimit(limit),
     });
@@ -225,6 +243,74 @@ export class ResalePayoutsController {
     @Headers("x-request-id") traceId?: string,
   ) {
     return this.payouts.reject(id, user, key, body, traceId);
+  }
+
+  @Post("admin/resale-payouts/:id/unclaimed/forfeit")
+  @Roles("ADMIN")
+  @ApiTags("finance-admin-resale-payouts")
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiOperation({
+    summary:
+      "Sung công tiền của payout REJECTED chưa xử lý (UNCLAIMED_SELLER_FUNDS → PLATFORM_OTHER_INCOME), bắt buộc lý do",
+  })
+  @ApiCreatedResponse({ type: ResalePayoutResponse })
+  @ApiResponse({ status: 404, description: "PAYOUT_NOT_FOUND" })
+  @ApiResponse({ status: 409, description: "INVALID_PAYOUT_STATE | PAYOUT_CONFLICT" })
+  forfeit(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Headers("idempotency-key") key: string | undefined,
+    @Body() body: ForfeitResalePayoutDto,
+    @Headers("x-request-id") traceId?: string,
+  ) {
+    return this.payouts.forfeit(id, user, key, body, traceId);
+  }
+
+  @Post("admin/resale-payouts/:id/unclaimed/return")
+  @Roles("ADMIN")
+  @ApiTags("finance-admin-resale-payouts")
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiOperation({
+    summary:
+      "Duyệt trả lại tiền cho người bán (payout REJECTED chưa xử lý → RETURN_APPROVED), chụp tài khoản HIỆN TẠI của người bán",
+  })
+  @ApiCreatedResponse({ type: ResalePayoutResponse })
+  @ApiResponse({ status: 404, description: "PAYOUT_NOT_FOUND" })
+  @ApiResponse({
+    status: 409,
+    description: "INVALID_PAYOUT_STATE | SELLER_ACCOUNT_REQUIRED | PAYOUT_CONFLICT",
+  })
+  approveReturn(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Headers("idempotency-key") key: string | undefined,
+    @Headers("x-request-id") traceId?: string,
+  ) {
+    return this.payouts.approveReturn(id, user, key, traceId);
+  }
+
+  @Post("admin/resale-payouts/:id/unclaimed/return/pay")
+  @Roles("ADMIN")
+  @ApiTags("finance-admin-resale-payouts")
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiOperation({
+    summary:
+      "Ghi nhận đã chuyển khoản trả lại người bán (RETURN_APPROVED → RETURNED) kèm mã giao dịch ngân hàng; báo người bán",
+  })
+  @ApiCreatedResponse({ type: ResalePayoutResponse })
+  @ApiResponse({ status: 404, description: "PAYOUT_NOT_FOUND" })
+  @ApiResponse({
+    status: 409,
+    description: "INVALID_PAYOUT_STATE | DUPLICATE_BANK_REFERENCE | INSUFFICIENT_PLATFORM_CASH",
+  })
+  payReturn(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Headers("idempotency-key") key: string | undefined,
+    @Body() body: PayResalePayoutDto,
+    @Headers("x-request-id") traceId?: string,
+  ) {
+    return this.payouts.payReturn(id, user, key, body, traceId);
   }
 
   @Post("admin/resale-payouts/:id/pay")

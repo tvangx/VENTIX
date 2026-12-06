@@ -61,6 +61,17 @@ export class RejectResalePayoutDto {
   reason!: string;
 }
 
+export class ForfeitResalePayoutDto {
+  @ApiProperty({
+    description: "Lý do sung công tiền payout bị từ chối (ghi audit, chỉ Admin thấy)",
+    maxLength: 500,
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+}
+
 export class ResalePayoutBank {
   @ApiProperty() bank_code!: string;
   @ApiProperty() bank_name!: string;
@@ -99,6 +110,20 @@ export class ResalePayoutResponse {
     description: "Lý do từ chối khi REJECTED (chỉ Admin thấy; người bán nhận null)",
   })
   reject_reason!: string | null;
+  @ApiProperty({
+    nullable: true,
+    enum: ["RETURN_APPROVED", "RETURNED", "FORFEITED"],
+    type: String,
+    description:
+      "Xử lý tiền của payout REJECTED: RETURN_APPROVED (đã chụp tài khoản, chờ chuyển khoản), RETURNED (đã trả lại người bán), FORFEITED (sung công); null khi chưa xử lý",
+  })
+  unclaimed_resolution!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "Lý do sung công (chỉ Admin thấy; người bán nhận null)",
+  })
+  resolution_note!: string | null;
   @ApiProperty({ type: ResalePayoutBank, nullable: true }) bank!: ResalePayoutBank | null;
   @ApiProperty({ nullable: true, type: String }) approved_at!: string | null;
   @ApiProperty({ nullable: true, type: String }) paid_at!: string | null;

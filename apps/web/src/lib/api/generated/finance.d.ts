@@ -741,6 +741,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/resale-payouts/{id}/unclaimed/forfeit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sung công tiền của payout REJECTED chưa xử lý (UNCLAIMED_SELLER_FUNDS → PLATFORM_OTHER_INCOME), bắt buộc lý do */
+        post: operations["ResalePayoutsController_forfeit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/resale-payouts/{id}/unclaimed/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duyệt trả lại tiền cho người bán (payout REJECTED chưa xử lý → RETURN_APPROVED), chụp tài khoản HIỆN TẠI của người bán */
+        post: operations["ResalePayoutsController_approveReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/resale-payouts/{id}/unclaimed/return/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ghi nhận đã chuyển khoản trả lại người bán (RETURN_APPROVED → RETURNED) kèm mã giao dịch ngân hàng; báo người bán */
+        post: operations["ResalePayoutsController_payReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/resale-payouts/{id}/pay": {
         parameters: {
             query?: never;
@@ -1304,6 +1355,8 @@ export interface components {
             seller_payable_vnd: string;
             /** @description Tiền payout bị từ chối, chờ xử lý ngoài hệ thống (trả lại người bán hoặc sung công) */
             unclaimed_seller_funds_vnd: string;
+            /** @description Thu nhập khác của sàn (tiền payout bị từ chối được sung công) */
+            platform_other_income_vnd: string;
         };
         AdminOverviewUnsettledDto: {
             event_count: number;
@@ -1536,6 +1589,13 @@ export interface components {
             held_from: "PENDING_APPROVAL" | "APPROVED" | null;
             /** @description Lý do từ chối khi REJECTED (chỉ Admin thấy; người bán nhận null) */
             reject_reason: string | null;
+            /**
+             * @description Xử lý tiền của payout REJECTED: RETURN_APPROVED (đã chụp tài khoản, chờ chuyển khoản), RETURNED (đã trả lại người bán), FORFEITED (sung công); null khi chưa xử lý
+             * @enum {string|null}
+             */
+            unclaimed_resolution: "RETURN_APPROVED" | "RETURNED" | "FORFEITED" | null;
+            /** @description Lý do sung công (chỉ Admin thấy; người bán nhận null) */
+            resolution_note: string | null;
             bank: components["schemas"]["ResalePayoutBank"] | null;
             approved_at: string | null;
             paid_at: string | null;
@@ -1568,6 +1628,10 @@ export interface components {
         };
         RejectResalePayoutDto: {
             /** @description Lý do từ chối vĩnh viễn (ghi audit, chỉ Admin thấy) */
+            reason: string;
+        };
+        ForfeitResalePayoutDto: {
+            /** @description Lý do sung công tiền payout bị từ chối (ghi audit, chỉ Admin thấy) */
             reason: string;
         };
         PayResalePayoutDto: {
@@ -3377,6 +3441,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID" | "REJECTED";
+                /** @description Lọc payout REJECTED theo bước xử lý quỹ chờ xử lý (UNRESOLVED = chưa xử lý) */
+                resolution?: "UNRESOLVED" | "RETURN_APPROVED" | "RETURNED" | "FORFEITED";
                 cursor?: string;
                 limit?: string;
             };
@@ -3711,6 +3777,170 @@ export interface operations {
                 content?: never;
             };
             /** @description INVALID_PAYOUT_STATE | PAYOUT_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_forfeit: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForfeitResalePayoutDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE | PAYOUT_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_approveReturn: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE | SELLER_ACCOUNT_REQUIRED | PAYOUT_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_payReturn: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayResalePayoutDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE | DUPLICATE_BANK_REFERENCE | INSUFFICIENT_PLATFORM_CASH */
             409: {
                 headers: {
                     [name: string]: unknown;

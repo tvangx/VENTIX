@@ -530,6 +530,8 @@ class AdminOverviewLedgerDto {
       "Tiền payout bị từ chối, chờ xử lý ngoài hệ thống (trả lại người bán hoặc sung công)",
   })
   unclaimed_seller_funds_vnd!: string;
+  @ApiProperty({ description: "Thu nhập khác của sàn (tiền payout bị từ chối được sung công)" })
+  platform_other_income_vnd!: string;
 }
 
 class AdminOverviewUnsettledDto {
