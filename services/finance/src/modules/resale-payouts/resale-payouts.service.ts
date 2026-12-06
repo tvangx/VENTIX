@@ -12,6 +12,7 @@ import { FinanceIdempotencyService } from "../idempotency/idempotency.service";
 import { splitPlatformFee } from "../ledger/fee";
 import { getLedgerBalances, postLedgerTransaction } from "../ledger/ledger.helper";
 import {
+  ForfeitResalePayoutDto,
   HoldResalePayoutDto,
   RejectResalePayoutDto,
   PayResalePayoutDto,
@@ -39,6 +40,8 @@ interface PayoutRow {
   hold_reason: string | null;
   held_from: string | null;
   reject_reason: string | null;
+  unclaimed_resolution: "RETURN_APPROVED" | "RETURNED" | "FORFEITED" | null;
+  resolution_note: string | null;
   bank_code: string | null;
   bank_name: string | null;
   account_holder_name: string | null;
@@ -54,7 +57,7 @@ interface PayoutRow {
 }
 const COLUMNS = `id,escrow_id,resale_order_id,listing_id,payment_id,seller_id,organizer_id,reason,gross_amount_vnd::text,
   platform_fee_rate::text,platform_fee_vnd::text,payout_amount_vnd::text,status,bank_code,bank_name,account_holder_name,
-  account_number_enc,account_number_last4,key_id,approved_at,paid_at,bank_reference,note,hold_reason,held_from,reject_reason,version,created_at`;
+  account_number_enc,account_number_last4,key_id,approved_at,paid_at,bank_reference,note,hold_reason,held_from,reject_reason,unclaimed_resolution,resolution_note,version,created_at`;
 
 /** `internal=false` (người bán) ẩn lý do tạm giữ/từ chối: đó là ghi chú nội bộ của Admin. */
 function view(row: PayoutRow, internal = true): ResalePayoutResponse {
@@ -74,6 +77,8 @@ function view(row: PayoutRow, internal = true): ResalePayoutResponse {
     hold_reason: internal ? row.hold_reason : null,
     held_from: internal ? row.held_from : null,
     reject_reason: internal ? row.reject_reason : null,
+    unclaimed_resolution: row.unclaimed_resolution,
+    resolution_note: internal ? row.resolution_note : null,
     bank: row.bank_code
       ? {
           bank_code: row.bank_code,
@@ -292,7 +297,7 @@ export class ResalePayoutsService {
 
   async list(
     user: AuthUser,
-    query: { status?: string; cursor?: string; limit: number },
+    query: { status?: string; resolution?: string; cursor?: string; limit: number },
   ): Promise<ResalePayoutPageResponse> {
     this.assertPlatformAdmin(user);
     return this.page(query);
@@ -301,6 +306,7 @@ export class ResalePayoutsService {
   private async page(
     query: {
       status?: string;
+      resolution?: string;
       sellerId?: string;
       cursor?: string;
       limit: number;
@@ -310,8 +316,16 @@ export class ResalePayoutsService {
     const rows = await this.repo.db.transaction((exec) =>
       exec.query<PayoutRow>(
         `SELECT ${COLUMNS} FROM resale_payouts WHERE ($1::text IS NULL OR status=$1) AND ($2::uuid IS NULL OR seller_id=$2::uuid)
-         AND ($3::uuid IS NULL OR id>$3::uuid) ORDER BY id LIMIT $4`,
-        [query.status ?? null, query.sellerId ?? null, query.cursor ?? null, query.limit + 1],
+         AND ($3::uuid IS NULL OR id>$3::uuid)
+         AND ($5::text IS NULL OR ($5='UNRESOLVED' AND status='REJECTED' AND unclaimed_resolution IS NULL) OR unclaimed_resolution=$5)
+         ORDER BY id LIMIT $4`,
+        [
+          query.status ?? null,
+          query.sellerId ?? null,
+          query.cursor ?? null,
+          query.limit + 1,
+          query.resolution ?? null,
+        ],
       ),
     );
     const items = rows.slice(0, query.limit).map((row) => view(row, internal));
@@ -479,6 +493,242 @@ export class ResalePayoutsService {
           exec,
           newMessage(
             "ResalePayoutRejected",
+            {
+              payout_id: payout.id,
+              resale_order_id: payout.resale_order_id,
+              listing_id: payout.listing_id,
+              seller_id: payout.seller_id,
+              amount_vnd: Number(payout.payout_amount_vnd),
+            },
+            { trace_id: traceId, tenant_id: payout.organizer_id ?? undefined },
+          ),
+          payout.listing_id,
+        );
+        return view(updated);
+      },
+    );
+  }
+
+  // ------------------------------------------- xử lý quỹ chờ xử lý (payout REJECTED, ADR-0025)
+
+  /** Khóa payout REJECTED chưa xử lý quỹ (hoặc đúng trạng thái xử lý yêu cầu). */
+  private assertUnclaimed(payout: PayoutRow, expected: PayoutRow["unclaimed_resolution"]): void {
+    if (payout.status !== "REJECTED" || payout.unclaimed_resolution !== expected)
+      throw new ProblemException(
+        "INVALID_PAYOUT_STATE",
+        409,
+        payout.status !== "REJECTED"
+          ? `Payout đang ở trạng thái ${payout.status}`
+          : `Quỹ chờ xử lý của payout đang ở bước ${payout.unclaimed_resolution ?? "CHƯA XỬ LÝ"}`,
+      );
+  }
+
+  /** REJECTED chưa xử lý → FORFEITED: sung công vào PLATFORM_OTHER_INCOME (bắt buộc lý do, audit). Trạng thái cuối. */
+  async forfeit(
+    id: string,
+    user: AuthUser,
+    key: string | undefined,
+    input: ForfeitResalePayoutDto,
+    traceId?: string,
+  ): Promise<ResalePayoutResponse> {
+    this.assertPlatformAdmin(user);
+    return this.idempotency.execute(
+      `resale-payout:forfeit:${id}`,
+      key,
+      user,
+      { id, ...input },
+      async (exec) => {
+        const payout = await this.lockPayout(exec, id);
+        this.assertUnclaimed(payout, null);
+        const reason = input.reason.trim();
+        const [updated] = await exec.query<PayoutRow>(
+          `UPDATE resale_payouts SET unclaimed_resolution='FORFEITED',resolution_note=$2,resolved_by=$3::uuid,resolved_at=now(),
+           version=version+1,updated_at=now()
+         WHERE id=$1::uuid AND status='REJECTED' AND unclaimed_resolution IS NULL AND version=$4 RETURNING ${COLUMNS}`,
+          [payout.id, reason, user.userId, payout.version],
+        );
+        if (!updated)
+          throw new ProblemException("PAYOUT_CONFLICT", 409, "Payout vừa thay đổi đồng thời");
+        const amount = BigInt(payout.payout_amount_vnd);
+        await postLedgerTransaction(exec, {
+          referenceId: payout.id,
+          kind: "RESALE_UNCLAIMED_FORFEITED",
+          refType: "RESALE_PAYOUT",
+          entries: [
+            { account: "UNCLAIMED_SELLER_FUNDS", debitVnd: amount },
+            { account: "PLATFORM_OTHER_INCOME", creditVnd: amount },
+          ],
+        });
+        await this.audit(
+          exec,
+          user.userId,
+          "RESALE_UNCLAIMED_FORFEITED",
+          payout.id,
+          "resale_payout",
+          { reason, amount_vnd: payout.payout_amount_vnd },
+          traceId,
+          payout.organizer_id,
+        );
+        return view(updated);
+      },
+    );
+  }
+
+  /**
+   * REJECTED chưa xử lý → RETURN_APPROVED: chụp tài khoản HIỆN TẠI của người bán (mã hóa lại theo payout) để Admin
+   * chuyển khoản trả lại. Chưa ghi sổ cái; tiền vẫn nằm ở UNCLAIMED_SELLER_FUNDS cho tới khi ghi nhận đã chuyển.
+   */
+  async approveReturn(
+    id: string,
+    user: AuthUser,
+    key: string | undefined,
+    traceId?: string,
+  ): Promise<ResalePayoutResponse> {
+    this.assertPlatformAdmin(user);
+    return this.idempotency.execute(
+      `resale-payout:return-approve:${id}`,
+      key,
+      user,
+      { id },
+      async (exec) => {
+        const payout = await this.lockPayout(exec, id);
+        this.assertUnclaimed(payout, null);
+        const [account] = await exec.query<{
+          bank_code: string;
+          bank_name: string;
+          account_holder_name: string;
+          account_number_enc: Buffer;
+          account_number_last4: string;
+          key_id: string;
+        }>(
+          "SELECT bank_code,bank_name,account_holder_name,account_number_enc,account_number_last4,key_id FROM seller_payout_accounts WHERE user_id=$1::uuid FOR SHARE",
+          [payout.seller_id],
+        );
+        if (!account)
+          throw new ProblemException(
+            "SELLER_ACCOUNT_REQUIRED",
+            409,
+            "Người bán chưa đăng ký tài khoản nhận tiền",
+          );
+        const plain = this.crypto.decrypt(
+          ["seller-account", payout.seller_id],
+          account.key_id,
+          account.account_number_enc,
+        );
+        const snapshot = this.crypto.encrypt(["resale-payout", payout.id], plain);
+        const [updated] = await exec.query<PayoutRow>(
+          `UPDATE resale_payouts SET unclaimed_resolution='RETURN_APPROVED',bank_code=$2,bank_name=$3,account_holder_name=$4,
+           account_number_enc=$5,account_number_last4=$6,key_id=$7,approved_by=$8::uuid,approved_at=now(),
+           version=version+1,updated_at=now()
+         WHERE id=$1::uuid AND status='REJECTED' AND unclaimed_resolution IS NULL AND version=$9 RETURNING ${COLUMNS}`,
+          [
+            payout.id,
+            account.bank_code,
+            account.bank_name,
+            account.account_holder_name,
+            snapshot.ciphertext,
+            account.account_number_last4,
+            snapshot.keyId,
+            user.userId,
+            payout.version,
+          ],
+        );
+        if (!updated)
+          throw new ProblemException("PAYOUT_CONFLICT", 409, "Payout vừa thay đổi đồng thời");
+        await this.audit(
+          exec,
+          user.userId,
+          "RESALE_UNCLAIMED_RETURN_APPROVED",
+          payout.id,
+          "resale_payout",
+          {
+            amount_vnd: payout.payout_amount_vnd,
+            account_number_last4: account.account_number_last4,
+          },
+          traceId,
+          payout.organizer_id,
+        );
+        return view(updated);
+      },
+    );
+  }
+
+  /**
+   * RETURN_APPROVED → RETURNED: ghi nhận đã chuyển khoản trả lại người bán. Nợ UNCLAIMED_SELLER_FUNDS / Có PLATFORM_CASH
+   * (kiểm tra đủ quỹ, mã giao dịch duy nhất toàn bảng) và phát `ResalePayoutPaid` để báo người bán.
+   */
+  async payReturn(
+    id: string,
+    user: AuthUser,
+    key: string | undefined,
+    input: PayResalePayoutDto,
+    traceId?: string,
+  ): Promise<ResalePayoutResponse> {
+    this.assertPlatformAdmin(user);
+    return this.idempotency.execute(
+      `resale-payout:return-pay:${id}`,
+      key,
+      user,
+      { id, ...input },
+      async (exec) => {
+        await exec.query("SELECT pg_advisory_xact_lock(406, 1)");
+        const payout = await this.lockPayout(exec, id);
+        this.assertUnclaimed(payout, "RETURN_APPROVED");
+        const [duplicate] = await exec.query(
+          "SELECT id FROM resale_payouts WHERE bank_reference=$1",
+          [input.bank_reference],
+        );
+        if (duplicate)
+          throw new ProblemException(
+            "DUPLICATE_BANK_REFERENCE",
+            409,
+            "Mã giao dịch chuyển khoản đã được dùng cho payout khác",
+          );
+        const amount = BigInt(payout.payout_amount_vnd);
+        const balances = await getLedgerBalances(exec);
+        if (balances.platformCash < amount)
+          throw new ProblemException(
+            "INSUFFICIENT_PLATFORM_CASH",
+            409,
+            `Số dư quỹ sàn PLATFORM_CASH (${balances.platformCash.toString()} VND) không đủ để trả lại (${amount.toString()} VND). Hãy ghi nhận đối soát tiền về từ cổng thanh toán trước.`,
+          );
+        const [updated] = await exec.query<PayoutRow>(
+          `UPDATE resale_payouts SET unclaimed_resolution='RETURNED',paid_by=$2::uuid,paid_at=now(),bank_reference=$3,
+           note=COALESCE($4,note),resolved_by=$2::uuid,resolved_at=now(),version=version+1,updated_at=now()
+         WHERE id=$1::uuid AND status='REJECTED' AND unclaimed_resolution='RETURN_APPROVED' AND version=$5 RETURNING ${COLUMNS}`,
+          [
+            payout.id,
+            user.userId,
+            input.bank_reference,
+            input.note?.trim() || null,
+            payout.version,
+          ],
+        );
+        if (!updated)
+          throw new ProblemException("PAYOUT_CONFLICT", 409, "Payout vừa thay đổi đồng thời");
+        await postLedgerTransaction(exec, {
+          referenceId: payout.id,
+          kind: "RESALE_UNCLAIMED_RETURNED",
+          refType: "RESALE_PAYOUT",
+          entries: [
+            { account: "UNCLAIMED_SELLER_FUNDS", debitVnd: amount },
+            { account: "PLATFORM_CASH", creditVnd: amount },
+          ],
+        });
+        await this.audit(
+          exec,
+          user.userId,
+          "RESALE_UNCLAIMED_RETURNED",
+          payout.id,
+          "resale_payout",
+          { bank_reference: input.bank_reference, amount_vnd: payout.payout_amount_vnd },
+          traceId,
+          payout.organizer_id,
+        );
+        await this.outbox.add(
+          exec,
+          newMessage(
+            "ResalePayoutPaid",
             {
               payout_id: payout.id,
               resale_order_id: payout.resale_order_id,

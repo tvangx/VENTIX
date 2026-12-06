@@ -194,6 +194,60 @@ describe("S-501 payout resale: đua duyệt/chi trả", () => {
       expect(kinds).toEqual([
         final === "PAID" ? "RESALE_PAYOUT_DISBURSED" : "RESALE_PAYOUT_REJECTED",
       ]);
+
+      // Đua xử lý quỹ chờ xử lý: sung công và duyệt trả lại cùng từ trạng thái chưa xử lý, đúng một bên thắng.
+      const third = newMessage(
+        "ResaleEscrowReleased",
+        {
+          ...message.data,
+          escrow_id: randomUUID(),
+          resale_order_id: randomUUID(),
+          amount_vnd: 50000,
+        },
+        { tenant_id: randomUUID() },
+      );
+      await f.inbox.process(f.record(third));
+      const thirdId = (
+        await f.repo.pool.query("SELECT id FROM resale_payouts WHERE escrow_id=$1", [
+          third.data.escrow_id,
+        ])
+      ).rows[0].id;
+      await request(server)
+        .post(`/v1/admin/resale-payouts/${thirdId}/reject`)
+        .set("Authorization", `Bearer ${admin}`)
+        .set("Idempotency-Key", "third-reject")
+        .send({ reason: "đua" })
+        .expect(201);
+      const resolutions = await Promise.all([
+        ...Array.from({ length: 10 }, (_, index) =>
+          request(server)
+            .post(`/v1/admin/resale-payouts/${thirdId}/unclaimed/forfeit`)
+            .set("Authorization", `Bearer ${admin}`)
+            .set("Idempotency-Key", `third-forfeit-${index}`)
+            .send({ reason: "đua" }),
+        ),
+        ...Array.from({ length: 10 }, (_, index) =>
+          request(server)
+            .post(`/v1/admin/resale-payouts/${thirdId}/unclaimed/return`)
+            .set("Authorization", `Bearer ${admin}`)
+            .set("Idempotency-Key", `third-return-${index}`)
+            .send(),
+        ),
+      ]);
+      expect(resolutions.filter((r) => r.status === 201)).toHaveLength(1);
+      expect(resolutions.filter((r) => r.status !== 201).every((r) => r.status === 409)).toBe(true);
+      const thirdRow = (
+        await f.repo.pool.query("SELECT unclaimed_resolution FROM resale_payouts WHERE id=$1", [
+          thirdId,
+        ])
+      ).rows[0];
+      const forfeitTxns = (
+        await f.repo.pool.query(
+          "SELECT 1 FROM ledger_transactions WHERE order_id=$1 AND kind='RESALE_UNCLAIMED_FORFEITED'",
+          [thirdId],
+        )
+      ).rowCount;
+      expect(forfeitTxns).toBe(thirdRow.unclaimed_resolution === "FORFEITED" ? 1 : 0);
     } finally {
       await f.close();
     }

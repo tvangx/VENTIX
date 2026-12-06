@@ -12,7 +12,9 @@ export type LedgerKind =
   | "CLAWBACK_SETTLED"
   | "RESALE_ACCRUAL"
   | "RESALE_PAYOUT_DISBURSED"
-  | "RESALE_PAYOUT_REJECTED";
+  | "RESALE_PAYOUT_REJECTED"
+  | "RESALE_UNCLAIMED_RETURNED"
+  | "RESALE_UNCLAIMED_FORFEITED";
 
 export type LedgerAccount =
   | "PROVIDER_RECEIVABLE"
@@ -25,7 +27,8 @@ export type LedgerAccount =
   | "ORGANIZER_PAYABLE"
   | "ORGANIZER_CLAWBACK"
   | "SELLER_PAYABLE"
-  | "UNCLAIMED_SELLER_FUNDS";
+  | "UNCLAIMED_SELLER_FUNDS"
+  | "PLATFORM_OTHER_INCOME";
 
 export type LedgerRefType = "ORDER" | "SETTLEMENT" | "PAYOUT" | "CLAWBACK" | "RESALE_PAYOUT";
 
@@ -47,6 +50,7 @@ export interface LedgerBalances {
   organizerClawback: bigint;
   sellerPayable: bigint;
   unclaimedSellerFunds: bigint;
+  platformOtherIncome: bigint;
 }
 
 /**
@@ -138,5 +142,6 @@ export async function getLedgerBalances(exec: SqlExecutor): Promise<LedgerBalanc
     organizerClawback: dr("ORGANIZER_CLAWBACK"),
     sellerPayable: cr("SELLER_PAYABLE"),
     unclaimedSellerFunds: cr("UNCLAIMED_SELLER_FUNDS"),
+    platformOtherIncome: cr("PLATFORM_OTHER_INCOME"),
   };
 }

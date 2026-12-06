@@ -30,9 +30,20 @@ Quyết định của người giao việc: tiền chuyển sang quỹ chờ x�
 - Người bán xem được trạng thái `REJECTED` ở `GET /v1/me/resale-payouts` nhưng `reject_reason`, `hold_reason`, `held_from` bị ẩn (ghi chú nội bộ của Admin). Trước đó `hold_reason` bị lộ cho người bán qua endpoint này; đã sửa cùng lượt.
 - **Thông báo người bán khi từ chối:** hợp đồng additive `ResalePayoutRejected` v1 (`resale.events`, key `listing_id`: `payout_id`, `resale_order_id`, `listing_id`, `seller_id`, `amount_vnd`), finance phát qua Outbox cùng transaction với `REJECTED`, đúng một lần. Cố ý không mang lý do (ghi chú nội bộ). Notification gửi mẫu `resale-payout-rejected` (EMAIL + IN-APP, idempotent theo `payout_id`): "Khoản ... chưa thể chuyển cho bạn, vui lòng liên hệ bộ phận hỗ trợ".
 
+## Bổ sung (2026-12-06): xử lý quỹ chờ xử lý (`UNCLAIMED_SELLER_FUNDS`)
+
+Quyết định của người giao việc: Admin có cả hai cách, trả lại người bán hoặc sung công; trả lại dùng tài khoản hiện tại của người bán. Mỗi payout `REJECTED` được xử lý đúng một lần (`unclaimed_resolution`).
+
+- **Sung công:** `POST /v1/admin/resale-payouts/:id/unclaimed/forfeit {reason}` (bắt buộc lý do, audit `RESALE_UNCLAIMED_FORFEITED`): Nợ `UNCLAIMED_SELLER_FUNDS` / Có `PLATFORM_OTHER_INCOME` (tài khoản mới, thu nhập khác của sàn). Trạng thái cuối `FORFEITED`.
+- **Trả lại, hai bước giống `approve`/`pay`:**
+  1. `POST .../unclaimed/return` chụp **tài khoản hiện tại** của người bán (mã hóa lại theo payout) → `RETURN_APPROVED`; người bán chưa có tài khoản thì 409 `SELLER_ACCOUNT_REQUIRED` (khi đó vẫn có thể sung công). Chưa ghi sổ cái. Admin xem tài khoản qua `bank-details` (luôn audit).
+  2. `POST .../unclaimed/return/pay {bank_reference, note?}` sau khi chuyển khoản thủ công → `RETURNED`: Nợ `UNCLAIMED_SELLER_FUNDS` / Có `PLATFORM_CASH` (kiểm tra đủ quỹ, mã giao dịch duy nhất toàn bảng `resale_payouts`, khóa quỹ sàn chung). Phát `ResalePayoutPaid` (không thêm hợp đồng mới) nên người bán nhận thông báo "đã nhận tiền, đã trừ phí".
+- `FORFEITED` và hai bước trả lại loại trừ nhau; xử lý đồng thời chỉ một bên thắng (cập nhật có điều kiện theo `status`, `unclaimed_resolution`, `version`). Các thao tác `approve/hold/resume/reject/pay` cũ vẫn trả 409 trên payout `REJECTED`.
+- `GET /v1/admin/resale-payouts?resolution=UNRESOLVED|RETURN_APPROVED|RETURNED|FORFEITED` để Admin tìm việc cần xử lý. Overview thêm `ledger.platform_other_income_vnd`. Người bán thấy `unclaimed_resolution` nhưng không thấy `resolution_note`.
+- **Cần xác nhận về pháp lý/thuế:** khoản sung công ghi nhận là thu nhập khác của sàn; ảnh hưởng thuế (và điều khoản dịch vụ cho phép sung công) do kế toán/pháp lý quyết định, hệ thống chỉ cung cấp cơ chế có lý do và audit.
+
 ## Chưa làm
 
-- **VAT / hóa đơn cho phí nền tảng resale:** cần quyết định kế toán (thuế suất, phí đã gồm hay chưa gồm VAT, bên xuất/nhận hóa đơn). Không tự đặt chính sách thuế.
-- Xử lý quỹ `UNCLAIMED_SELLER_FUNDS` (trả lại người bán, sung công) và mở lại payout đã từ chối (đã quyết định không mở lại trong hệ thống).
-- Xử lý khi người bán không có tài khoản trong thời gian dài. Kênh hỗ trợ mà thông báo từ chối nhắc tới (liên hệ ở đâu) chưa được định nghĩa: link thông báo tạm trỏ `/tickets`.
-- UI Admin duyệt/tạm giữ/từ chối và người bán nhập tài khoản: issue #200 (V-511, giao Vũ).
+- **VAT / hóa đơn cho phí nền tảng resale:** cần quyết định kế toán (thuế suất, phí đã gồm hay chưa gồm VAT, bên xuất/nhận hóa đơn).
+- Xử lý khi người bán không có tài khoản trong thời gian dài (hiện: sung công có lý do, hoặc để nguyên trong quỹ). Kênh hỗ trợ mà thông báo từ chối nhắc tới chưa được định nghĩa (link tạm `/tickets`).
+- UI Admin duyệt/tạm giữ/từ chối/xử lý quỹ và người bán nhập tài khoản: issue #200 (V-511, giao Vũ).
