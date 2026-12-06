@@ -20,6 +20,7 @@ import { MetricsService } from "../metrics/metrics";
 import { ListingOperationRepository } from "../modules/listings/listing-operation.repository";
 import { ListingOperationsService } from "../modules/listings/listing-operations.service";
 import { ListingRepository } from "../modules/listings/listing.repository";
+import { EscrowService } from "../modules/escrow/escrow.service";
 import { ResaleOrderService } from "../modules/orders/resale-order.service";
 import { ListingHandler } from "./listing.handler";
 import { OrderHandler } from "./order.handler";
@@ -30,9 +31,11 @@ export class ResaleWorker implements OnApplicationBootstrap, BeforeApplicationSh
   private relay?: OutboxRelay;
   private timer?: ReturnType<typeof setInterval>;
   private sweeper?: ReturnType<typeof setInterval>;
+  private releaser?: ReturnType<typeof setInterval>;
   private recovery?: Promise<void>;
   private readonly attempts: Counter<"outcome">;
   private readonly expired: Counter;
+  private readonly released: Counter;
   private readonly relayMetrics;
   constructor(
     @Inject(ENV) private readonly env: Env,
@@ -43,6 +46,7 @@ export class ResaleWorker implements OnApplicationBootstrap, BeforeApplicationSh
     private readonly handler: ListingHandler,
     private readonly orderHandler: OrderHandler,
     private readonly orders: ResaleOrderService,
+    private readonly escrow: EscrowService,
     metrics: MetricsService,
   ) {
     this.attempts = new Counter({
@@ -54,6 +58,11 @@ export class ResaleWorker implements OnApplicationBootstrap, BeforeApplicationSh
     this.expired = new Counter({
       name: "resale_orders_expired_total",
       help: "Resale orders expired before payment",
+      registers: [metrics.registry],
+    });
+    this.released = new Counter({
+      name: "resale_escrow_released_total",
+      help: "Resale escrow holds released to the seller",
       registers: [metrics.registry],
     });
     this.relayMetrics = createRelayMetrics(metrics.registry);
@@ -84,6 +93,18 @@ export class ResaleWorker implements OnApplicationBootstrap, BeforeApplicationSh
         );
     }, this.env.RESALE_ORDER_SWEEP_POLL_MS);
     this.sweeper.unref();
+    this.releaser = setInterval(() => {
+      void this.escrow
+        .releaseDue()
+        .then((count) => this.released.inc(count))
+        .catch(() =>
+          this.logger.warn(
+            { request_id: "resale-escrow-release", trace_id: "resale-escrow-release" },
+            "Resale escrow release sweep failed",
+          ),
+        );
+    }, this.env.RESALE_ESCROW_RELEASE_POLL_MS);
+    this.releaser.unref();
     const kafka = new Kafka({
       clientId: "resale",
       brokers: this.env.KAFKA_BROKERS.split(",").map((value) => value.trim()),
@@ -94,7 +115,7 @@ export class ResaleWorker implements OnApplicationBootstrap, BeforeApplicationSh
       db: this.listings.db,
       groupId: "resale-listings-v1",
       consumerName: "resale-listings-v1",
-      topics: [Topics.TICKET_EVENTS, Topics.PAYMENT_EVENTS],
+      topics: [Topics.TICKET_EVENTS, Topics.PAYMENT_EVENTS, Topics.EVENT_LIFECYCLE],
       logger: this.logger,
       handler: async (executor, message) => {
         await this.handler.handle(executor, message);
@@ -151,6 +172,7 @@ export class ResaleWorker implements OnApplicationBootstrap, BeforeApplicationSh
   async beforeApplicationShutdown(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     if (this.sweeper) clearInterval(this.sweeper);
+    if (this.releaser) clearInterval(this.releaser);
     const results = await Promise.allSettled([
       this.recovery,
       this.consumer?.stop(),

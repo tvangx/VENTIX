@@ -44,7 +44,7 @@ services/    identity, event, booking, payment, ticket, resale, merch, notificat
 packages/    event-contracts (hợp đồng Kafka), outbox-inbox (T-103), + auth-guard/logger/otel (T-102)
 infra/       compose, postgres/init, kafka, kong
 docs/        adr, architecture (kiến trúc + plan 6 tuần), sequence, erd, test-reports
-scripts/     check-prereqs, verify-infra, gh-bootstrap, create-issues, gen-issues
+scripts/     check-prereqs, verify-infra, verify-resale-flow, gh-bootstrap, create-issues, gen-issues
 ```
 
 ## Lệnh hay dùng

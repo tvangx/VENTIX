@@ -293,6 +293,28 @@ export const TicketTransferred = envelope(
   }),
 );
 
+/**
+ * CONTRACT CHANGE (đề xuất, S-405 TRANSFER_FAILED): Ticket báo không thể chuyển quyền sau ResaleCompleted.
+ * Phát tối đa một lần cho mỗi resale_order_id; sau khi đã báo thất bại, Ticket không bao giờ chuyển quyền cho đơn đó.
+ * Key Kafka: ticket_id.
+ */
+export const TICKET_TRANSFER_FAILURE_REASONS = [
+  "TICKET_NOT_FOUND",
+  "BINDING_MISMATCH",
+  "FREEZE_NOT_ACTIVE",
+  "NOT_OWNER",
+  "TICKET_NOT_TRANSFERABLE",
+] as const;
+export const TicketTransferFailed = envelope(
+  "TicketTransferFailed",
+  z.object({
+    resale_order_id: id,
+    listing_id: id,
+    ticket_id: id,
+    reason: z.enum(TICKET_TRANSFER_FAILURE_REASONS),
+  }),
+);
+
 export const TicketRevokedV1 = envelope(
   "TicketRevoked",
   z.object({
@@ -428,6 +450,7 @@ export const eventSchemas = {
   ResaleRefundCompleted,
   TicketIssued,
   TicketTransferred,
+  TicketTransferFailed,
   TicketRevoked,
   TicketCheckedIn,
   ListingCreated,
@@ -460,6 +483,7 @@ export const topicOf: Record<EventType, string> = {
   ResaleRefundCompleted: Topics.PAYMENT_EVENTS,
   TicketIssued: Topics.TICKET_EVENTS,
   TicketTransferred: Topics.TICKET_EVENTS,
+  TicketTransferFailed: Topics.TICKET_EVENTS,
   TicketRevoked: Topics.TICKET_EVENTS,
   TicketCheckedIn: Topics.TICKET_EVENTS,
   ListingCreated: Topics.RESALE_EVENTS,

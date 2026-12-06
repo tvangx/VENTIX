@@ -6,7 +6,7 @@ COMPOSE = $(COMPOSE_INFRA) -f infra/compose/docker-compose.dev-apps.yml
 OBS_ENV ?= /etc/ticketing/.env.obs
 OBS_PROJECT ?= ticketing-prod
 
-.PHONY: help env up up-infra seed seed-real down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes
+.PHONY: help env up up-infra seed seed-real down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes verify-resale
 
 help: ## Liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -51,6 +51,9 @@ tools: env ## Bật thêm Kafka UI (8089) và Adminer (8088)
 
 verify: ## Kiểm tra toàn bộ hạ tầng đã sẵn sàng
 	@bash scripts/verify-infra.sh
+
+verify-resale: ## Kiểm tra luồng resale (mua, escrow, chuyển quyền, hoàn tiền) trên compose thật; cần make up-infra + pnpm build
+	@bash scripts/verify-resale-flow.sh
 
 psql: ## Vào psql của 1 service, ví dụ: make psql s=booking
 	$(COMPOSE) exec -e PGPASSWORD=$${DB_PASSWORD_$(shell echo $(s) | tr a-z A-Z):-$(s)_dev} postgres psql -U $(s)_user -d $(s)_db

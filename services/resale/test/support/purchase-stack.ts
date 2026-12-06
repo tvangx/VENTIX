@@ -82,3 +82,40 @@ export async function sale(stack: Stack, ask = 120) {
     listingStatus,
   };
 }
+
+/** Đưa một vé đã niêm yết tới đơn COMPLETED với escrow HELD (thanh toán → ResaleCompleted → Ticket → TicketTransferred). */
+export async function settle(stack: Stack, current: Awaited<ReturnType<typeof sale>>) {
+  const order = await current.order();
+  expect(await current.pay(current.succeeded(order.id))).toBe("processed");
+  const completed = (await current.outbox("ResaleCompleted")).find(
+    (row) => (row.payload.data as { resale_order_id: string }).resale_order_id === order.id,
+  )!;
+  expect(await stack.ticket.deliver(completed.payload)).toBe("processed");
+  const transferred = (
+    await stack.ticket.repo.pool.query(
+      "SELECT payload FROM outbox_events WHERE event_type='TicketTransferred' AND message_key=$1",
+      [current.listing.ticket_id],
+    )
+  ).rows[0];
+  expect(await stack.deliver(transferred.payload)).toBe("processed");
+  expect((await current.orderRow(order.id)).status).toBe("COMPLETED");
+  const escrow = async () =>
+    (
+      await current.sql<{
+        status: string;
+        release_reason: string | null;
+        disputed: boolean;
+        buyer_checked_in_at: Date | null;
+      }>(
+        "SELECT status,release_reason,disputed,buyer_checked_in_at FROM escrow_holds WHERE resale_order_id=$1",
+        [order.id],
+      )
+    )[0];
+  const endEvent = (hoursAgo: number, version = 1) =>
+    current.sql(
+      `INSERT INTO resale_events (id,end_at,event_version) VALUES ($1,now()-($2::double precision * interval '1 hour'),$3)
+       ON CONFLICT (id) DO UPDATE SET end_at=EXCLUDED.end_at,event_version=EXCLUDED.event_version`,
+      [current.listing.event_id, hoursAgo, version],
+    );
+  return { order, escrow, endEvent };
+}

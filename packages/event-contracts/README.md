@@ -56,4 +56,5 @@ await producer.send({
 
 - `ResaleRefundRequested` (v1, `resale.events`, key `listing_id`): `resale_order_id`, `listing_id`, `payment_id`, `amount_vnd`, `reason` ∈ `LATE_PAYMENT | LISTING_UNAVAILABLE | EVENT_CANCELLED | TRANSFER_FAILED | ADMIN_DISPUTE`. Khóa idempotent `(resale_order_id, payment_id)`.
 - `ResaleRefundCompleted` (v1, `payment.events`, key `resale_order_id`): `refund_id`, `payment_id`, `resale_order_id`, `amount_vnd`. Chỉ phát khi adapter đã hoàn tất.
+- `TicketTransferFailed` (v1, `ticket.events`, key `ticket_id`, đề xuất): `resale_order_id`, `listing_id`, `ticket_id`, `reason` ∈ `TICKET_NOT_FOUND | BINDING_MISMATCH | FREEZE_NOT_ACTIVE | NOT_OWNER | TICKET_NOT_TRANSFERABLE`. Tối đa một lần cho mỗi `resale_order_id`.
 - `RefundCompleted` v1 (ORDER) không đổi. Xem ADR-0023 để biết vì sao dùng sự kiện mới thay vì v2.
