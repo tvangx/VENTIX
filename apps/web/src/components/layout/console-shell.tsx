@@ -43,7 +43,7 @@ export function ConsoleShell({
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground md:flex-row">
       {/* Nền phủ hết chiều cao trang; phần menu bên trong dính ở đầu khi cuộn. */}
-      <div className={cn("md:w-[260px] md:shrink-0", tone)}>
+      <div className={cn("md:w-[16.25rem] md:shrink-0", tone)}>
         <nav
           aria-label={label}
           className="flex flex-col gap-6 px-4 py-5 text-[#f4f4f5] md:sticky md:top-0 md:min-h-screen md:gap-8 md:px-5 md:py-7"
@@ -95,7 +95,7 @@ export function ConsoleShell({
           <div className="absolute top-24 right-16 hidden size-40 rounded-full border-2 border-dashed border-foreground/8 2xl:block" />
           <div className="absolute right-40 bottom-24 hidden size-24 rotate-12 rounded-[22px] border-2 border-foreground/6 2xl:block" />
         </div>
-        <div className="relative mx-auto w-full max-w-[1240px]">
+        <div className="relative mx-auto w-full max-w-[77.5rem]">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-foreground/10 pb-4 md:mb-8">
             <Link
               to="/"

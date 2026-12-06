@@ -25,7 +25,14 @@
   --muted-foreground: #52525b;
   --accent: #e9f9f0;
   --accent-foreground: #1c1c20;
-  --destructive: #1c1c20;
+  /* Lỗi: đỏ; cảnh báo: vàng hổ phách. Chữ đạt tương phản >= 4.5:1 trên nền card/field. */
+  --destructive: #c62828;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fdecec;
+  --warning: #a35a00;
+  --warning-soft: #fff4dc;
+  /* Màu cột biểu đồ (một chuỗi số liệu); đã kiểm tra độ sáng và tương phản với nền ở cả hai theme. */
+  --chart-1: #11804a;
   --border: #1c1c20;
   --input: #1c1c20;
   --ring: #11804a;
@@ -69,7 +76,12 @@
   --muted-foreground: #a1a1aa;
   --accent: #3f3f46;
   --accent-foreground: #f4f4f5;
-  --destructive: #f4f4f5;
+  --destructive: #ff7b72;
+  --destructive-foreground: #1c1c20;
+  --destructive-soft: #3a1d1f;
+  --warning: #f5b83d;
+  --warning-soft: #3a2f14;
+  --chart-1: #22a862;
   --border: #f4f4f5;
   --input: #f4f4f5;
   --ring: #2dc275;
@@ -108,6 +120,11 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-chart-1: var(--chart-1);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -134,6 +151,19 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
+  }
+  /* Ô mật khẩu đã có nút hiện/ẩn riêng (Field); nút của Edge tự biến mất khi trình duyệt tự điền. */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+  /* Màn rộng (≥1440px): phóng cỡ chữ gốc theo bề ngang để toàn bộ giao diện (spacing, chữ, khung
+     nội dung tính bằng rem) to ra cân đối thay vì co cụm giữa màn. 1440px → 100%, 1920px ≈ 133%,
+     tối đa 137.5% (22px). Dùng % để vẫn tôn trọng cỡ chữ người dùng đặt trong trình duyệt. */
+  @media (min-width: 1440px) {
+    html {
+      font-size: clamp(100%, calc(100vw / 90), 137.5%);
+    }
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
@@ -221,13 +251,24 @@ select:not(:disabled):hover {
   ::picker(select) {
     appearance: base-select;
   }
+  /* Chữ giữa ô theo chiều dọc; mũi tên là chevron cùng kiểu với `Dropdown` (không dùng ký tự ▼). */
+  select {
+    align-items: center;
+  }
   select::picker-icon {
-    transition: rotate 200ms;
+    content: "";
+    inline-size: 1rem;
+    block-size: 1rem;
+    background-color: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E")
+      center / contain no-repeat;
   }
-  select:open::picker-icon {
-    rotate: 180deg;
-  }
+  /* Danh sách luôn mở xuống dưới ô (không lật lên trên khi gần cuối màn); dài thì cuộn trong khung. */
   ::picker(select) {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: none;
+    max-block-size: min(20rem, 60dvh);
+    overflow-y: auto;
     margin-block: 6px;
     padding: 6px;
     border: 2px solid color-mix(in oklab, var(--color-foreground) 10%, transparent);

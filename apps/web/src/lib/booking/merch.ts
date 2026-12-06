@@ -1,10 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { merchApi, type MerchSchemas } from "@/lib/api";
+import type { EventRef } from "@/lib/catalog/sale";
 
 export type MerchProduct = MerchSchemas["schemas"]["PublicProduct"];
 export type MerchSku = MerchSchemas["schemas"]["PublicSku"];
 export type Combo = MerchSchemas["schemas"]["ComboResponse"];
 type Quantities = Readonly<Record<string, number>>;
+/** Thông tin sự kiện đi kèm sản phẩm merch (thẻ, bộ lọc cửa hàng). */
+export type MerchEvent = EventRef;
+
+/** Đường dẫn trang sản phẩm merch (merch-service chỉ tra sản phẩm theo sự kiện). */
+export function merchProductPath(eventId: string, productId: string): string {
+  return `/merch/${eventId}/${productId}`;
+}
 
 /** Tất cả sản phẩm đang bán của một sự kiện (mọi trang). */
 export async function fetchMerch(eventId: string, signal?: AbortSignal): Promise<MerchProduct[]> {

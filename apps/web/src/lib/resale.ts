@@ -80,3 +80,48 @@ export const useCancelListing = () =>
       headers: { "Idempotency-Key": key },
     }),
   );
+
+export type ResaleOrder = ResaleSchemas["schemas"]["ResaleOrderView"];
+
+/** Đơn còn đổi trạng thái theo sự kiện từ payment/ticket: hỏi lại theo chu kỳ. */
+export function isOpenResaleOrder(status: ResaleOrder["status"]): boolean {
+  return status === "AWAITING_PAYMENT" || status === "PAID";
+}
+
+/** Mua một vé đang bán: server giữ vé cho người mua và lấy giá từ tin đăng (không tin giá client). */
+export function usePurchaseListing() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (listingId: string) =>
+      resaleApi.post("/v1/listings/{listingId}/purchase", {
+        path: { listingId },
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["listings"] }),
+  });
+}
+
+export function useResaleOrder(orderId: string) {
+  const account = useAccount();
+  return useQuery({
+    queryKey: ["resale-order", account, orderId],
+    enabled: orderId !== "",
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      resaleApi.get("/v1/resale-orders/{orderId}", { path: { orderId }, signal }),
+    refetchInterval: ({ state }) =>
+      state.data && isOpenResaleOrder(state.data.status) ? 2000 : false,
+  });
+}
+
+const PURCHASE_ERRORS: Record<string, string> = {
+  LISTING_RESERVED: "Vé này đang có người khác giữ để thanh toán. Thử lại sau ít phút.",
+  LISTING_NOT_AVAILABLE: "Vé này vừa được bán hoặc người bán đã rút tin.",
+  LISTING_NOT_FOUND: "Vé này không còn trên sàn.",
+  CANNOT_BUY_OWN_LISTING: "Bạn không thể mua vé do chính mình đăng bán.",
+  TICKET_NOT_AVAILABLE: "Vé không còn hợp lệ để chuyển nhượng.",
+};
+
+export function purchaseErrorMessage(error: unknown): string {
+  return PURCHASE_ERRORS[toProblem(error)?.code ?? ""] ?? "Lỗi: chưa mua được vé. Thử lại nhé.";
+}

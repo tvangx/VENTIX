@@ -58,7 +58,14 @@ export function useTicketToken({ id, secret_version }: Ticket) {
 }
 
 /** Hạng vé và chỗ ngồi của vé. */
-export function usePlace(ticket: Ticket, event: CatalogDetail | undefined) {
+/** Thông tin chỗ của vé hoặc tin bán lại (tin cũ chưa có loại vé thì không có nhãn). */
+export type PlaceRef = Pick<Ticket, "event_id"> & {
+  item_type: Ticket["item_type"] | null;
+  ref_id: string | null;
+  seat_id: string | null;
+};
+
+export function usePlace(ticket: PlaceRef, event: CatalogDetail | undefined) {
   const seats = usePublicSeats(
     ticket.event_id,
     event?.seat_map?.version,

@@ -25,6 +25,7 @@ import {
 } from "@/lib/organizer/merch";
 import { cn } from "@/lib/utils";
 import { QueryState } from "../admin/admin-layout";
+import { CombosPanel } from "./combos-panel";
 import { EventScope } from "./event-scope";
 import { useOrganizer } from "./organizer-context";
 import { FormAlert, SelectField, TextAreaField, TextField } from "./wizard/form-parts";
@@ -40,7 +41,12 @@ export function OrganizerMerchPage() {
       title="Merch và kho"
       empty="Chưa có sự kiện nào. Hãy tạo sự kiện trước rồi thêm merch."
     >
-      {(event) => <Products key={event.id} eventId={event.id} />}
+      {(event) => (
+        <>
+          <Products key={event.id} eventId={event.id} />
+          <CombosPanel key={`combos-${event.id}`} eventId={event.id} />
+        </>
+      )}
     </EventScope>
   );
 }
@@ -569,10 +575,7 @@ function Disclosure({
       >
         {icon}
         {label}
-        <ChevronDown
-          aria-hidden="true"
-          className={cn("size-4 transition-transform duration-200", open && "rotate-180")}
-        />
+        <ChevronDown aria-hidden="true" className="size-4" />
       </button>
       <div
         id={id}

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { eventApi, financeApi, identityApi, paymentApi } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
 import { allPages } from "@/lib/organizer/api";
@@ -61,19 +61,28 @@ export const useDecideEvent = () =>
     });
   });
 
-export const usePublishedEvents = () =>
-  useAdminQuery(["published"], () =>
-    allPages((cursor) => eventApi.get("/v1/events", { query: { cursor } })),
-  );
+export type RefundStatus = "PENDING" | "PROCESSING" | "SUCCEEDED" | "NEEDS_MANUAL";
 
-/** Các khoản hoàn tiền đã thử hết lượt, cần Admin cho chạy lại. */
-export const useFailedRefunds = () =>
-  useAdminQuery(["refunds"], () =>
-    allPages(async (cursor) => {
-      const query = { status: "NEEDS_MANUAL" as const, cursor };
-      const page = await paymentApi.get("/v1/admin/refunds", { query });
+/** Các khoản hoàn tiền theo trạng thái (rỗng = mọi trạng thái), phân trang cursor. */
+export function useRefunds(status: RefundStatus | "") {
+  const account = useAccount();
+  return useInfiniteQuery({
+    queryKey: ["admin", account, "refunds", status],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const page = await paymentApi.get("/v1/admin/refunds", {
+        query: { status: status || undefined, cursor: pageParam },
+      });
       return { items: page.items ?? [], next_cursor: page.next_cursor ?? null };
-    }),
+    },
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
+  });
+}
+
+/** Hoàn tiền một đơn đã thanh toán theo mã đơn. */
+export const useRefundOrder = () =>
+  useAdminAction((body: { order_id: string; reason: string }) =>
+    paymentApi.post("/v1/admin/refunds", { body, headers: newKey() }),
   );
 
 export const useRefundBatch = (id: string) =>
@@ -92,28 +101,55 @@ export const useRetryRefund = () =>
     paymentApi.post("/v1/admin/refunds/{id}/retry", { path: { id }, headers: newKey() }),
   );
 
-/** `count` dòng mới nhất. API chỉ đọc từ cũ tới mới nên bắt đầu từ gần cuối chuỗi. */
-export const useAuditLog = (count: number) =>
-  useAdminQuery(["audit", count], async () => {
+export interface AuditFilters {
+  action: string;
+  resource_type: string;
+}
+
+/**
+ * `count` dòng mới nhất. API chỉ đọc từ cũ tới mới nên bắt đầu từ gần cuối chuỗi; khi lọc theo thao tác
+ * hoặc loại đối tượng thì đọc cả chuỗi (đã lọc ở server) rồi lấy `count` dòng mới nhất.
+ */
+export const useAuditLog = (
+  count: number,
+  filters: AuditFilters = { action: "", resource_type: "" },
+) =>
+  useAdminQuery(["audit", count, filters], async () => {
     const chain = await financeApi.get("/v1/admin/audit/verify");
-    const start = chain.checked - count;
+    const filtered = Boolean(filters.action || filters.resource_type);
+    const start = filtered ? 0 : chain.checked - count;
     const rows = await allPages((cursor) =>
       financeApi.get("/v1/admin/audit", {
-        query: { limit: "200", cursor: cursor ?? (start > 0 ? String(start) : undefined) },
+        query: {
+          limit: "200",
+          cursor: cursor ?? (start > 0 ? String(start) : undefined),
+          action: filters.action || undefined,
+          resource_type: filters.resource_type || undefined,
+        },
       }),
     );
     // Tự sắp theo số: API đang sắp `id` như chuỗi chữ ("10" trước "2").
     rows.sort((a, b) => Number(b.id) - Number(a.id));
-    return { chain, rows, hasMore: start > 0 };
+    return {
+      chain,
+      rows: filtered ? rows.slice(0, count) : rows,
+      hasMore: filtered ? rows.length > count : start > 0,
+    };
   });
 
-export const useDeadLetters = () =>
-  useAdminQuery(["dlq"], async () => {
+export const useDeadLetters = (showAll = false) =>
+  useAdminQuery(["dlq", showAll], async () => {
     const rows = await allPages((cursor) =>
       financeApi.get("/v1/admin/dlq", { query: { limit: "200", cursor } }),
     );
-    return rows.filter((row) => row.status === "PENDING" || row.status === "REPLAY_PENDING");
+    return showAll
+      ? rows
+      : rows.filter((row) => row.status === "PENDING" || row.status === "REPLAY_PENDING");
   });
+
+/** Bỏ qua tin lỗi không phát lại được (ví dụ sai schema). Không hoàn tác. */
+export const useDiscard = () =>
+  useAdminAction((id: string) => financeApi.post("/v1/admin/dlq/{id}/discard", { path: { id } }));
 
 export const useReplay = () =>
   useAdminAction((id: string) => financeApi.post("/v1/admin/dlq/{id}/replay", { path: { id } }));

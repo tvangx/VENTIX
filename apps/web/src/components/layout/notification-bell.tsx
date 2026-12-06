@@ -80,7 +80,7 @@ export function NotificationBell() {
         role="region"
         aria-label="Danh sách thông báo"
         hidden={!open}
-        className="animate-[pop-in_160ms_ease-out] fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-[20px] border-2 border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none md:absolute md:inset-x-auto md:top-full md:right-0 md:mt-3 md:w-[400px]"
+        className="animate-[pop-in_160ms_ease-out] fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-[20px] border-2 border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none md:absolute md:inset-x-auto md:top-full md:right-0 md:mt-3 md:w-[25rem]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-foreground/10 px-5 py-4">
           <b className="text-lg">Thông báo</b>

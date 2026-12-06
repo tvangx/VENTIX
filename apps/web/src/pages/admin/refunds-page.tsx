@@ -1,107 +1,265 @@
-import { EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
+import { useState, type FormEvent } from "react";
+import { EventPicker } from "@/components/search/event-picker";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Badge, EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
+import { toProblem } from "@/lib/api";
 import {
-  useFailedRefunds,
-  usePublishedEvents,
   useRefundBatch,
   useRefundEvent,
+  useRefundOrder,
+  useRefunds,
   useRetryRefund,
+  type RefundStatus,
 } from "@/lib/admin";
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
-import { CheckField, SelectField, TextField } from "../organizer/wizard/form-parts";
+import type { EventRef } from "@/lib/catalog/sale";
+import { useFinanceEvents } from "@/lib/finance/payouts";
+import { CheckField, TextField } from "../organizer/wizard/form-parts";
 import { ActionError, AdminPage, QueryState } from "./admin-layout";
 
+// Hoàn tiền (V-508): cả sự kiện (lô), một đơn lẻ theo mã đơn, và theo dõi mọi khoản hoàn theo trạng
+// thái. Sự kiện để hoàn lô lấy từ catalog (đang mở bán) và từ finance (đã kết thúc / đã hủy).
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const STATUS_LABELS: Record<RefundStatus, string> = {
+  PENDING: "Chờ xử lý",
+  PROCESSING: "Đang hoàn",
+  SUCCEEDED: "Đã hoàn",
+  NEEDS_MANUAL: "Cần xử lý tay",
+};
+
+const ORDER_REFUND_ERRORS: Record<string, string> = {
+  PAYMENT_NOT_REFUNDABLE: "Đơn này chưa thanh toán hoặc đã được hoàn tiền.",
+  REFUND_CONFLICT: "Đơn này đang có một lệnh hoàn tiền khác.",
+  EVENT_NOT_READY: "Đơn chưa sẵn sàng để hoàn tiền.",
+};
+
 export function AdminRefundsPage() {
-  const refund = useRefundEvent();
-  const retry = useRetryRefund();
   return (
     <AdminPage
       title="Hoàn"
       emphasis="tiền"
-      description="Hoàn tiền cả sự kiện khi sự kiện bị hủy, và xử lý lại các khoản hoàn bị lỗi."
+      description="Hoàn tiền cả sự kiện khi sự kiện bị hủy, hoàn một đơn lẻ, và xử lý lại các khoản hoàn bị lỗi."
     >
-      <Panel
-        title="Hoàn tiền cả sự kiện"
-        description="Mọi đơn đã thanh toán của sự kiện được hoàn."
-      >
-        <QueryState query={usePublishedEvents()}>
-          {(events) => (
-            <form
-              className="flex max-w-xl flex-col gap-5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const form = new FormData(event.currentTarget);
-                refund.mutate({
-                  event_id: String(form.get("event")),
-                  reason: String(form.get("reason")).trim(),
-                });
-              }}
-            >
-              <SelectField label="Sự kiện" name="event" required defaultValue="">
-                <option value="" disabled>
-                  Chọn sự kiện
-                </option>
-                {events.map((event) => (
-                  <option key={event.id} value={event.id}>
-                    {event.title} · {formatDateTime(event.start_at)}
-                  </option>
-                ))}
-              </SelectField>
-              <TextField label="Lý do" name="reason" required pattern=".*\S.*" maxLength={255} />
-              <CheckField
-                label="Hoàn toàn bộ tiền cho mọi đơn của sự kiện này"
-                hint="Không rút lại được."
-                required
-              />
-              <ActionError show={refund.isError} />
-              <Button type="submit" className="self-start" disabled={refund.isPending}>
-                Hoàn tiền cả sự kiện
-              </Button>
-            </form>
-          )}
-        </QueryState>
-        {refund.data?.id ? <BatchProgress id={refund.data.id} /> : null}
-      </Panel>
-
-      <Panel title="Khoản hoàn bị lỗi" description="Các khoản cần hoàn lại thủ công.">
-        <ActionError show={retry.isError} />
-        <QueryState query={useFailedRefunds()}>
-          {(items) =>
-            items.length === 0 ? (
-              <EmptyState>Không có khoản nào.</EmptyState>
-            ) : (
-              <ul aria-label="Khoản hoàn bị lỗi" className="m-0 flex list-none flex-col gap-3 p-0">
-                {items.map((item) => (
-                  <li
-                    key={item.id}
-                    className="lift flex flex-wrap items-end justify-between gap-3 rounded-[16px] border border-foreground/12 p-3"
-                  >
-                    <InfoGrid
-                      className="flex-[1_1_320px]"
-                      columns={3}
-                      items={[
-                        ["Số tiền", formatVnd(Number(item.amount_vnd))],
-                        ["Lý do", item.reason],
-                        ["Lỗi", <span className="font-mono text-sm">{item.last_error}</span>],
-                      ]}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={retry.isPending}
-                      onClick={() => retry.mutate(item.id ?? "")}
-                    >
-                      Thử lại
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </QueryState>
-      </Panel>
+      <EventRefund />
+      <OrderRefund />
+      <RefundList />
     </AdminPage>
+  );
+}
+
+function EventRefund() {
+  const refund = useRefundEvent();
+  const finance = useFinanceEvents();
+  const extra: EventRef[] = (finance.data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .map((row) => ({ id: row.event_id, title: row.title, start_at: row.start_at ?? "" }));
+  const [target, setTarget] = useState<EventRef | null>(null);
+  const [targetError, setTargetError] = useState<string>();
+  return (
+    <Panel
+      title="Hoàn tiền cả sự kiện"
+      description="Mọi đơn đã thanh toán của sự kiện được hoàn. Tìm được cả sự kiện đã kết thúc hoặc đã hủy."
+    >
+      <form
+        className="flex max-w-xl flex-col gap-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!target) {
+            setTargetError("Chọn sự kiện cần hoàn tiền");
+            return;
+          }
+          const form = new FormData(event.currentTarget);
+          refund.mutate({ event_id: target.id, reason: String(form.get("reason")).trim() });
+        }}
+      >
+        <EventPicker
+          selected={target}
+          onChange={(next) => {
+            setTarget(next);
+            setTargetError(undefined);
+          }}
+          inputLabel="Tìm sự kiện cần hoàn tiền"
+          hint="Chọn sự kiện cần hoàn tiền."
+          error={targetError}
+          extraEvents={extra}
+        />
+        <TextField label="Lý do" name="reason" required pattern=".*\S.*" maxLength={255} />
+        <CheckField
+          label="Hoàn toàn bộ tiền cho mọi đơn của sự kiện này"
+          hint="Không rút lại được."
+          required
+        />
+        <ActionError show={refund.isError} />
+        <Button type="submit" className="self-start" disabled={refund.isPending}>
+          Hoàn tiền cả sự kiện
+        </Button>
+      </form>
+      {refund.data?.id ? <BatchProgress id={refund.data.id} /> : null}
+    </Panel>
+  );
+}
+
+function OrderRefund() {
+  const refund = useRefundOrder();
+  const [orderId, setOrderId] = useState("");
+  const [reason, setReason] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const found: Record<string, string> = {};
+    if (!UUID_RE.test(orderId.trim())) found.orderId = "Mã đơn có dạng UUID (36 ký tự)";
+    if (!reason.trim()) found.reason = "Nhập lý do";
+    if (!confirmed) found.confirmed = "Đánh dấu xác nhận trước khi hoàn tiền";
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+    refund.mutate(
+      { order_id: orderId.trim(), reason: reason.trim() },
+      {
+        onSuccess: () => {
+          setOrderId("");
+          setReason("");
+          setConfirmed(false);
+        },
+      },
+    );
+  };
+
+  const code = toProblem(refund.error)?.code ?? "";
+  return (
+    <Panel title="Hoàn tiền một đơn" description="Dùng khi khách khiếu nại hoặc một đơn bị lỗi.">
+      <form noValidate onSubmit={submit} className="flex max-w-xl flex-col gap-4">
+        <TextField
+          label="Mã đơn hàng"
+          value={orderId}
+          autoComplete="off"
+          onChange={(e) => setOrderId(e.target.value)}
+          error={errors.orderId}
+        />
+        <TextField
+          label="Lý do hoàn"
+          value={reason}
+          maxLength={255}
+          onChange={(e) => setReason(e.target.value)}
+          error={errors.reason}
+        />
+        <label className="flex items-start gap-2 text-[15px]">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+            className="mt-1 size-4"
+          />
+          <span>
+            Hoàn toàn bộ tiền của đơn này
+            <span className="block text-sm text-muted-foreground">Không rút lại được.</span>
+          </span>
+        </label>
+        {errors.confirmed ? <Alert>{errors.confirmed}</Alert> : null}
+        {refund.isError ? (
+          <Alert>{ORDER_REFUND_ERRORS[code] ?? "Lỗi: chưa hoàn được. Thử lại nhé."}</Alert>
+        ) : null}
+        {refund.isSuccess ? (
+          <Alert tone="success">Đã tạo lệnh hoàn tiền, theo dõi ở danh sách bên dưới.</Alert>
+        ) : null}
+        <Button type="submit" className="self-start" disabled={refund.isPending}>
+          {refund.isPending ? "Đang gửi…" : "Hoàn tiền đơn này"}
+        </Button>
+      </form>
+    </Panel>
+  );
+}
+
+function RefundList() {
+  const [status, setStatus] = useState<RefundStatus | "">("NEEDS_MANUAL");
+  const refunds = useRefunds(status);
+  const retry = useRetryRefund();
+  const rows = refunds.data?.pages.flatMap((page) => page.items) ?? [];
+  return (
+    <Panel
+      title="Các khoản hoàn tiền"
+      description="Khoản cần xử lý tay là khoản đã thử hết lượt; kiểm tra rồi bấm Thử lại."
+      actions={
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          Trạng thái
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as RefundStatus | "")}
+            className="h-10 rounded-full border-2 border-foreground/15 bg-card px-4 text-[15px] font-semibold"
+          >
+            <option value="">Tất cả</option>
+            {(Object.keys(STATUS_LABELS) as RefundStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+      }
+    >
+      <ActionError show={retry.isError} />
+      {refunds.isPending ? (
+        <p role="status" className="m-0">
+          Đang tải…
+        </p>
+      ) : refunds.isError ? (
+        <Alert>Lỗi: chưa tải được danh sách hoàn tiền.</Alert>
+      ) : rows.length === 0 ? (
+        <EmptyState>Không có khoản nào.</EmptyState>
+      ) : (
+        <ul aria-label="Các khoản hoàn tiền" className="m-0 flex list-none flex-col gap-3 p-0">
+          {rows.map((item) => (
+            <li
+              key={item.id}
+              className="flex flex-wrap items-end justify-between gap-3 rounded-[16px] border border-foreground/12 p-3"
+            >
+              <InfoGrid
+                className="flex-[1_1_320px]"
+                columns={4}
+                items={[
+                  ["Số tiền", formatVnd(Number(item.amount_vnd))],
+                  [
+                    "Trạng thái",
+                    <Badge tone={item.status === "SUCCEEDED" ? "positive" : "neutral"}>
+                      {STATUS_LABELS[item.status as RefundStatus] ?? item.status}
+                    </Badge>,
+                  ],
+                  ["Lý do", item.reason],
+                  item.last_error
+                    ? ["Lỗi", <span className="font-mono text-sm">{item.last_error}</span>]
+                    : ["Tạo lúc", item.created_at ? formatDateTime(item.created_at) : "—"],
+                ]}
+              />
+              {item.status === "NEEDS_MANUAL" ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={retry.isPending}
+                  onClick={() => retry.mutate(item.id ?? "")}
+                >
+                  Thử lại
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {refunds.hasNextPage ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-center"
+          onClick={() => void refunds.fetchNextPage()}
+        >
+          Xem thêm
+        </Button>
+      ) : null}
+    </Panel>
   );
 }
 

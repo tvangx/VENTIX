@@ -149,6 +149,46 @@ export const organizerHandlers = [
     return HttpResponse.json(page(items, request.url));
   }),
 
+  api.patch("/v1/organizer/venues/{id}", async ({ request, params }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const body = await request.json();
+    const current = org().venues.get(params.id);
+    if (!current || current.organizer_id !== t.orgId) return notFound();
+    if (current.version !== body.version) return versionConflict();
+    if (
+      (body.name !== undefined && !isText(body.name, 255)) ||
+      (body.address !== undefined && !isText(body.address, 512)) ||
+      (body.capacity !== undefined && !isInt(body.capacity, 1))
+    ) {
+      return invalid("Tên, địa chỉ hoặc sức chứa không hợp lệ");
+    }
+    const next: MockVenue = {
+      ...current,
+      name: body.name?.trim() ?? current.name,
+      address: body.address?.trim() ?? current.address,
+      capacity: body.capacity ?? current.capacity,
+      version: current.version + 1,
+      updated_at: now(),
+    };
+    org().venues.set(next.id, next);
+    return HttpResponse.json(next);
+  }),
+
+  api.delete("/v1/organizer/venues/{id}", ({ request, params }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const current = org().venues.get(params.id);
+    if (!current || current.organizer_id !== t.orgId) return notFound();
+    const version = Number(new URL(request.url).searchParams.get("version"));
+    if (current.version !== version) return versionConflict();
+    if ([...org().events.values()].some((event) => event.venue_id === current.id)) {
+      return problem(409, "RESOURCE_IN_USE", "Địa điểm đang được sự kiện sử dụng");
+    }
+    org().venues.delete(current.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   api.post("/v1/organizer/venues", async ({ request }) => {
     const t = tenant(request);
     if (!t.ok) return t.response;
@@ -317,6 +357,21 @@ export const organizerHandlers = [
     if (current.version !== body.version) return versionConflict();
     if (current.status !== "APPROVED") return notEditable();
     const next = bump(current, { status: "PUBLISHED" });
+    org().events.set(next.id, next);
+    return HttpResponse.json(next);
+  }),
+
+  api.post("/v1/organizer/events/{id}/cancel", async ({ request, params }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const body = await request.json();
+    const current = ownEvent(t.orgId, params.id);
+    if (!current) return notFound();
+    if (current.version !== body.version) return versionConflict();
+    if (!["DRAFT", "REJECTED", "PENDING", "APPROVED", "PUBLISHED"].includes(current.status)) {
+      return notEditable();
+    }
+    const next = bump(current, { status: "CANCELLED" });
     org().events.set(next.id, next);
     return HttpResponse.json(next);
   }),
@@ -779,6 +834,71 @@ export const organizerHandlers = [
         };
       },
     );
+  }),
+
+  // Ảnh nền sơ đồ ghế (#106 phần 3): như banner nhưng không gắn vào sự kiện; trả image_key để layout
+  // dùng. Mock không đổi kích thước ảnh nên trả kích thước cố định.
+  api.post("/v1/organizer/events/{eventId}/seat-map-image/presign", async ({ request, params }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const body = await request.json();
+    const event = editableEvent(t.orgId, params.eventId);
+    if (event instanceof HttpResponse) return event;
+    if (!(BANNER_TYPES as readonly string[]).includes(body.content_type)) {
+      return problem(400, "INVALID_IMAGE_TYPE", "Chỉ nhận ảnh JPEG, PNG hoặc WebP");
+    }
+    if (body.size_bytes > BANNER_MAX_BYTES) {
+      return problem(400, "IMAGE_TOO_LARGE", `Ảnh tối đa ${BANNER_MAX_BYTES} byte`);
+    }
+    const uploadId = crypto.randomUUID();
+    org().bannerStaging.set(uploadId, {
+      organizerId: t.orgId,
+      eventId: event.id,
+      contentType: body.content_type,
+      size: body.size_bytes,
+      bytes: null,
+    });
+    return HttpResponse.json(
+      {
+        upload_id: uploadId,
+        method: "PUT" as const,
+        url: `${new URL(request.url).origin}${STAGING_PREFIX}${uploadId}`,
+        headers: { "Content-Type": body.content_type },
+        expires_at: new Date(Date.now() + 300_000).toISOString(),
+        max_bytes: BANNER_MAX_BYTES,
+      },
+      { status: 201 },
+    );
+  }),
+
+  api.post("/v1/organizer/events/{eventId}/seat-map-image/confirm", async ({ request, params }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const body = await request.json();
+    const upload = org().bannerStaging.get(String(body.upload_id).toLowerCase());
+    if (!upload?.bytes || upload.eventId !== params.eventId || upload.organizerId !== t.orgId) {
+      return problem(404, "UPLOAD_NOT_FOUND", "Không thấy ảnh tải lên");
+    }
+    if (!matchesMagicBytes(upload)) {
+      return problem(400, "INVALID_IMAGE_CONTENT", "Nội dung file không đúng định dạng ảnh");
+    }
+    const imageKey = `public/seat-maps/${params.eventId}/${crypto.randomUUID()}.webp`;
+    org().bannerPublic.set(imageKey, { contentType: upload.contentType, bytes: upload.bytes });
+    org().bannerStaging.delete(String(body.upload_id).toLowerCase());
+    return HttpResponse.json({
+      image_key: imageKey,
+      image_url: `${new URL(request.url).origin}${PUBLIC_ASSET_PREFIX}${imageKey}`,
+      width: 1200,
+      height: 800,
+    });
+  }),
+
+  http.get(`*${PUBLIC_ASSET_PREFIX}public/seat-maps/:eventId/:file`, ({ params }) => {
+    const object = org().bannerPublic.get(`public/seat-maps/${params.eventId}/${params.file}`);
+    if (!object) return new HttpResponse(null, { status: 404 });
+    return new HttpResponse(object.bytes.slice().buffer, {
+      headers: { "Content-Type": object.contentType },
+    });
   }),
 
   // Thay cho PUBLIC_ASSET_BASE_URL: phục vụ ảnh banner đã confirm để `dev:mock` hiện được ảnh.

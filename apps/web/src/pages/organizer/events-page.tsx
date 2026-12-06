@@ -2,6 +2,7 @@ import { CalendarDays } from "lucide-react";
 import { Badge, EmptyState } from "@/components/ui/panel";
 import { Alert } from "@/components/ui/alert";
 import { Link } from "react-router-dom";
+import { CancelEvent } from "./cancel-event";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatDayMonth } from "@/lib/catalog/format";
 import { isEditable, STATUS_LABEL, useOrgEvents, type OrgEvent } from "@/lib/organizer/api";
@@ -87,6 +88,7 @@ export function OrganizerEventsPage() {
                   </Link>
                 </Button>
               </div>
+              <CancelEvent organizerId={organizerId} event={event} />
             </li>
           ))}
         </ul>

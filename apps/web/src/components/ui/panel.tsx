@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -27,8 +27,12 @@ export function Panel({
   interactive?: boolean;
   "aria-label"?: string;
 }) {
+  // Tiêu đề làm tên của vùng (section) cho trình đọc màn hình, trừ khi đã có aria-label riêng.
+  const titleId = useId();
+  const named = title && !rest["aria-label"];
   return (
     <Tag
+      aria-labelledby={named ? titleId : undefined}
       className={cn(
         "flex min-w-0 flex-col overflow-hidden rounded-[20px] border border-foreground/12 bg-card text-card-foreground shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)]",
         interactive && "lift hover:border-emphasis/50",
@@ -40,7 +44,10 @@ export function Panel({
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-foreground/10 px-5 py-4 md:px-6">
           <div className="flex min-w-0 flex-col gap-1">
             {title ? (
-              <h2 className="m-0 text-xl leading-tight font-extrabold tracking-[-0.02em] break-words md:text-2xl">
+              <h2
+                id={titleId}
+                className="m-0 text-xl leading-tight font-extrabold tracking-[-0.02em] break-words md:text-2xl"
+              >
                 {title}
               </h2>
             ) : null}

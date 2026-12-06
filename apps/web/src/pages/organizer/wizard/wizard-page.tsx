@@ -72,7 +72,10 @@ export function OrganizerWizardPage() {
   const steps = STEPS;
   const requested = params.get("step") as StepId | null;
   const step: StepId = id && requested && steps.includes(requested) ? requested : "info";
-  const r = readiness(bundle);
+  const venueCapacity =
+    venues.data?.find((venue) => venue.id === bundle?.event.venue_id)?.capacity ?? null;
+  // Vượt sức chứa thì bước Hạng vé chưa xong, nên không gửi duyệt được (chặn cả khi nhảy thẳng tới bước cuối).
+  const r = readiness(bundle, venueCapacity);
   const readOnly = bundle ? !isEditable(bundle.event.status) : false;
   // Ảnh banner vừa chọn (object URL) để thẻ xem trước hiện ngay; API chưa có URL công khai.
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);

@@ -4,6 +4,7 @@ import {
   ACCESS_TOKEN_TTL_SEC,
   DEMO_USERS,
   issueAccessToken,
+  MOCK_OTP,
   mockId,
   rolesOf,
   savePersistedUsers,
@@ -81,6 +82,53 @@ export const identityHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
+  api.get("/v1/kyc/me", ({ request }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const verified = state.kyc.get(auth.grant.userId)?.verified ?? false;
+    return HttpResponse.json({ verified, kycHash: verified ? "mock-hash" : null });
+  }),
+
+  api.post("/v1/kyc/challenges", async ({ request }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const body = await request.json();
+    if (!/^[0-9]{12}$/.test(String(body?.id_number)) || String(body?.full_name ?? "").length < 2) {
+      return problem(400, "INVALID_INPUT", "CCCD hoặc họ tên không hợp lệ");
+    }
+    const entry = state.kyc.get(auth.grant.userId) ?? { verified: false, challenge: null };
+    if (entry.verified) return problem(409, "KYC_ALREADY_VERIFIED", "Đã xác thực");
+    entry.challenge = { id: mockId("13000000"), expiresAt: Date.now() + 5 * 60 * 1000 };
+    state.kyc.set(auth.grant.userId, entry);
+    return HttpResponse.json(
+      {
+        challenge_id: entry.challenge.id,
+        expires_at: new Date(entry.challenge.expiresAt).toISOString(),
+      },
+      { status: 201 },
+    );
+  }),
+
+  api.post("/v1/kyc/verify", async ({ request }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const body = await request.json();
+    const entry = state.kyc.get(auth.grant.userId);
+    const challenge = entry?.challenge;
+    if (
+      !entry ||
+      !challenge ||
+      challenge.id !== body?.challenge_id ||
+      challenge.expiresAt <= Date.now() ||
+      body?.code !== MOCK_OTP
+    ) {
+      return problem(400, "OTP_INVALID_OR_EXPIRED", "Mã không đúng hoặc đã hết hạn");
+    }
+    entry.verified = true;
+    entry.challenge = null;
+    return HttpResponse.json({ verified: true, kycHash: "mock-hash" });
+  }),
+
   api.post("/v1/auth/login", async ({ request }) => {
     const body = await request.json();
     const user = state.users.get(
@@ -91,6 +139,10 @@ export const identityHandlers = [
     if (!user || user.password === null || user.password !== body?.password) {
       return problem(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng");
     }
+    if (user.status === "LOCKED") {
+      return problem(403, "ACCOUNT_LOCKED", "Tài khoản đã bị khóa");
+    }
+    user.last_login_at = new Date().toISOString();
     setRefreshSession(user.id);
     return HttpResponse.json(tokenResponse(user.id));
   }),
@@ -98,7 +150,7 @@ export const identityHandlers = [
   // Refresh luôn trả token toàn cục (không scope tenant), như identity thật.
   api.post("/v1/auth/refresh", () => {
     const user = state.refreshUserId ? userById(state.refreshUserId) : undefined;
-    if (!user) {
+    if (!user || user.status === "LOCKED") {
       setRefreshSession(null);
       return problem(401, "INVALID_REFRESH_TOKEN", "Phiên đăng nhập không còn hiệu lực");
     }

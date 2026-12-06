@@ -72,7 +72,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
   return (
     <main className="relative min-h-screen overflow-hidden bg-stage text-stage-foreground">
       <StageBeams />
-      <div className="relative mx-auto flex min-h-screen max-w-[1312px] flex-wrap content-start items-center gap-x-14 gap-y-6 px-4 pt-[18px] pb-10 md:px-8 md:pt-8 md:pb-16 xl:px-16">
+      <div className="relative mx-auto flex min-h-screen max-w-[82rem] flex-wrap content-start items-center gap-x-14 gap-y-6 px-4 pt-[18px] pb-10 md:px-8 md:pt-8 md:pb-16 xl:px-16">
         <div className="flex w-full items-center justify-between gap-4">
           <LogoLink />
           <ThemeToggle />

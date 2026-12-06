@@ -458,6 +458,76 @@ describe("wizard tạo sự kiện", () => {
     expect(screen.getByRole("button", { name: "Gửi duyệt" })).toHaveProperty("disabled", true);
   });
 
+  it("vé vượt sức chứa địa điểm bị chặn ngay khi nhập, không lưu được", async () => {
+    const event = seedDraft();
+    const at = event.created_at;
+    const ticketClass = (id: string, name: string, capacity: number) => ({
+      id,
+      event_id: event.id,
+      name,
+      kind: "GA" as const,
+      price_vnd: 500_000,
+      capacity,
+      version: 0,
+      created_at: at,
+      updated_at: at,
+    });
+    // Địa điểm 12.000 chỗ, đã dùng 10.000.
+    state.organizer.ticketClasses.set(
+      "c1",
+      ticketClass("31000000-0000-4000-8000-0000000000c1", "Thường", 10_000),
+    );
+    asOrganizer(`/organizer/events/${event.id}?step=classes`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "+ Thêm hạng vé" }));
+    const row = await screen.findByRole("group", { name: "Hạng vé mới" });
+    await user.type(within(row).getByLabelText("Tên hạng"), "VIP");
+    await user.type(within(row).getByLabelText("Giá (VND)"), "1000000");
+    await user.type(within(row).getByLabelText("Số lượng"), "2001");
+    expect(
+      within(row).getByText("Vượt sức chứa địa điểm: hạng này còn tối đa 2.000 chỗ."),
+    ).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Lưu hạng vé" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    await user.clear(within(row).getByLabelText("Số lượng"));
+    await user.type(within(row).getByLabelText("Số lượng"), "2000");
+    await user.click(within(row).getByRole("button", { name: "Lưu hạng vé" }));
+    await screen.findByRole("group", { name: "Hạng VIP" });
+    expect(screen.getByRole("button", { name: "Tiếp →" })).toHaveProperty("disabled", false);
+  });
+
+  it("tổng vé đã vượt sức chứa (dữ liệu cũ): báo lỗi đỏ, khóa bước sau và nút gửi duyệt", async () => {
+    const event = seedDraft();
+    state.organizer.ticketClasses.set("c1", {
+      id: "31000000-0000-4000-8000-0000000000c1",
+      event_id: event.id,
+      name: "Thường",
+      kind: "GA",
+      price_vnd: 500_000,
+      capacity: 13_000,
+      version: 0,
+      created_at: event.created_at,
+      updated_at: event.created_at,
+    });
+    const view = asOrganizer(`/organizer/events/${event.id}?step=classes`);
+    expect(
+      await screen.findByText(
+        /Tổng số vé \(13\.000\) vượt sức chứa địa điểm/,
+        {},
+        { timeout: 4000 },
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tiếp →" })).toHaveProperty("disabled", true);
+    view.unmount();
+
+    asOrganizer(`/organizer/events/${event.id}?step=review`);
+    const checks = await screen.findByRole("list", { name: "Kiểm tra trước khi gửi" });
+    expect(within(checks).getByText("Tổng số vé vượt sức chứa địa điểm")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Gửi duyệt" })).toHaveProperty("disabled", true);
+  });
+
   it("chỉ có vé đứng: bước Sơ đồ chỉ có khu đứng, lưu layout zones rỗng kèm ga_areas", async () => {
     const event = seedDraft();
     const GA = "31000000-0000-4000-8000-0000000000c1";

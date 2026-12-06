@@ -2,15 +2,19 @@ import { Alert } from "@/components/ui/alert";
 import { Badge, Panel } from "@/components/ui/panel";
 import { skuName, useMerch } from "@/lib/booking/merch";
 import { formatVnd } from "@/lib/catalog/format";
-import type { OrgEvent } from "@/lib/organizer/api";
-import { STATS_INTERVAL_MS, useSalesStats, useTicketClasses } from "@/lib/organizer/stats";
+import {
+  ON_SALE,
+  STATS_INTERVAL_MS,
+  useCheckInStats,
+  useSalesStats,
+  useTicketClasses,
+} from "@/lib/organizer/stats";
 import { QueryState } from "../admin/admin-layout";
 import { EventScope } from "./event-scope";
 import { useOrganizer } from "./organizer-context";
+import { DailyRevenue, RecentOrders } from "./revenue";
 
-const ON_SALE: OrgEvent["status"][] = ["PUBLISHED", "ENDED", "CANCELLED"];
-
-/** Số liệu bán hàng của một sự kiện (V-105 `Dashboard-D`/`Dashboard-M`). */
+/** Số liệu bán hàng trực tiếp của một sự kiện (V-105 `Dashboard-D`/`Dashboard-M`). Doanh thu tổng ở trang Doanh thu. */
 export function OrganizerDashboardPage() {
   const { organizerId } = useOrganizer();
   return (
@@ -21,6 +25,9 @@ export function OrganizerDashboardPage() {
       {(event) => (
         <>
           <Sales organizerId={organizerId} eventId={event.id} />
+          <CheckIn organizerId={organizerId} eventId={event.id} />
+          <DailyRevenue organizerId={organizerId} eventId={event.id} />
+          <RecentOrders organizerId={organizerId} eventId={event.id} limit={20} />
           <MerchStock eventId={event.id} />
         </>
       )}
@@ -149,6 +156,40 @@ function MerchStock({ eventId }: { eventId: string }) {
             </ul>
           )
         }
+      </QueryState>
+    </Panel>
+  );
+}
+
+/** Tiến độ soát vé: số vé đã check-in trên số vé còn hiệu lực. */
+function CheckIn({ organizerId, eventId }: { organizerId: string; eventId: string }) {
+  const stats = useCheckInStats(organizerId, eventId);
+  return (
+    <Panel title="Check-in" description="Vé đã soát trên số vé còn hiệu lực, cập nhật mỗi 30 giây.">
+      <QueryState query={stats}>
+        {({ checked_in: done, total }) => {
+          const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+          return (
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-[15px]">
+                <b className="text-3xl font-extrabold tabular-nums">
+                  {done.toLocaleString("vi-VN")}
+                </b>{" "}
+                / {total.toLocaleString("vi-VN")} vé · {percent}%
+              </p>
+              <span
+                role="img"
+                aria-label={`Đã check-in ${percent}%`}
+                className="h-3 overflow-hidden rounded-full bg-muted"
+              >
+                <span
+                  className="block h-full rounded-full bg-chart-1 transition-[width] duration-700"
+                  style={{ width: `${percent}%` }}
+                />
+              </span>
+            </div>
+          );
+        }}
       </QueryState>
     </Panel>
   );

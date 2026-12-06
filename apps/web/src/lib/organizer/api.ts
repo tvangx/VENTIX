@@ -119,6 +119,33 @@ export function useCreateVenue(orgId: string) {
   });
 }
 
+export function useUpdateVenue(orgId: string) {
+  const invalidate = useInvalidate(orgId);
+  return useMutation({
+    mutationFn: (input: { id: string; body: S["UpdateVenueDto"] }) =>
+      organizerApi.patch("/v1/organizer/venues/{id}", {
+        path: { id: input.id },
+        body: input.body,
+        headers: key(),
+      }),
+    onSuccess: invalidate,
+  });
+}
+
+/** Xóa địa điểm; còn sự kiện dùng địa điểm thì server trả RESOURCE_IN_USE. */
+export function useDeleteVenue(orgId: string) {
+  const invalidate = useInvalidate(orgId);
+  return useMutation({
+    mutationFn: (venue: Pick<Venue, "id" | "version">) =>
+      organizerApi.delete("/v1/organizer/venues/{id}", {
+        path: { id: venue.id },
+        query: { version: venue.version },
+        headers: key(),
+      }),
+    onSuccess: invalidate,
+  });
+}
+
 export function useSaveEvent(orgId: string) {
   const invalidate = useInvalidate(orgId);
   return useMutation({
@@ -238,6 +265,23 @@ export function useSubmitEvent(orgId: string, eventId: string) {
 }
 
 /** Công khai sự kiện đã được Admin duyệt (ADR-0013). */
+/** Trạng thái còn hủy được (giống event-service: nháp, bị từ chối, chờ duyệt, đã duyệt, đã công khai). */
+export const CANCELLABLE: EventStatus[] = ["DRAFT", "REJECTED", "PENDING", "APPROVED", "PUBLISHED"];
+
+/** Hủy sự kiện kèm lý do; sự kiện đã công khai thì các đơn đã thanh toán được hoàn tiền. */
+export function useCancelEvent(orgId: string) {
+  const invalidate = useInvalidate(orgId);
+  return useMutation({
+    mutationFn: (input: { id: string; version: number; reason: string }) =>
+      organizerApi.post("/v1/organizer/events/{id}/cancel", {
+        path: { id: input.id },
+        body: { version: input.version, reason: input.reason },
+        headers: key(),
+      }),
+    onSuccess: invalidate,
+  });
+}
+
 export function usePublishEvent(orgId: string, eventId: string) {
   const invalidate = useInvalidate(orgId);
   return useMutation({

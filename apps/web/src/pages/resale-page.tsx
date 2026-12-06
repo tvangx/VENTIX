@@ -1,6 +1,6 @@
 import { Alert } from "@/components/ui/alert";
 import { useId, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -15,6 +15,8 @@ import {
   useMarket,
   useMyListings,
   usePriceCap,
+  purchaseErrorMessage,
+  usePurchaseListing,
   useSellTicket,
   type Listing,
 } from "@/lib/resale";
@@ -28,7 +30,7 @@ export function ResalePage() {
   return (
     <div>
       <section className="bg-tier-3 text-tier-3-foreground">
-        <div className="mx-auto flex max-w-[1312px] flex-col gap-6 px-4 py-10 md:px-8 md:py-16 xl:px-16">
+        <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-10 md:px-8 md:py-16 xl:px-16">
           <h1 className="m-0 text-[60px] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[120px]">
             Sàn bán lại
           </h1>
@@ -37,7 +39,7 @@ export function ResalePage() {
           </p>
         </div>
       </section>
-      <div className="mx-auto flex max-w-[1312px] flex-wrap items-start gap-12 px-4 py-10 md:px-8 md:py-16 xl:px-16">
+      <div className="mx-auto flex max-w-[82rem] flex-wrap items-start gap-12 px-4 py-10 md:px-8 md:py-16 xl:px-16">
         {status === "authenticated" ? (
           <>
             <Market />
@@ -69,7 +71,9 @@ function Market() {
       <h2 className="m-0 text-[32px] font-extrabold tracking-[-0.05em] md:text-[56px]">
         Đang <span className="font-serif font-medium text-emphasis italic">chờ chủ mới</span>
       </h2>
-      <p className="m-0">Tính năng mua vé bán lại sắp mở.</p>
+      <p className="m-0">
+        Giá do người bán đặt, tối đa 120% giá gốc. Tiền được giữ trung gian tới khi vé sang tên bạn.
+      </p>
       {eventId ? (
         <Button type="button" variant="outline" onClick={() => setParams({})}>
           Xem mọi sự kiện
@@ -130,24 +134,47 @@ function ListingCard({
   onPickEvent?: () => void;
 }) {
   const event = useEventDetail(listing.event_id).data;
+  const navigate = useNavigate();
+  const purchase = usePurchaseListing();
   const original = Number(listing.original_price_vnd);
   const price = Number(listing.ask_price_vnd);
   const change = original > 0 ? Math.round((price / original - 1) * 100) : 0;
+  const { label: place } = usePlace(listing, event);
+  const buy = () =>
+    purchase.mutate(listing.id, { onSuccess: (order) => navigate(`/resale/orders/${order.id}`) });
   return (
     <li className={cn("flex flex-col items-start gap-2 p-5 md:p-6", className)}>
       {event ? (
         <span className="text-sm font-semibold">{formatDayMonth(event.start_at)}</span>
       ) : null}
       <b className="text-2xl leading-tight">{event?.title ?? "Vé sự kiện"}</b>
+      {place ? <span className="font-semibold">{place}</span> : null}
       <span>
         Giá gốc {formatVnd(original)}
         {change === 0 ? "" : ` · ${change > 0 ? "+" : ""}${change}%`}
       </span>
       <b className="text-[28px] leading-none">{formatVnd(price)}</b>
-      {onPickEvent ? (
-        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onPickEvent}>
-          Vé cùng sự kiện
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={purchase.isPending}
+          onClick={buy}
+          aria-label={`Mua vé ${event?.title ?? "này"} giá ${formatVnd(price)}`}
+        >
+          {purchase.isPending ? "Đang giữ vé…" : "Mua vé này"}
         </Button>
+        {onPickEvent ? (
+          <Button type="button" variant="outline" size="sm" onClick={onPickEvent}>
+            Vé cùng sự kiện
+          </Button>
+        ) : null}
+      </div>
+      {purchase.isError ? (
+        <p role="alert" className="m-0 text-sm font-bold">
+          {purchaseErrorMessage(purchase.error)}
+        </p>
       ) : null}
     </li>
   );

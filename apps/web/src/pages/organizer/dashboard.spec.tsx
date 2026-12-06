@@ -69,6 +69,10 @@ describe("tổng quan của ban tổ chức", () => {
     expect(revenue()).toContain(formatVnd(2 * ticketClass.price_vnd));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(event.title);
     expect(await screen.findByRole("list", { name: "Merch còn lại" })).toBeTruthy();
+    // V-508: tiến độ check-in, doanh thu theo ngày và đơn gần đây ngay trên trang tổng quan.
+    expect(await screen.findByRole("img", { name: /^Đã check-in \d+%$/ })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Doanh thu theo ngày" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Đơn gần đây" })).toBeTruthy();
 
     sellSeats(event.id, 5);
     await waitFor(async () => expect(await row()).toContain(`5 / ${ticketClass.capacity}`), {
@@ -80,4 +84,41 @@ describe("tổng quan của ban tổ chức", () => {
     await screen.findByText(/^Lỗi: mất kết nối, số liệu lúc/, {}, { timeout: 8000 });
     expect(await row()).toContain(`5 / ${ticketClass.capacity}`);
   }, 20_000);
+
+  it("trang Doanh thu: chưa có sự kiện công khai thì doanh thu bằng 0 và gợi ý tạo sự kiện", async () => {
+    setRefreshSession(DEMO_USERS.organizer.id);
+    renderApp("/organizer/revenue");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Doanh thu" }, { timeout: 4000 }),
+    ).toBeTruthy();
+    const tiles = screen.getByRole("list", { name: "Tổng doanh thu" });
+    expect(within(tiles).getByText("Tổng doanh thu").parentElement?.textContent).toContain(
+      formatVnd(0),
+    );
+    expect(screen.getByRole("link", { name: "Tạo sự kiện" }).getAttribute("href")).toBe(
+      "/organizer/events/new",
+    );
+  });
+
+  it("trang Doanh thu: tổng các sự kiện, doanh thu theo ngày và đơn gần đây", async () => {
+    const { event, ticketClass } = seedPublished();
+    sellSeats(event.id, 3);
+    setRefreshSession(DEMO_USERS.organizer.id);
+    renderApp("/organizer/revenue");
+    const byEvent = await screen.findByRole(
+      "list",
+      { name: "Doanh thu theo sự kiện" },
+      { timeout: 4000 },
+    );
+    expect(await within(byEvent).findByText(event.title)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("list", { name: "Tổng doanh thu" })).getByText("Tổng doanh thu")
+          .parentElement?.textContent,
+      ).toContain(formatVnd(3 * ticketClass.price_vnd)),
+    );
+    expect(screen.getByRole("heading", { level: 2, name: event.title })).toBeTruthy();
+    expect(await screen.findByText("Doanh thu theo ngày")).toBeTruthy();
+    expect(await screen.findByText("Chưa có đơn nào được thanh toán.")).toBeTruthy();
+  });
 });

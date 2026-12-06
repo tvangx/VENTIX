@@ -11,17 +11,21 @@ export function EventScope({
   title,
   accepts = () => true,
   empty,
+  heading = "h1",
   children,
 }: {
   /** Không có thì lấy tên sự kiện. */
   title?: string;
   accepts?: (event: OrgEvent) => boolean;
   empty: string;
+  /** h2 khi trang đã có h1 riêng (trang tổng quan). */
+  heading?: "h1" | "h2";
   children: (event: OrgEvent) => ReactNode;
 }) {
   const { organizerId } = useOrganizer();
   const [params, setParams] = useSearchParams();
   const query = useOrgEvents(organizerId);
+  const Heading = heading;
 
   return (
     <QueryState query={query}>
@@ -38,9 +42,9 @@ export function EventScope({
         return (
           <div className="flex w-full flex-col gap-6">
             <div className="flex flex-col items-start gap-3 border-b border-foreground/10 pb-5">
-              <h1 className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.05em] break-words md:text-[56px]">
+              <Heading className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.05em] break-words md:text-[56px]">
                 {title ?? event.title}
-              </h1>
+              </Heading>
               <select
                 aria-label="Sự kiện"
                 value={event.id}

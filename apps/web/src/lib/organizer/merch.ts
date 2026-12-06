@@ -186,3 +186,35 @@ export async function adjustStock(sku: Sku, form: FormData) {
     headers: newKey(),
   });
 }
+
+// ---------- Combo vé + merch (V-406) ----------
+
+export type Combo = S["ComboResponse"];
+export type ComboInput = S["CreateComboDto"];
+
+const comboKey = (orgId: string, eventId: string) => [...merchKey(orgId), "combos", eventId];
+
+export function useOrgCombos(orgId: string, eventId: string) {
+  return useQuery({
+    queryKey: comboKey(orgId, eventId),
+    queryFn: async () =>
+      (await api.get("/v1/organizer/combos", { query: { event_id: eventId } })).items,
+  });
+}
+
+export function useCreateCombo(orgId: string, eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ComboInput) => api.post("/v1/organizer/combos", { body, headers: newKey() }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: comboKey(orgId, eventId) }),
+  });
+}
+
+export function useDeleteCombo(orgId: string, eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.delete("/v1/organizer/combos/{id}", { path: { id }, headers: newKey() }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: comboKey(orgId, eventId) }),
+  });
+}

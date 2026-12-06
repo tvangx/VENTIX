@@ -22,13 +22,13 @@ it("trang chủ có sự kiện sắp diễn ra, lối tắt tỉnh/thành, merc
   expect(titles.length).toBeLessThanOrEqual(8);
 
   const provinces = screen.getByRole("region", { name: "Theo tỉnh, thành phố" });
-  const first = within(provinces).getAllByRole("link")[1] as HTMLElement;
+  const first = within(provinces).getAllByRole("link")[0] as HTMLElement;
   expect(first.getAttribute("href")).toMatch(/^\/explore\?province=[a-z-]+$/);
 
-  // Merch của các sự kiện sắp diễn ra thay cho sàn bán lại; bấm vào mở phần merch của sự kiện.
+  // Merch của các sự kiện sắp diễn ra thay cho sàn bán lại; bấm vào mở trang sản phẩm để mua.
   const merch = await screen.findByRole("list", { name: "Sản phẩm merch" });
   const product = within(merch).getAllByRole("link")[0] as HTMLElement;
-  expect(product.getAttribute("href")).toMatch(/^\/events\/[^/]+#merch$/);
+  expect(product.getAttribute("href")).toMatch(/^\/merch\/[^/]+\/[^/]+$/);
   expect(screen.queryByRole("link", { name: "Vào sàn bán lại" })).toBeNull();
 
   const user = userEvent.setup();

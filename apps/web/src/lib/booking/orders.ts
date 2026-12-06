@@ -77,18 +77,33 @@ export function paymentProvider(): "VNPAY" | "MOCK" {
   return import.meta.env.VITE_PAYMENT_PROVIDER ?? (import.meta.env.DEV ? "MOCK" : "VNPAY");
 }
 
+const LAST_PAYMENT_KIND_KEY = "ventix:last-payment-kind";
+const LAST_RESALE_ORDER_KEY = "ventix:last-resale-order";
+
+/** Loại đơn vừa mở cổng thanh toán: VNPay trả về chung một trang nên cần biết đưa khách về đâu. */
+export function lastPaymentKind(): "order" | "resale" {
+  return sessionStorage.getItem(LAST_PAYMENT_KIND_KEY) === "resale" ? "resale" : "order";
+}
+
+/** Đơn mua lại vé vừa thanh toán trong tab này. */
+export function lastResaleOrderId(): string | null {
+  return sessionStorage.getItem(LAST_RESALE_ORDER_KEY);
+}
+
+type PaymentTarget = { order_id: string } | { resale_order_id: string };
+
 /**
  * Mở cổng thanh toán, trả về địa chỉ cần chuyển tới (null với MockAdapter: kết quả tự về sau vài giây).
  * Lượt trước còn dang dở thì mở lại đúng lượt đó; lượt trước thất bại thì tạo lượt mới.
  */
-export async function startPayment(orderId: string): Promise<string | null> {
+async function openPayment(target: PaymentTarget, id: string): Promise<string | null> {
   const provider = paymentProvider();
-  const scope = `ventix:payment:${provider}:${orderId}`;
+  const scope = `ventix:payment:${provider}:${id}`;
   const openedScope = `${scope}:opened`;
   const post = async (key: string) =>
     (
       await paymentApi.post("/v1/payments", {
-        body: { order_id: orderId, provider },
+        body: { ...target, provider },
         headers: { "Idempotency-Key": key },
       })
     ).redirect_url;
@@ -104,6 +119,19 @@ export async function startPayment(orderId: string): Promise<string | null> {
     url = await post(opened);
   }
   return provider === "MOCK" ? null : gatewayUrl(url);
+}
+
+/** Thanh toán đơn mua vé/merch. */
+export function startPayment(orderId: string): Promise<string | null> {
+  sessionStorage.setItem(LAST_PAYMENT_KIND_KEY, "order");
+  return openPayment({ order_id: orderId }, orderId);
+}
+
+/** Thanh toán đơn mua lại vé trên sàn (tiền giữ trung gian tới khi vé sang tên). */
+export function startResalePayment(resaleOrderId: string): Promise<string | null> {
+  sessionStorage.setItem(LAST_PAYMENT_KIND_KEY, "resale");
+  sessionStorage.setItem(LAST_RESALE_ORDER_KEY, resaleOrderId);
+  return openPayment({ resale_order_id: resaleOrderId }, resaleOrderId);
 }
 
 const GATEWAYS = ["https://sandbox.vnpaytest.vn", "https://sandbox.vnpayment.vn"];

@@ -8,6 +8,7 @@ import { useAuthStore } from "@/lib/http/auth-store";
 import { DEMO_USERS, issueAccessToken, seatsOf, state, type MockOrder } from "@/mocks/db";
 import { issueTickets } from "@/mocks/handlers/ticket";
 import { mockServer } from "@/mocks/node";
+import { seedEvents } from "@/mocks/seed";
 import { renderApp, setupAppHarness } from "@/test/app-harness";
 
 setupAppHarness();
@@ -80,4 +81,78 @@ it("khách chưa đăng nhập được mời đăng nhập", async () => {
   renderApp("/resale");
   const link = await screen.findByRole("link", { name: "Đăng nhập để xem vé bán lại" });
   expect(link.getAttribute("href")).toContain("/login");
+});
+
+/** Người bán (user demo) đăng bán vé đầu tiên trên sàn với giá gốc. */
+async function listFirstTicket(user: ReturnType<typeof userEvent.setup>) {
+  signIn(DEMO_USERS.user.id);
+  const seller = renderApp(`/resale?ticket=${state.tickets[0]?.id}`);
+  const price = (await screen.findByLabelText("Giá bán (đồng)")) as HTMLInputElement;
+  await waitFor(() => expect(Number(price.max)).toBeGreaterThan(0));
+  await user.type(price, String(state.tickets[0]?.unit_price_vnd));
+  await user.click(screen.getByRole("button", { name: "Đăng bán" }));
+  await screen.findByRole("list", { name: "Vé bạn đang bán" });
+  seller.unmount();
+}
+
+it("mua lại vé: giữ vé, thanh toán, tiền giữ trung gian rồi vé sang tên người mua", async () => {
+  const user = userEvent.setup();
+  await listFirstTicket(user);
+  const ticketId = state.tickets[0]?.id;
+
+  signIn(DEMO_USERS.staff.id);
+  const { router } = renderApp("/resale");
+  const market = await screen.findByRole("list", { name: "Vé đang bán" });
+  // Tin bán hiện hạng vé và số ghế của vé.
+  const classNames =
+    seedEvents.find((e) => e.id === KICH)?.ticket_classes.map((tc) => tc.name) ?? [];
+  await waitFor(() =>
+    expect(classNames.some((name) => within(market).queryByText(new RegExp(`^${name} · `)))).toBe(
+      true,
+    ),
+  );
+  await user.click(within(market).getByRole("button", { name: /^Mua vé/ }));
+  await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/resale\/orders\//));
+  expect(state.listings[0]?.status).toBe("ACTIVE");
+
+  const steps = await screen.findByRole("list", { name: "Tiến trình đơn" });
+  expect(within(steps).getByText("Thanh toán").closest("li")?.getAttribute("aria-current")).toBe(
+    "step",
+  );
+  await user.click(screen.getByRole("button", { name: /^Thanh toán/ }));
+  await screen.findByText("Mua lại vé thành công", {}, { timeout: 8000 });
+  const ticket = state.tickets.find((item) => item.id === ticketId);
+  expect(ticket?.user_id).toBe(DEMO_USERS.staff.id);
+  expect(state.listings[0]?.status).toBe("SOLD");
+  expect(screen.getByRole("link", { name: "Xem vé của tôi" }).getAttribute("href")).toBe(
+    "/tickets",
+  );
+}, 20_000);
+
+it("vé đang có người giữ thanh toán thì ẩn khỏi sàn; không mua được vé của chính mình", async () => {
+  const user = userEvent.setup();
+  await listFirstTicket(user);
+
+  signIn(DEMO_USERS.staff.id);
+  const first = renderApp("/resale");
+  const market = await screen.findByRole("list", { name: "Vé đang bán" });
+  await user.click(within(market).getByRole("button", { name: /^Mua vé/ }));
+  await screen.findByRole("list", { name: "Tiến trình đơn" });
+  first.unmount();
+
+  signIn(DEMO_USERS.admin.id);
+  renderApp("/resale");
+  await screen.findByText("Chưa có ai bán lại vé.");
+
+  const own = await fetch(
+    `http://localhost${API_BASE_URL}/resale/v1/listings/${state.listings[0]?.id}/purchase`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${issueAccessToken(DEMO_USERS.user.id)}`,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+    },
+  );
+  expect(((await own.json()) as { code: string }).code).toBe("CANNOT_BUY_OWN_LISTING");
 });

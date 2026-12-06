@@ -1,42 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, MapPin, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
-import { eventApi } from "@/lib/api";
 import { formatDayMonth } from "@/lib/catalog/format";
 import { bannerSrc, type CatalogCard } from "@/lib/catalog/sale";
+import { MIN_CHARS, useEventSuggestions } from "@/lib/catalog/suggestions";
 import { cn } from "@/lib/utils";
 
 // Ô tìm sự kiện có gợi ý (combobox ARIA 1.2): gõ từ 2 ký tự thì sau 250ms hỏi catalog và hiện tối đa
 // 5 sự kiện; mũi tên lên/xuống để chọn, Enter mở sự kiện đang chọn, không chọn gì thì tìm cả từ khóa.
 
-const MIN_CHARS = 2;
-const DEBOUNCE_MS = 250;
 const MAX_SUGGESTIONS = 5;
-
-function useDebounced(value: string, ms: number): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(value), ms);
-    return () => window.clearTimeout(timer);
-  }, [value, ms]);
-  return debounced;
-}
-
-function useSuggestions(q: string) {
-  const term = useDebounced(q.trim(), DEBOUNCE_MS);
-  return useQuery({
-    queryKey: ["catalog", "suggest", term],
-    enabled: term.length >= MIN_CHARS,
-    staleTime: 60_000,
-    queryFn: async ({ signal }) =>
-      (
-        await eventApi.get("/v1/events", { query: { q: term, sort: "start_at" }, signal })
-      ).items.slice(0, MAX_SUGGESTIONS),
-  });
-}
 
 export function SearchBox({
   initial = "",
@@ -61,7 +36,7 @@ export function SearchBox({
   const rootRef = useRef<HTMLFormElement>(null);
   const id = useId();
   const listId = `${id}-list`;
-  const suggestions = useSuggestions(value);
+  const suggestions = useEventSuggestions(value, MAX_SUGGESTIONS);
   const items: CatalogCard[] = value.trim().length >= MIN_CHARS ? (suggestions.data ?? []) : [];
   const showList = open && value.trim().length >= MIN_CHARS;
 
@@ -199,7 +174,7 @@ export function SearchBox({
 }
 
 /** Tô đậm phần khớp từ khóa (không phân biệt hoa thường). */
-function Highlight({ text, term }: { text: string; term: string }) {
+export function Highlight({ text, term }: { text: string; term: string }) {
   const at = term ? text.toLocaleLowerCase("vi").indexOf(term.toLocaleLowerCase("vi")) : -1;
   if (at < 0) return <>{text}</>;
   return (

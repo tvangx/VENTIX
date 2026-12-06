@@ -1,16 +1,34 @@
 import { Link } from "react-router-dom";
 import { Package } from "lucide-react";
 import { Image } from "@/components/ui/image";
-import { productSummary, type MerchProduct } from "@/lib/booking/merch";
+import {
+  merchProductPath,
+  productSummary,
+  type MerchEvent,
+  type MerchProduct,
+} from "@/lib/booking/merch";
 import { formatDayMonth, formatVnd } from "@/lib/catalog/format";
-import type { CatalogCard } from "@/lib/catalog/sale";
 
-/** Thẻ sản phẩm merch: ảnh vuông, tên, sự kiện, giá thấp nhất. Bấm vào mở phần merch của sự kiện. */
-export function MerchCard({ product, event }: { product: MerchProduct; event?: CatalogCard }) {
+/**
+ * Thẻ sản phẩm merch: ảnh vuông, tên, sự kiện, giá thấp nhất. Bấm vào mở trang sản phẩm để chọn
+ * phân loại và mua. `event` chỉ cần khi muốn hiện dòng ngày · tên sự kiện (cửa hàng, trang chủ).
+ */
+export function MerchCard({
+  product,
+  eventId,
+  event,
+}: {
+  product: MerchProduct;
+  eventId: string;
+  event?: MerchEvent;
+}) {
   const { minPrice, available } = productSummary(product);
   const soldOut = available === 0;
-  const body = (
-    <>
+  return (
+    <Link
+      to={merchProductPath(eventId, product.id)}
+      className="group flex h-full flex-col rounded-[22px] border border-foreground/10 bg-card p-2.5 pb-4 text-card-foreground no-underline outline-none transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-emphasis/50 hover:shadow-[0_24px_50px_-28px_rgb(0_0_0/0.55)] focus-visible:ring-4 focus-visible:ring-ring"
+    >
       <span className="relative block aspect-square overflow-hidden rounded-[18px] bg-accent">
         <Image
           src={product.thumbnail_url}
@@ -38,15 +56,6 @@ export function MerchCard({ product, event }: { product: MerchProduct; event?: C
           {minPrice === null ? "Chưa có giá" : `từ ${formatVnd(minPrice)}`}
         </span>
       </span>
-    </>
-  );
-  const className =
-    "group flex h-full flex-col rounded-[22px] border border-foreground/10 bg-card p-2.5 pb-4 text-card-foreground no-underline outline-none transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-emphasis/50 hover:shadow-[0_24px_50px_-28px_rgb(0_0_0/0.55)] focus-visible:ring-4 focus-visible:ring-ring";
-  return event ? (
-    <Link to={`/events/${event.id}#merch`} className={className}>
-      {body}
     </Link>
-  ) : (
-    <div className={className}>{body}</div>
   );
 }

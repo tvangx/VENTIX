@@ -1,4 +1,14 @@
-import { Building2, CalendarCheck, Inbox, ScrollText, Undo2 } from "lucide-react";
+import {
+  Building2,
+  CalendarCheck,
+  Inbox,
+  Landmark,
+  Scale,
+  ScrollText,
+  Undo2,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -10,6 +20,10 @@ import { useMe } from "@/lib/auth/auth-api";
 const NAV = [
   ["/admin/events", "Duyệt sự kiện", CalendarCheck],
   ["/admin/organizers", "Duyệt ban tổ chức", Building2],
+  ["/admin/users", "Người dùng", Users],
+  ["/admin/finance", "Tài chính", Wallet],
+  ["/admin/payouts", "Quyết toán", Landmark],
+  ["/admin/reconciliation", "Đối soát", Scale],
   ["/admin/refunds", "Hoàn tiền", Undo2],
   ["/admin/audit", "Nhật ký", ScrollText],
   ["/admin/dlq", "Tin lỗi", Inbox],

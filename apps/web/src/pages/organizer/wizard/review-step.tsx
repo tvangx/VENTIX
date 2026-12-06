@@ -45,7 +45,9 @@ export function ReviewStep({
       ok: r.classes,
       text: r.classes
         ? bundle.ticketClasses.map((c) => `${c.name} ${formatVnd(c.price_vnd)}`).join(" · ")
-        : "Chưa có hạng vé",
+        : bundle.ticketClasses.length === 0
+          ? "Chưa có hạng vé"
+          : "Tổng số vé vượt sức chứa địa điểm",
     },
     ...(seatedCount + standingCount > 0
       ? [

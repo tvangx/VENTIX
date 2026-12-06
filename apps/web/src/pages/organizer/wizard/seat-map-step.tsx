@@ -50,6 +50,11 @@ import {
 import { TIER_COLORS } from "@/lib/seatmap/colors";
 import { buildGeometry, type SeatMapGeometry } from "@/lib/seatmap/geometry";
 import { parseAnyLayout } from "@/lib/seatmap/layout";
+import {
+  backgroundPlacement,
+  seatMapImageUrl,
+  uploadSeatMapImage,
+} from "@/lib/organizer/seat-map-image";
 import type { SeatStatus } from "@/lib/seatmap/selection";
 import { cn } from "@/lib/utils";
 import { FormAlert, StepHeading } from "./form-parts";
@@ -70,7 +75,7 @@ const noop = () => undefined;
 const OPEN_ALL_MAX = 4;
 
 const input =
-  "h-10 w-full min-w-0 rounded-[10px] border-0 border-b-[3px] border-input bg-field px-2.5 text-[15px] text-foreground outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-dashed disabled:opacity-60";
+  "h-10 w-full min-w-0 rounded-[10px] border-0 border-b-[3px] border-input bg-field px-2.5 pt-[3px] text-[15px] text-foreground outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-dashed aria-invalid:border-destructive disabled:opacity-60";
 
 function quickDraft(classes: TicketClass[]): Draft {
   return draftFromLayout(buildLayout(classes.map((c) => suggestPlan(c.id, c.capacity))));
@@ -133,15 +138,43 @@ export function SeatMapStep({
   const [open, setOpen] = useState<ReadonlySet<string>>(() => openKeys(draft));
   const [selectedPlace, setSelectedPlace] = useState<PlacementId | null>(null);
   const [snapToGrid, setSnapToGrid] = useState(true);
-  // Ảnh nền chỉ trong trình duyệt: đổi/bỏ ảnh hoặc rời bước thì thu hồi object URL.
-  const [background, setBackgroundState] = useState<BackgroundImage | null>(null);
+  // Ảnh nền: bản đã lưu nạp từ layout; ảnh mới hiện ngay (object URL) và được tải lên server để lấy
+  // image_key. Đổi/bỏ ảnh hoặc rời bước thì thu hồi object URL.
+  const [background, setBackgroundState] = useState<BackgroundImage | null>(() =>
+    saved?.background
+      ? {
+          url: seatMapImageUrl(saved.background.image_key),
+          name: "Ảnh nền đã lưu",
+          width: saved.background.width,
+          height: saved.background.height,
+          opacity: saved.background.opacity,
+          imageKey: saved.background.image_key,
+          status: "saved",
+        }
+      : null,
+  );
   const backgroundUrl = useRef<string | null>(null);
   const setBackground = (next: BackgroundImage | null) => {
     if (backgroundUrl.current && backgroundUrl.current !== next?.url) {
       URL.revokeObjectURL(backgroundUrl.current);
     }
-    backgroundUrl.current = next?.url ?? null;
-    setBackgroundState(next);
+    backgroundUrl.current = next?.url.startsWith("blob:") ? next.url : null;
+    setBackgroundState(next ? { ...next, file: undefined } : null);
+    const file = next?.file;
+    if (!next || !file) return;
+    // Ảnh vừa chọn: tải lên, chỉ cập nhật nếu người dùng chưa đổi sang ảnh khác.
+    uploadSeatMapImage(bundle.event.id, file).then(
+      (result) =>
+        setBackgroundState((current) =>
+          current?.url === next.url
+            ? { ...current, imageKey: result.image_key, status: "saved" }
+            : current,
+        ),
+      () =>
+        setBackgroundState((current) =>
+          current?.url === next.url ? { ...current, status: "error" } : current,
+        ),
+    );
   };
   useEffect(
     () => () => {
@@ -225,8 +258,21 @@ export function SeatMapStep({
 
   // Bản nháp còn lỗi cũng tính là khác bản đã lưu (nút Lưu hiện nhưng tắt).
   // So theo nội dung: jsonb trả khóa theo thứ tự riêng, khác thứ tự bản nháp dựng ra.
+  // Layout gửi đi: bản nháp + ảnh nền (nếu đã tải lên và sơ đồ có khung canvas).
+  const layoutToSave =
+    check.layout && background?.imageKey && check.layout.canvas
+      ? {
+          ...check.layout,
+          background: backgroundPlacement(
+            background.imageKey,
+            background,
+            check.layout.canvas,
+            background.opacity,
+          ),
+        }
+      : check.layout;
   const unsaved =
-    check.layout === null || !bundle.seatMap || !sameLayout(check.layout, bundle.seatMap.layout);
+    layoutToSave === null || !bundle.seatMap || !sameLayout(layoutToSave, bundle.seatMap.layout);
   const matches = seatMapMatches(bundle);
   const fallbackClass = seated[0]?.id ?? "";
 
@@ -286,9 +332,9 @@ export function SeatMapStep({
     });
 
   const save = () => {
-    if (!check.layout) return;
+    if (!layoutToSave) return;
     setApiError(null);
-    create.mutate(check.layout, {
+    create.mutate(layoutToSave, {
       onError: (error) => {
         if (isVersionConflict(error)) onConflict(organizerErrorMessage(error));
         else setApiError(organizerErrorMessage(error));

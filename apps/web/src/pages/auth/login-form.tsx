@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { LockKeyhole, Mail } from "lucide-react";
 import { Field } from "@/components/ui/field";
 import { login } from "@/lib/auth/auth-api";
 import { loginSchema } from "@/lib/auth/validation";
@@ -22,6 +23,7 @@ export function LoginForm({ next }: { next: string }) {
         label="Email"
         name="email"
         type="email"
+        icon={Mail}
         autoComplete="email"
         inputMode="email"
         placeholder="ban@vidu.vn"
@@ -31,6 +33,7 @@ export function LoginForm({ next }: { next: string }) {
         label="Mật khẩu"
         name="password"
         type="password"
+        icon={LockKeyhole}
         autoComplete="current-password"
         error={errors.password}
       />

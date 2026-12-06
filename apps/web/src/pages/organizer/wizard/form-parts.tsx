@@ -15,8 +15,9 @@ import { cn } from "@/lib/utils";
 // Ô nhập dùng trong wizard: cùng kiểu với `Input` (V-105: gạch chân đậm, lỗi gạch chân nét đứt),
 // nhãn nối với ô và lỗi nối bằng aria-describedby.
 
+// pt-1 bù gạch chân 4px ở cạnh dưới để chữ nằm giữa ô theo chiều dọc.
 const control =
-  "w-full min-w-0 rounded-[12px] border-0 border-b-4 border-input bg-field px-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-dashed disabled:opacity-60";
+  "w-full min-w-0 rounded-[12px] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-dashed aria-invalid:border-destructive disabled:opacity-60";
 
 interface Shared {
   label: string;
@@ -151,12 +152,50 @@ export function CheckField({
   );
 }
 
-const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0"));
+const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
 const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
+const PERIODS = ["AM", "PM"] as const;
+type Period = (typeof PERIODS)[number];
+
+/** "19:30" → { hour: "07", minute: "30", period: "PM" }; giá trị không hợp lệ → null. */
+function to12h(value: string): { hour: string; minute: string; period: Period } | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  if (!match) return null;
+  const h = Number(match[1]);
+  return {
+    hour: String(h % 12 === 0 ? 12 : h % 12).padStart(2, "0"),
+    minute: match[2] ?? "00",
+    period: h < 12 ? "AM" : "PM",
+  };
+}
+
+function to24h(hour: string, minute: string, period: Period): string {
+  const h = (Number(hour) % 12) + (period === "PM" ? 12 : 0);
+  return `${String(h).padStart(2, "0")}:${minute}`;
+}
+
+/** Hiển thị giờ "HH:mm" dạng 12 giờ: "19:30" → "07:30 PM". */
+function format12h(value: string): string {
+  const parts = to12h(value);
+  return parts ? `${parts.hour}:${parts.minute} ${parts.period}` : value;
+}
 
 /**
- * Ô giờ "HH:mm" (24 giờ): gõ trực tiếp, hoặc bấm đồng hồ để chọn giờ và phút trong bảng bật ra
- * (bo tròn, có hover), thay cho bảng chọn giờ của trình duyệt vốn không chỉnh kiểu được.
+ * Đọc giờ người dùng gõ: "19:30", "7:30 PM", "07:30pm", "7 pm". Trả "HH:mm" (24 giờ) hoặc null.
+ */
+function parseTime(text: string): string | null {
+  const t = text.trim().toUpperCase().replace(/\s+/g, " ");
+  const h24 = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(t);
+  if (h24) return `${(h24[1] ?? "").padStart(2, "0")}:${h24[2]}`;
+  const h12 = /^(0?[1-9]|1[0-2])(?::([0-5]\d))? ?(AM|PM)$/.exec(t);
+  if (h12) return to24h(h12[1] ?? "12", h12[2] ?? "00", h12[3] as Period);
+  return null;
+}
+
+/**
+ * Ô giờ: hiển thị dạng 12 giờ có AM/PM ("07:30 PM"), giá trị trả ra vẫn là "HH:mm" (24 giờ). Gõ trực
+ * tiếp (nhận cả "19:30" lẫn "7:30 PM"), hoặc bấm đồng hồ để chọn trong bảng 3 cột: giờ · phút · AM/PM,
+ * mỗi cột một hàng dọc, mở ra cuộn sẵn tới giá trị đang chọn.
  */
 export function TimeField({
   label,
@@ -169,11 +208,24 @@ export function TimeField({
 }: Shared & { value: string; onChange: (value: string) => void; disabled?: boolean }) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const [text, setText] = useState(() => format12h(value));
   const rootRef = useRef<HTMLDivElement>(null);
-  const [hour = "", minute = ""] = /^\d{2}:\d{2}$/.test(value) ? value.split(":") : [];
+  const panelRef = useRef<HTMLDivElement>(null);
+  const current = to12h(value);
+
+  // Giá trị đổi từ bên ngoài (chọn trong bảng, nạp bản nháp) thì ô hiển thị theo; đang gõ dở một
+  // giá trị tương đương ("19:30" so với "07:30 PM") thì giữ nguyên chữ người dùng gõ.
+  const [synced, setSynced] = useState(value);
+  if (synced !== value) {
+    setSynced(value);
+    if (parseTime(text) !== value) setText(format12h(value));
+  }
 
   useEffect(() => {
     if (!open) return;
+    panelRef.current
+      ?.querySelectorAll<HTMLElement>("[aria-pressed='true']")
+      .forEach((el) => el.scrollIntoView?.({ block: "center" }));
     const onPointer = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -188,24 +240,48 @@ export function TimeField({
     };
   }, [open]);
 
+  const pick = (change: Partial<{ hour: string; minute: string; period: Period }>) => {
+    const base = current ?? { hour: "12", minute: "00", period: "PM" as Period };
+    const next = { ...base, ...change };
+    onChange(to24h(next.hour, next.minute, next.period));
+  };
+
   const cell = (selected: boolean) =>
     cn(
-      "h-9 w-full cursor-pointer rounded-[10px] text-[15px] font-semibold tabular-nums transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60",
+      "h-9 w-full shrink-0 cursor-pointer rounded-[10px] text-[15px] font-semibold tabular-nums transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60",
       selected ? "bg-[#11804a] text-white" : "hover:bg-accent hover:text-accent-foreground",
     );
+  const column = (title: string, children: ReactNode, wide = false) => (
+    <div
+      role="group"
+      aria-label={title}
+      className={cn("flex flex-col gap-1", wide ? "w-16" : "w-14")}
+    >
+      <span className="px-1 pt-1 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+        {title}
+      </span>
+      <div className="flex max-h-56 flex-col gap-1 overflow-y-auto pr-0.5">{children}</div>
+    </div>
+  );
 
   return (
     <Wrap id={id} label={label} error={error} hint={hint} className={className}>
       <div ref={rootRef} className="relative">
         <input
           id={id}
-          inputMode="numeric"
-          placeholder="hh:mm"
-          maxLength={5}
+          placeholder="hh:mm AM"
+          maxLength={8}
           autoComplete="off"
-          value={value}
+          value={text}
           disabled={disabled}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            onChange(parseTime(e.target.value) ?? e.target.value);
+          }}
+          onBlur={() => {
+            const parsed = parseTime(text);
+            if (parsed) setText(format12h(parsed));
+          }}
           className={cn(control, "h-12 pr-12 tabular-nums")}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, error, hint)}
@@ -222,48 +298,65 @@ export function TimeField({
         </button>
         {open ? (
           <div
+            ref={panelRef}
             role="dialog"
             aria-label={`Chọn ${label.toLowerCase()}`}
-            className="absolute left-0 z-30 mt-2 flex w-[260px] animate-[pop-in_140ms_ease-out] gap-2 rounded-[18px] border-2 border-foreground/10 bg-card p-2 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
+            className="absolute top-full left-0 z-30 mt-2 flex animate-[pop-in_140ms_ease-out] flex-col gap-2 rounded-[18px] border-2 border-foreground/10 bg-card p-2 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
           >
-            <div className="flex flex-1 flex-col gap-1">
-              <span className="px-1 pt-1 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
-                Giờ
-              </span>
-              <div className="grid max-h-56 grid-cols-3 gap-1 overflow-y-auto pr-1">
-                {HOURS.map((h) => (
+            <div className="flex gap-2">
+              {column(
+                "Giờ",
+                HOURS_12.map((h) => (
                   <button
                     key={h}
                     type="button"
-                    className={cell(h === hour)}
-                    onClick={() => onChange(`${h}:${minute || "00"}`)}
+                    aria-pressed={current?.hour === h}
+                    className={cell(current?.hour === h)}
+                    onClick={() => pick({ hour: h })}
                   >
                     {h}
                   </button>
-                ))}
-              </div>
-            </div>
-            <div className="w-px bg-foreground/10" />
-            <div className="flex w-[84px] flex-col gap-1">
-              <span className="px-1 pt-1 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
-                Phút
-              </span>
-              <div className="grid max-h-56 grid-cols-2 gap-1 overflow-y-auto pr-1">
-                {MINUTES.map((m) => (
+                )),
+              )}
+              <div className="w-px bg-foreground/10" />
+              {column(
+                "Phút",
+                MINUTES.map((m) => (
                   <button
                     key={m}
                     type="button"
-                    className={cell(m === minute)}
-                    onClick={() => {
-                      onChange(`${hour || "00"}:${m}`);
-                      setOpen(false);
-                    }}
+                    aria-pressed={current?.minute === m}
+                    className={cell(current?.minute === m)}
+                    onClick={() => pick({ minute: m })}
                   >
                     {m}
                   </button>
-                ))}
-              </div>
+                )),
+              )}
+              <div className="w-px bg-foreground/10" />
+              {column(
+                "Buổi",
+                PERIODS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={current?.period === p}
+                    className={cell(current?.period === p)}
+                    onClick={() => pick({ period: p })}
+                  >
+                    {p}
+                  </button>
+                )),
+                true,
+              )}
             </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="h-9 cursor-pointer rounded-full bg-primary text-[15px] font-bold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+            >
+              Xong
+            </button>
           </div>
         ) : null}
       </div>

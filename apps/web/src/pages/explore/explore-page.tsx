@@ -46,11 +46,11 @@ export function ExplorePage() {
     <>
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
-        <div className="relative mx-auto flex max-w-[1312px] flex-col gap-6 px-4 pt-8 pb-12 md:flex-row md:items-end md:justify-between md:px-8 md:pt-14 md:pb-16 xl:px-16">
-          <h1 className="m-0 text-[56px] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[120px]">
+        <div className="relative mx-auto flex max-w-[82rem] flex-col gap-6 px-4 pt-8 pb-12 md:px-8 md:pt-14 md:pb-16 lg:flex-row lg:items-end lg:justify-between xl:px-16">
+          <h1 className="m-0 text-[56px] leading-[0.86] font-extrabold tracking-[-0.055em] whitespace-nowrap md:text-[96px] xl:text-[120px]">
             Khám phá
-            <br />
-            <span className="font-serif text-[28px] font-medium tracking-[-0.02em] text-stage-emphasis italic md:text-[44px]">
+            {/* Dòng phụ là khối riêng có leading riêng: không kế thừa leading 0.86 của chữ lớn. */}
+            <span className="mt-2 block font-serif text-[28px] leading-tight font-medium tracking-[-0.02em] whitespace-normal text-stage-emphasis italic md:text-[40px] xl:text-[44px]">
               những đêm đang chờ bạn
             </span>
           </h1>
@@ -60,12 +60,12 @@ export function ExplorePage() {
             maxLength={MAX_QUERY_LENGTH}
             placeholder="Tên sự kiện, địa điểm"
             onSearch={(q) => update({ q })}
-            className="md:max-w-[560px]"
+            className="lg:max-w-[560px]"
           />
         </div>
       </section>
 
-      <div className="mx-auto flex max-w-[1312px] flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+      <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
         <FilterBar
           filters={filters}
           onChange={update}

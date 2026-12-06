@@ -12,6 +12,8 @@ import { seedEvents, seedMerch, type SeedEvent, type SeedSalePhase } from "./see
 // Trạng thái giả lập của backend cho MSW: chỉ nằm trong bộ nhớ trình duyệt/tiến trình test.
 // Không phải nguồn sự thật nào; tải lại trang thì mất (trừ phiên đăng nhập và tài khoản, xem persist).
 
+/** Mã OTP KYC trong mock (thật: gửi qua email, xem ở Mailpit). */
+export const MOCK_OTP = "123456";
 export const DEMO_PASSWORD = "ventix-demo-2026";
 export const DEMO_ORGANIZER_ID = "10000000-0000-4000-8000-000000000001";
 export const DEMO_USERS = {
@@ -43,6 +45,11 @@ export interface MockUser {
   password: string | null;
   roles: string[];
   memberships: Membership[];
+  /** Quản lý người dùng (đề xuất #192); thiếu thì coi như ACTIVE, version 0. */
+  status?: "ACTIVE" | "LOCKED";
+  version?: number;
+  created_at?: string;
+  last_login_at?: string | null;
 }
 
 export interface AccessGrant {
@@ -69,6 +76,29 @@ export interface MockOrder {
   total_amount_vnd: number;
   expires_at: string;
 }
+
+export type MockResaleOrder = ResaleSchemas["schemas"]["ResaleOrderView"] & {
+  buyer_id: string;
+  seller_id: string;
+};
+
+export interface MockRefund {
+  id: string;
+  payment_id: string;
+  order_id: string;
+  batch_id: string | null;
+  amount_vnd: string;
+  reason: string;
+  status: "PENDING" | "PROCESSING" | "SUCCEEDED" | "NEEDS_MANUAL";
+  attempts: number;
+  next_attempt_at: string | null;
+  last_error: string | null;
+  provider_refund_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type MockCombo = (typeof seedMerch)["combos"][number];
 
 export type MockTicket = TicketSchemas["schemas"]["TicketView"] & { user_id: string };
 
@@ -97,16 +127,38 @@ interface MockState {
   /** ID đơn có thông báo đã đọc. */
   readNotifications: Set<string>;
   payments: Map<string, { orderId: string; amount: number }>;
+  /** KYC theo user id: đã xác thực chưa và lượt gửi mã đang chờ (mock: mã luôn là MOCK_OTP). */
+  kyc: Map<string, { verified: boolean; challenge: { id: string; expiresAt: number } | null }>;
+  /** Khoản hoàn tiền của payment-service (Admin xem, lọc theo trạng thái). */
+  refunds: MockRefund[];
   tickets: MockTicket[];
   listings: ResaleSchemas["schemas"]["ListingView"][];
+  /** Đơn mua lại vé (S-405): người mua, người bán và trạng thái escrow. */
+  resaleOrders: Map<string, MockResaleOrder>;
   queues: Map<string, string[]>;
   admissions: Map<string, { userId: string; eventId: string; expiresAt: number }>;
   dlq: DeadLetterRow[];
   audit: AuditRow[];
   /** Sản phẩm và kho của merch-service. */
-  merch: { products: MockProduct[]; skus: MockSku[] };
+  merch: { products: MockProduct[]; skus: MockSku[]; combos: MockCombo[] };
   /** API organizer của event-service (V-203). */
   organizer: OrganizerMockState;
+  /** Quyết toán (T-406): tài khoản ngân hàng, đợt payout, đối soát, công nợ. */
+  finance: MockFinanceState;
+}
+
+type FinanceSchemasT = FinanceSchemas["schemas"];
+export interface MockFinanceState {
+  /** Tài khoản mặc định theo organizer_id; số đầy đủ giữ riêng để Admin xem khi chuyển khoản. */
+  defaultAccounts: Map<string, FinanceSchemasT["OrganizerBankAccountResponse"] & { full: string }>;
+  /** Tài khoản riêng theo event_id. */
+  eventAccounts: Map<string, FinanceSchemasT["OrganizerBankAccountResponse"] & { full: string }>;
+  payouts: Map<string, FinanceSchemasT["PayoutDetailResponse"] & { full: string }>;
+  /** Đơn đã nằm trong một đợt quyết toán còn hiệu lực. */
+  settledOrders: Set<string>;
+  platformAccount: FinanceSchemasT["PlatformBankAccountResponse"] | null;
+  settlements: FinanceSchemasT["ProviderSettlementResponse"][];
+  clawbacks: FinanceSchemasT["ClawbackResponse"][];
 }
 
 export const mockConfig = {
@@ -293,6 +345,25 @@ function demoUser(
   return { id, email, password: key === "google" ? null : DEMO_PASSWORD, roles, memberships };
 }
 
+/** Người dùng mua vé giả lập để thử tìm kiếm, lọc và phân trang ở trang quản lý người dùng. */
+function sampleBuyers(): MockUser[] {
+  const names = ["an", "binh", "chi", "dung", "giang", "ha", "hieu", "hoa", "khanh", "lan"];
+  return Array.from({ length: 30 }, (_, i) => {
+    const name = names[i % names.length] ?? "khach";
+    return {
+      id: `00000000-0000-4000-8000-00000000b${String(i).padStart(3, "0")}`,
+      email: `${name}.${i + 1}@khach.test`,
+      password: DEMO_PASSWORD,
+      roles: ["USER"],
+      memberships: [],
+      status: i % 11 === 10 ? ("LOCKED" as const) : ("ACTIVE" as const),
+      version: 0,
+      created_at: new Date(Date.UTC(2026, 9, 1 + i, 3)).toISOString(),
+      last_login_at: i % 4 === 0 ? null : new Date(Date.UTC(2026, 10, 1 + i, 9)).toISOString(),
+    };
+  });
+}
+
 function initialState(): MockState {
   const users = [
     demoUser("user", ["USER"]),
@@ -304,6 +375,7 @@ function initialState(): MockState {
     demoUser("staff", ["USER"], [{ organizer_id: DEMO_ORGANIZER_ID, role: "STAFF" as const }]),
     demoUser("admin", ["USER", "ADMIN"]),
     demoUser("google", ["USER"]),
+    ...sampleBuyers(),
   ];
   const pendingId = "10000000-0000-4000-8000-0000000000f1";
   const now = new Date().toISOString();
@@ -335,11 +407,15 @@ function initialState(): MockState {
     orders: new Map(),
     readNotifications: new Set(),
     payments: new Map(),
+    refunds: [],
+    kyc: new Map(),
     tickets: [],
     listings: [],
+    resaleOrders: new Map(),
     queues: new Map(),
     admissions: new Map(),
     merch: {
+      combos: seedMerch.combos.map((combo) => ({ ...combo, items: [...combo.items] })),
       products: seedMerch.products.map((product) => ({
         ...product,
         image_url: null,
@@ -358,6 +434,15 @@ function initialState(): MockState {
       })),
     },
     organizer: initialOrganizerState(DEMO_ORGANIZER_ID),
+    finance: {
+      defaultAccounts: new Map(),
+      eventAccounts: new Map(),
+      payouts: new Map(),
+      settledOrders: new Set(),
+      platformAccount: null,
+      settlements: [],
+      clawbacks: [],
+    },
     dlq: [
       {
         id: "12000000-0000-4000-8000-000000000001",

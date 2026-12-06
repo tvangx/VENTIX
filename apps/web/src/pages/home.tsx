@@ -69,7 +69,7 @@ function Hero({ spotlights }: { spotlights: CatalogCard[] }) {
   return (
     <section className="relative overflow-hidden bg-stage text-stage-foreground">
       <StageBeams />
-      <div className="relative mx-auto grid max-w-[1312px] gap-10 px-4 pt-10 pb-14 md:px-8 md:pt-16 md:pb-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center xl:px-16">
+      <div className="relative mx-auto grid max-w-[82rem] grid-cols-[minmax(0,1fr)] gap-10 px-4 pt-10 pb-14 md:px-8 md:pt-16 md:pb-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center xl:px-16">
         <div className="flex flex-col gap-6">
           <h1 className="m-0 text-[64px] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[clamp(96px,9vw,150px)]">
             Đêm nay
@@ -268,19 +268,11 @@ function Provinces({ events, loading }: { events: CatalogCard[]; loading: boolea
   return (
     <section
       aria-label="Theo tỉnh, thành phố"
-      className="mx-auto flex max-w-[1312px] flex-col gap-4 px-4 pt-10 md:px-8 md:pt-14 xl:px-16"
+      className="mx-auto flex max-w-[82rem] flex-col gap-4 px-4 pt-10 md:px-8 md:pt-14 xl:px-16"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="m-0 text-sm font-bold tracking-[0.08em] text-muted-foreground uppercase">
-          Theo tỉnh, thành phố
-        </h2>
-        <Link
-          to="/explore"
-          className="rounded-full px-2 text-sm font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
-        >
-          Cả 34 tỉnh, thành →
-        </Link>
-      </div>
+      <h2 className="m-0 text-sm font-bold tracking-[0.08em] text-muted-foreground uppercase">
+        Theo tỉnh, thành phố
+      </h2>
       <ul className="m-0 flex list-none flex-wrap gap-2.5 p-0">
         {loading
           ? Array.from({ length: 6 }, (_, i) => (
@@ -312,7 +304,7 @@ function Provinces({ events, loading }: { events: CatalogCard[]; loading: boolea
 function Upcoming({ query }: { query: ReturnType<typeof useUpcoming> }) {
   const items = (query.data ?? []).slice(0, UPCOMING);
   return (
-    <section className="mx-auto flex max-w-[1312px] flex-col gap-8 px-4 py-12 md:px-8 md:py-16 xl:px-16">
+    <section className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-12 md:px-8 md:py-16 xl:px-16">
       <SectionHeading
         title="Sắp"
         emphasis="diễn ra"
@@ -368,7 +360,7 @@ function Merch({ events }: { events: CatalogCard[] }) {
   if (!showcase.pending && items.length === 0 && !showcase.failed) return null;
   return (
     <section aria-label="Merch đang bán" className="bg-stage text-stage-foreground">
-      <div className="mx-auto flex max-w-[1312px] flex-col gap-8 px-4 py-12 md:px-8 md:py-16 xl:px-16">
+      <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-12 md:px-8 md:py-16 xl:px-16">
         <SectionHeading
           title="Merch"
           emphasis="đang bán"
@@ -400,14 +392,14 @@ function Merch({ events }: { events: CatalogCard[] }) {
                 className="animate-[fade-up_400ms_ease-out_both]"
                 style={{ animationDelay: `${i * 50}ms` }}
               >
-                <MerchCard product={product} event={event} />
+                <MerchCard product={product} eventId={event.id} event={event} />
               </li>
             ))}
           </ul>
         )}
         <p className="m-0 inline-flex items-center gap-2 text-[15px] opacity-80">
           <ShoppingBag aria-hidden="true" className="size-4" />
-          Merch được đặt cùng vé của sự kiện và nhận tại quầy ngày diễn.
+          Mua riêng hoặc kèm vé, nhận tại quầy merch ngày diễn.
         </p>
       </div>
     </section>

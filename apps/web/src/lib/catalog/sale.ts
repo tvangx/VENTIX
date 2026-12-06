@@ -3,6 +3,8 @@ import type { SaleStatus } from "./filters";
 import { formatDayMonth } from "./format";
 
 export type CatalogCard = EventSchemas["schemas"]["CatalogCard"];
+/** Đủ để hiện và chọn một sự kiện (ô chọn sự kiện, thẻ merch). */
+export type EventRef = Pick<CatalogCard, "id" | "title" | "start_at">;
 export type CatalogDetail = EventSchemas["schemas"]["CatalogDetail"];
 export type SalePhase = EventSchemas["schemas"]["SalePhaseResponse"];
 export type TicketClass = EventSchemas["schemas"]["TicketClassResponse"];

@@ -58,7 +58,7 @@ export function TicketsPage() {
     <div>
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
-        <div className="relative mx-auto flex max-w-[1312px] flex-col gap-10 px-4 pt-6 pb-14 md:gap-14 md:px-8 md:pt-8 md:pb-24 xl:px-16">
+        <div className="relative mx-auto flex max-w-[82rem] flex-col gap-10 px-4 pt-6 pb-14 md:gap-14 md:px-8 md:pt-8 md:pb-24 xl:px-16">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <h1 className="m-0 text-[60px] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[104px]">
               Vé <span className="font-serif font-medium text-stage-emphasis italic">của tôi</span>
@@ -114,7 +114,7 @@ export function TicketsPage() {
       </section>
 
       {!loading && others.length > 0 ? (
-        <section className="mx-auto flex max-w-[1312px] flex-col gap-7 px-4 py-12 md:px-8 md:py-20 xl:px-16">
+        <section className="mx-auto flex max-w-[82rem] flex-col gap-7 px-4 py-12 md:px-8 md:py-20 xl:px-16">
           <h2 className="m-0 text-[32px] font-extrabold tracking-[-0.05em] md:text-[56px]">
             Vé <span className="font-serif font-medium text-emphasis italic">khác</span>
           </h2>
@@ -277,7 +277,7 @@ function TicketPass({
           aria-hidden="true"
           className="mx-5 border-t-[3px] border-dashed border-current lg:mx-0 lg:my-5 lg:border-t-0 lg:border-l-[3px]"
         />
-        <div className="flex flex-col items-center justify-center gap-4 px-5 py-7 lg:w-[380px]">
+        <div className="flex flex-col items-center justify-center gap-4 px-5 py-7 lg:w-[23.75rem]">
           {ticket.status === "ACTIVE" ? (
             <TicketQr ticket={ticket} />
           ) : (
@@ -324,7 +324,7 @@ function TicketQr({ ticket }: { ticket: Ticket }) {
       <div className="rounded-[18px] bg-white p-4">
         <QRCodeSVG value={code.payload} size={250} title="Mã QR vé" className="block max-w-full" />
       </div>
-      <div className="flex w-[282px] max-w-full flex-col gap-2">
+      <div className="flex w-[17.625rem] max-w-full flex-col gap-2">
         <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-black/30">
           <div
             className="h-full bg-tier-1 transition-[width] duration-1000 ease-linear motion-reduce:transition-none"

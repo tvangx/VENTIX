@@ -2,21 +2,20 @@ import type { ReactNode } from "react";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// Khối báo lỗi / cảnh báo / thông tin. Bảng màu chỉ có xanh lá + xám (V-105 bản 79) nên lỗi không
-// dùng màu đỏ: lỗi là khối mực đảo màu (nền đậm, chữ sáng) kèm icon, khác hẳn chữ thường; cảnh báo
-// là nền xanh nhạt với vạch xanh đậm bên trái và icon tam giác.
+// Khối báo lỗi / cảnh báo / thông tin: lỗi nền đỏ nhạt, vạch và icon đỏ; cảnh báo nền vàng nhạt, vạch
+// và icon vàng hổ phách; thông tin xám; thành công xanh.
 
 export type AlertTone = "error" | "warning" | "info" | "success";
 
 const TONES: Record<AlertTone, { icon: LucideIcon; className: string }> = {
   error: {
     icon: CircleAlert,
-    className: "bg-secondary text-secondary-foreground shadow-[0_10px_30px_-18px_rgb(0_0_0/0.6)]",
+    className:
+      "border-l-[6px] border-destructive bg-destructive-soft text-foreground [&_svg]:text-destructive",
   },
   warning: {
     icon: TriangleAlert,
-    className:
-      "border-l-[6px] border-emphasis bg-accent text-accent-foreground [&_svg]:text-emphasis",
+    className: "border-l-[6px] border-warning bg-warning-soft text-foreground [&_svg]:text-warning",
   },
   info: {
     icon: Info,

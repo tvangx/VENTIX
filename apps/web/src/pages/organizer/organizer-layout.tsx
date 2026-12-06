@@ -1,6 +1,13 @@
 import { Alert } from "@/components/ui/alert";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, LayoutDashboard, ShoppingBag } from "lucide-react";
+import {
+  CalendarDays,
+  ChartColumn,
+  Landmark,
+  LayoutDashboard,
+  MapPin,
+  ShoppingBag,
+} from "lucide-react";
 import { Outlet } from "react-router-dom";
 import { ConsoleShell } from "@/components/layout/console-shell";
 import { Button } from "@/components/ui/button";
@@ -21,7 +28,10 @@ function Shell({ children }: { children: React.ReactNode }) {
       tone="bg-[#1c1c20]"
       items={[
         ["/organizer/dashboard", "Tổng quan", LayoutDashboard],
+        ["/organizer/revenue", "Doanh thu", ChartColumn],
+        ["/organizer/payouts", "Quyết toán", Landmark],
         ["/organizer/events", "Sự kiện", CalendarDays],
+        ["/organizer/venues", "Địa điểm", MapPin],
         ["/organizer/merch", "Merch và kho", ShoppingBag],
       ]}
     >

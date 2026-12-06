@@ -50,9 +50,19 @@ export const GaAreaSchema = z.object({
   position: optionalPlacement,
 });
 const GaAreasSchema = z.array(GaAreaSchema).max(100).optional();
+/** Ảnh nền để vẽ theo (#106 phần 3): ảnh đã tải lên qua /seat-map-image, đặt trong toạ độ canvas. */
+export const BackgroundSchema = z.object({
+  image_key: z.string().max(512),
+  x: z.number().min(0),
+  y: z.number().min(0),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  opacity: z.number().min(0).max(1),
+});
 const placementFields = {
   canvas: CanvasSchema.optional().catch(undefined),
   stage: optionalPlacement,
+  background: BackgroundSchema.optional().catch(undefined),
 };
 
 /** Layout có ghế: dùng cho viewer/chọn ghế, cần ít nhất một zone. */
@@ -72,6 +82,7 @@ export type GaArea = z.infer<typeof GaAreaSchema>;
 export type Placement = z.infer<typeof PlacementSchema>;
 export type BoxPlacement = z.infer<typeof BoxPlacementSchema>;
 export type SeatMapCanvasSize = z.infer<typeof CanvasSchema>;
+export type SeatMapBackground = z.infer<typeof BackgroundSchema>;
 
 /** null khi layout sai dạng hoặc không có ghế (UI báo "chưa có sơ đồ" thay vì vỡ trang). */
 export function parseLayout(value: unknown): SeatMapLayout | null {
