@@ -31,6 +31,8 @@ export const envSchema = z
     VAT_RATE_MERCH: z.coerce.number().min(0).max(1).multipleOf(0.0001).default(0.1),
     PRICES_INCLUDE_VAT: z.enum(["true"]).default("true"),
     PLATFORM_FEE_RATE: z.coerce.number().min(0).max(1).multipleOf(0.0001).default(0.05),
+    /** Phí nền tảng trên giá bán lại (mặc định 5%), snapshot vào từng payout lúc ghi nhận. */
+    RESALE_PLATFORM_FEE_RATE: z.coerce.number().min(0).max(1).multipleOf(0.0001).default(0.05),
     PAYOUT_HOLD_HOURS: z.coerce.number().int().min(0).max(720).default(0),
     FINANCE_BANK_ENCRYPTION_KEYS: keyRing.optional(),
     FINANCE_BANK_ACTIVE_KEY_ID: z

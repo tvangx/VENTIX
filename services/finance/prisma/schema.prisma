@@ -399,3 +399,55 @@ model processed_events {
 
   @@id([message_id, consumer])
 }
+
+model SellerPayoutAccount {
+  id                  String   @id @db.Uuid
+  userId              String   @unique(map: "uq_seller_payout_account_user") @map("user_id") @db.Uuid
+  bankCode            String   @map("bank_code")
+  bankName            String   @map("bank_name")
+  accountHolderName   String   @map("account_holder_name")
+  accountNumberEnc    Bytes    @map("account_number_enc")
+  accountNumberLast4  String   @map("account_number_last4")
+  accountNumberMasked String   @map("account_number_masked")
+  keyId               String   @map("key_id")
+  version             Int      @default(1)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("seller_payout_accounts")
+}
+
+model ResalePayout {
+  id                 String    @id @db.Uuid
+  escrowId           String    @unique(map: "uq_resale_payout_escrow") @map("escrow_id") @db.Uuid
+  resaleOrderId      String    @unique(map: "uq_resale_payout_order") @map("resale_order_id") @db.Uuid
+  listingId          String    @map("listing_id") @db.Uuid
+  paymentId          String    @map("payment_id") @db.Uuid
+  sellerId           String    @map("seller_id") @db.Uuid
+  organizerId        String?   @map("organizer_id") @db.Uuid
+  reason             String
+  grossAmountVnd     BigInt    @map("gross_amount_vnd")
+  platformFeeRate    Decimal   @map("platform_fee_rate") @db.Decimal(5, 4)
+  platformFeeVnd     BigInt    @map("platform_fee_vnd")
+  payoutAmountVnd    BigInt    @map("payout_amount_vnd")
+  status             String
+  bankCode           String?   @map("bank_code")
+  bankName           String?   @map("bank_name")
+  accountHolderName  String?   @map("account_holder_name")
+  accountNumberEnc   Bytes?    @map("account_number_enc")
+  accountNumberLast4 String?   @map("account_number_last4")
+  keyId              String?   @map("key_id")
+  approvedBy         String?   @map("approved_by") @db.Uuid
+  approvedAt         DateTime? @map("approved_at") @db.Timestamptz
+  paidBy             String?   @map("paid_by") @db.Uuid
+  paidAt             DateTime? @map("paid_at") @db.Timestamptz
+  bankReference      String?   @map("bank_reference")
+  note               String?
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@index([status, id], map: "ix_resale_payout_status")
+  @@index([sellerId, id], map: "ix_resale_payout_seller")
+  @@map("resale_payouts")
+}

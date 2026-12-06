@@ -524,6 +524,7 @@ class AdminOverviewLedgerDto {
   @ApiProperty() platform_fee_revenue_vnd!: string;
   @ApiProperty() organizer_payable_vnd!: string;
   @ApiProperty() organizer_clawback_vnd!: string;
+  @ApiProperty({ description: "Công nợ phải trả người bán resale" }) seller_payable_vnd!: string;
 }
 
 class AdminOverviewUnsettledDto {

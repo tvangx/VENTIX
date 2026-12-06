@@ -15,6 +15,7 @@ it("paid Kafka order becomes mock invoice and audit via Outbox; worker shuts dow
         Topics.BOOKING_ORDERS,
         Topics.PAYMENT_EVENTS,
         Topics.AUDIT_EVENTS,
+        Topics.RESALE_EVENTS,
       ].flatMap((topic) => [
         { topic, numPartitions: 1 },
         { topic: `${topic}.dlq`, numPartitions: 1 },

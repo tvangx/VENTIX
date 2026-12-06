@@ -587,6 +587,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/payout-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem tài khoản nhận tiền của tôi (số tài khoản được che) */
+        get: operations["ResalePayoutsController_getAccount"];
+        /** Đăng ký/cập nhật tài khoản nhận tiền khi bán vé (số tài khoản được mã hóa) */
+        put: operations["ResalePayoutsController_upsertAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/resale-payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Các khoản tiền bán vé của tôi và trạng thái chi trả */
+        get: operations["ResalePayoutsController_listMine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/resale-payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách payout người bán resale (lọc theo trạng thái) */
+        get: operations["ResalePayoutsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/resale-payouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết payout (số tài khoản chỉ hiện 4 số cuối) */
+        get: operations["ResalePayoutsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/resale-payouts/{id}/bank-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Giải mã số tài khoản người bán để chuyển khoản (luôn ghi audit) */
+        get: operations["ResalePayoutsController_bankDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/resale-payouts/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duyệt payout (PENDING_APPROVAL → APPROVED), chụp tài khoản nhận tiền của người bán */
+        post: operations["ResalePayoutsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/resale-payouts/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ghi nhận đã chuyển khoản thủ công (APPROVED → PAID) kèm mã giao dịch ngân hàng */
+        post: operations["ResalePayoutsController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1129,6 +1249,8 @@ export interface components {
             platform_fee_revenue_vnd: string;
             organizer_payable_vnd: string;
             organizer_clawback_vnd: string;
+            /** @description Công nợ phải trả người bán resale */
+            seller_payable_vnd: string;
         };
         AdminOverviewUnsettledDto: {
             event_count: number;
@@ -1289,6 +1411,101 @@ export interface components {
              * @example FT26339000123456
              */
             bank_reference?: string;
+            note?: string;
+        };
+        UpsertSellerAccountDto: {
+            /** @example VCB */
+            bank_code: string;
+            /** @example Vietcombank */
+            bank_name: string;
+            /** @example NGUYEN VAN A */
+            account_holder_name: string;
+            /**
+             * @description 6–34 ký tự chữ/số
+             * @example 0123456789
+             */
+            account_number: string;
+        };
+        SellerAccountResponse: {
+            /** Format: uuid */
+            user_id: string;
+            bank_code: string;
+            bank_name: string;
+            account_holder_name: string;
+            /** @example ******6789 */
+            account_number_masked: string;
+            version: number;
+        };
+        ResalePayoutBank: {
+            bank_code: string;
+            bank_name: string;
+            account_holder_name: string;
+            /** @example 6789 */
+            account_number_last4: string;
+        };
+        ResalePayoutResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            escrow_id: string;
+            /** Format: uuid */
+            resale_order_id: string;
+            /** Format: uuid */
+            listing_id: string;
+            /** Format: uuid */
+            payment_id: string;
+            /** Format: uuid */
+            seller_id: string;
+            /** @enum {string} */
+            reason: "BUYER_CHECKED_IN" | "EVENT_ENDED" | "ADMIN";
+            /**
+             * @description Giá người mua đã trả
+             * @example 120000
+             */
+            gross_amount_vnd: string;
+            /** @example 0.0500 */
+            platform_fee_rate: string;
+            /** @example 6000 */
+            platform_fee_vnd: string;
+            /**
+             * @description Số tiền chuyển cho người bán
+             * @example 114000
+             */
+            payout_amount_vnd: string;
+            /** @enum {string} */
+            status: "PENDING_APPROVAL" | "APPROVED" | "PAID";
+            bank: components["schemas"]["ResalePayoutBank"] | null;
+            approved_at: string | null;
+            paid_at: string | null;
+            bank_reference: string | null;
+            note: string | null;
+            version: number;
+            created_at: string;
+        };
+        ResalePayoutPageResponse: {
+            items: components["schemas"]["ResalePayoutResponse"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
+        ResalePayoutBankDetailsResponse: {
+            /** Format: uuid */
+            payout_id: string;
+            bank_code: string;
+            bank_name: string;
+            account_holder_name: string;
+            /** @description Số tài khoản đầy đủ; mỗi lần xem được ghi audit */
+            account_number: string;
+            /** @example 114000 */
+            payout_amount_vnd: string;
+            /** @example VENTIX-RESALE-1A2B3C4D */
+            transfer_note: string;
+        };
+        PayResalePayoutDto: {
+            /**
+             * @description Mã giao dịch chuyển khoản ngân hàng (duy nhất)
+             * @example FT26340123456
+             */
+            bank_reference: string;
             note?: string;
         };
     };
@@ -2963,6 +3180,359 @@ export interface operations {
                 content?: never;
             };
             /** @description INVALID_PAYOUT_STATE | INSUFFICIENT_PLATFORM_CASH | DUPLICATE_BANK_REFERENCE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerAccountResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELLER_ACCOUNT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_upsertAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertSellerAccountDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerAccountResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_listMine: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutPageResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_list: {
+        parameters: {
+            query?: {
+                status?: "PENDING_APPROVAL" | "APPROVED" | "PAID";
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutPageResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_bankDetails: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutBankDetailsResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE (chưa duyệt) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_approve: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE | SELLER_ACCOUNT_REQUIRED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_pay: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayResalePayoutDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE | DUPLICATE_BANK_REFERENCE | INSUFFICIENT_PLATFORM_CASH */
             409: {
                 headers: {
                     [name: string]: unknown;
