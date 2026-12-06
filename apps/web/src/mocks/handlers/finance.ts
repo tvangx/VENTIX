@@ -1,6 +1,16 @@
 import { HttpResponse } from "msw";
 import { SERVICE_PREFIX, type FinancePaths, type FinanceSchemas } from "@/lib/api";
-import { findEvent, priceOf, seatsOf, soldSeats, splitVat, state, skuById } from "../db";
+import {
+  ORDER_TTL_MS,
+  findEvent,
+  priceOf,
+  seatsOf,
+  soldSeats,
+  splitVat,
+  state,
+  skuById,
+  type MockOrder,
+} from "../db";
 import { authenticate, mockService, problem } from "./typed";
 
 const api = mockService<FinancePaths>(SERVICE_PREFIX.finance);
@@ -68,7 +78,93 @@ function statsOf(eventId: string): StatsResponse | null {
   };
 }
 
+/** Đơn đã thanh toán của sự kiện, mới nhất trước; mock không lưu giờ tạo nên suy từ giờ hết hạn. */
+function paidOrders(eventId: string): (MockOrder & { created_at: string })[] {
+  return [...state.orders.values()]
+    .filter((order) => order.event_id === eventId && order.status === "CONFIRMED")
+    .map((order) => ({
+      ...order,
+      created_at: new Date(Date.parse(order.expires_at) - ORDER_TTL_MS).toISOString(),
+    }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/** Chủ sự kiện (organizer) hoặc Admin; trả lỗi problem nếu không. */
+function ownerOrAdmin(request: Request, eventId: string) {
+  const auth = authenticate(request);
+  if (!auth.ok) return auth.response;
+  const event = findEvent(eventId);
+  if (!event) return problem(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện");
+  const isOwner = auth.grant.organizerId === event.organizer_id && auth.roles.includes("ORGANIZER");
+  if (!isOwner && !auth.roles.includes("ADMIN")) {
+    return problem(403, "FORBIDDEN", "Chỉ organizer của sự kiện xem được thống kê");
+  }
+  return null;
+}
+
 export const financeHandlers = [
+  api.get("/v1/organizer/events/{id}/daily-sales", ({ request, params }) => {
+    const denied = ownerOrAdmin(request, params.id);
+    if (denied) return denied;
+    const days = new Map<string, { sold: number; revenue: number }>();
+    for (const order of paidOrders(params.id)) {
+      const date = new Date(Date.parse(order.created_at) + VN_OFFSET_MS).toISOString().slice(0, 10);
+      const day = days.get(date) ?? { sold: 0, revenue: 0 };
+      day.sold += order.seat_ids.length + order.ga_items.reduce((n, item) => n + item.quantity, 0);
+      day.revenue += order.total_amount_vnd;
+      days.set(date, day);
+    }
+    return HttpResponse.json({
+      event_id: params.id,
+      time_zone: "Asia/Ho_Chi_Minh",
+      days: [...days]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, day]) => ({ date, sold: day.sold, revenue_vnd: String(day.revenue) })),
+    });
+  }),
+
+  api.get("/v1/organizer/events/{id}/orders", ({ request, params }) => {
+    const denied = ownerOrAdmin(request, params.id);
+    if (denied) return denied;
+    const limit = Math.min(
+      Math.max(Number(new URL(request.url).searchParams.get("limit") ?? 20) || 20, 1),
+      200,
+    );
+    return HttpResponse.json({
+      event_id: params.id,
+      orders: paidOrders(params.id)
+        .slice(0, limit)
+        .map((order) => ({
+          order_id: order.id,
+          created_at: order.created_at,
+          total_vnd: String(order.total_amount_vnd),
+          refunded: false,
+          items: [
+            ...order.seat_ids.map(() => ({
+              item_type: "TICKET_SEAT",
+              ticket_class_id: null,
+              quantity: 1,
+              unit_price_vnd: 0,
+            })),
+            ...order.ga_items.map((item) => ({
+              item_type: "TICKET_GA",
+              ticket_class_id: item.ticket_class_id,
+              quantity: item.quantity,
+              unit_price_vnd: priceOf(params.id, item.ticket_class_id),
+            })),
+            ...order.merch_items.map((item) => ({
+              item_type: "MERCH",
+              ticket_class_id: null,
+              quantity: item.quantity,
+              unit_price_vnd: skuById(item.sku_id)?.price_vnd ?? 0,
+            })),
+          ],
+        })),
+    });
+  }),
+
   api.get("/v1/whoami", ({ request }) => {
     const auth = authenticate(request);
     if (!auth.ok) return auth.response;

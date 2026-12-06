@@ -5,17 +5,18 @@ import { cn } from "@/lib/utils";
 
 // Nút dạng viên thuốc theo quy chuẩn V-105; chiều cao mặc định ≥ 44px cho vùng chạm.
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full font-bold transition-colors disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full font-bold transition-[color,background-color,transform,box-shadow] duration-200 hover:-translate-y-px active:translate-y-0 active:scale-[0.97] disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/85",
+        default:
+          "bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow-[0_10px_24px_-12px_var(--primary)]",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/85",
         outline: "border-2 border-current bg-transparent hover:bg-accent",
         paper: "bg-stage-foreground text-stage hover:bg-stage-foreground/85",
         ghost: "hover:bg-accent hover:text-accent-foreground",
-        destructive: "bg-destructive text-white hover:bg-destructive/90",
-        link: "text-link underline-offset-4 hover:underline",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        link: "text-link underline-offset-4 hover:translate-y-0 hover:underline",
       },
       size: {
         default: "h-12 px-6 text-base",

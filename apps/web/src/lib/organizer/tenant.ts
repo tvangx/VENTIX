@@ -6,6 +6,7 @@ import {
   type EventPaths,
   type FinancePaths,
   type MerchPaths,
+  type TicketPaths,
 } from "@/lib/api";
 import { createServiceClient } from "@/lib/api/typed-client";
 import { API_BASE_URL } from "@/lib/http/client";
@@ -71,4 +72,10 @@ export const organizerFinanceApi = createServiceClient<FinancePaths>(
 export const organizerMerchApi = createServiceClient<MerchPaths>(
   organizerHttp,
   SERVICE_PREFIX.merch,
+);
+
+/** Client ticket-service gắn token tenant (tiến độ check-in của sự kiện). */
+export const organizerTicketApi = createServiceClient<TicketPaths>(
+  organizerHttp,
+  SERVICE_PREFIX.ticket,
 );

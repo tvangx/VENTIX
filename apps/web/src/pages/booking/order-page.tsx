@@ -1,10 +1,18 @@
+import { Alert } from "@/components/ui/alert";
 import { useMemo } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { toProblem } from "@/lib/api";
 import { useMerch } from "@/lib/booking/merch";
-import { isOpenOrder, lastOrderId, startPayment, useOrder } from "@/lib/booking/orders";
+import {
+  isOpenOrder,
+  lastOrderId,
+  lastPaymentKind,
+  lastResaleOrderId,
+  startPayment,
+  useOrder,
+} from "@/lib/booking/orders";
 import { ticketLines } from "@/lib/booking/ticket-lines";
 import { formatClock, formatDateTime } from "@/lib/catalog/format";
 import { useEventDetail, useNow } from "@/lib/catalog/queries";
@@ -23,8 +31,20 @@ const CLOSED: Record<string, Heading> = {
   REFUNDED: ["Đã", "hoàn tiền", "Tiền đã được hoàn cho đơn này."],
 };
 
-/** Đơn hàng: thanh toán và theo dõi kết quả. Cũng là trang VNPay trả khách về. */
+/**
+ * Đơn hàng: thanh toán và theo dõi kết quả. Cũng là trang VNPay trả khách về; nếu lượt thanh toán
+ * vừa rồi là đơn mua lại vé thì chuyển sang trang đơn mua lại.
+ */
 export function OrderPage() {
+  const params = useParams();
+  const { search } = useLocation();
+  const resaleId =
+    params.orderId === undefined && lastPaymentKind() === "resale" ? lastResaleOrderId() : null;
+  if (resaleId) return <Navigate to={`/resale/orders/${resaleId}${search}`} replace />;
+  return <BookingOrder />;
+}
+
+function BookingOrder() {
   const params = useParams();
   const { search } = useLocation();
   const returned = params.orderId === undefined;
@@ -72,11 +92,11 @@ export function OrderPage() {
     const missing = !id || toProblem(order.error)?.status === 404;
     return (
       <CheckoutLayout step={3} title={missing ? "Không tìm thấy" : "Lỗi tải"} emphasis="đơn hàng">
-        <p role="alert" className="m-0 text-lg font-bold">
+        <Alert>
           {missing
             ? "Không tìm thấy đơn trong trình duyệt này. Nếu đã thanh toán, vé sẽ nằm trong “Vé của tôi”."
             : "Lỗi: chưa tải được đơn hàng."}
-        </p>
+        </Alert>
         {missing ? (
           <Button asChild>
             <Link to="/tickets">Vé của tôi</Link>
@@ -144,11 +164,7 @@ export function OrderPage() {
                   : "Thanh toán"}
             </Button>
           ) : null}
-          {payment.isError ? (
-            <p role="alert" className="m-0 font-bold">
-              {paymentErrorMessage(payment.error)}
-            </p>
-          ) : null}
+          {payment.isError ? <Alert>{paymentErrorMessage(payment.error)}</Alert> : null}
           {status === "CONFIRMED" ? (
             <Button asChild size="lg" className="h-16 text-[19px]">
               <Link to="/tickets">Xem vé của tôi</Link>

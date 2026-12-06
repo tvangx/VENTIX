@@ -36,8 +36,22 @@ export const paymentHandlers = [
       return problem(400, "INVALID_INPUT", "Cần đúng một trong order_id hoặc resale_order_id");
     }
     if (body.resale_order_id) {
-      // Resale chưa có OpenAPI (S-405) nên mock chưa có đơn resale nào.
-      return problem(409, "ORDER_NOT_READY", "Đơn resale chưa sẵn sàng thanh toán");
+      const resale = state.resaleOrders.get(String(body.resale_order_id));
+      if (!resale) return problem(409, "ORDER_NOT_READY", "Đơn resale chưa sẵn sàng thanh toán");
+      if (resale.buyer_id !== auth.grant.userId) {
+        return problem(403, "PAYMENT_FORBIDDEN", "Không phải đơn của bạn");
+      }
+      if (resale.status !== "AWAITING_PAYMENT" || Date.parse(resale.expires_at) <= Date.now()) {
+        return problem(409, "PAYABLE_EXPIRED", "Đơn đã thanh toán hoặc hết hạn");
+      }
+      // Thanh toán thành công: tiền vào escrow (PAID); vé sang tên ở lần hỏi đơn kế tiếp.
+      resale.status = "PAID";
+      resale.version += 1;
+      const redirect =
+        body.provider === "MOCK"
+          ? `https://mock.invalid/payments/${resale.id}`
+          : `${new URL(request.url).origin}${VNPAY_RETURN_PATH}?vnp_ResponseCode=00&vnp_TxnRef=${resale.id}`;
+      return HttpResponse.json({ redirect_url: redirect }, { status: 201 });
     }
     const idem = idempotent<{ redirect_url: string }>(`payment:${auth.grant.userId}`, key, body);
     if (idem.conflict) {
@@ -85,7 +99,49 @@ export const paymentHandlers = [
     const auth = authenticate(request);
     if (!auth.ok) return auth.response;
     if (!auth.roles.includes("ADMIN")) return problem(403, "FORBIDDEN", "Cần quyền Admin");
-    return HttpResponse.json({ items: [], next_cursor: null });
+    const status = new URL(request.url).searchParams.get("status");
+    const items = state.refunds
+      .filter((refund) => !status || refund.status === status)
+      .map(({ order_id: _order, ...rest }) => {
+        void _order;
+        return rest;
+      });
+    return HttpResponse.json({ items, next_cursor: null });
+  }),
+
+  // Hoàn một đơn đã thanh toán: mock coi như hoàn xong ngay.
+  api.post("/v1/admin/refunds", async ({ request }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    if (!auth.roles.includes("ADMIN")) return problem(403, "FORBIDDEN", "Cần quyền Admin");
+    const body = await request.json();
+    const order = state.orders.get(String(body?.order_id));
+    if (!order || order.status !== "CONFIRMED") {
+      return problem(409, "PAYMENT_NOT_REFUNDABLE", "Đơn chưa thanh toán hoặc đã hoàn");
+    }
+    if (state.refunds.some((refund) => refund.order_id === order.id)) {
+      return problem(409, "PAYMENT_NOT_REFUNDABLE", "Đơn đã có lệnh hoàn");
+    }
+    const now = new Date().toISOString();
+    const refund = {
+      id: mockId("52000000"),
+      payment_id: mockId("50000000"),
+      order_id: order.id,
+      batch_id: null,
+      amount_vnd: String(order.total_amount_vnd),
+      reason: String(body?.reason ?? ""),
+      status: "SUCCEEDED" as const,
+      attempts: 1,
+      next_attempt_at: null,
+      last_error: null,
+      provider_refund_id: null,
+      created_at: now,
+      updated_at: now,
+    };
+    state.refunds.push(refund);
+    const { order_id: _order, ...view } = refund;
+    void _order;
+    return HttpResponse.json(view, { status: 201 });
   }),
 
   // Mỗi sự kiện một lô, nên dùng luôn ID sự kiện làm ID lô.

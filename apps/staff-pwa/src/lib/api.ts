@@ -121,3 +121,33 @@ export async function sendScans(batch: ScanBatch) {
   const token = await staffToken();
   return call<SyncResponse>("POST", "/ticket/v1/offline-sync", token, batch, batch.batch_id);
 }
+
+export type OnlineCheckIn = TicketSchemas["schemas"]["CheckinResponse"];
+type CheckinInput = TicketSchemas["schemas"]["CheckinInput"];
+type RevocationPage = TicketSchemas["schemas"]["RevocationPage"];
+export type TicketUpdate = TicketSchemas["schemas"]["TicketUpdate"];
+
+/** Soát trực tiếp với máy chủ khi có mạng (ghi lượt vào ngay, không cần đồng bộ sau). */
+export async function sendCheckIn(input: CheckinInput) {
+  return call<OnlineCheckIn>("POST", "/ticket/v1/check-ins", await staffToken(), input);
+}
+
+/** Vé bị thu hồi hoặc đổi mã kể từ khi tải gói (hoàn tiền, đổi chủ...), đọc hết các trang. */
+export async function fetchRevocations(deviceId: string) {
+  const token = await staffToken();
+  const revoked: string[] = [];
+  const updates: TicketUpdate[] = [];
+  let cursor: string | null = null;
+  do {
+    const query: string = cursor ? `?limit=500&cursor=${encodeURIComponent(cursor)}` : "?limit=500";
+    const page: RevocationPage = await call<RevocationPage>(
+      "GET",
+      `/ticket/v1/offline-devices/${deviceId}/revocations${query}`,
+      token,
+    );
+    revoked.push(...page.revoked_ticket_ids);
+    updates.push(...page.ticket_updates);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return { revoked, updates };
+}

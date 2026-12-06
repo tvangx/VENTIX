@@ -47,6 +47,8 @@ interface PlacementEditorProps {
   selected: PlacementId | null;
   onSelect: (id: PlacementId | null) => void;
   onChange: (id: PlacementId, placement: Placement) => void;
+  /** Kéo tay nắm ở cạnh phải, cạnh dưới hoặc góc của khung nơi tổ chức để đổi cỡ. */
+  onCanvasChange?: (size: SeatMapCanvasSize) => void;
   readOnly?: boolean;
   /** Ảnh sơ đồ làm nền mờ để vẽ theo (vừa khung canvas, giữ tỉ lệ). */
   background?: { url: string; opacity: number } | null;
@@ -67,6 +69,10 @@ const OVERLAP_COLOR = "#ffffff";
 const NO_OVERLAP: ReadonlySet<PlacementId> = new Set();
 const HANDLE_RADIUS = 6;
 const MAX_ZOOM = 8;
+/** Cạnh tay nắm đổi cỡ nơi tổ chức, tính theo điểm ảnh màn hình. */
+const CANVAS_HANDLE = 14;
+const MIN_CANVAS_SIZE = 100;
+const CANVAS_LIMIT = 10_000;
 
 interface Built {
   id: PlacementId;
@@ -83,6 +89,7 @@ export function PlacementEditor({
   selected,
   onSelect,
   onChange,
+  onCanvasChange,
   readOnly = false,
   background = null,
   grid = null,
@@ -100,14 +107,14 @@ export function PlacementEditor({
   const builtRef = useRef<Built[]>([]);
   const transformerRef = useRef<Konva.Transformer | null>(null);
   const handlesRef = useRef<Konva.Group | null>(null);
-  const callbacks = useRef({ onSelect, onChange });
+  const callbacks = useRef({ onSelect, onChange, onCanvasChange });
   const selectedRef = useRef(selected);
   const canvasRef = useRef(canvas);
   const fitRef = useRef<() => void>(() => undefined);
 
   useLayoutEffect(() => {
-    callbacks.current = { onSelect, onChange };
-  }, [onSelect, onChange]);
+    callbacks.current = { onSelect, onChange, onCanvasChange };
+  }, [onSelect, onChange, onCanvasChange]);
 
   // Tải ảnh nền; đổi độ rõ thì chỉnh node có sẵn, không dựng lại.
   useEffect(() => {
@@ -173,6 +180,13 @@ export function PlacementEditor({
           node.strokeWidth(2 / stage.scaleX());
         }
       });
+      const side = CANVAS_HANDLE / stage.scaleX();
+      layer.find(".canvas-handle").forEach((node) => {
+        if (!(node instanceof Konva.Rect)) return;
+        const kind = node.getAttr("kind") as CanvasHandleKind;
+        node.size(handleSize(kind, side, canvasRef.current));
+        node.offset({ x: node.width() / 2, y: node.height() / 2 });
+      });
     };
 
     stage.on("wheel", (e) => {
@@ -217,20 +231,19 @@ export function PlacementEditor({
     const layer = layerRef.current;
     if (!stage || !layer) return;
     layer.destroyChildren();
-    layer.add(
-      new Konva.Rect({
-        name: "area",
-        x: 0,
-        y: 0,
-        width: canvas.width,
-        height: canvas.height,
-        fill: AREA_COLOR,
-        stroke: MAP_COLORS.label,
-        strokeWidth: 1,
-        strokeScaleEnabled: false,
-        dash: [6, 4],
-      }),
-    );
+    const area = new Konva.Rect({
+      name: "area",
+      x: 0,
+      y: 0,
+      width: canvas.width,
+      height: canvas.height,
+      fill: AREA_COLOR,
+      stroke: MAP_COLORS.label,
+      strokeWidth: 1,
+      strokeScaleEnabled: false,
+      dash: [6, 4],
+    });
+    layer.add(area);
     imageNodeRef.current = null;
     if (image && image.naturalWidth > 0 && image.naturalHeight > 0) {
       const fit = Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
@@ -322,6 +335,11 @@ export function PlacementEditor({
       return { id: item.id, group, shape, item };
     });
     builtRef.current = built;
+    if (!readOnly && callbacks.current.onCanvasChange) {
+      addCanvasHandles(stage, layer, area, canvas, items, grid, (size) =>
+        callbacks.current.onCanvasChange?.(size),
+      );
+    }
 
     const transformer: Konva.Transformer = new Konva.Transformer({
       rotateEnabled: true,
@@ -457,6 +475,117 @@ export function PlacementEditor({
       style={{ background: MAP_COLORS.background, touchAction: "none" }}
     />
   );
+}
+
+type CanvasHandleKind = "right" | "bottom" | "corner";
+
+/** Tay nắm cạnh là thanh dài, tay nắm góc là ô vuông. */
+function handleSize(kind: CanvasHandleKind, side: number, canvas: SeatMapCanvasSize) {
+  if (kind === "right") return { width: side, height: Math.min(side * 4, canvas.height / 2) };
+  if (kind === "bottom") return { width: Math.min(side * 4, canvas.width / 2), height: side };
+  return { width: side, height: side };
+}
+
+/**
+ * Tay nắm đổi cỡ nơi tổ chức (canvas): cạnh phải, cạnh dưới, góc dưới phải. Khung không co nhỏ hơn
+ * phần đã đặt để không hình nào bị đẩy đi; thả tay mới báo cỡ mới.
+ */
+function addCanvasHandles(
+  stage: Konva.Stage,
+  layer: Konva.Layer,
+  area: Konva.Rect,
+  canvas: SeatMapCanvasSize,
+  items: readonly PlacementItem[],
+  grid: number | null,
+  onResize: (size: SeatMapCanvasSize) => void,
+) {
+  const content = items.reduce(
+    (acc, item) => {
+      const box = placementBox(item.placement);
+      return {
+        width: Math.max(acc.width, box.x + box.width),
+        height: Math.max(acc.height, box.y + box.height),
+      };
+    },
+    { width: MIN_CANVAS_SIZE, height: MIN_CANVAS_SIZE },
+  );
+  const fitWidth = (x: number) =>
+    Math.min(CANVAS_LIMIT, Math.max(Math.ceil(content.width), Math.round(snap(x, grid))));
+  const fitHeight = (y: number) =>
+    Math.min(CANVAS_LIMIT, Math.max(Math.ceil(content.height), Math.round(snap(y, grid))));
+
+  const sizeLabel = new Konva.Text({
+    name: "canvas-size",
+    fill: "#ffffff",
+    fontStyle: "bold",
+    listening: false,
+    visible: false,
+  });
+  const position = (kind: CanvasHandleKind, width: number, height: number) =>
+    kind === "right"
+      ? { x: width, y: height / 2 }
+      : kind === "bottom"
+        ? { x: width / 2, y: height }
+        : { x: width, y: height };
+  const kinds: CanvasHandleKind[] = ["right", "bottom", "corner"];
+  const nodes = kinds.map((kind) => {
+    const side = CANVAS_HANDLE / stage.scaleX();
+    const size = handleSize(kind, side, canvas);
+    const node = new Konva.Rect({
+      name: "canvas-handle",
+      ...position(kind, canvas.width, canvas.height),
+      ...size,
+      offset: { x: size.width / 2, y: size.height / 2 },
+      fill: MAP_COLORS.held,
+      stroke: "#ffffff",
+      strokeWidth: 1.5,
+      strokeScaleEnabled: false,
+      cornerRadius: 3,
+      draggable: true,
+    });
+    node.setAttr("kind", kind);
+    const cursor = kind === "right" ? "ew-resize" : kind === "bottom" ? "ns-resize" : "nwse-resize";
+    node.on("mouseenter", () => {
+      stage.container().style.cursor = cursor;
+    });
+    node.on("mouseleave", () => {
+      stage.container().style.cursor = "";
+    });
+    return { kind, node };
+  });
+
+  const live = { width: canvas.width, height: canvas.height };
+  const update = () => {
+    area.size(live);
+    for (const { kind, node } of nodes) node.position(position(kind, live.width, live.height));
+    const scale = stage.scaleX();
+    sizeLabel.fontSize(13 / scale);
+    sizeLabel.text(`${live.width} × ${live.height}`);
+    sizeLabel.position({ x: live.width + 10 / scale, y: live.height + 6 / scale });
+    sizeLabel.visible(true);
+    layer.batchDraw();
+  };
+  for (const { kind, node } of nodes) {
+    // Giữ tay nắm trên cạnh của nó: cạnh phải chỉ đi ngang, cạnh dưới chỉ đi dọc.
+    node.dragBoundFunc((pos) => {
+      const scale = stage.scaleX();
+      const local = { x: (pos.x - stage.x()) / scale, y: (pos.y - stage.y()) / scale };
+      const width = kind === "bottom" ? live.width : fitWidth(local.x);
+      const height = kind === "right" ? live.height : fitHeight(local.y);
+      const at = position(kind, width, height);
+      return { x: stage.x() + at.x * scale, y: stage.y() + at.y * scale };
+    });
+    node.on("dragmove", () => {
+      if (kind !== "bottom") live.width = fitWidth(node.x());
+      if (kind !== "right") live.height = fitHeight(node.y());
+      update();
+    });
+    node.on("dragend", () => {
+      sizeLabel.visible(false);
+      if (live.width !== canvas.width || live.height !== canvas.height) onResize({ ...live });
+    });
+  }
+  layer.add(sizeLabel, ...nodes.map(({ node }) => node));
 }
 
 /** Lưới bắt dính: một Shape vẽ mọi vạch, nét giữ 1px khi phóng. */

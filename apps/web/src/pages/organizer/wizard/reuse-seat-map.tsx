@@ -54,8 +54,8 @@ export function ReuseSeatMap({
   );
 
   return (
-    <details className="border-[3px] border-dashed border-foreground">
-      <summary className="cursor-pointer px-4 py-3 font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
+    <details className="rounded-[18px] border-2 border-dashed border-foreground/30">
+      <summary className="cursor-pointer rounded-[16px] px-4 py-3 font-bold outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
         Dùng lại sơ đồ của sự kiện khác
       </summary>
       <div role="group" aria-label="Dùng lại sơ đồ" className="flex flex-col gap-3 px-4 pb-4">

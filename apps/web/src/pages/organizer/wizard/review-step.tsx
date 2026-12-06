@@ -45,7 +45,9 @@ export function ReviewStep({
       ok: r.classes,
       text: r.classes
         ? bundle.ticketClasses.map((c) => `${c.name} ${formatVnd(c.price_vnd)}`).join(" · ")
-        : "Chưa có hạng vé",
+        : bundle.ticketClasses.length === 0
+          ? "Chưa có hạng vé"
+          : "Tổng số vé vượt sức chứa địa điểm",
     },
     ...(seatedCount + standingCount > 0
       ? [
@@ -91,7 +93,7 @@ export function ReviewStep({
         {checks.map((c) => (
           <li
             key={c.step}
-            className="flex flex-wrap items-center justify-between gap-3 bg-card px-4 py-3"
+            className="flex flex-wrap items-center justify-between gap-3 bg-card px-4 py-3 rounded-[18px]"
           >
             <span className="min-w-0">
               <b className="flex items-center gap-1.5">

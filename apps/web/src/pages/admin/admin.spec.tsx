@@ -105,11 +105,21 @@ it("UC-15: hoàn tiền cả sự kiện phải xác nhận trước", async () 
   const order = { event_id: eventId, status: "CONFIRMED" } as MockOrder;
   state.orders.set("don-1", order);
   open("/admin/refunds");
-  await userEvent.selectOptions(await screen.findByLabelText("Sự kiện"), eventId);
+  // Chọn sự kiện bằng ô tìm kiếm (danh sách có thể rất dài), không phải danh sách thả xuống.
+  await userEvent.type(
+    await screen.findByRole("combobox", { name: "Tìm sự kiện cần hoàn tiền" }),
+    "Chuyến Tàu",
+  );
+  const options = await screen.findByRole("listbox", { name: "Sự kiện khớp" });
+  await userEvent.click(await within(options).findByRole("option", { name: /Chuyến Tàu Đêm/ }));
+  expect(screen.getByRole("button", { name: "Bỏ chọn sự kiện" })).toBeTruthy();
   await userEvent.type(screen.getByLabelText("Lý do"), "Hủy diễn");
   await press("Hoàn tiền cả sự kiện");
-  expect(screen.queryByText(/^Đã hoàn/)).toBeNull();
-  await userEvent.click(screen.getByRole("checkbox"));
+  // Chưa xác nhận thì chưa có lô (dòng tiến độ "Đã hoàn x/y đơn").
+  expect(screen.queryByText(/^Đã hoàn \d+\/\d+ đơn/)).toBeNull();
+  await userEvent.click(
+    screen.getByRole("checkbox", { name: /Hoàn toàn bộ tiền cho mọi đơn của sự kiện này/ }),
+  );
   await press("Hoàn tiền cả sự kiện");
   expect(await screen.findByText("Đã hoàn 1/1 đơn · đang xử lý 0 · lỗi 0")).toBeTruthy();
 });

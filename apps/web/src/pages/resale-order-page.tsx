@@ -1,0 +1,190 @@
+import { Link, useParams } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
+import { Check, Clock, ShieldCheck, Ticket } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/ui/panel";
+import { toProblem } from "@/lib/api";
+import { startResalePayment } from "@/lib/booking/orders";
+import { formatClock, formatDateTime, formatVnd } from "@/lib/catalog/format";
+import { useEventDetail, useNow } from "@/lib/catalog/queries";
+import { useResaleOrder, type ResaleOrder } from "@/lib/resale";
+import { cn } from "@/lib/utils";
+
+// Đơn mua lại vé (S-405): chờ thanh toán → tiền giữ trung gian (escrow) → vé sang tên người mua.
+// Trang tự hỏi lại trạng thái khi đơn còn đang chạy; VNPay trả khách về đây qua /payments/return.
+
+const STEPS: { status: ResaleOrder["status"][]; label: string; icon: typeof Clock }[] = [
+  { status: ["AWAITING_PAYMENT"], label: "Thanh toán", icon: Clock },
+  { status: ["PAID"], label: "Tiền được giữ trung gian", icon: ShieldCheck },
+  { status: ["COMPLETED"], label: "Vé đã sang tên bạn", icon: Ticket },
+];
+
+const CLOSED: Partial<Record<ResaleOrder["status"], { title: string; message: string }>> = {
+  EXPIRED: {
+    title: "Đơn đã hết hạn",
+    message: "Bạn chưa thanh toán kịp nên vé đã được trả lại sàn. Có thể mua lại nếu vé còn.",
+  },
+  REFUND_REQUIRED: {
+    title: "Đang hoàn tiền",
+    message:
+      "Thanh toán tới sau khi đơn đã đóng hoặc vé không còn, nên tiền sẽ được hoàn lại cho bạn.",
+  },
+};
+
+export function ResaleOrderPage() {
+  const { orderId = "" } = useParams();
+  const order = useResaleOrder(orderId);
+  return (
+    <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-10 md:px-8 md:py-14 xl:px-16">
+      <Link
+        to="/resale"
+        className="w-fit rounded-full text-[15px] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+      >
+        ← Sàn bán lại
+      </Link>
+      <h1 className="m-0 text-[44px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[72px]">
+        Mua lại <span className="font-serif font-medium text-emphasis italic">vé</span>
+      </h1>
+      {order.isPending ? (
+        <p role="status" className="m-0">
+          Đang tải đơn…
+        </p>
+      ) : order.isError && !order.data ? (
+        <Alert>
+          {toProblem(order.error)?.status === 404
+            ? "Không tìm thấy đơn mua lại này."
+            : "Lỗi: chưa tải được đơn."}
+        </Alert>
+      ) : order.data ? (
+        <OrderView order={order.data} />
+      ) : null}
+    </div>
+  );
+}
+
+function OrderView({ order }: { order: ResaleOrder }) {
+  const event = useEventDetail(order.event_id).data;
+  const now = useNow(1000);
+  const left = Date.parse(order.expires_at) - now;
+  const payment = useMutation({
+    mutationFn: () => startResalePayment(order.id),
+    retry: (failures, error) => toProblem(error)?.code === "ORDER_NOT_READY" && failures < 5,
+    retryDelay: 1000,
+    onSuccess: (url) => {
+      if (url) window.location.assign(url);
+    },
+  });
+  const closed = CLOSED[order.status];
+  const reached = STEPS.findIndex((step) => step.status.includes(order.status));
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <Panel
+        title={event?.title ?? "Vé sự kiện"}
+        description={event ? formatDateTime(event.start_at) : undefined}
+      >
+        <ol aria-label="Tiến trình đơn" className="m-0 flex list-none flex-col gap-3 p-0">
+          {STEPS.map((step, i) => {
+            const done = !closed && reached > i;
+            const current = !closed && reached === i;
+            const Icon = done ? Check : step.icon;
+            return (
+              <li
+                key={step.label}
+                aria-current={current ? "step" : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-[14px] px-4 py-3",
+                  current ? "bg-accent font-bold" : done ? "" : "opacity-55",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex size-8 shrink-0 items-center justify-center rounded-full",
+                    done || current ? "bg-primary text-primary-foreground" : "bg-muted",
+                  )}
+                >
+                  <Icon aria-hidden="true" className="size-4" />
+                </span>
+                {step.label}
+                {done ? <span className="sr-only">(xong)</span> : null}
+              </li>
+            );
+          })}
+        </ol>
+
+        {closed ? (
+          <Alert tone="warning" title={closed.title}>
+            {closed.message}
+          </Alert>
+        ) : order.status === "AWAITING_PAYMENT" ? (
+          left > 0 ? (
+            <div className="flex flex-col gap-3">
+              <p className="m-0">
+                Vé được giữ cho bạn thêm{" "}
+                <b className="tabular-nums" aria-live="off">
+                  {formatClock(left)}
+                </b>
+                . Hết giờ mà chưa thanh toán thì vé trở lại sàn.
+              </p>
+              <Button
+                type="button"
+                size="lg"
+                className="self-start"
+                disabled={payment.isPending}
+                onClick={() => payment.mutate()}
+              >
+                {payment.isPending
+                  ? "Đang mở cổng thanh toán…"
+                  : `Thanh toán ${formatVnd(Number(order.amount_vnd))}`}
+              </Button>
+              {payment.isError ? (
+                <Alert>
+                  {toProblem(payment.error)?.code === "PAYABLE_EXPIRED"
+                    ? "Đơn đã hết hạn hoặc đã thanh toán."
+                    : "Lỗi: chưa mở được cổng thanh toán. Thử lại nhé."}
+                </Alert>
+              ) : null}
+            </div>
+          ) : (
+            <p role="status" className="m-0">
+              Hết thời gian giữ vé, đang cập nhật đơn…
+            </p>
+          )
+        ) : order.status === "PAID" ? (
+          <p role="status" className="m-0">
+            Đã nhận tiền. Tiền được nền tảng giữ trung gian và vé đang được chuyển sang tên bạn…
+          </p>
+        ) : (
+          <div className="flex flex-col items-start gap-3">
+            <Alert tone="success" title="Mua lại vé thành công">
+              Vé đã nằm trong tài khoản của bạn với mã QR mới; vé cũ của người bán không còn hiệu
+              lực.
+            </Alert>
+            <Button asChild>
+              <Link to="/tickets">Xem vé của tôi</Link>
+            </Button>
+          </div>
+        )}
+      </Panel>
+
+      <Panel title="Chi tiết đơn">
+        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px]">
+          <dt className="text-muted-foreground">Giá mua</dt>
+          <dd className="m-0 text-right font-bold tabular-nums">
+            {formatVnd(Number(order.amount_vnd))}
+          </dd>
+          <dt className="text-muted-foreground">Mã đơn</dt>
+          <dd className="m-0 truncate text-right font-mono text-sm">{order.id.slice(0, 8)}</dd>
+          <dt className="text-muted-foreground">Giữ vé tới</dt>
+          <dd className="m-0 text-right">{formatDateTime(order.expires_at)}</dd>
+        </dl>
+        <p className="m-0 inline-flex items-start gap-2 text-sm text-muted-foreground">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          Tiền của bạn được nền tảng giữ và chỉ chuyển cho người bán theo chính sách giải ngân. Vé
+          không sang tên được thì bạn được hoàn tiền.
+        </p>
+      </Panel>
+    </div>
+  );
+}

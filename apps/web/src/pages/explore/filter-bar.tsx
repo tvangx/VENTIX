@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { RotateCcw, X } from "lucide-react";
+import { RotateCcw, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   DATE_LABELS,
@@ -11,13 +11,20 @@ import {
   type PriceBand,
   type SaleStatus,
 } from "@/lib/catalog/filters";
+import { normalize, PROVINCE_BY_SLUG, PROVINCES, type Region } from "@/lib/catalog/provinces";
 
 // Cuống lọc dạng cuống vé (V-105 "Khám phá"): bấm cuống mở bảng chọn ngay bên dưới.
-// Chỉ có các bộ lọc event-service hỗ trợ (S-204): ngày, giá vé, tình trạng bán.
+// Ngày, giá vé, tình trạng bán do event-service lọc (S-204); tỉnh/thành lọc ở trình duyệt.
 
-type Panel = "date" | "price" | "status";
+type Panel = "province" | "date" | "price" | "status";
 
 const STUBS: { key: Panel; name: string; tone: string; tilt: string }[] = [
+  {
+    key: "province",
+    name: "Tỉnh/thành",
+    tone: "bg-primary text-primary-foreground",
+    tilt: "rotate-1",
+  },
   { key: "date", name: "Ngày", tone: "bg-tier-3 text-tier-3-foreground", tilt: "-rotate-1" },
   { key: "price", name: "Giá vé", tone: "bg-card text-card-foreground", tilt: "rotate-[1.5deg]" },
   {
@@ -29,6 +36,7 @@ const STUBS: { key: Panel; name: string; tone: string; tilt: string }[] = [
 ];
 
 const PANEL_TITLES: Record<Panel, string> = {
+  province: "Ở tỉnh, thành phố nào?",
   date: "Đi vào ngày nào?",
   price: "Mỗi vé khoảng bao nhiêu?",
   status: "Tình trạng vé",
@@ -52,6 +60,7 @@ export function FilterBar({ filters, onChange, onReset }: FilterBarProps) {
   const [open, setOpen] = useState<Panel | null>(null);
   const panelId = useId();
   const values: Record<Panel, string> = {
+    province: (filters.province && PROVINCE_BY_SLUG.get(filters.province)?.name) || "Toàn quốc",
     date: dateValue(filters),
     price: filters.price ? PRICE_BANDS[filters.price].label : "Mọi mức",
     status: filters.status ? SALE_STATUS_OPTIONS[filters.status] : "Tất cả",
@@ -98,7 +107,7 @@ export function FilterBar({ filters, onChange, onReset }: FilterBarProps) {
             setOpen(null);
             onReset();
           }}
-          className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border-[3px] border-primary px-4 text-sm font-extrabold outline-none focus-visible:ring-4 focus-visible:ring-ring"
+          className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border-[3px] border-primary px-4 text-sm font-extrabold outline-none transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-ring"
         >
           <RotateCcw aria-hidden="true" className="size-4" />
           Đặt lại
@@ -109,7 +118,7 @@ export function FilterBar({ filters, onChange, onReset }: FilterBarProps) {
         <section
           id={panelId}
           aria-label={PANEL_TITLES[open]}
-          className="mt-5 flex flex-col gap-5 bg-card p-5 text-card-foreground md:p-7"
+          className="mt-5 flex flex-col gap-5 bg-card p-5 text-card-foreground md:p-7 rounded-[18px]"
         >
           <div className="flex items-center justify-between gap-4 border-b-[3px] border-dashed border-foreground pb-4">
             <h2 className="m-0 text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">
@@ -119,11 +128,20 @@ export function FilterBar({ filters, onChange, onReset }: FilterBarProps) {
               type="button"
               onClick={() => setOpen(null)}
               aria-label="Đóng bảng lọc"
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-secondary text-secondary-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring"
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-secondary text-secondary-foreground outline-none transition-transform hover:rotate-90 focus-visible:ring-4 focus-visible:ring-ring"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
           </div>
+          {open === "province" ? (
+            <ProvincePanel
+              value={filters.province}
+              onChange={(province) => {
+                onChange({ province });
+                setOpen(null);
+              }}
+            />
+          ) : null}
           {open === "date" ? <DatePanel filters={filters} onChange={onChange} /> : null}
           {open === "price" ? (
             <ChipGroup label="Giá vé">
@@ -206,6 +224,76 @@ function DatePanel({ filters, onChange }: Pick<FilterBarProps, "filters" | "onCh
   );
 }
 
+const REGIONS: Region[] = ["Bắc", "Trung", "Nam"];
+
+/** 34 tỉnh, thành phố chia theo miền, có ô gõ để lọc nhanh (gõ không dấu cũng được). */
+function ProvincePanel({
+  value,
+  onChange,
+}: {
+  value: string | null;
+  onChange: (province: string | null) => void;
+}) {
+  const [text, setText] = useState("");
+  const needle = normalize(text).trim();
+  const shown = PROVINCES.filter(
+    (province) => !needle || province.aliases.some((alias) => alias.includes(needle)),
+  );
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative w-full max-w-[360px]">
+          <span className="sr-only">Tìm tỉnh, thành phố</span>
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            type="search"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Gõ tên tỉnh, thành phố cũ hoặc mới"
+            className="h-11 w-full rounded-full border-2 border-foreground/15 bg-field pr-4 pl-10 text-base outline-none transition-colors hover:border-emphasis focus-visible:border-emphasis focus-visible:ring-4 focus-visible:ring-ring/40"
+          />
+        </label>
+        <Chip on={value === null} onClick={() => onChange(null)}>
+          Toàn quốc
+        </Chip>
+      </div>
+      {shown.length === 0 ? (
+        <p className="m-0 text-muted-foreground">Không có tỉnh, thành phố nào khớp “{text}”.</p>
+      ) : null}
+      {REGIONS.map((region) => {
+        const items = shown.filter((province) => province.region === region);
+        if (items.length === 0) return null;
+        return (
+          <div key={region} className="flex flex-col gap-2.5">
+            <b className="text-sm tracking-[0.08em] text-muted-foreground uppercase">
+              Miền {region}
+            </b>
+            <ChipGroup label={`Miền ${region}`}>
+              {items.map((province) => (
+                <Chip
+                  key={province.slug}
+                  size="sm"
+                  on={value === province.slug}
+                  onClick={() => onChange(value === province.slug ? null : province.slug)}
+                >
+                  {province.name}
+                </Chip>
+              ))}
+            </ChipGroup>
+          </div>
+        );
+      })}
+      <p className="m-0 text-sm text-muted-foreground">
+        Theo 34 tỉnh, thành phố từ 01.07.2025. Địa chỉ ghi tên tỉnh cũ (Bình Dương, Vũng Tàu, Nam
+        Định…) được tính vào tỉnh mới.
+      </p>
+    </div>
+  );
+}
+
 function ChipGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-2.5">
@@ -217,10 +305,12 @@ function ChipGroup({ label, children }: { label: string; children: ReactNode }) 
 function Chip({
   on,
   onClick,
+  size = "md",
   children,
 }: {
   on: boolean;
   onClick: () => void;
+  size?: "sm" | "md";
   children: ReactNode;
 }) {
   return (
@@ -229,8 +319,11 @@ function Chip({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "min-h-11 cursor-pointer rounded-[14px] px-4 py-2 text-left text-lg font-extrabold outline-none transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transition-none",
-        on ? "bg-primary text-primary-foreground" : "border-2 border-foreground bg-transparent",
+        "min-h-11 cursor-pointer rounded-[14px] px-4 py-2 text-left font-extrabold outline-none transition-[transform,background-color,border-color] hover:scale-105 focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transition-none",
+        size === "md" ? "text-lg" : "min-h-10 rounded-full text-[15px]",
+        on
+          ? "bg-primary text-primary-foreground"
+          : "border-2 border-foreground/70 bg-transparent hover:border-emphasis hover:bg-accent hover:text-accent-foreground",
       )}
     >
       {children}

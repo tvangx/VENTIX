@@ -29,10 +29,10 @@ import { cn } from "@/lib/utils";
 
 // Bảng chỉnh vị trí cạnh trình kéo thả: khung sơ đồ, sân khấu, kiểu hình và số đo của phần đang
 // chọn. Mọi thao tác kéo thả đều làm được ở đây bằng bàn phím (ô số, nút).
-// Ảnh nền (#106 phần 3, giai đoạn 1 phía web): Organizer chọn ảnh sơ đồ tự vẽ để vẽ theo. Ảnh chỉ
-// nằm trong trình duyệt (object URL), chưa lưu lên server vì layout chưa có trường `background`.
+// Ảnh nền (#106 phần 3): Organizer chọn ảnh sơ đồ tự vẽ để vẽ theo. Ảnh hiện ngay (object URL),
+// đồng thời được tải lên server; có `imageKey` thì được lưu cùng sơ đồ trong `layout.background`.
 
-/** Ảnh nền để vẽ theo, chỉ trong trình duyệt. */
+/** Ảnh nền để vẽ theo. */
 export interface BackgroundImage {
   url: string;
   name: string;
@@ -40,6 +40,11 @@ export interface BackgroundImage {
   height: number;
   /** 0.1–1. */
   opacity: number;
+  /** File vừa chọn, chờ tải lên. */
+  file?: File;
+  /** Có sau khi server nhận ảnh: lưu được cùng sơ đồ. */
+  imageKey?: string;
+  status?: "uploading" | "saved" | "error";
 }
 
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
@@ -95,7 +100,11 @@ export function PlacementPanel({
     onState(setPlacement(state, id, fn));
 
   return (
-    <div className="flex flex-col gap-4 bg-card p-4" role="group" aria-label="Chỉnh vị trí">
+    <div
+      className="flex flex-col gap-4 bg-card p-4 rounded-[18px]"
+      role="group"
+      aria-label="Chỉnh vị trí"
+    >
       <div className="flex flex-wrap items-end gap-3">
         <NumberField
           label="Khung rộng"
@@ -405,6 +414,8 @@ function BackgroundFields({
         width: image.naturalWidth,
         height: image.naturalHeight,
         opacity: background?.opacity ?? 0.5,
+        file,
+        status: "uploading",
       });
     image.onerror = () => {
       URL.revokeObjectURL(url);
@@ -417,8 +428,20 @@ function BackgroundFields({
       <span className="text-sm font-semibold">Ảnh sơ đồ làm nền để vẽ theo</span>
       <p className="m-0 text-[15px]">
         Chọn ảnh sơ đồ địa điểm (ảnh chụp, bản vẽ tay) để hiện mờ dưới sơ đồ, rồi kéo các khu khớp
-        theo ảnh. Ảnh chỉ dùng lúc vẽ trên máy này, chưa được lưu cùng sơ đồ.
+        theo ảnh. Ảnh được lưu cùng sơ đồ khi bấm Lưu.
       </p>
+      {background?.status === "uploading" ? (
+        <p role="status" className="m-0 text-sm">
+          Đang tải ảnh lên…
+        </p>
+      ) : background?.status === "error" ? (
+        <p role="alert" className="m-0 text-sm font-bold text-destructive">
+          Chưa tải được ảnh lên máy chủ; ảnh chỉ hiện trên máy này và sẽ không được lưu. Thử chọn
+          lại.
+        </p>
+      ) : background?.imageKey ? (
+        <p className="m-0 text-sm text-muted-foreground">Ảnh đã được tải lên, sẽ lưu cùng sơ đồ.</p>
+      ) : null}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm font-semibold">
           {background ? "Đổi ảnh nền" : "Chọn ảnh nền"}

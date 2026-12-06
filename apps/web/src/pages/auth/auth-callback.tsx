@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -35,9 +36,9 @@ export function AuthCallbackPage() {
       {failed || status === "anonymous" ? (
         <>
           <h1 className="m-0 text-3xl font-extrabold tracking-tight">Chưa đăng nhập được</h1>
-          <p role="alert" className="m-0 max-w-[40ch] text-lg">
+          <Alert className="max-w-[40ch]">
             Phiên đăng nhập Google không hoàn tất hoặc đã hết hạn. Hãy thử lại.
-          </p>
+          </Alert>
           <Button asChild variant="paper">
             <Link to="/login">Về trang đăng nhập</Link>
           </Button>

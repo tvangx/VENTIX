@@ -1,31 +1,56 @@
 import { useQuery } from "@tanstack/react-query";
 import { merchApi, type MerchSchemas } from "@/lib/api";
+import type { EventRef } from "@/lib/catalog/sale";
 
 export type MerchProduct = MerchSchemas["schemas"]["PublicProduct"];
 export type MerchSku = MerchSchemas["schemas"]["PublicSku"];
 export type Combo = MerchSchemas["schemas"]["ComboResponse"];
 type Quantities = Readonly<Record<string, number>>;
+/** Thông tin sự kiện đi kèm sản phẩm merch (thẻ, bộ lọc cửa hàng). */
+export type MerchEvent = EventRef;
+
+/** Đường dẫn trang sản phẩm merch (merch-service chỉ tra sản phẩm theo sự kiện). */
+export function merchProductPath(eventId: string, productId: string): string {
+  return `/merch/${eventId}/${productId}`;
+}
+
+/** Tất cả sản phẩm đang bán của một sự kiện (mọi trang). */
+export async function fetchMerch(eventId: string, signal?: AbortSignal): Promise<MerchProduct[]> {
+  const all: MerchProduct[] = [];
+  let cursor: string | undefined;
+  do {
+    const page: MerchSchemas["schemas"]["PublicProductPage"] = await merchApi.get("/v1/products", {
+      query: { event_id: eventId, cursor },
+      signal,
+    });
+    all.push(...page.items);
+    cursor = page.next_cursor ?? undefined;
+  } while (cursor);
+  return all;
+}
+
+export const merchKey = (eventId: string) => ["merch", eventId] as const;
 
 /** Merch đang bán của sự kiện. */
 export function useMerch(eventId: string, enabled = true, refetchInterval?: number) {
   return useQuery({
-    queryKey: ["merch", eventId],
+    queryKey: merchKey(eventId),
     enabled,
     refetchInterval,
-    queryFn: async ({ signal }) => {
-      const all: MerchProduct[] = [];
-      let cursor: string | undefined;
-      do {
-        const page: MerchSchemas["schemas"]["PublicProductPage"] = await merchApi.get(
-          "/v1/products",
-          { query: { event_id: eventId, cursor }, signal },
-        );
-        all.push(...page.items);
-        cursor = page.next_cursor ?? undefined;
-      } while (cursor);
-      return all;
-    },
+    queryFn: ({ signal }) => fetchMerch(eventId, signal),
   });
+}
+
+/** Giá thấp nhất và số còn bán của một sản phẩm. */
+export function productSummary(product: MerchProduct): {
+  minPrice: number | null;
+  available: number;
+} {
+  const prices = product.skus.map((sku) => sku.price_vnd);
+  return {
+    minPrice: prices.length > 0 ? Math.min(...prices) : null,
+    available: product.skus.reduce((sum, sku) => sum + sku.available, 0),
+  };
 }
 
 export function useCombos(eventId: string) {

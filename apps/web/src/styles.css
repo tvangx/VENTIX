@@ -25,7 +25,14 @@
   --muted-foreground: #52525b;
   --accent: #e9f9f0;
   --accent-foreground: #1c1c20;
-  --destructive: #1c1c20;
+  /* Lỗi: đỏ; cảnh báo: vàng hổ phách. Chữ đạt tương phản >= 4.5:1 trên nền card/field. */
+  --destructive: #c62828;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fdecec;
+  --warning: #a35a00;
+  --warning-soft: #fff4dc;
+  /* Màu cột biểu đồ (một chuỗi số liệu); đã kiểm tra độ sáng và tương phản với nền ở cả hai theme. */
+  --chart-1: #11804a;
   --border: #1c1c20;
   --input: #1c1c20;
   --ring: #11804a;
@@ -69,7 +76,12 @@
   --muted-foreground: #a1a1aa;
   --accent: #3f3f46;
   --accent-foreground: #f4f4f5;
-  --destructive: #f4f4f5;
+  --destructive: #ff7b72;
+  --destructive-foreground: #1c1c20;
+  --destructive-soft: #3a1d1f;
+  --warning: #f5b83d;
+  --warning-soft: #3a2f14;
+  --chart-1: #22a862;
   --border: #f4f4f5;
   --input: #f4f4f5;
   --ring: #2dc275;
@@ -108,6 +120,11 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-chart-1: var(--chart-1);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -135,7 +152,144 @@
   html {
     -webkit-text-size-adjust: 100%;
   }
+  /* Ô mật khẩu đã có nút hiện/ẩn riêng (Field); nút của Edge tự biến mất khi trình duyệt tự điền. */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+  /* Màn rộng (≥1440px): phóng cỡ chữ gốc theo bề ngang để toàn bộ giao diện (spacing, chữ, khung
+     nội dung tính bằng rem) to ra cân đối thay vì co cụm giữa màn. 1440px → 100%, 1920px ≈ 133%,
+     tối đa 137.5% (22px). Dùng % để vẫn tôn trọng cỡ chữ người dùng đặt trong trình duyệt. */
+  @media (min-width: 1440px) {
+    html {
+      font-size: clamp(100%, calc(100vw / 90), 137.5%);
+    }
+  }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+/* Chuyển động dùng chung. Mọi animation tắt khi người dùng bật "giảm chuyển động". */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes bell-ring {
+  0%,
+  80%,
+  100% {
+    transform: rotate(0);
+  }
+  84% {
+    transform: rotate(14deg);
+  }
+  88% {
+    transform: rotate(-12deg);
+  }
+  92% {
+    transform: rotate(8deg);
+  }
+  96% {
+    transform: rotate(-4deg);
+  }
+}
+/* Thẻ nổi lên khi rê chuột (danh sách, ô số liệu ở hậu trường và quản trị). */
+@utility lift {
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/*
+ * Ô <select> của trình duyệt: ô đóng có hover; trình duyệt hỗ trợ "customizable select"
+ * (Chrome/Edge 135+) thì danh sách bật ra cũng bo tròn, có hover và dấu chọn, cùng kiểu `Dropdown`.
+ * Trình duyệt khác giữ danh sách mặc định.
+ */
+select:not(:disabled) {
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+select:not(:disabled):hover {
+  border-color: var(--color-emphasis);
+}
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  /* Chữ giữa ô theo chiều dọc; mũi tên là chevron cùng kiểu với `Dropdown` (không dùng ký tự ▼). */
+  select {
+    align-items: center;
+  }
+  select::picker-icon {
+    content: "";
+    inline-size: 1rem;
+    block-size: 1rem;
+    background-color: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+  /* Danh sách luôn mở xuống dưới ô (không lật lên trên khi gần cuối màn); dài thì cuộn trong khung. */
+  ::picker(select) {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: none;
+    max-block-size: min(20rem, 60dvh);
+    overflow-y: auto;
+    margin-block: 6px;
+    padding: 6px;
+    border: 2px solid color-mix(in oklab, var(--color-foreground) 10%, transparent);
+    border-radius: 18px;
+    background: var(--color-card);
+    color: var(--color-card-foreground);
+    box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.45);
+  }
+  select option {
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-weight: 600;
+    transition: background-color 120ms;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--color-accent);
+    color: var(--color-accent-foreground);
+    outline: none;
+  }
+  select option::checkmark {
+    color: var(--color-emphasis);
   }
 }

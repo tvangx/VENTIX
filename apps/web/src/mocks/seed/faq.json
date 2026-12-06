@@ -73,8 +73,8 @@
     "id": "mua-merch-kem-ve",
     "category": "merch",
     "order": 1,
-    "question": "Tôi có thể mua đồ lưu niệm cùng lúc với vé không?",
-    "answer": "Có. Ở bước thanh toán, bạn có thể thêm sản phẩm lưu niệm của sự kiện vào cùng đơn. Hàng chỉ được trừ khỏi kho khi thanh toán thành công."
+    "question": "Tôi có thể mua merch mà không mua vé không?",
+    "answer": "Có. Bạn có thể mua riêng merch ở trang sản phẩm trong cửa hàng merch, hoặc thêm merch vào cùng đơn vé ở bước giỏ hàng. Hàng chỉ được trừ khỏi kho khi thanh toán thành công và được nhận tại quầy merch vào ngày diễn."
   },
   {
     "id": "dang-nhap-google",

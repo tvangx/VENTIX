@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatCompactVnd } from "@/lib/catalog/format";
 import { useTicketClassMutations, useVenues, type TicketClass } from "@/lib/organizer/api";
@@ -33,6 +34,8 @@ export function ClassesStep({
   const classes = bundle.ticketClasses;
   const total = classes.reduce((sum, c) => sum + c.capacity, 0);
   const [adding, setAdding] = useState(classes.length === 0);
+  // Dữ liệu cũ (hoặc đổi sang địa điểm nhỏ hơn) có thể đã vượt: chặn sang bước sau tới khi sửa.
+  const overCapacity = capacity !== null && total > capacity;
 
   return (
     <div className="flex flex-col gap-5">
@@ -49,6 +52,8 @@ export function ClassesStep({
               organizerId={organizerId}
               eventId={bundle.event.id}
               current={c}
+              maxCapacity={capacity === null ? null : capacity - (total - c.capacity)}
+              venueCapacity={capacity}
               tone={i % 2 === 0 ? "bg-[#2dc275]" : "bg-[#a7e8c5]"}
               readOnly={readOnly}
               onConflict={onConflict}
@@ -61,6 +66,8 @@ export function ClassesStep({
               organizerId={organizerId}
               eventId={bundle.event.id}
               current={null}
+              maxCapacity={capacity === null ? null : capacity - total}
+              venueCapacity={capacity}
               tone=""
               readOnly={false}
               onConflict={onConflict}
@@ -87,24 +94,31 @@ export function ClassesStep({
               className="flex h-3.5 min-w-[160px] flex-[1_1_200px] overflow-hidden rounded-full bg-card"
             >
               <div
-                className="bg-[#2dc275]"
+                className={overCapacity ? "bg-destructive" : "bg-[#2dc275]"}
                 style={{ width: `${Math.min(100, (total / capacity) * 100)}%` }}
               />
             </div>
           </>
         ) : null}
       </div>
-      {capacity !== null && total > capacity ? (
-        <p className="m-0 font-bold">
-          Tổng số vé vượt sức chứa địa điểm. Vẫn lưu được, nhưng kiểm tra lại trước khi gửi duyệt.
-        </p>
+      {overCapacity ? (
+        <Alert>
+          Tổng số vé ({total.toLocaleString("vi-VN")}) vượt sức chứa địa điểm (
+          {capacity?.toLocaleString("vi-VN")}). Giảm số lượng của các hạng vé trước khi sang bước
+          sau.
+        </Alert>
       ) : null}
 
       <div className="flex justify-between gap-3">
         <Button type="button" variant="outline" size="lg" onClick={onBack}>
           ← Thông tin
         </Button>
-        <Button type="button" size="lg" disabled={classes.length === 0} onClick={onNext}>
+        <Button
+          type="button"
+          size="lg"
+          disabled={classes.length === 0 || overCapacity}
+          onClick={onNext}
+        >
           Tiếp →
         </Button>
       </div>
@@ -117,6 +131,8 @@ function ClassRow({
   organizerId,
   eventId,
   current,
+  maxCapacity,
+  venueCapacity,
   tone,
   readOnly,
   onConflict,
@@ -125,6 +141,9 @@ function ClassRow({
   organizerId: string;
   eventId: string;
   current: TicketClass | null;
+  /** Số chỗ còn lại cho hạng này (sức chứa trừ các hạng khác); null khi chưa biết sức chứa. */
+  maxCapacity: number | null;
+  venueCapacity: number | null;
   tone: string;
   readOnly: boolean;
   onConflict: (message: string) => void;
@@ -144,6 +163,13 @@ function ClassRow({
     : true;
   const busy = create.isPending || update.isPending || remove.isPending;
   const label = current?.name ?? "hạng mới";
+  // Chặn ngay khi gõ: số lượng không được vượt số chỗ còn lại của địa điểm.
+  const capacityError =
+    parsed.success && maxCapacity !== null && parsed.data.capacity > maxCapacity
+      ? maxCapacity <= 0
+        ? `Địa điểm đã hết chỗ (sức chứa ${venueCapacity?.toLocaleString("vi-VN")}). Giảm số lượng hạng khác trước.`
+        : `Vượt sức chứa địa điểm: hạng này còn tối đa ${maxCapacity.toLocaleString("vi-VN")} chỗ.`
+      : undefined;
 
   const onError = (error: unknown) => {
     if (isVersionConflict(error)) onConflict(organizerErrorMessage(error));
@@ -155,6 +181,7 @@ function ClassRow({
       setErrors(fieldErrors(parsed.error));
       return;
     }
+    if (capacityError) return;
     setErrors({});
     setApiError(null);
     if (current) {
@@ -184,7 +211,9 @@ function ClassRow({
       aria-label={current ? `Hạng ${label}` : "Hạng vé mới"}
       className={cn(
         "flex flex-col",
-        current ? "bg-card" : "border-[3px] border-dashed border-foreground",
+        current
+          ? "rounded-[18px] border border-foreground/12 bg-card shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)]"
+          : "rounded-[18px] border-2 border-dashed border-foreground/30",
       )}
     >
       <div className="flex">
@@ -223,11 +252,11 @@ function ClassRow({
             inputMode="numeric"
             value={form.capacity}
             onChange={(e) => setForm({ ...form, capacity: e.target.value })}
-            error={errors.capacity}
+            error={capacityError ?? errors.capacity}
           />
         </fieldset>
         {current ? (
-          <div className="hidden w-[130px] shrink-0 flex-col items-center justify-center border-l-[3px] border-dashed border-foreground px-2 text-center md:flex">
+          <div className="hidden w-[8.125rem] shrink-0 flex-col items-center justify-center border-l-[3px] border-dashed border-foreground px-2 text-center md:flex">
             <span className="text-xs font-semibold">Doanh thu tối đa</span>
             <b className="text-base">{maxRevenue ?? "—"}</b>
           </div>
@@ -236,7 +265,12 @@ function ClassRow({
       {readOnly ? null : (
         <div className="flex flex-wrap items-center gap-3 px-4 pb-4 md:px-5">
           {dirty ? (
-            <Button type="button" size="sm" onClick={save} disabled={busy}>
+            <Button
+              type="button"
+              size="sm"
+              onClick={save}
+              disabled={busy || Boolean(capacityError)}
+            >
               {busy ? "Đang lưu…" : current ? `Lưu ${label}` : "Lưu hạng vé"}
             </Button>
           ) : null}

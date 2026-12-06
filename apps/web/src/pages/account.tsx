@@ -1,7 +1,9 @@
+import { Alert } from "@/components/ui/alert";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth/auth-api";
 import { authErrorMessage } from "@/lib/auth/errors";
+import { GoogleLinkPanel, KycPanel } from "./account-kyc";
 
 const ROLE_LABELS: Record<string, string> = {
   USER: "Khách hàng",
@@ -14,16 +16,14 @@ const ROLE_LABELS: Record<string, string> = {
 export function AccountPage() {
   const me = useMe();
   return (
-    <section className="mx-auto flex max-w-[1312px] flex-col gap-6 px-4 py-12 md:px-8 md:py-20 xl:px-16">
+    <section className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-12 md:px-8 md:py-20 xl:px-16">
       <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.04em] md:text-7xl">
         Tài khoản <span className="font-serif font-medium text-emphasis italic">của bạn</span>
       </h1>
       {me.isPending ? <p role="status">Đang tải…</p> : null}
       {me.isError ? (
         <div className="flex flex-col items-start gap-4">
-          <p role="alert" className="m-0 text-lg font-bold">
-            {authErrorMessage(me.error)}
-          </p>
+          <Alert>{authErrorMessage(me.error)}</Alert>
           <Button type="button" onClick={() => void me.refetch()}>
             Thử lại
           </Button>
@@ -59,6 +59,12 @@ export function AccountPage() {
               <Link to="/admin">Vào trang quản trị</Link>
             </Button>
           ) : null}
+        </div>
+      ) : null}
+      {me.data ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <KycPanel />
+          <GoogleLinkPanel />
         </div>
       ) : null}
     </section>

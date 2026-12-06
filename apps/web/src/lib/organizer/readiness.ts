@@ -49,11 +49,20 @@ export interface Readiness {
   banner: boolean;
 }
 
-export function readiness(bundle: EventBundle | undefined): Readiness {
+/** Tổng số vé của mọi hạng không vượt sức chứa địa điểm (chưa biết sức chứa thì coi như đạt). */
+export function withinCapacity(bundle: EventBundle, venueCapacity: number | null): boolean {
+  if (venueCapacity === null) return true;
+  return bundle.ticketClasses.reduce((sum, c) => sum + c.capacity, 0) <= venueCapacity;
+}
+
+export function readiness(
+  bundle: EventBundle | undefined,
+  venueCapacity: number | null = null,
+): Readiness {
   if (!bundle) return { info: false, classes: false, seatmap: false, phases: false, banner: false };
   return {
     info: true,
-    classes: bundle.ticketClasses.length > 0,
+    classes: bundle.ticketClasses.length > 0 && withinCapacity(bundle, venueCapacity),
     seatmap: bundle.ticketClasses.length > 0 && seatMapMatches(bundle),
     phases: bundle.salePhases.length > 0,
     banner: bundle.event.banner_key !== null,

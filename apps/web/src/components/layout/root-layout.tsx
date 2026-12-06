@@ -1,8 +1,10 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
+import { BackToTop } from "./back-to-top";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
 export function RootLayout() {
+  const { pathname } = useLocation();
   return (
     <div id="top" className="flex min-h-screen flex-col">
       <a
@@ -13,9 +15,13 @@ export function RootLayout() {
       </a>
       <SiteHeader />
       <main id="main" className="flex-1">
-        <Outlet />
+        {/* Đổi trang thì nội dung trượt nhẹ lên. */}
+        <div key={pathname} className="animate-[fade-up_320ms_ease-out]">
+          <Outlet />
+        </div>
       </main>
       <SiteFooter />
+      <BackToTop />
     </div>
   );
 }

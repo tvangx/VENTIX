@@ -63,7 +63,7 @@ describe("trang Khám phá", () => {
     const { router } = renderApp("/explore");
     await shownTitles();
     const user = userEvent.setup();
-    await user.type(screen.getByRole("searchbox"), "hà nội");
+    await user.type(screen.getByRole("combobox", { name: "Tìm sự kiện" }), "hà nội");
     await user.click(screen.getByRole("button", { name: "Tìm" }));
 
     await waitFor(() => expect(router.state.location.search).toBe("?q=h%C3%A0+n%E1%BB%99i"));
@@ -91,7 +91,8 @@ describe("trang Khám phá", () => {
     await user.click(screen.getByRole("button", { name: "Sắp mở bán" }));
     await user.click(screen.getByRole("button", { name: /Giá vé/ }));
     await user.click(screen.getByRole("button", { name: "300k đến 1 triệu" }));
-    await user.selectOptions(screen.getByLabelText("Sắp xếp"), "price_asc");
+    await user.click(screen.getByRole("combobox", { name: "Sắp xếp" }));
+    await user.click(screen.getByRole("option", { name: "Giá thấp trước" }));
 
     await waitFor(async () =>
       expect(await shownTitles()).toEqual([
@@ -101,6 +102,17 @@ describe("trang Khám phá", () => {
       ]),
     );
     expect(router.state.location.search).toBe("?price=300k-1m&sort=price_asc");
+
+    await user.click(screen.getByRole("combobox", { name: "Sắp xếp" }));
+    await user.click(screen.getByRole("option", { name: "Giá cao trước" }));
+    await waitFor(async () =>
+      expect(await shownTitles()).toEqual([
+        "Sóng Âm Live Concert 2026",
+        "Hòa nhạc Giao hưởng Mùa Xuân",
+        "Kịch: Chuyến Tàu Đêm",
+      ]),
+    );
+    expect(router.state.location.search).toBe("?price=300k-1m&sort=price_desc");
   });
 
   it("đọc bộ lọc từ URL và gửi khoảng ngày theo giờ Việt Nam", async () => {

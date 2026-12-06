@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -70,9 +71,7 @@ export function MerchPicker({
         </ul>
       ) : (
         <>
-          <p role="alert" className="m-0 font-bold">
-            Lỗi: chưa tải được merch. Bạn vẫn đặt vé được.
-          </p>
+          <Alert>Lỗi: chưa tải được merch. Bạn vẫn đặt vé được.</Alert>
           <Button type="button" variant="outline" onClick={() => void merch.refetch()}>
             Thử lại
           </Button>

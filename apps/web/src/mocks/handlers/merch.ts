@@ -16,6 +16,50 @@ const ownProduct = (orgId: string, id: string) =>
 
 // Bám services/merch/src/modules/catalog. Mock không có upload ảnh sản phẩm.
 const organizerHandlers = [
+  api.get("/v1/organizer/combos", ({ request }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const eventId = new URL(request.url).searchParams.get("event_id") ?? "";
+    return HttpResponse.json({
+      items: state.merch.combos.filter((combo) => combo.event_id === eventId),
+    });
+  }),
+
+  api.post("/v1/organizer/combos", async ({ request }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const body = await request.json();
+    const own = (skuId: string) => {
+      const sku = state.merch.skus.find((item) => item.id === skuId);
+      const product = sku && ownProduct(t.orgId, sku.product_id);
+      return product?.event_id === body.event_id;
+    };
+    if (!body.items?.length || !body.items.every((item) => own(item.sku_id))) {
+      return problem(422, "INVALID_SKU", "Món không thuộc sự kiện này");
+    }
+    const combo = {
+      id: crypto.randomUUID(),
+      event_id: body.event_id,
+      ticket_class_id: body.ticket_class_id,
+      name: body.name,
+      discount_pct: body.discount_pct,
+      items: body.items.map((item) => ({ sku_id: item.sku_id, quantity: item.quantity })),
+    };
+    state.merch.combos.push(combo);
+    const { event_id: _event, ...view } = combo;
+    void _event;
+    return HttpResponse.json(view, { status: 201 });
+  }),
+
+  api.delete("/v1/organizer/combos/{id}", ({ request, params }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const index = state.merch.combos.findIndex((combo) => combo.id === params.id);
+    if (index < 0) return problem(404, "NOT_FOUND", "Không tìm thấy combo");
+    state.merch.combos.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   api.get("/v1/organizer/categories", ({ request }) => {
     const t = tenant(request);
     return t.ok ? HttpResponse.json(seedMerch.categories) : t.response;
@@ -136,7 +180,7 @@ export const merchHandlers = [
   api.get("/v1/combos", ({ request }) => {
     const eventId = new URL(request.url).searchParams.get("event_id") ?? "";
     return HttpResponse.json({
-      items: seedMerch.combos.filter((combo) => combo.event_id === eventId),
+      items: state.merch.combos.filter((combo) => combo.event_id === eventId),
     });
   }),
 ];

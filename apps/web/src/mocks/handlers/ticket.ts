@@ -7,6 +7,33 @@ const api = mockService<TicketPaths>(SERVICE_PREFIX.ticket);
 const STEP_MS = 30_000;
 
 export const ticketHandlers = [
+  api.get("/v1/public/tickets/{ticketId}", ({ params }) => {
+    const ticket = state.tickets.find((item) => item.id === params.ticketId);
+    if (!ticket) return problem(404, "TICKET_NOT_FOUND", "Không tìm thấy vé");
+    return HttpResponse.json({
+      ticket_id: ticket.id,
+      status: ticket.status,
+      active: ticket.status === "ACTIVE",
+      nft: { status: "NOT_REQUESTED", provider: null, token_id: null, tx_hash: null },
+    });
+  }),
+
+  api.get("/v1/organizer/events/{eventId}/check-in-stats", ({ request, params }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    if (!auth.grant.organizerId) return problem(403, "FORBIDDEN", "Cần token ban tổ chức");
+    const tickets = state.tickets.filter(
+      (ticket) =>
+        ticket.event_id === params.eventId &&
+        ["ACTIVE", "FROZEN", "CHECKED_IN"].includes(ticket.status),
+    );
+    return HttpResponse.json({
+      event_id: params.eventId,
+      checked_in: tickets.filter((ticket) => ticket.status === "CHECKED_IN").length,
+      total: tickets.length,
+    });
+  }),
+
   api.get("/v1/tickets", ({ request }) => {
     const auth = authenticate(request);
     if (!auth.ok) return auth.response;

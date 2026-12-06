@@ -11,7 +11,15 @@ import {
   type EventInfoForm,
   type VenueForm,
 } from "@/lib/organizer/forms";
-import { FormAlert, SelectField, StepHeading, TextAreaField, TextField } from "./form-parts";
+import {
+  FormAlert,
+  SelectField,
+  StepHeading,
+  SwitchField,
+  TextAreaField,
+  TimeField,
+  TextField,
+} from "./form-parts";
 
 interface Props {
   organizerId: string;
@@ -21,33 +29,118 @@ interface Props {
   onSaved: (eventId: string, created: boolean) => void;
 }
 
-function initial(bundle: EventBundle | undefined): EventInfoForm {
+type InfoFields = Omit<EventInfoForm, "start_local" | "end_local">;
+
+/**
+ * Lịch diễn tách ngày và giờ. Ngày kết thúc đi theo ngày bắt đầu (sự kiện trong ngày chỉ cần nhập giờ)
+ * cho tới khi organizer tự đổi ngày kết thúc (sự kiện nhiều ngày hoặc qua đêm).
+ * API bắt buộc có `end_at`: "không có giờ kết thúc" được lưu là 23:59 của ngày kết thúc.
+ */
+interface Schedule {
+  startDate: string;
+  startTime: string;
+  endDate: string;
+  endTime: string;
+  noEndTime: boolean;
+  /** Ngày kết thúc còn đi theo ngày bắt đầu. */
+  endLinked: boolean;
+}
+
+const OPEN_END_TIME = "23:59";
+
+function initial(bundle: EventBundle | undefined): InfoFields {
   const e = bundle?.event;
   return {
     venue_id: e?.venue_id ?? "",
     title: e?.title ?? "",
     description: e?.description ?? "",
-    start_local: e ? utcToVnLocal(e.start_at) : "",
-    end_local: e ? utcToVnLocal(e.end_at) : "",
+  };
+}
+
+function initialSchedule(bundle: EventBundle | undefined): Schedule {
+  const e = bundle?.event;
+  if (!e) {
+    return {
+      startDate: "",
+      startTime: "",
+      endDate: "",
+      endTime: "",
+      noEndTime: false,
+      endLinked: true,
+    };
+  }
+  const [startDate = "", startTime = ""] = utcToVnLocal(e.start_at).split("T");
+  const [endDate = "", endTime = ""] = utcToVnLocal(e.end_at).split("T");
+  return {
+    startDate,
+    startTime,
+    endDate,
+    endTime: endTime === OPEN_END_TIME ? "" : endTime,
+    noEndTime: endTime === OPEN_END_TIME,
+    endLinked: startDate === endDate,
+  };
+}
+
+/** Lỗi ở từng ô ngày/giờ trước khi ghép thành thời điểm. */
+function scheduleErrors(s: Schedule): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!s.startDate) out.start_date = "Chọn ngày bắt đầu";
+  if (!s.startTime) out.start_time = "Nhập giờ bắt đầu";
+  if (!s.endDate) out.end_date = "Chọn ngày kết thúc";
+  if (!s.noEndTime && !s.endTime) {
+    out.end_time = "Nhập giờ kết thúc, hoặc tắt “Đặt giờ kết thúc”";
+  }
+  return out;
+}
+
+function toLocal(s: Schedule) {
+  return {
+    start_local: `${s.startDate}T${s.startTime}`,
+    end_local: `${s.endDate}T${s.noEndTime ? OPEN_END_TIME : s.endTime}`,
   };
 }
 
 export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }: Props) {
   const venues = useVenues(organizerId);
   const save = useSaveEvent(organizerId);
-  const [form, setForm] = useState<EventInfoForm>(() => initial(bundle));
+  const [form, setForm] = useState<InfoFields>(() => initial(bundle));
+  const [schedule, setSchedule] = useState<Schedule>(() => initialSchedule(bundle));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [addingVenue, setAddingVenue] = useState(false);
 
-  const set = (field: keyof EventInfoForm) => (value: string) =>
+  const set = (field: keyof InfoFields) => (value: string) =>
     setForm((f) => ({ ...f, [field]: value }));
+  const plan = (change: Partial<Schedule>) =>
+    setSchedule((current) => {
+      const next = { ...current, ...change };
+      // Đổi ngày bắt đầu thì ngày kết thúc đi theo, trừ khi organizer đã tự chọn ngày khác.
+      if (change.startDate !== undefined && next.endLinked) next.endDate = change.startDate;
+      return next;
+    });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const parsed = EventInfoSchema.safeParse(form);
-    if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error));
+    const missing = scheduleErrors(schedule);
+    const parsed = EventInfoSchema.safeParse({ ...form, ...toLocal(schedule) });
+    if (!parsed.success || Object.keys(missing).length > 0) {
+      const found = parsed.success ? {} : fieldErrors(parsed.error);
+      const { start_local, end_local, ...rest } = found;
+      const overnight =
+        schedule.startDate === schedule.endDate &&
+        end_local === "Giờ kết thúc phải sau giờ bắt đầu";
+      setErrors({
+        ...rest,
+        ...(start_local ? { start_time: start_local } : {}),
+        ...(end_local
+          ? {
+              end_time: overnight
+                ? "Giờ kết thúc phải sau giờ bắt đầu. Sự kiện qua đêm thì chọn ngày kết thúc là hôm sau."
+                : end_local,
+            }
+          : {}),
+        ...missing,
+      });
       return;
     }
     setErrors({});
@@ -95,22 +188,67 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
           onChange={(e) => set("description")(e.target.value)}
           error={errors.description}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField
-            label="Bắt đầu"
-            type="datetime-local"
-            value={form.start_local}
-            onChange={(e) => set("start_local")(e.target.value)}
-            error={errors.start_local}
+        <fieldset className="m-0 flex min-w-0 flex-col gap-4 rounded-[18px] border-2 border-foreground/10 p-4 md:p-5">
+          <legend className="px-1 text-sm font-bold">Lịch diễn</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              label="Ngày bắt đầu"
+              type="date"
+              value={schedule.startDate}
+              onChange={(e) => plan({ startDate: e.target.value })}
+              error={errors.start_date}
+            />
+            <TimeField
+              label="Giờ bắt đầu"
+              value={schedule.startTime}
+              onChange={(v) => plan({ startTime: v })}
+              error={errors.start_time}
+            />
+            <TextField
+              label="Ngày kết thúc"
+              type="date"
+              value={schedule.endDate}
+              min={schedule.startDate || undefined}
+              onChange={(e) =>
+                plan({
+                  endDate: e.target.value,
+                  endLinked: e.target.value === schedule.startDate,
+                })
+              }
+              error={errors.end_date}
+              hint={
+                schedule.endLinked && schedule.startDate
+                  ? "Tự điền theo ngày bắt đầu. Đổi nếu sự kiện kéo dài nhiều ngày hoặc qua đêm."
+                  : undefined
+              }
+            />
+            {schedule.noEndTime ? (
+              <div className="flex flex-col justify-end gap-1.5">
+                <span className="text-sm font-semibold">Giờ kết thúc</span>
+                <p className="m-0 flex h-12 items-center rounded-[12px] border-2 border-dashed border-foreground/20 px-3 text-muted-foreground">
+                  Không đặt · mở tới hết ngày kết thúc
+                </p>
+              </div>
+            ) : (
+              <TimeField
+                label="Giờ kết thúc"
+                value={schedule.endTime}
+                onChange={(v) => plan({ endTime: v })}
+                error={errors.end_time}
+              />
+            )}
+          </div>
+          <SwitchField
+            label="Đặt giờ kết thúc"
+            hint={
+              schedule.noEndTime
+                ? "Đang tắt: sự kiện không định giờ kết thúc, vé có hiệu lực tới hết ngày kết thúc."
+                : "Tắt nếu sự kiện không định giờ kết thúc."
+            }
+            checked={!schedule.noEndTime}
+            onChange={(on) => plan({ noEndTime: !on })}
           />
-          <TextField
-            label="Kết thúc"
-            type="datetime-local"
-            value={form.end_local}
-            onChange={(e) => set("end_local")(e.target.value)}
-            error={errors.end_local}
-          />
-        </div>
+        </fieldset>
         <div className="flex flex-wrap items-end gap-3">
           <SelectField
             label="Địa điểm"
@@ -201,7 +339,7 @@ function NewVenue({
     <div
       role="group"
       aria-label="Địa điểm mới"
-      className="flex flex-col gap-4 border-[3px] border-dashed border-foreground p-4"
+      className="flex flex-col gap-4 rounded-[18px] border-2 border-dashed border-foreground/30 p-4"
     >
       <b className="text-lg">Địa điểm mới</b>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,0.8fr)]">

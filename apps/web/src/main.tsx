@@ -16,6 +16,22 @@ async function enableMocking(): Promise<void> {
   if (import.meta.env.DEV && import.meta.env.VITE_API_MOCKING === "true") {
     const { startMockWorker } = await import("@/mocks/browser");
     await startMockWorker();
+    return;
+  }
+  // Đã từng chạy `dev:mock` trên cùng origin thì worker MSW vẫn còn đăng ký trong trình duyệt và
+  // tiếp tục trả dữ liệu giả; gỡ nó rồi tải lại để request đi tới backend thật.
+  if (import.meta.env.DEV && "serviceWorker" in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    const stale = registrations.filter((r) =>
+      [r.active, r.waiting, r.installing].some((w) =>
+        w?.scriptURL.endsWith("/mockServiceWorker.js"),
+      ),
+    );
+    if (stale.length > 0) {
+      await Promise.all(stale.map((r) => r.unregister()));
+      window.location.reload();
+      await new Promise<never>(() => undefined);
+    }
   }
 }
 

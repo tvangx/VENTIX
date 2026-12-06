@@ -1,3 +1,8 @@
+import { MerchStorePage } from "@/pages/merch/merch-store-page";
+import { MerchProductPage } from "@/pages/merch/merch-product-page";
+import { AboutPage } from "@/pages/about-page";
+import { VerifyPage } from "@/pages/verify-page";
+import { ResaleOrderPage } from "@/pages/resale-order-page";
 import { Navigate, type RouteObject } from "react-router-dom";
 import { RootLayout } from "@/components/layout/root-layout";
 import { GuestOnly, RequireAuth } from "@/components/layout/route-guards";
@@ -38,6 +43,11 @@ export const routes: RouteObject[] = guarded([
         }),
       },
       { path: "resale", element: <ResalePage /> },
+      { path: "merch", element: <MerchStorePage /> },
+      { path: "merch/:eventId/:productId", element: <MerchProductPage /> },
+      { path: "about", element: <AboutPage /> },
+      // Một route cho cả /verify và /verify/:ticketId: tra cứu không tạo lại trang.
+      { path: "verify/:ticketId?", element: <VerifyPage /> },
       {
         element: <RequireAuth />,
         children: [
@@ -45,6 +55,7 @@ export const routes: RouteObject[] = guarded([
           { path: "events/:id/buy", element: <CartPage /> },
           { path: "orders/:orderId", element: <OrderPage /> },
           { path: "payments/return", element: <OrderPage /> },
+          { path: "resale/orders/:orderId", element: <ResaleOrderPage /> },
           { path: "tickets", element: <TicketsPage /> },
           { path: "notifications", element: <NotificationsPage /> },
           { path: "account", element: <AccountPage /> },
@@ -84,6 +95,31 @@ export const routes: RouteObject[] = guarded([
             }),
           },
           {
+            path: "payouts",
+            lazy: async () => ({
+              Component: (await import("@/pages/organizer/payouts-page")).OrganizerPayoutsPage,
+            }),
+          },
+          {
+            path: "payouts/:id",
+            lazy: async () => ({
+              Component: (await import("@/pages/organizer/payout-detail-page"))
+                .OrganizerPayoutDetailPage,
+            }),
+          },
+          {
+            path: "venues",
+            lazy: async () => ({
+              Component: (await import("@/pages/organizer/venues-page")).OrganizerVenuesPage,
+            }),
+          },
+          {
+            path: "revenue",
+            lazy: async () => ({
+              Component: (await import("@/pages/organizer/revenue-page")).OrganizerRevenuePage,
+            }),
+          },
+          {
             path: "merch",
             lazy: async () => ({
               Component: (await import("@/pages/organizer/merch-page")).OrganizerMerchPage,
@@ -111,6 +147,43 @@ export const routes: RouteObject[] = guarded([
             path: "organizers",
             lazy: async () => ({
               Component: (await import("@/pages/admin/organizers-page")).AdminOrganizersPage,
+            }),
+          },
+          {
+            path: "users",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/users-page")).AdminUsersPage,
+            }),
+          },
+          {
+            path: "users/:id",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/user-detail-page")).AdminUserDetailPage,
+            }),
+          },
+          {
+            path: "finance",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/finance-page")).AdminFinancePage,
+            }),
+          },
+          {
+            path: "payouts",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/payouts-page")).AdminPayoutsPage,
+            }),
+          },
+          {
+            path: "payouts/:id",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/payouts-page")).AdminPayoutDetailPage,
+            }),
+          },
+          {
+            path: "reconciliation",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/reconciliation-page"))
+                .AdminReconciliationPage,
             }),
           },
           {

@@ -3,7 +3,7 @@ import type { CheckInResult } from "../lib/check-in";
 
 const LOOK = {
   ACCEPTED: { tone: "bg-tier-2 text-tier-2-foreground", stamp: ["MỜI", "VÀO"], title: "Mời vào" },
-  USED: { tone: "bg-[#d4d4d8] text-background", stamp: ["ĐÃ", "DÙNG"], title: "Vé đã dùng" },
+  USED: { tone: "bg-[#d4d4d8] text-[#1c1c20]", stamp: ["ĐÃ", "DÙNG"], title: "Vé đã dùng" },
   INVALID: { tone: "bg-background text-foreground", stamp: ["SAI", "MÃ"], title: "Không hợp lệ" },
 } as const;
 

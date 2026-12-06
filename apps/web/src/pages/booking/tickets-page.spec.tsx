@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -92,6 +92,49 @@ describe("vé của tôi", () => {
     const first = await pass();
     await userEvent.setup().click(screen.getByRole("button", { name: /Mở$/ }));
     expect(await pass()).not.toBe(first);
+  });
+
+  it("vé cùng sự kiện, cùng ngày gộp một nhóm; chuyển vé bằng nút và chấm chọn", async () => {
+    buySeat();
+    buy({ event_id: KICH, seat_ids: [seatsOf(KICH)[1]?.id ?? ""] });
+    renderApp("/tickets");
+    const user = userEvent.setup();
+    const group = await screen.findByRole("group", { name: "Vé 1 trên 2" });
+    expect(screen.getByRole("button", { name: "Sắp tới · 2" })).toBeTruthy();
+    // Không còn trải ra ở "Vé khác".
+    expect(screen.queryByRole("heading", { name: "Vé khác" })).toBeNull();
+    const seat = () =>
+      within(screen.getByRole("article", { name: "Vé đang mở" })).getByText("Ghế").nextSibling
+        ?.textContent;
+    await waitFor(() => expect(seat()).toBe("1"));
+    const prev = screen.getByRole("button", { name: "Vé trước" }) as HTMLButtonElement;
+    const next = screen.getByRole("button", { name: "Vé sau" }) as HTMLButtonElement;
+    expect(prev.disabled).toBe(true);
+
+    await user.click(next);
+    expect(group.getAttribute("aria-label")).toBe("Vé 2 trên 2");
+    await waitFor(() => expect(seat()).toBe("2"));
+    expect(next.disabled).toBe(true);
+
+    await user.click(prev);
+    expect(group.getAttribute("aria-label")).toBe("Vé 1 trên 2");
+    await user.click(screen.getByRole("button", { name: "Vé 2" }));
+    expect(group.getAttribute("aria-label")).toBe("Vé 2 trên 2");
+    expect(screen.getByRole("button", { name: "Vé 2" }).getAttribute("aria-current")).toBe("true");
+
+    // Màn cảm ứng: vuốt phải → vé trước; chuột kéo thì không chuyển.
+    const viewport = screen
+      .getByRole("article", { name: "Vé đang mở" })
+      .closest(".overflow-hidden") as HTMLElement;
+    const swipe = (pointerType: string, from: number, to: number) => {
+      fireEvent.pointerDown(viewport, { pointerId: 1, clientX: from, clientY: 100, pointerType });
+      fireEvent.pointerMove(viewport, { pointerId: 1, clientX: to, clientY: 102, pointerType });
+      fireEvent.pointerUp(viewport, { pointerId: 1, clientX: to, clientY: 102, pointerType });
+    };
+    swipe("mouse", 300, 100);
+    expect(group.getAttribute("aria-label")).toBe("Vé 2 trên 2");
+    swipe("touch", 100, 300);
+    expect(group.getAttribute("aria-label")).toBe("Vé 1 trên 2");
   });
 
   it("vé đang bán lại và vé đã soát nằm ở nhóm riêng, không có mã QR", async () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
@@ -29,19 +29,32 @@ it("chuông báo số chưa đọc, trang thông báo đánh dấu đã đọc",
 
   const user = userEvent.setup();
   renderApp("/explore");
-  const [bell] = await screen.findAllByRole("link", { name: "Thông báo, 1 chưa đọc" });
+  // Header có chuông ở cả bản desktop và mobile; dùng chuông đầu tiên.
+  const [bell] = await screen.findAllByRole("button", { name: "Thông báo, 1 chưa đọc" });
   await user.click(bell as HTMLElement);
+  expect(bell?.getAttribute("aria-expanded")).toBe("true");
 
-  const item = await screen.findByRole("link", { name: /Thanh toán thành công/ });
+  // Danh sách thả xuống ngay tại chỗ, không đổi trang.
+  const [panel] = screen.getAllByRole("region", { name: "Danh sách thông báo" });
+  const item = await within(panel as HTMLElement).findByRole("link", {
+    name: /Thanh toán thành công/,
+  });
   expect(item.getAttribute("href")).toBe(`/orders/${order.id}`);
+
   mockServer.use(
     http.post("*/api/notification/v1/notifications/read", () => HttpResponse.error(), {
       once: true,
     }),
   );
-  await user.click(screen.getByRole("button", { name: "Đánh dấu đã đọc" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("chưa đánh dấu được");
-  await user.click(screen.getByRole("button", { name: "Đánh dấu đã đọc" }));
-  expect(await screen.findAllByRole("link", { name: "Thông báo" })).not.toHaveLength(0);
-  expect(screen.queryByRole("button", { name: "Đánh dấu đã đọc" })).toBeNull();
+  await user.click(within(panel as HTMLElement).getByRole("button", { name: "Đánh dấu đã đọc" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Chưa đánh dấu được");
+  await user.click(within(panel as HTMLElement).getByRole("button", { name: "Đánh dấu đã đọc" }));
+  expect(await screen.findAllByRole("button", { name: "Thông báo" })).not.toHaveLength(0);
+
+  // Bấm vào thông báo thì tới trang liên quan và danh sách đóng lại.
+  await user.click(
+    within(panel as HTMLElement).getByRole("link", { name: /Thanh toán thành công/ }),
+  );
+  expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
+  expect(bell?.getAttribute("aria-expanded")).toBe("false");
 });

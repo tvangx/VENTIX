@@ -63,6 +63,7 @@ export function App() {
       session={session}
       scans={scans}
       onChangeGate={() => setSession(null)}
+      onSignOut={() => void signOut()}
     />
   );
 }

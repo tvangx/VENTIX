@@ -1,6 +1,11 @@
 import type { ParsedMessage, SqlExecutor } from "@ticketing/outbox-inbox";
 
-/** Tạo thông báo từ sự kiện đơn hàng và vé. Mỗi đơn chỉ báo một lần cho mỗi loại, dù có nhiều vé. */
+const vnd = (amount: number) => `${amount.toLocaleString("vi-VN")}đ`;
+
+/**
+ * Tạo thông báo từ sự kiện đơn hàng, vé và sàn bán lại. Mỗi đơn chỉ báo một lần cho mỗi loại, dù có
+ * nhiều vé.
+ */
 export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): Promise<void> {
   switch (message.type) {
     case "OrderCreated":
@@ -11,10 +16,36 @@ export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): 
       return;
     case "OrderConfirmed":
       return create(exec, message, "order-confirmed", message.data.user_id, {
-        total: `${message.data.total_amount_vnd.toLocaleString("vi-VN")}đ`,
+        total: vnd(message.data.total_amount_vnd),
       });
     case "TicketIssued":
       return create(exec, message, "tickets-issued", message.data.owner_user_id);
+    case "ResaleCompleted": {
+      // Người bán và người mua mỗi người một thông báo, cùng khóa chống trùng theo đơn resale.
+      const { resale_order_id, listing_id, ticket_id, amount_vnd } = message.data;
+      const refs = { resale_order_id, listing_id, ticket_id };
+      const values = { amount: vnd(amount_vnd) };
+      const at = message.occurred_at;
+      await createFor(
+        exec,
+        at,
+        "resale-sold",
+        message.data.seller_id,
+        resale_order_id,
+        values,
+        refs,
+      );
+      await createFor(
+        exec,
+        at,
+        "resale-bought",
+        message.data.buyer_id,
+        resale_order_id,
+        values,
+        refs,
+      );
+      return;
+    }
     case "ResalePayoutPaid":
       // Mỗi payout báo một lần cho mỗi kênh; khóa dedupe theo payout_id.
       return createFor(
@@ -24,7 +55,7 @@ export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): 
         message.data.seller_id,
         message.data.payout_id,
         {
-          amount: `${message.data.amount_vnd.toLocaleString("vi-VN")}đ`,
+          amount: vnd(message.data.amount_vnd),
         },
         { payout_id: message.data.payout_id, resale_order_id: message.data.resale_order_id },
       );

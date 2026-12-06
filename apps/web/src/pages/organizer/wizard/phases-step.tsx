@@ -10,7 +10,7 @@ import {
   vnLocalToUtc,
   type SalePhaseForm,
 } from "@/lib/organizer/forms";
-import { CheckField, FormAlert, StepHeading, TextField } from "./form-parts";
+import { CheckField, DateTimeField, FormAlert, StepHeading, TextField } from "./form-parts";
 import type { StepProps } from "./wizard-page";
 
 // Đợt mở bán: giờ mở/đóng (giờ Việt Nam), giới hạn vé mỗi người, hàng chờ (admit_rate = số người
@@ -159,25 +159,27 @@ function PhaseRow({
     <div
       role="group"
       aria-label={title}
-      className={current ? "bg-card" : "border-[3px] border-dashed border-foreground"}
+      className={
+        current
+          ? "rounded-[18px] border border-foreground/12 bg-card shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)]"
+          : "rounded-[18px] border-2 border-dashed border-foreground/30"
+      }
     >
       <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-4 md:p-5">
         <b aria-hidden="true" className="text-lg">
           {title}
         </b>
         <div className="grid gap-3.5 sm:grid-cols-2">
-          <TextField
+          <DateTimeField
             label="Mở bán"
-            type="datetime-local"
             value={form.starts_local}
-            onChange={(e) => setForm({ ...form, starts_local: e.target.value })}
+            onChange={(v) => setForm({ ...form, starts_local: v })}
             error={errors.starts_local}
           />
-          <TextField
+          <DateTimeField
             label="Đóng bán"
-            type="datetime-local"
             value={form.ends_local}
-            onChange={(e) => setForm({ ...form, ends_local: e.target.value })}
+            onChange={(v) => setForm({ ...form, ends_local: v })}
             error={errors.ends_local}
           />
           <TextField

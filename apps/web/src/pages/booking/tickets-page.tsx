@@ -1,19 +1,23 @@
+import { Alert } from "@/components/ui/alert";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { StageBeams } from "@/components/brand/stage-beams";
 import { Button } from "@/components/ui/button";
+import { CarouselNav, SlideTrack } from "@/components/ui/carousel-nav";
 import { formatDateTime, formatDayMonth, mapsUrl } from "@/lib/catalog/format";
 import { eventDetailOptions, useNow } from "@/lib/catalog/queries";
 import type { CatalogDetail } from "@/lib/catalog/sale";
 import {
+  bundleTickets,
   calendarUrl,
   ticketGroup,
   usePlace,
   useTicketToken,
   useTickets,
   type Ticket,
+  type TicketBundle,
   type TicketGroup,
 } from "@/lib/tickets/tickets";
 import { cn } from "@/lib/utils";
@@ -36,7 +40,7 @@ export function TicketsPage() {
   const tickets = useTickets();
   const now = useNow(60_000);
   const [group, setGroup] = useState<TicketGroup>("upcoming");
-  const [openId, setOpenId] = useState<string>();
+  const [openKey, setOpenKey] = useState<string>();
   const eventIds = [...new Set((tickets.data ?? []).map((ticket) => ticket.event_id))];
   const events = useQueries({ queries: eventIds.map(eventDetailOptions) });
   const eventOf = (ticket: Ticket) => events[eventIds.indexOf(ticket.event_id)]?.data;
@@ -46,15 +50,15 @@ export function TicketsPage() {
   const sorted = [...(tickets.data ?? [])].sort((a, b) => startOf(a).localeCompare(startOf(b)));
   const inGroup = (id: TicketGroup) =>
     sorted.filter((ticket) => ticketGroup(ticket, eventOf(ticket), now) === id);
-  const shown = inGroup(group);
-  const open = shown.find((ticket) => ticket.id === openId) ?? shown[0];
-  const others = shown.filter((ticket) => ticket !== open);
+  const bundles = bundleTickets(inGroup(group), eventOf);
+  const open = bundles.find((bundle) => bundle.key === openKey) ?? bundles[0];
+  const others = bundles.filter((bundle) => bundle !== open);
 
   return (
     <div>
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
-        <div className="relative mx-auto flex max-w-[1312px] flex-col gap-10 px-4 pt-6 pb-14 md:gap-14 md:px-8 md:pt-8 md:pb-24 xl:px-16">
+        <div className="relative mx-auto flex max-w-[82rem] flex-col gap-10 px-4 pt-6 pb-14 md:gap-14 md:px-8 md:pt-8 md:pb-24 xl:px-16">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <h1 className="m-0 text-[60px] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[104px]">
               Vé <span className="font-serif font-medium text-stage-emphasis italic">của tôi</span>
@@ -82,9 +86,7 @@ export function TicketsPage() {
 
           {tickets.isError && !tickets.data ? (
             <div className="flex flex-col items-start gap-4">
-              <p role="alert" className="m-0 text-lg font-bold">
-                Lỗi: chưa tải được vé.
-              </p>
+              <Alert>Lỗi: chưa tải được vé.</Alert>
               <Button type="button" onClick={() => void tickets.refetch()}>
                 Thử lại
               </Button>
@@ -94,10 +96,10 @@ export function TicketsPage() {
               Đang tải vé…
             </p>
           ) : open ? (
-            <TicketPass
-              key={open.id}
-              ticket={open}
-              event={eventOf(open)}
+            <TicketStack
+              key={open.key}
+              bundle={open}
+              event={eventOf(open.tickets[0] as Ticket)}
               canResell={group === "upcoming"}
             />
           ) : (
@@ -112,24 +114,24 @@ export function TicketsPage() {
       </section>
 
       {!loading && others.length > 0 ? (
-        <section className="mx-auto flex max-w-[1312px] flex-col gap-7 px-4 py-12 md:px-8 md:py-20 xl:px-16">
+        <section className="mx-auto flex max-w-[82rem] flex-col gap-7 px-4 py-12 md:px-8 md:py-20 xl:px-16">
           <h2 className="m-0 text-[32px] font-extrabold tracking-[-0.05em] md:text-[56px]">
             Vé <span className="font-serif font-medium text-emphasis italic">khác</span>
           </h2>
           <ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-2 md:gap-7 lg:grid-cols-3">
-            {others.map((ticket, i) => (
-              <li key={ticket.id}>
+            {others.map((bundle, i) => (
+              <li key={bundle.key}>
                 <OtherTicket
-                  ticket={ticket}
-                  event={eventOf(ticket)}
+                  bundle={bundle}
+                  event={eventOf(bundle.tickets[0] as Ticket)}
                   className={
                     i % 2
                       ? "rotate-1 bg-tier-3 text-tier-3-foreground"
                       : "-rotate-1 bg-tier-1 text-tier-1-foreground"
                   }
                   onOpen={() => {
-                    setOpenId(ticket.id);
-                    window.scrollTo({ top: 0 });
+                    setOpenKey(bundle.key);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                 />
               </li>
@@ -141,14 +143,68 @@ export function TicketsPage() {
   );
 }
 
+/**
+ * Nhóm vé cùng sự kiện, cùng ngày: các vé trượt ngang, chuyển bằng nút trước/sau, chấm chọn, hoặc vuốt
+ * trên màn cảm ứng.
+ */
+function TicketStack({
+  bundle,
+  event,
+  canResell,
+}: {
+  bundle: TicketBundle;
+  event: CatalogDetail | undefined;
+  canResell: boolean;
+}) {
+  const count = bundle.tickets.length;
+  const [index, setIndex] = useState(0);
+  const current = Math.min(index, count - 1);
+
+  return (
+    <div
+      role="group"
+      aria-roledescription="nhóm vé"
+      aria-label={count > 1 ? `Vé ${current + 1} trên ${count}` : "Vé"}
+      className="flex flex-col gap-6"
+    >
+      <SlideTrack current={current} onChange={setIndex}>
+        {bundle.tickets.map((item) => (
+          <TicketPass
+            key={item.id}
+            ticket={item}
+            event={event}
+            canResell={canResell}
+            count={count}
+          />
+        ))}
+      </SlideTrack>
+      {count > 1 ? (
+        <CarouselNav
+          count={count}
+          current={current}
+          onChange={setIndex}
+          itemLabel="Vé"
+          prevLabel="Vé trước"
+          nextLabel="Vé sau"
+          dotLabel={(i) => `Vé ${i + 1}`}
+          showCounter
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function TicketPass({
   ticket,
   event,
   canResell,
+  count = 1,
 }: {
   ticket: Ticket;
   event: CatalogDetail | undefined;
   canResell: boolean;
+  /** Số vé trong nhóm: nhiều vé thì xếp thêm lớp giấy phía sau. */
+  count?: number;
 }) {
   const { seat, className, loading } = usePlace(ticket, event);
   const place: [string, string | number | undefined][] = [
@@ -162,6 +218,11 @@ function TicketPass({
     <article aria-label="Vé đang mở" className="relative">
       <div aria-hidden="true" className="absolute inset-x-2 -inset-y-2 -rotate-2 bg-tier-3" />
       <div aria-hidden="true" className="absolute inset-x-1 -inset-y-1 rotate-1 bg-tier-1" />
+      {count > 1 ? (
+        <span className="absolute -top-4 right-4 z-10 rotate-3 rounded-full bg-stage-foreground px-3.5 py-1.5 text-sm font-extrabold text-stage shadow-lg">
+          {count} vé
+        </span>
+      ) : null}
       <div className="relative flex flex-col bg-tier-2 text-tier-2-foreground lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-6 px-5 py-6 md:px-9 md:py-9">
           <div>
@@ -216,7 +277,7 @@ function TicketPass({
           aria-hidden="true"
           className="mx-5 border-t-[3px] border-dashed border-current lg:mx-0 lg:my-5 lg:border-t-0 lg:border-l-[3px]"
         />
-        <div className="flex flex-col items-center justify-center gap-4 px-5 py-7 lg:w-[380px]">
+        <div className="flex flex-col items-center justify-center gap-4 px-5 py-7 lg:w-[23.75rem]">
           {ticket.status === "ACTIVE" ? (
             <TicketQr ticket={ticket} />
           ) : (
@@ -244,9 +305,9 @@ function TicketQr({ ticket }: { ticket: Ticket }) {
     }
     return (
       <>
-        <p role="alert" className="m-0 max-w-[28ch] text-center text-lg font-bold">
+        <Alert className="max-w-[28ch]">
           Chưa lấy được mã vé. Kiểm tra kết nối mạng rồi thử lại.
-        </p>
+        </Alert>
         <Button type="button" variant="outline" onClick={() => void token.refetch()}>
           Thử lại
         </Button>
@@ -263,7 +324,7 @@ function TicketQr({ ticket }: { ticket: Ticket }) {
       <div className="rounded-[18px] bg-white p-4">
         <QRCodeSVG value={code.payload} size={250} title="Mã QR vé" className="block max-w-full" />
       </div>
-      <div className="flex w-[282px] max-w-full flex-col gap-2">
+      <div className="flex w-[17.625rem] max-w-full flex-col gap-2">
         <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-black/30">
           <div
             className="h-full bg-tier-1 transition-[width] duration-1000 ease-linear motion-reduce:transition-none"
@@ -282,36 +343,54 @@ function TicketQr({ ticket }: { ticket: Ticket }) {
 }
 
 function OtherTicket({
-  ticket,
+  bundle,
   event,
   className,
   onOpen,
 }: {
-  ticket: Ticket;
+  bundle: TicketBundle;
   event: CatalogDetail | undefined;
   className: string;
   onOpen: () => void;
 }) {
-  const { label } = usePlace(ticket, event);
+  const first = bundle.tickets[0] as Ticket;
+  const { label } = usePlace(first, event);
+  const count = bundle.tickets.length;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={cn(
-        "flex w-full cursor-pointer items-center gap-4 px-5 py-5 text-left outline-none focus-visible:ring-4 focus-visible:ring-ring",
-        className,
-      )}
-    >
-      <span className="min-w-0 flex-1">
-        <span className="text-sm font-semibold">
-          {event ? formatDayMonth(event.start_at) : "Vé"}
+    <div className="group relative">
+      {count > 1 ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 translate-x-2 translate-y-2 rotate-2 bg-tier-2 transition-transform duration-300 group-hover:translate-x-3 group-hover:translate-y-3 group-hover:rotate-3"
+          />
+          {count > 2 ? (
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 translate-x-1 translate-y-1 rotate-1 bg-tier-4 transition-transform duration-300 group-hover:translate-x-1.5 group-hover:translate-y-1.5 group-hover:rotate-[1.5deg]"
+            />
+          ) : null}
+        </>
+      ) : null}
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cn(
+          "relative flex w-full cursor-pointer items-center gap-4 px-5 py-5 text-left shadow-[0_10px_30px_-20px_rgb(0_0_0/0.6)] outline-none transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-0 focus-visible:ring-4 focus-visible:ring-ring",
+          className,
+        )}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="text-sm font-semibold">
+            {event ? formatDayMonth(event.start_at) : "Vé"}
+          </span>
+          <b className="mt-1 block text-xl leading-tight font-extrabold">
+            {event?.title ?? "Vé sự kiện"}
+          </b>
+          <span className="text-[15px]">{count > 1 ? `${count} vé` : label}</span>
         </span>
-        <b className="mt-1 block text-xl leading-tight font-extrabold">
-          {event?.title ?? "Vé sự kiện"}
-        </b>
-        <span className="text-[15px]">{label}</span>
-      </span>
-      <b className="border-l-[3px] border-dashed border-current py-3 pl-4">Mở</b>
-    </button>
+        <b className="border-l-[3px] border-dashed border-current py-3 pl-4">Mở</b>
+      </button>
+    </div>
   );
 }

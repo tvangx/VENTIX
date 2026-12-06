@@ -33,7 +33,7 @@ export function EventTicketCard({ card, index }: { card: CatalogCard; index: num
     <Link
       to={`/events/${card.id}`}
       className={cn(
-        "group flex flex-col bg-card text-card-foreground no-underline outline-none transition-transform duration-300 hover:-translate-y-1.5 hover:rotate-0 focus-visible:rotate-0 focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none",
+        "group flex flex-col bg-card text-card-foreground no-underline outline-none transition-[transform,box-shadow] duration-300 hover:-translate-y-1.5 hover:rotate-0 hover:shadow-[0_24px_50px_-28px_rgb(0_0_0/0.65)] focus-visible:rotate-0 focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none",
         TILTS[index % TILTS.length],
       )}
     >
@@ -41,7 +41,7 @@ export function EventTicketCard({ card, index }: { card: CatalogCard; index: num
         <Image
           src={src}
           loading="lazy"
-          className="size-full object-cover"
+          className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
           fallback={
             <div aria-hidden="true" className="relative size-full">
               <span className="absolute -top-8 -right-8 size-32 rounded-full bg-current opacity-20" />
@@ -74,7 +74,7 @@ export function EventListRow({ card }: { card: CatalogCard }) {
   return (
     <Link
       to={`/events/${card.id}`}
-      className="grid grid-cols-[76px_minmax(0,1fr)] gap-4 bg-card text-card-foreground no-underline outline-none focus-visible:ring-4 focus-visible:ring-ring md:grid-cols-[96px_minmax(0,1fr)_auto]"
+      className="group lift grid grid-cols-[76px_minmax(0,1fr)] gap-4 bg-card text-card-foreground no-underline outline-none focus-visible:ring-4 focus-visible:ring-ring md:grid-cols-[96px_minmax(0,1fr)_auto]"
     >
       <span className="flex flex-col items-center justify-center bg-secondary py-3 text-secondary-foreground">
         <b className="text-3xl leading-[0.9] font-extrabold tracking-[-0.05em]">
@@ -92,7 +92,7 @@ export function EventListRow({ card }: { card: CatalogCard }) {
         </span>
       </span>
       <span className="hidden items-center pr-5 md:flex">
-        <span className="rounded-full border-2 border-current px-4 py-2 text-sm font-bold">
+        <span className="rounded-full border-2 border-current px-4 py-2 text-sm font-bold transition-colors group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary">
           Xem vé
         </span>
       </span>

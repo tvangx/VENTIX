@@ -151,6 +151,34 @@ describe("notifications (integration)", () => {
     expect(await (await as(randomUUID())).list()).toEqual([]);
   });
 
+  it("tells the seller and the buyer when a resale completes, once each", async () => {
+    const sellerId = randomUUID();
+    const buyerId = randomUUID();
+    const sold = newMessage("ResaleCompleted", {
+      resale_order_id: randomUUID(),
+      listing_id: randomUUID(),
+      ticket_id: randomUUID(),
+      seller_id: sellerId,
+      buyer_id: buyerId,
+      amount_vnd: 1_500_000,
+    });
+    await emit(sold);
+    await emit(sold);
+    await emit({ ...sold, message_id: randomUUID() });
+
+    expect(await (await as(sellerId)).list()).toEqual([
+      expect.objectContaining({
+        title: "Bán vé lại thành công",
+        body: expect.stringContaining("1.500.000đ"),
+        link: "/resale",
+        read: false,
+      }),
+    ]);
+    expect(await (await as(buyerId)).list()).toEqual([
+      expect.objectContaining({ title: "Mua vé bán lại thành công", link: "/tickets" }),
+    ]);
+  });
+
   it("retries when SMTP fails and never emails about old events", async () => {
     const userId = randomUUID();
     const orderId = randomUUID();

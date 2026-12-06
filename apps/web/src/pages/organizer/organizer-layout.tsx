@@ -1,4 +1,13 @@
+import { Alert } from "@/components/ui/alert";
 import { useQuery } from "@tanstack/react-query";
+import {
+  CalendarDays,
+  ChartColumn,
+  Landmark,
+  LayoutDashboard,
+  MapPin,
+  ShoppingBag,
+} from "lucide-react";
 import { Outlet } from "react-router-dom";
 import { ConsoleShell } from "@/components/layout/console-shell";
 import { Button } from "@/components/ui/button";
@@ -18,9 +27,12 @@ function Shell({ children }: { children: React.ReactNode }) {
       tagline="hậu trường"
       tone="bg-[#1c1c20]"
       items={[
-        ["/organizer/dashboard", "Tổng quan"],
-        ["/organizer/events", "Sự kiện"],
-        ["/organizer/merch", "Merch và kho"],
+        ["/organizer/dashboard", "Tổng quan", LayoutDashboard],
+        ["/organizer/revenue", "Doanh thu", ChartColumn],
+        ["/organizer/payouts", "Quyết toán", Landmark],
+        ["/organizer/events", "Sự kiện", CalendarDays],
+        ["/organizer/venues", "Địa điểm", MapPin],
+        ["/organizer/merch", "Merch và kho", ShoppingBag],
       ]}
     >
       {children}
@@ -56,18 +68,22 @@ export function OrganizerLayout() {
   if (me.isError || error) {
     return (
       <Shell>
-        <div role="alert" className="flex flex-col items-start gap-4">
-          <p className="m-0 text-lg font-bold">{organizerErrorMessage(me.error ?? error)}</p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (me.isError) void me.refetch();
-              else void exchange.refetch();
-            }}
-          >
-            Thử lại
-          </Button>
-        </div>
+        <Alert
+          action={
+            <Button
+              variant="paper"
+              size="sm"
+              onClick={() => {
+                if (me.isError) void me.refetch();
+                else void exchange.refetch();
+              }}
+            >
+              Thử lại
+            </Button>
+          }
+        >
+          {organizerErrorMessage(me.error ?? error)}
+        </Alert>
       </Shell>
     );
   }

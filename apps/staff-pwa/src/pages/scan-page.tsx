@@ -1,8 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { ApiError } from "../lib/api";
+import { ApiError, fetchRevocations } from "../lib/api";
 import { checkIn } from "../lib/check-in";
+import { applyRevocations, checkInLive } from "../lib/online";
 import { downloadPackage, serverNow, type TicketPackage } from "../lib/ticket-package";
 import type { Scans } from "../lib/use-scans";
 import type { Session, Vault } from "../lib/vault";
@@ -56,26 +57,64 @@ function usePackage(vault: Vault, { gate, pkg }: Session) {
   });
 }
 
+const REVOCATION_POLL_MS = 120_000;
+
+/**
+ * Kéo danh sách vé bị thu hồi khi có mạng (ngay lúc có mạng lại và định kỳ), bỏ các vé đó khỏi gói
+ * vé trên máy để soát ngoại tuyến không cho vé đã hoàn tiền / đổi chủ vào cửa.
+ */
+function useRevocations(
+  vault: Vault,
+  session: Session,
+  pkg: TicketPackage | null | undefined,
+  online: boolean,
+) {
+  const queryClient = useQueryClient();
+  const deviceId = pkg?.device.device_id;
+  return useQuery({
+    queryKey: ["revocations", session.gate.id, deviceId],
+    enabled: online && Boolean(deviceId),
+    refetchOnReconnect: "always",
+    refetchInterval: REVOCATION_POLL_MS,
+    queryFn: async () => {
+      const change = await fetchRevocations(deviceId ?? "");
+      const current = queryClient.getQueryData<TicketPackage | null>(["package", session.gate.id]);
+      if (!current) return { removed: 0, at: new Date().toISOString() };
+      const next = applyRevocations(current, change);
+      if (next.removed > 0) {
+        await vault.save({ gate: session.gate, pkg: next.pkg });
+        queryClient.setQueryData(["package", session.gate.id], next.pkg);
+      }
+      return { removed: next.removed, at: new Date().toISOString() };
+    },
+  });
+}
+
 export function ScanPage({
   vault,
   session,
   scans,
   onChangeGate,
+  onSignOut,
 }: {
   vault: Vault;
   session: Session;
   scans: Scans;
   onChangeGate: () => void;
+  onSignOut: () => void;
 }) {
   const { gate } = session;
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
   const download = usePackage(vault, session);
   const pkg = download.data;
   const [showSync, setShowSync] = useState(false);
+  // Có mạng thì mặc định soát trực tuyến; nhân viên tắt được khi mạng chập chờn.
+  const [live, setLive] = useState(true);
+  const revocations = useRevocations(vault, session, pkg, online);
   const check = useMutation({
     mutationFn: async (text: string) => {
       if (!pkg) throw new Error("Chưa có gói vé");
-      return checkIn(vault, pkg, text);
+      return online && live ? checkInLive(vault, pkg, text) : checkIn(vault, pkg, text);
     },
     onSuccess: () => scans.reload(),
   });
@@ -105,7 +144,7 @@ export function ScanPage({
           <span className="font-serif italic">{gate.event_title}</span>
         </span>
         <b className="rounded-full bg-tier-3 px-3.5 py-2 text-sm whitespace-nowrap text-tier-3-foreground">
-          {online ? "Có mạng" : "Ngoại tuyến"}
+          {online ? (live ? "Soát trực tuyến" : "Có mạng") : "Ngoại tuyến"}
         </b>
       </header>
       <dl className="m-0 grid grid-cols-2 gap-3.5">
@@ -137,15 +176,44 @@ export function ScanPage({
           <p className="m-0 text-sm">
             Gói có {pkg?.tickets.length ?? 0} vé, soát được khi mất mạng thêm {minutesLeft} phút.
           </p>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={live}
+              disabled={!online}
+              onChange={(e) => setLive(e.target.checked)}
+              className="size-4"
+            />
+            Soát trực tuyến khi có mạng (chặn vé vừa dùng ở cổng khác)
+          </label>
+          <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
+            {revocations.data
+              ? `Đã cập nhật vé bị thu hồi lúc ${new Date(revocations.data.at).toLocaleTimeString("vi-VN")}${revocations.data.removed > 0 ? ` · bỏ ${revocations.data.removed} vé` : ""}.`
+              : online
+                ? "Chưa cập nhật vé bị thu hồi."
+                : "Có mạng lại sẽ tự cập nhật vé bị thu hồi."}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!online || revocations.isFetching}
+              onClick={() => void revocations.refetch()}
+            >
+              {revocations.isFetching ? "Đang cập nhật…" : "Làm mới vé thu hồi"}
+            </Button>
+          </p>
         </>
       )}
       <ErrorText error={online ? download.error : null} />
-      <div className="mt-auto grid grid-cols-2 gap-2">
+      <div className="mt-auto grid grid-cols-3 gap-2">
         <Button type="button" className="px-3" onClick={() => setShowSync(true)}>
           {scans.conflicts.length > 0 ? `Cần xử lý · ${scans.conflicts.length}` : "Đồng bộ"}
         </Button>
         <Button type="button" variant="outline" className="px-3" onClick={onChangeGate}>
           Đổi cổng
+        </Button>
+        <Button type="button" variant="outline" className="px-3" onClick={onSignOut}>
+          Đăng xuất
         </Button>
       </div>
       {check.isSuccess || check.isError ? (
