@@ -188,8 +188,8 @@ services:
       LOG_FILE_PATH: /var/log/ticketing/resale.log
       DATABASE_URL: postgresql://resale_user:${DB_PASSWORD_RESALE:-resale_dev}@postgres:5432/resale_db
       TICKET_SERVICE_URL: http://ticket:3005
-      RESALE_WORKERS_ENABLED: "false"
-      RESALE_RECOVERY_ENABLED: "false"
+      RESALE_WORKERS_ENABLED: "true"
+      RESALE_RECOVERY_ENABLED: "true"
     command:
       [
         "sh",

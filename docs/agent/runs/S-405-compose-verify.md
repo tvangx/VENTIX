@@ -22,3 +22,13 @@
 ## Cập nhật: script đã commit
 
 Script điều khiển được đưa vào repo: `scripts/verify-resale-flow.sh` (+ `.mjs`), chạy bằng `make verify-resale`. Yêu cầu: `make up-infra && make verify` và `pnpm build`. Script kiểm tra hạ tầng/cổng, chạy `prisma migrate deploy` bằng role riêng (bỏ qua bằng `SKIP_MIGRATE=1`), dựng ba service từ bản build, chạy 16 kiểm tra của ba luồng rồi dọn tiến trình (log giữ lại khi lỗi, hoặc khi `KEEP_LOGS=1`). Đã chạy thật: 16/16 đạt, không còn tiến trình sót; đường lỗi (thiếu hạ tầng, cổng bận) thoát mã 2 với hướng dẫn.
+
+## Cập nhật 2026-12-06: `make up` đầy đủ + verify-resale trên container
+
+- `make up` không build được trong sandbox của agent (build container không có mạng; apt chỉ chạy qua HTTPS và `deb.debian.org` phải được cho phép). Image `ticketing-dev/workspace:local` được build thủ công bằng một Dockerfile tạm ngoài repo (apt đổi sang HTTPS, tin CA của proxy, giữ nguyên các bước còn lại của `Dockerfile.dev`), rồi `docker compose ... up -d --no-build`. Trên máy có mạng bình thường dùng `make up` như thường.
+- **Phát hiện 1:** với `.env` mới tạo từ `.env.example`, `identity` và `ticket` crash-loop vì compose truyền chuỗi rỗng cho biến tùy chọn (`ADMIN_EMAIL/ADMIN_PASSWORD`, `TICKET_*`) mà schema từ chối. Đã ghi hướng dẫn vào `.env.example` (chưa đổi schema).
+- **Phát hiện 2:** `docker-compose.dev-apps.yml` cố định `RESALE_WORKERS_ENABLED`/`RESALE_RECOVERY_ENABLED` = `"false"`, nên resale trong compose không nhận Kafka (mua/escrow/hoàn tiền không chạy). Đã đổi thành `"true"`.
+- `make verify`: TẤT CẢ OK. Backend 3001–3009 ready (sau khi sửa trên).
+- `USE_RUNNING=1 make verify-resale` (script mới hỗ trợ: dùng service trong compose, token thật từ identity qua JWKS): **16/16 kiểm tra đạt**, resale/payment/ticket không log lỗi, `ticket/resale/payment/audit .dlq` rỗng.
+- DLQ khác trong lần chạy, đều do dữ liệu tổng hợp của script (không phải lỗi Resale/Payment/Ticket): `booking.orders.dlq` (16): `finance-v1` từ chối `OrderConfirmed` giả vì chưa có event snapshot (Booking thật không gặp); `event.lifecycle.dlq` (2): bản `EventApproved` v1 của lần chạy trước trên máy (booking và payment yêu cầu v2).
+- **Chưa xử lý:** `web` và `staff-pwa` restart liên tục ("No projects matched the filters in /workspace"); chưa điều tra, có thể do image build thủ công khác `Dockerfile.dev`. Chưa đi qua Kong `:8000`.
