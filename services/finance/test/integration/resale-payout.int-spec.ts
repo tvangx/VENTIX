@@ -522,6 +522,24 @@ describe("S-501 payout cho người bán resale: ghi nhận, duyệt, chuyển k
       )
     ).rows.map((r) => r.action);
     expect(actions).toContain("RESALE_PAYOUT_REJECTED");
+    // Báo người bán qua sự kiện: đúng một lần mỗi payout, không mang lý do nội bộ, không có ResalePayoutPaid.
+    const rejectedEvents = (
+      await f.repo.pool.query(
+        "SELECT payload,message_key FROM outbox_events WHERE event_type='ResalePayoutRejected' AND payload->'data'->>'payout_id' = ANY($1)",
+        [[payout.id, pending.id]],
+      )
+    ).rows;
+    expect(rejectedEvents).toHaveLength(2);
+    const first = rejectedEvents.find((row) => row.payload.data.payout_id === payout.id);
+    expect(first.message_key).toBe(message.data.listing_id);
+    expect(first.payload.data).toEqual({
+      payout_id: payout.id,
+      resale_order_id: message.data.resale_order_id,
+      listing_id: message.data.listing_id,
+      seller_id: subject(seller),
+      amount_vnd: 76000,
+    });
+    expect(JSON.stringify(first.payload)).not.toContain("Nghi gian lận");
     const overview = await request(server())
       .get("/v1/admin/finance/overview")
       .set("Authorization", `Bearer ${admin}`)

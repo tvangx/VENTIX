@@ -59,6 +59,16 @@ export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): 
         },
         { payout_id: message.data.payout_id, resale_order_id: message.data.resale_order_id },
       );
+    case "ResalePayoutRejected":
+      return createFor(
+        exec,
+        message.occurred_at,
+        "resale-payout-rejected",
+        message.data.seller_id,
+        message.data.payout_id,
+        { amount: vnd(message.data.amount_vnd) },
+        { payout_id: message.data.payout_id, resale_order_id: message.data.resale_order_id },
+      );
     case "OrderExpired":
     case "OrderCancelled": {
       const [owner] = await exec.query<{ user_id: string }>(

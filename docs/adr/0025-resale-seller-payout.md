@@ -28,11 +28,11 @@ Quyết định của người giao việc: tiền chuyển sang quỹ chờ x�
 - Việc trả lại người bán hay sung công làm ngoài hệ thống; khi có chính sách sẽ thêm bút toán xử lý quỹ (`UNCLAIMED_SELLER_FUNDS` → `PLATFORM_CASH` hoặc doanh thu khác). Số dư hiển thị ở `GET /v1/admin/finance/overview` (`ledger.unclaimed_seller_funds_vnd`).
 - Xóa snapshot tài khoản ngân hàng (số tài khoản mã hóa, tên ngân hàng, chủ tài khoản) và dữ liệu tạm giữ khi từ chối; lý do và người từ chối nằm ở `reject_reason`, `rejected_by`, `rejected_at` và audit `RESALE_PAYOUT_REJECTED`.
 - Người bán xem được trạng thái `REJECTED` ở `GET /v1/me/resale-payouts` nhưng `reject_reason`, `hold_reason`, `held_from` bị ẩn (ghi chú nội bộ của Admin). Trước đó `hold_reason` bị lộ cho người bán qua endpoint này; đã sửa cùng lượt.
-- Không gửi thông báo cho người bán khi từ chối (chưa có yêu cầu và nội dung cần thống nhất): để mở.
+- **Thông báo người bán khi từ chối:** hợp đồng additive `ResalePayoutRejected` v1 (`resale.events`, key `listing_id`: `payout_id`, `resale_order_id`, `listing_id`, `seller_id`, `amount_vnd`), finance phát qua Outbox cùng transaction với `REJECTED`, đúng một lần. Cố ý không mang lý do (ghi chú nội bộ). Notification gửi mẫu `resale-payout-rejected` (EMAIL + IN-APP, idempotent theo `payout_id`): "Khoản ... chưa thể chuyển cho bạn, vui lòng liên hệ bộ phận hỗ trợ".
 
 ## Chưa làm
 
 - **VAT / hóa đơn cho phí nền tảng resale:** cần quyết định kế toán (thuế suất, phí đã gồm hay chưa gồm VAT, bên xuất/nhận hóa đơn). Không tự đặt chính sách thuế.
 - Xử lý quỹ `UNCLAIMED_SELLER_FUNDS` (trả lại người bán, sung công) và mở lại payout đã từ chối (đã quyết định không mở lại trong hệ thống).
-- Thông báo cho người bán khi payout bị từ chối; xử lý khi người bán không có tài khoản trong thời gian dài.
+- Xử lý khi người bán không có tài khoản trong thời gian dài. Kênh hỗ trợ mà thông báo từ chối nhắc tới (liên hệ ở đâu) chưa được định nghĩa: link thông báo tạm trỏ `/tickets`.
 - UI Admin duyệt/tạm giữ/từ chối và người bán nhập tài khoản: issue #200 (V-511, giao Vũ).

@@ -48,3 +48,23 @@ describe("S-501 ResalePayoutPaid contract", () => {
     expect(() => parseMessage({ ...paid(), version: 2 })).toThrow();
   });
 });
+
+describe("S-501 ResalePayoutRejected contract", () => {
+  const rejected = (overrides: Record<string, unknown> = {}) =>
+    newMessage("ResalePayoutRejected", {
+      payout_id: randomUUID(),
+      resale_order_id: randomUUID(),
+      listing_id: randomUUID(),
+      seller_id: randomUUID(),
+      amount_vnd: 114000,
+      ...overrides,
+    });
+  it("is accepted on resale.events, validates its fields and carries no reason", () => {
+    const message = rejected();
+    expect(parseMessage(message)).toEqual(message);
+    expect(topicOf.ResalePayoutRejected).toBe(Topics.RESALE_EVENTS);
+    expect(() => parseMessage(rejected({ amount_vnd: -1 }))).toThrow();
+    expect(() => parseMessage(rejected({ seller_id: "x" }))).toThrow();
+    expect(Object.keys(message.data)).not.toContain("reason");
+  });
+});
