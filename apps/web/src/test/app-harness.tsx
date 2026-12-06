@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, configure, render } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { AppProviders } from "@/app/providers";
@@ -26,6 +26,9 @@ export function renderApp(path: string) {
 
 /** Đăng ký vòng đời MSW + dọn trạng thái giữa các test; gọi một lần ở đầu file spec. */
 export function setupAppHarness(): void {
+  // Mặc định findBy*/waitFor chỉ chờ 1 giây: runner CI đông máy dựng cả app (route tải lười) thường chậm hơn,
+  // làm test đỏ ngẫu nhiên (issue #207). Chỉ nới thời gian chờ; không đổi assertion.
+  configure({ asyncUtilTimeout: 5000 });
   beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
   beforeEach(() => {
     resetMockState();
