@@ -37,6 +37,15 @@ describe("envSchema", () => {
     );
     expect(loadEnv(envSchema, base).PRICES_INCLUDE_VAT).toBe("true");
   });
+  it("coi khóa mã hóa ngân hàng rỗng (compose chưa đặt biến) là chưa cấu hình", () => {
+    const env = loadEnv(envSchema, {
+      ...base,
+      FINANCE_BANK_ENCRYPTION_KEYS: "",
+      FINANCE_BANK_ACTIVE_KEY_ID: "",
+    });
+    expect(env.FINANCE_BANK_ENCRYPTION_KEYS).toBeUndefined();
+    expect(env.FINANCE_BANK_ACTIVE_KEY_ID).toBeUndefined();
+  });
   it("validates T-406 platform fee rate, payout hold hours, and bank encryption key ring", () => {
     const defaults = loadEnv(envSchema, base);
     expect(defaults.PLATFORM_FEE_RATE).toBe(0.05);

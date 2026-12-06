@@ -320,6 +320,88 @@ describe("S-501 payout cho người bán resale: ghi nhận, duyệt, chuyển k
     );
   });
 
+  it("hold pauses approval and payment, remembers where to resume, and pay announces ResalePayoutPaid exactly once", async () => {
+    const admin = await f.token(["ADMIN"]);
+    const seller = await f.token(["USER"]);
+    await saveAccount(seller, "7778889990").expect(200);
+    const message = released({ seller_id: subject(seller), amount_vnd: 60000 });
+    await f.deliver(message);
+    const payout = await payoutOf(message.data.escrow_id);
+    const hold = (
+      key: string | undefined,
+      token = admin,
+      body: object = { reason: "Xác minh tài khoản" },
+    ) => post(`/v1/admin/resale-payouts/${payout.id}/hold`, token, key, body);
+    const resume = (key: string | undefined, token = admin) =>
+      post(`/v1/admin/resale-payouts/${payout.id}/resume`, token, key);
+
+    await hold("h0", seller).expect(403);
+    await hold(undefined).expect(400);
+    await hold("h-empty", admin, { reason: "" }).expect(400);
+    await resume("r-early").expect(409);
+    // Giữ khi chưa duyệt: không duyệt/chi trả/xem tài khoản được, tiếp tục quay lại PENDING_APPROVAL.
+    const held = await hold("h1").expect(201);
+    expect(held.body).toMatchObject({
+      status: "ON_HOLD",
+      hold_reason: "Xác minh tài khoản",
+      held_from: "PENDING_APPROVAL",
+    });
+    expect((await hold("h1").expect(201)).body.version).toBe(held.body.version);
+    expect((await hold("h2").expect(409)).body.code).toBe("INVALID_PAYOUT_STATE");
+    expect(
+      (await post(`/v1/admin/resale-payouts/${payout.id}/approve`, admin, "a-held").expect(409))
+        .body.code,
+    ).toBe("INVALID_PAYOUT_STATE");
+    await request(server())
+      .get(`/v1/admin/resale-payouts/${payout.id}/bank-details`)
+      .set("Authorization", `Bearer ${admin}`)
+      .expect(409);
+    const resumed = await resume("r1").expect(201);
+    expect(resumed.body).toMatchObject({
+      status: "PENDING_APPROVAL",
+      hold_reason: null,
+      held_from: null,
+    });
+
+    await post(`/v1/admin/resale-payouts/${payout.id}/approve`, admin, "a-ok").expect(201);
+    // Giữ sau khi duyệt: không chi trả được dù quỹ đủ tiền; tiếp tục quay lại APPROVED.
+    await hold("h3").expect(201);
+    await fundCash(admin, 60000);
+    const pay = (key: string) =>
+      post(`/v1/admin/resale-payouts/${payout.id}/pay`, admin, key, {
+        bank_reference: "FT26340077777",
+      });
+    expect((await pay("p-held").expect(409)).body.code).toBe("INVALID_PAYOUT_STATE");
+    expect((await resume("r2").expect(201)).body.status).toBe("APPROVED");
+    const paid = await pay("p-ok").expect(201);
+    expect(paid.body.status).toBe("PAID");
+    expect((await pay("p-ok").expect(201)).body.paid_at).toBe(paid.body.paid_at);
+    expect((await hold("h4").expect(409)).body.code).toBe("INVALID_PAYOUT_STATE");
+
+    const announced = (
+      await f.repo.pool.query(
+        "SELECT payload,message_key FROM outbox_events WHERE event_type='ResalePayoutPaid' AND payload->'data'->>'payout_id'=$1",
+        [payout.id],
+      )
+    ).rows;
+    expect(announced).toHaveLength(1);
+    expect(announced[0].message_key).toBe(message.data.listing_id);
+    expect(announced[0].payload.data).toMatchObject({
+      resale_order_id: message.data.resale_order_id,
+      seller_id: subject(seller),
+      amount_vnd: 57000,
+    });
+    const actions = (
+      await f.repo.pool.query(
+        "SELECT payload->'data'->>'action' AS action FROM outbox_events WHERE event_type='AuditRecorded' AND message_key=$1",
+        [payout.id],
+      )
+    ).rows.map((row) => row.action);
+    expect(actions).toEqual(
+      expect.arrayContaining(["RESALE_PAYOUT_HELD", "RESALE_PAYOUT_RESUMED", "RESALE_PAYOUT_PAID"]),
+    );
+  });
+
   it("rolls back the accrual when its audit record cannot be written", async () => {
     const message = released();
     await f.admin.query(

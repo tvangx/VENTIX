@@ -12,6 +12,7 @@ import { FinanceIdempotencyService } from "../idempotency/idempotency.service";
 import { splitPlatformFee } from "../ledger/fee";
 import { getLedgerBalances, postLedgerTransaction } from "../ledger/ledger.helper";
 import {
+  HoldResalePayoutDto,
   PayResalePayoutDto,
   ResalePayoutBankDetailsResponse,
   ResalePayoutPageResponse,
@@ -33,7 +34,9 @@ interface PayoutRow {
   platform_fee_rate: string;
   platform_fee_vnd: string;
   payout_amount_vnd: string;
-  status: "PENDING_APPROVAL" | "APPROVED" | "PAID";
+  status: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID";
+  hold_reason: string | null;
+  held_from: string | null;
   bank_code: string | null;
   bank_name: string | null;
   account_holder_name: string | null;
@@ -49,7 +52,7 @@ interface PayoutRow {
 }
 const COLUMNS = `id,escrow_id,resale_order_id,listing_id,payment_id,seller_id,organizer_id,reason,gross_amount_vnd::text,
   platform_fee_rate::text,platform_fee_vnd::text,payout_amount_vnd::text,status,bank_code,bank_name,account_holder_name,
-  account_number_enc,account_number_last4,key_id,approved_at,paid_at,bank_reference,note,version,created_at`;
+  account_number_enc,account_number_last4,key_id,approved_at,paid_at,bank_reference,note,hold_reason,held_from,version,created_at`;
 
 function view(row: PayoutRow): ResalePayoutResponse {
   return {
@@ -65,6 +68,8 @@ function view(row: PayoutRow): ResalePayoutResponse {
     platform_fee_vnd: row.platform_fee_vnd,
     payout_amount_vnd: row.payout_amount_vnd,
     status: row.status,
+    hold_reason: row.hold_reason,
+    held_from: row.held_from,
     bank: row.bank_code
       ? {
           bank_code: row.bank_code,
@@ -451,6 +456,100 @@ export class ResalePayoutsService {
     });
   }
 
+  /** PENDING_APPROVAL/APPROVED → ON_HOLD: dừng duyệt/chi trả, nhớ trạng thái cũ để tiếp tục. */
+  async hold(
+    id: string,
+    user: AuthUser,
+    key: string | undefined,
+    input: HoldResalePayoutDto,
+    traceId?: string,
+  ): Promise<ResalePayoutResponse> {
+    this.assertPlatformAdmin(user);
+    return this.idempotency.execute(
+      `resale-payout:hold:${id}`,
+      key,
+      user,
+      { id, ...input },
+      async (exec) => {
+        const payout = await this.lockPayout(exec, id);
+        if (payout.status !== "PENDING_APPROVAL" && payout.status !== "APPROVED")
+          throw new ProblemException(
+            "INVALID_PAYOUT_STATE",
+            409,
+            `Payout đang ở trạng thái ${payout.status}`,
+          );
+        const [updated] = await exec.query<PayoutRow>(
+          `UPDATE resale_payouts SET status='ON_HOLD',held_from=$2,hold_reason=$3,held_by=$4::uuid,held_at=now(),
+           version=version+1,updated_at=now()
+         WHERE id=$1::uuid AND status=$2 AND version=$5 RETURNING ${COLUMNS}`,
+          [payout.id, payout.status, input.reason.trim(), user.userId, payout.version],
+        );
+        if (!updated)
+          throw new ProblemException("PAYOUT_CONFLICT", 409, "Payout vừa thay đổi đồng thời");
+        await this.audit(
+          exec,
+          user.userId,
+          "RESALE_PAYOUT_HELD",
+          payout.id,
+          "resale_payout",
+          {
+            from: payout.status,
+            reason: input.reason.trim(),
+          },
+          traceId,
+          payout.organizer_id,
+        );
+        return view(updated);
+      },
+    );
+  }
+
+  /** ON_HOLD → trạng thái trước khi tạm giữ. */
+  async resume(
+    id: string,
+    user: AuthUser,
+    key: string | undefined,
+    traceId?: string,
+  ): Promise<ResalePayoutResponse> {
+    this.assertPlatformAdmin(user);
+    return this.idempotency.execute(
+      `resale-payout:resume:${id}`,
+      key,
+      user,
+      { id },
+      async (exec) => {
+        const payout = await this.lockPayout(exec, id);
+        if (payout.status !== "ON_HOLD" || !payout.held_from)
+          throw new ProblemException(
+            "INVALID_PAYOUT_STATE",
+            409,
+            `Payout đang ở trạng thái ${payout.status}`,
+          );
+        const [updated] = await exec.query<PayoutRow>(
+          `UPDATE resale_payouts SET status=held_from,held_from=NULL,hold_reason=NULL,held_by=NULL,held_at=NULL,
+           version=version+1,updated_at=now()
+         WHERE id=$1::uuid AND status='ON_HOLD' AND version=$2 RETURNING ${COLUMNS}`,
+          [payout.id, payout.version],
+        );
+        if (!updated)
+          throw new ProblemException("PAYOUT_CONFLICT", 409, "Payout vừa thay đổi đồng thời");
+        await this.audit(
+          exec,
+          user.userId,
+          "RESALE_PAYOUT_RESUMED",
+          payout.id,
+          "resale_payout",
+          {
+            to: updated.status,
+          },
+          traceId,
+          payout.organizer_id,
+        );
+        return view(updated);
+      },
+    );
+  }
+
   /** APPROVED → PAID sau khi Admin đã chuyển khoản thủ công: ghi mã giao dịch và bút toán chi tiền. */
   async pay(
     id: string,
@@ -529,6 +628,22 @@ export class ResalePayoutsService {
           },
           traceId,
           payout.organizer_id,
+        );
+        // Notification báo cho người bán; cùng transaction với PAID, key listing_id như các sự kiện resale khác.
+        await this.outbox.add(
+          exec,
+          newMessage(
+            "ResalePayoutPaid",
+            {
+              payout_id: payout.id,
+              resale_order_id: payout.resale_order_id,
+              listing_id: payout.listing_id,
+              seller_id: payout.seller_id,
+              amount_vnd: Number(payout.payout_amount_vnd),
+            },
+            { trace_id: traceId, tenant_id: payout.organizer_id ?? undefined },
+          ),
+          payout.listing_id,
         );
         return view(updated);
       },

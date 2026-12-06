@@ -15,6 +15,7 @@ const PORTS = {
   ticket: env("TICKET_PORT", "3005"),
   resale: env("RESALE_PORT", "3006"),
   payment: env("PAYMENT_PORT", "3004"),
+  finance: env("FINANCE_PORT", ""),
 };
 const HOST = env("PGHOST_", "localhost");
 const ISSUER = env("AUTH_ISSUER", "verify-resale");
@@ -105,6 +106,7 @@ async function main() {
   const ticketDb = pool("ticket", env("PW_TICKET", "ticket_dev"));
   const resaleDb = pool("resale", env("PW_RESALE", "resale_dev"));
   const payDb = pool("payment", env("PW_PAYMENT", "payment_dev"));
+  const financeDb = PORTS.finance ? pool("finance", env("PW_FINANCE", "finance_dev")) : null;
   const kafka = new Kafka({ brokers: [env("KAFKA_BROKERS", "localhost:9092")], logLevel: 0 });
   const producer = kafka.producer();
   await producer.connect();
@@ -226,6 +228,183 @@ async function main() {
       )
     ).rows;
 
+  // Giải ngân cho người bán: ResaleEscrowReleased → payout PENDING_APPROVAL (phí 5%) → Admin duyệt/tạm giữ/tiếp tục/ghi chuyển khoản.
+  async function sellerPayoutFlow(seller, buyer) {
+    if (!financeDb) {
+      console.log(
+        "  [BỎ QUA] finance chưa chạy (FINANCE_PORT trống): bước payout người bán không được kiểm tra",
+      );
+      return;
+    }
+    let adminToken;
+    if (!IDENTITY_URL) {
+      adminToken = await sign(randomUUID(), ["ADMIN"]);
+    } else if (env("ADMIN_EMAIL", "") && env("ADMIN_PASSWORD", "")) {
+      const login = await fetch(`${IDENTITY_URL}/v1/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": randomUUID() },
+        body: JSON.stringify({ email: env("ADMIN_EMAIL"), password: env("ADMIN_PASSWORD") }),
+      });
+      if (!login.ok) throw new Error(`identity login admin HTTP ${login.status}`);
+      adminToken = (await login.json()).access_token;
+    } else {
+      console.log(
+        "  [BỎ QUA] thiếu ADMIN_EMAIL/ADMIN_PASSWORD: bước payout người bán không được kiểm tra",
+      );
+      return;
+    }
+    const admin = (method, path, body) =>
+      http("finance", method, path, adminToken, body, { "idempotency-key": randomUUID() });
+    const payout = await until(
+      "payout PENDING_APPROVAL được ghi nhận từ ResaleEscrowReleased",
+      async () => {
+        const row = (
+          await financeDb.query(
+            "select id,status,gross_amount_vnd::text g,platform_fee_vnd::text f,payout_amount_vnd::text n from resale_payouts where resale_order_id=$1",
+            [buyer.order.id],
+          )
+        ).rows[0];
+        return row;
+      },
+    );
+    check(
+      "payout PENDING_APPROVAL, gộp 120 − phí 5% = 6 → người bán nhận 114",
+      payout.status === "PENDING_APPROVAL" &&
+        payout.g === "120" &&
+        payout.f === "6" &&
+        payout.n === "114",
+      JSON.stringify(payout),
+    );
+    const noAccount = await admin("POST", `/v1/admin/resale-payouts/${payout.id}/approve`);
+    check(
+      "chưa có tài khoản nhận tiền thì không duyệt được (409)",
+      noAccount.status === 409,
+      `HTTP ${noAccount.status}`,
+    );
+    const account = await http("finance", "PUT", "/v1/me/payout-account", seller.sellerToken, {
+      bank_code: "VCB",
+      bank_name: "Vietcombank",
+      account_holder_name: "NGUYEN VAN A",
+      account_number: "0123456789",
+    });
+    check(
+      "người bán đăng ký tài khoản nhận tiền (che số)",
+      account.status === 200 && account.body.account_number_masked === "******6789",
+      `HTTP ${account.status}`,
+    );
+    const hold = await admin("POST", `/v1/admin/resale-payouts/${payout.id}/hold`, {
+      reason: "đối soát khiếu nại",
+    });
+    check(
+      "Admin tạm giữ payout",
+      hold.status === 201 && hold.body.status === "ON_HOLD",
+      `HTTP ${hold.status}`,
+    );
+    const approveHeld = await admin("POST", `/v1/admin/resale-payouts/${payout.id}/approve`);
+    check(
+      "đang tạm giữ thì không duyệt được (409)",
+      approveHeld.status === 409,
+      `HTTP ${approveHeld.status}`,
+    );
+    const resume = await admin("POST", `/v1/admin/resale-payouts/${payout.id}/resume`);
+    check(
+      "Admin tiếp tục payout → quay lại PENDING_APPROVAL",
+      resume.status === 201 && resume.body.status === "PENDING_APPROVAL",
+      `HTTP ${resume.status}`,
+    );
+    const approve = await admin("POST", `/v1/admin/resale-payouts/${payout.id}/approve`);
+    check(
+      "Admin duyệt payout, chụp tài khoản",
+      approve.status === 201 && approve.body.status === "APPROVED",
+      `HTTP ${approve.status}`,
+    );
+    const reference = `FT${Date.now()}`;
+    const bankDetails = await http(
+      "finance",
+      "GET",
+      `/v1/admin/resale-payouts/${payout.id}/bank-details`,
+      adminToken,
+    );
+    check(
+      "Admin xem được số tài khoản đầy đủ để chuyển khoản",
+      bankDetails.status === 200 && bankDetails.body.account_number === "0123456789",
+      `HTTP ${bankDetails.status}`,
+    );
+    const noCash = await admin("POST", `/v1/admin/resale-payouts/${payout.id}/pay`, {
+      bank_reference: reference,
+    });
+    if (noCash.status === 409 && noCash.body?.code === "INSUFFICIENT_PLATFORM_CASH") {
+      const platform = await http(
+        "finance",
+        "PUT",
+        "/v1/admin/finance/platform-account",
+        adminToken,
+        {
+          bank_code: "VCB",
+          bank_name: "Vietcombank",
+          account_holder_name: "CONG TY VENTIX",
+          account_number: "990011223344",
+          gateway_provider: "VNPAY",
+        },
+      );
+      const settlement = await admin("POST", "/v1/admin/finance/settlements", {
+        provider: "VNPAY",
+        amount_vnd: "114",
+        bank_reference: `VNP-${randomUUID().slice(0, 12)}`,
+        period_end: new Date().toISOString(),
+      });
+      check(
+        "quỹ sàn thiếu tiền: bị từ chối; cấp tiền bằng đối soát cổng thanh toán",
+        platform.status === 200 && settlement.status === 201,
+        `${platform.status}/${settlement.status}`,
+      );
+    }
+    const paid =
+      noCash.status === 201
+        ? noCash
+        : await admin("POST", `/v1/admin/resale-payouts/${payout.id}/pay`, {
+            bank_reference: reference,
+          });
+    check(
+      "Admin ghi nhận chuyển khoản → PAID",
+      paid.status === 201 && paid.body.status === "PAID",
+      paid.status === 201
+        ? `HTTP ${paid.status}`
+        : `HTTP ${paid.status} ${JSON.stringify(paid.body)}`,
+    );
+    const ledger = (
+      await financeDb.query(
+        "select account, sum(debit_vnd)::text d, sum(credit_vnd)::text c from ledger_entries where ref_id=$1 and txn_id in (select id from ledger_transactions where kind='RESALE_PAYOUT_DISBURSED') group by account order by account",
+        [payout.id],
+      )
+    ).rows;
+    {
+      check(
+        "bút toán chi trả cân (nợ SELLER_PAYABLE 114 / có PLATFORM_CASH 114)",
+        ledger.some((r) => r.account === "SELLER_PAYABLE" && r.d === "114") &&
+          ledger.some((r) => r.account === "PLATFORM_CASH" && r.c === "114"),
+        JSON.stringify(ledger),
+      );
+    }
+    const announced = await until(
+      "ResalePayoutPaid được phát đúng một lần qua Outbox",
+      async () => {
+        const rows = (
+          await financeDb.query(
+            "select published_at from outbox_events where event_type='ResalePayoutPaid' and payload->'data'->>'payout_id'=$1",
+            [payout.id],
+          )
+        ).rows;
+        return rows.length === 1 && rows[0].published_at ? rows : false;
+      },
+    );
+    check("ResalePayoutPaid đã publish", announced.length === 1);
+    const again = await admin("POST", `/v1/admin/resale-payouts/${payout.id}/hold`, {
+      reason: "muộn",
+    });
+    check("đã PAID thì không tạm giữ được (409)", again.status === 409, `HTTP ${again.status}`);
+  }
+
   console.log("\n# Luồng 1: mua, thanh toán, escrow, chuyển quyền, giải ngân");
   const s1 = await issueTicket();
   const b1 = await listAndBuy(s1);
@@ -296,6 +475,11 @@ async function main() {
       ).rows[0].status === "RELEASED",
   );
   check("escrow RELEASED bởi worker", true);
+
+  console.log(
+    "\n# Luồng 1b: payout người bán (finance): duyệt → tạm giữ → tiếp tục → chuyển khoản",
+  );
+  await sellerPayoutFlow(s1, b1);
 
   console.log("\n# Luồng 2: thanh toán đến muộn → hoàn tiền");
   const s2 = await issueTicket();
@@ -369,20 +553,22 @@ async function main() {
   await sleep(1500);
   const stuck = (
     await Promise.all(
-      [ticketDb, resaleDb, payDb].map(
-        async (db) =>
-          (
-            await db.query(
-              "select count(*)::int c from outbox_events where published_at is null and created_at < now()-interval '10 seconds'",
-            )
-          ).rows[0].c,
-      ),
+      [ticketDb, resaleDb, payDb, financeDb]
+        .filter(Boolean)
+        .map(
+          async (db) =>
+            (
+              await db.query(
+                "select count(*)::int c from outbox_events where published_at is null and created_at < now()-interval '10 seconds'",
+              )
+            ).rows[0].c,
+        ),
     )
   ).reduce((a, b) => a + b, 0);
-  check("không có Outbox nào kẹt chưa publish ở 3 DB", stuck === 0, `kẹt=${stuck}`);
+  check("không có Outbox nào kẹt chưa publish ở các DB", stuck === 0, `kẹt=${stuck}`);
 
   await producer.disconnect();
-  await Promise.all([ticketDb.end(), resaleDb.end(), payDb.end()]);
+  await Promise.all([ticketDb.end(), resaleDb.end(), payDb.end(), financeDb?.end()]);
   const failed = results.filter((ok) => !ok).length;
   console.log(`\n  ${results.length - failed}/${results.length} kiểm tra đạt`);
   return failed ? 1 : 0;

@@ -19,6 +19,9 @@ const keyRing = z.string().transform((value, context): Record<string, string> =>
   }
 });
 
+/** Compose truyền biến chưa đặt dưới dạng chuỗi rỗng: coi như chưa cấu hình. */
+const blankAsUndefined = (value: unknown): unknown => (value === "" ? undefined : value);
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -34,11 +37,14 @@ export const envSchema = z
     /** Phí nền tảng trên giá bán lại (mặc định 5%), snapshot vào từng payout lúc ghi nhận. */
     RESALE_PLATFORM_FEE_RATE: z.coerce.number().min(0).max(1).multipleOf(0.0001).default(0.05),
     PAYOUT_HOLD_HOURS: z.coerce.number().int().min(0).max(720).default(0),
-    FINANCE_BANK_ENCRYPTION_KEYS: keyRing.optional(),
-    FINANCE_BANK_ACTIVE_KEY_ID: z
-      .string()
-      .regex(/^[A-Za-z0-9_-]{1,64}$/)
-      .optional(),
+    FINANCE_BANK_ENCRYPTION_KEYS: z.preprocess(blankAsUndefined, keyRing.optional()),
+    FINANCE_BANK_ACTIVE_KEY_ID: z.preprocess(
+      blankAsUndefined,
+      z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,64}$/)
+        .optional(),
+    ),
     FINANCE_WORKERS_ENABLED: z.enum(["true", "false"]).default("false"),
     KAFKA_BROKERS: z.string().min(1).default("localhost:9092"),
     EVENT_SERVICE_URL: z.string().url().default("http://localhost:3002"),

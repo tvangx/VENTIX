@@ -15,6 +15,19 @@ export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): 
       });
     case "TicketIssued":
       return create(exec, message, "tickets-issued", message.data.owner_user_id);
+    case "ResalePayoutPaid":
+      // Mỗi payout báo một lần cho mỗi kênh; khóa dedupe theo payout_id.
+      return createFor(
+        exec,
+        message.occurred_at,
+        "resale-payout-paid",
+        message.data.seller_id,
+        message.data.payout_id,
+        {
+          amount: `${message.data.amount_vnd.toLocaleString("vi-VN")}đ`,
+        },
+        { payout_id: message.data.payout_id, resale_order_id: message.data.resale_order_id },
+      );
     case "OrderExpired":
     case "OrderCancelled": {
       const [owner] = await exec.query<{ user_id: string }>(
@@ -36,6 +49,21 @@ async function create(
   values: Record<string, string> = {},
 ): Promise<void> {
   const { order_id, event_id } = message.data;
+  await createFor(exec, message.occurred_at, code, userId, order_id, values, {
+    order_id,
+    event_id,
+  });
+}
+
+async function createFor(
+  exec: SqlExecutor,
+  occurredAt: string,
+  code: string,
+  userId: string,
+  dedupeRef: string,
+  values: Record<string, string>,
+  refs: Record<string, string>,
+): Promise<void> {
   await exec.query(
     `INSERT INTO notifications (id, user_id, template_id, channel, payload, status, dedupe_key, created_at)
      SELECT gen_random_uuid(), $2::uuid, id, channel, $3::jsonb,
@@ -43,12 +71,6 @@ async function create(
        concat_ws(':', code, $4::uuid, channel), $5::timestamptz
      FROM templates WHERE code = $1
      ON CONFLICT (dedupe_key) DO NOTHING`,
-    [
-      code,
-      userId,
-      JSON.stringify({ order_id, event_id, ...values }),
-      order_id,
-      message.occurred_at,
-    ],
+    [code, userId, JSON.stringify({ ...refs, ...values }), dedupeRef, occurredAt],
   );
 }
