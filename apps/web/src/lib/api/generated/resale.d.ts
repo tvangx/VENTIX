@@ -124,6 +124,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/listings/{listingId}/purchase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a purchase order for an active listing at the server-side asking price; pay it through payment-service with resale_order_id */
+        post: operations["ResaleOrderController_purchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/resale-orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a resale order as its buyer or seller */
+        get: operations["ResaleOrderController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/resale-orders/{orderId}/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a dispute on a resale order while its escrow is held; an open dispute blocks release */
+        post: operations["EscrowController_open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/resale-disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List resale disputes (ADMIN with organizer_id sees only its own) */
+        get: operations["AdminEscrowController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/resale-disputes/{disputeId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve an open dispute: RELEASE pays the seller; REFUND refunds the buyer and revokes the ticket once Payment completes. Leaving it OPEN keeps the escrow held */
+        post: operations["AdminEscrowController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -155,6 +240,21 @@ export interface components {
             max_percent: number;
             /** @enum {string} */
             status: "ACTIVE" | "SOLD" | "CANCELLED" | "EXPIRED";
+            /**
+             * @description Loại vé lúc niêm yết; null với listing tạo trước S-405
+             * @enum {string|null}
+             */
+            item_type: "TICKET_SEAT" | "TICKET_GA" | null;
+            /**
+             * Format: uuid
+             * @description TICKET_SEAT: seat_id; TICKET_GA: ticket_class_id. Dùng để tra hạng vé/khu qua API công khai của event-service
+             */
+            ref_id: string | null;
+            /**
+             * Format: uuid
+             * @description seat_id của ghế (chỉ TICKET_SEAT); tra số ghế qua GET /v1/events/{id}/seats
+             */
+            seat_id: string | null;
             version: number;
         };
         ListingPage: {
@@ -180,6 +280,63 @@ export interface components {
             maximum_price_vnd: string;
             /** @example 120 */
             max_percent: number;
+        };
+        ResaleOrderView: {
+            /**
+             * Format: uuid
+             * @description resale_order_id dùng khi tạo payment
+             */
+            id: string;
+            /** Format: uuid */
+            listing_id: string;
+            /** Format: uuid */
+            ticket_id: string;
+            /** Format: uuid */
+            event_id: string;
+            /**
+             * @description Giá server lấy từ listing, VND nguyên
+             * @example 120000
+             */
+            amount_vnd: string;
+            /**
+             * @description AWAITING_PAYMENT: chờ thanh toán; PAID: tiền đang giữ escrow, chờ chuyển quyền vé; COMPLETED: vé đã sang người mua; EXPIRED: hết hạn; REFUND_REQUIRED: thanh toán đến muộn/listing không còn, đã yêu cầu hoàn tiền; REFUNDED: Payment đã hoàn tiền
+             * @enum {string}
+             */
+            status: "AWAITING_PAYMENT" | "PAID" | "COMPLETED" | "EXPIRED" | "REFUND_REQUIRED" | "REFUNDED";
+            /** Format: date-time */
+            expires_at: string;
+            version: number;
+        };
+        OpenDisputeRequest: {
+            reason: string;
+        };
+        DisputeView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            resale_order_id: string;
+            /** Format: uuid */
+            opened_by: string;
+            reason: string;
+            /** @enum {string} */
+            status: "OPEN" | "RESOLVED";
+            /** @enum {string|null} */
+            decision: "RELEASE" | "REFUND" | null;
+            resolution: string | null;
+            version: number;
+        };
+        DisputePage: {
+            items: components["schemas"]["DisputeView"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
+        ResolveDisputeRequest: {
+            /**
+             * @description RELEASE: giải ngân cho người bán. REFUND: hoàn tiền cho người mua; vé bị thu hồi khi Payment hoàn tất (không trả lại người bán)
+             * @enum {string}
+             */
+            decision: "RELEASE" | "REFUND";
+            resolution: string;
         };
     };
     responses: never;
@@ -523,6 +680,267 @@ export interface operations {
             };
             /** @description Cancellation pending recovery; retry with the same key */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResaleOrderController_purchase: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                listingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResaleOrderView"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Listing absent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Listing no longer for sale (LISTING_NOT_AVAILABLE), reserved by another buyer (LISTING_RESERVED), ticket revoked/checked in (TICKET_NOT_AVAILABLE), or request key reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Seller cannot buy their own listing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResaleOrderController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResaleOrderView"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order absent or belongs to other users */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EscrowController_open: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenDisputeRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisputeView"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order absent or belongs to other users */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ESCROW_NOT_HELD, DISPUTE_ALREADY_OPEN or request key reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminEscrowController_list: {
+        parameters: {
+            query?: {
+                status?: "OPEN" | "RESOLVED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisputePage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ADMIN role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminEscrowController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                disputeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveDisputeRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisputeView"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ADMIN role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dispute absent or outside the admin's tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DISPUTE_NOT_OPEN or concurrent change */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

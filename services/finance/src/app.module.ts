@@ -9,6 +9,8 @@ import { HealthController } from "./health/health.controller";
 import { MetricsController, MetricsMiddleware, MetricsService } from "./metrics/metrics";
 import { WhoamiController } from "./modules/whoami/whoami.controller";
 import { FinanceController } from "./modules/finance.controller";
+import { ResalePayoutsController } from "./modules/resale-payouts/resale-payouts.controller";
+import { ResalePayoutsService } from "./modules/resale-payouts/resale-payouts.service";
 import { PayoutTreasuryController } from "./modules/payout-treasury.controller";
 import { FinanceRepository } from "./modules/finance.repository";
 import { StatsService } from "./modules/stats/stats.service";
@@ -45,6 +47,7 @@ export class AppModule implements NestModule {
         WhoamiController,
         FinanceController,
         PayoutTreasuryController,
+        ResalePayoutsController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -56,6 +59,7 @@ export class AppModule implements NestModule {
         BankAccountsService,
         TreasuryService,
         PayoutsService,
+        ResalePayoutsService,
         StatsService,
         AuditService,
         DlqService,

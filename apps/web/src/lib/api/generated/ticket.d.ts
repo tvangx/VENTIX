@@ -327,6 +327,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizer/events/{eventId}/check-in-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count checked-in and valid tickets of an event */
+        get: operations["StatsController_checkIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -601,6 +618,18 @@ export interface components {
             /** @enum {string} */
             freeze_status: "FROZEN" | "RELEASED";
             ticket_status: string;
+            /**
+             * @description Loại vé tại thời điểm niêm yết
+             * @enum {string}
+             */
+            item_type: "TICKET_SEAT" | "TICKET_GA";
+            /**
+             * Format: uuid
+             * @description seat_id (TICKET_SEAT) hoặc ticket_class_id (TICKET_GA)
+             */
+            ref_id: string;
+            /** Format: uuid */
+            seat_id: string | null;
         };
         PublicNftDto: {
             /** @enum {string} */
@@ -619,6 +648,14 @@ export interface components {
             /** @description True only for ACTIVE; does not prove ownership or replace TOTP check-in. */
             active: boolean;
             nft: components["schemas"]["PublicNftDto"];
+        };
+        CheckInStatsView: {
+            /** Format: uuid */
+            event_id: string;
+            /** @description Số vé ở trạng thái CHECKED_IN */
+            checked_in: number;
+            /** @description Số vé còn hiệu lực (ACTIVE, FROZEN, CHECKED_IN); không tính REVOKED, REFUNDED */
+            total: number;
         };
     };
     responses: never;
@@ -1636,6 +1673,55 @@ export interface operations {
             };
             /** @description Rate limited (problem+json) */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatsController_checkIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInStatsView"];
+                };
+            };
+            /** @description Invalid event UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role is not ORGANIZER/ADMIN or event belongs to another organizer */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Event unknown to ticket-service */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

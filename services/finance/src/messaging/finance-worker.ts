@@ -73,6 +73,7 @@ export class FinanceWorker implements OnApplicationBootstrap, BeforeApplicationS
         Topics.BOOKING_ORDERS,
         Topics.PAYMENT_EVENTS,
         Topics.AUDIT_EVENTS,
+        Topics.RESALE_EVENTS,
       ],
       logger: this.logger,
       handler: async (e, m) => {

@@ -8,6 +8,10 @@ Ngày 2026-12-06. Trạng thái: **Đã chấp nhận** (người giao việc �
 2. **Sự kiện hủy → hoàn tiền escrow còn giữ.** Khi nhận `EventCancelled`, mọi escrow `HELD` của sự kiện (đơn `PAID`/`COMPLETED`) chuyển đơn sang `REFUND_REQUIRED` (`EVENT_CANCELLED`) và phát `ResaleRefundRequested`. Cờ hủy được ghi cả khi chưa từng thấy sự kiện; job giải ngân không giải ngân theo thời gian cho sự kiện đã hủy; thanh toán đến sau khi sự kiện hủy bị hoàn. Escrow đã `RELEASED` trước khi biết sự kiện hủy không bị đụng tới (cửa sổ đua giữa job và message hủy là chấp nhận được và nhỏ).
 3. **Tín hiệu giải ngân:** hợp đồng mới `ResaleEscrowReleased` (v1, `resale.events`, key `listing_id`: `escrow_id`, `resale_order_id`, `listing_id`, `payment_id`, `seller_id`, `amount_vnd`, `reason` ∈ `BUYER_CHECKED_IN | EVENT_ENDED | ADMIN`), phát đúng một lần cùng transaction với `RELEASED` (job và quyết định ADMIN). Đây là điểm nối cho finance/payout.
 
-## Chưa làm (cần quyết định sản phẩm)
+## Cập nhật: chi trả đã làm (ADR-0025)
+
+Chi trả cho người bán đã được triển khai ở finance theo ADR-0025 (Admin duyệt và chuyển khoản thủ công, phí 5%).
+
+## Đã từng treo (nay đã chốt)
 
 Chi trả thực tế cho người bán. Finance (T-406) hiện chỉ chi trả cho Organizer. Chi trả cho người bán cần: tài khoản nhận tiền của người dùng (PII, mã hóa như `organizer_payout_accounts`), phí nền tảng trên resale (kiến trúc nhắc `platform_fee_vnd`, hiện bằng 0), sổ cái và quy trình duyệt/chuyển khoản. Tín hiệu `ResaleEscrowReleased` đã sẵn để nối khi chốt các điểm này.
