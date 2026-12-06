@@ -708,7 +708,7 @@
             "bearer": []
           }
         ],
-        "summary": "Resolve an open dispute in favour of the seller: releases the escrow. Leaving it OPEN keeps the escrow held",
+        "summary": "Resolve an open dispute: RELEASE pays the seller; REFUND refunds the buyer and revokes the ticket once Payment completes. Leaving it OPEN keeps the escrow held",
         "tags": ["admin-resale-disputes"]
       }
     }
@@ -984,7 +984,7 @@
           },
           "decision": {
             "type": "string",
-            "enum": ["RELEASE"],
+            "enum": ["RELEASE", "REFUND"],
             "nullable": true
           },
           "resolution": {
@@ -1028,8 +1028,8 @@
         "properties": {
           "decision": {
             "type": "string",
-            "enum": ["RELEASE"],
-            "description": "RELEASE: cho giải ngân cho người bán. Hoàn tiền cho người mua chưa hỗ trợ (chờ chính sách xử lý vé sau hoàn tiền)"
+            "enum": ["RELEASE", "REFUND"],
+            "description": "RELEASE: giải ngân cho người bán. REFUND: hoàn tiền cho người mua; vé bị thu hồi khi Payment hoàn tất (không trả lại người bán)"
           },
           "resolution": {
             "type": "string",

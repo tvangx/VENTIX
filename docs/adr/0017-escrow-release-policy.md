@@ -23,3 +23,7 @@ S-405 tạo escrow HELD và chuyển quyền theo ResaleCompleted. S-501 kiểm 
 ## Cài đặt S-501 (2026-12-05)
 
 Resale tự giữ mốc `end_at` từ `event.lifecycle` (không gọi Event) và check-in từ `TicketCheckedIn`. Cờ `escrow_holds.disputed` được đặt/xóa cùng khiếu nại và nằm trên chính hàng escrow, nên job giải ngân (UPDATE có điều kiện, SKIP LOCKED) và việc mở khiếu nại không thể cùng thành công. Sự kiện đã hủy không giải ngân theo thời gian (chờ chính sách hoàn tiền sự kiện hủy). **Chưa có:** chi trả thực tế, hoàn tiền người mua qua khiếu nại.
+
+## Cập nhật 2026-12-06
+
+Khiếu nại có quyết định `REFUND`, sự kiện hủy hoàn tiền escrow còn giữ, và mỗi lần giải ngân phát `ResaleEscrowReleased` (ADR-0024).

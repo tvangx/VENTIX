@@ -22,12 +22,12 @@ export class OpenDisputeRequest {
 
 export class ResolveDisputeRequest {
   @ApiProperty({
-    enum: ["RELEASE"],
+    enum: ["RELEASE", "REFUND"],
     description:
-      "RELEASE: cho giải ngân cho người bán. Hoàn tiền cho người mua chưa hỗ trợ (chờ chính sách xử lý vé sau hoàn tiền)",
+      "RELEASE: giải ngân cho người bán. REFUND: hoàn tiền cho người mua; vé bị thu hồi khi Payment hoàn tất (không trả lại người bán)",
   })
-  @IsEnum(["RELEASE"])
-  decision!: "RELEASE";
+  @IsEnum(["RELEASE", "REFUND"])
+  decision!: "RELEASE" | "REFUND";
 
   @ApiProperty({ minLength: 1, maxLength: 1000 })
   @IsString()
@@ -62,7 +62,8 @@ export class DisputeView {
   @ApiProperty({ format: "uuid" }) opened_by!: string;
   @ApiProperty() reason!: string;
   @ApiProperty({ enum: ["OPEN", "RESOLVED"] }) status!: "OPEN" | "RESOLVED";
-  @ApiProperty({ enum: ["RELEASE"], nullable: true, type: String }) decision!: string | null;
+  @ApiProperty({ enum: ["RELEASE", "REFUND"], nullable: true, type: String }) decision!:
+    string | null;
   @ApiProperty({ nullable: true, type: String }) resolution!: string | null;
   @ApiProperty() version!: number;
 }

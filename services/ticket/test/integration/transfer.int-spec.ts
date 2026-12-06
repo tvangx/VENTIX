@@ -316,6 +316,108 @@ describe("S-405 resale ownership transfer", () => {
     expect(await binding(cancelled.listingId)).toBe("RELEASED");
   });
 
+  describe("revocation after a resale refund", () => {
+    const refunded = (orderId: string, tenant?: string) =>
+      newMessage(
+        "ResaleRefundCompleted",
+        {
+          refund_id: randomUUID(),
+          payment_id: randomUUID(),
+          resale_order_id: orderId,
+          amount_vnd: 120,
+        },
+        { trace_id: "s501-refund-trace", tenant_id: tenant },
+      );
+    const revocations = async (ticketId: string) =>
+      (
+        await context.repo.pool.query(
+          "SELECT payload FROM outbox_events WHERE event_type='TicketRevoked' AND message_key=$1",
+          [ticketId],
+        )
+      ).rows;
+
+    it("revokes the buyer's ticket exactly once and kills its secrets", async () => {
+      const setup = await transferFixture(context);
+      const sale = setup.completed();
+      expect(await context.deliver(sale)).toBe("processed");
+      const refund = refunded(sale.data.resale_order_id, setup.order.tenant_id);
+      expect(await context.deliver(refund)).toBe("processed");
+      expect(await context.deliver(refund)).toBe("duplicate");
+      expect(await context.deliver({ ...refund, message_id: randomUUID() })).toBe("processed");
+      expect(await setup.state()).toMatchObject({
+        owner_user_id: sale.data.buyer_id,
+        status: "REFUNDED",
+      });
+      expect(
+        (
+          await context.repo.pool.query(
+            "SELECT 1 FROM ticket_secrets WHERE ticket_id=$1 AND revoked_at IS NULL",
+            [setup.ticketId],
+          )
+        ).rowCount,
+      ).toBe(0);
+      const sent = await revocations(setup.ticketId);
+      expect(sent).toHaveLength(1);
+      expect(parseMessage(sent[0].payload)).toMatchObject({
+        type: "TicketRevoked",
+        trace_id: "s501-refund-trace",
+        data: { ticket_id: setup.ticketId, reason: "REFUNDED" },
+      });
+      await request(context.app.getHttpServer())
+        .get(`/v1/tickets/${setup.ticketId}/token`)
+        .auth(await context.token(sale.data.buyer_id), { type: "bearer" })
+        .expect(409);
+    });
+
+    it("leaves tickets alone when there is nothing to revoke", async () => {
+      // Đơn chưa từng chuyển quyền (thanh toán muộn, chuyển quyền thất bại).
+      const none = await transferFixture(context);
+      expect(await context.deliver(refunded(randomUUID()))).toBe("processed");
+      expect((await none.state()).status).toBe("FROZEN");
+      // Vé đã bán tiếp cho người khác: không thu hồi của chủ mới.
+      const resold = await transferFixture(context);
+      const sale = resold.completed();
+      await context.deliver(sale);
+      await context.repo.pool.query("UPDATE tickets SET owner_user_id=$2 WHERE id=$1", [
+        resold.ticketId,
+        randomUUID(),
+      ]);
+      expect(await context.deliver(refunded(sale.data.resale_order_id))).toBe("processed");
+      expect((await resold.state()).status).toBe("ACTIVE");
+      // Vé đã check-in giữ nguyên.
+      const used = await transferFixture(context);
+      const usedSale = used.completed();
+      await context.deliver(usedSale);
+      await context.repo.pool.query("UPDATE tickets SET status='CHECKED_IN' WHERE id=$1", [
+        used.ticketId,
+      ]);
+      expect(await context.deliver(refunded(usedSale.data.resale_order_id))).toBe("processed");
+      expect((await used.state()).status).toBe("CHECKED_IN");
+      for (const id of [none.ticketId, resold.ticketId, used.ticketId])
+        expect(await revocations(id)).toHaveLength(0);
+    });
+
+    it("rolls back the revocation when the Outbox write fails", async () => {
+      const setup = await transferFixture(context);
+      const sale = setup.completed();
+      await context.deliver(sale);
+      const refund = refunded(sale.data.resale_order_id);
+      await context.admin.query(
+        "ALTER TABLE outbox_events ADD CONSTRAINT synthetic_revoke_refund CHECK (event_type <> 'TicketRevoked') NOT VALID",
+      );
+      try {
+        expect(await context.deliver(refund)).toBe("dead-lettered");
+      } finally {
+        await context.admin.query(
+          "ALTER TABLE outbox_events DROP CONSTRAINT synthetic_revoke_refund",
+        );
+      }
+      expect((await setup.state()).status).toBe("ACTIVE");
+      expect(await context.deliver({ ...refund, message_id: randomUUID() })).toBe("processed");
+      expect((await setup.state()).status).toBe("REFUNDED");
+    });
+  });
+
   it("keeps the transfer ledger append-only and refuses freeze calls on a transferred listing", async () => {
     const setup = await transferFixture(context);
     expect(await context.deliver(setup.completed())).toBe("processed");

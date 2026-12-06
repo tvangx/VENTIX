@@ -24,6 +24,10 @@ export class TicketHandler {
       await this.transfer(executor, message);
       return;
     }
+    if (message.type === "ResaleRefundCompleted") {
+      await this.revokeAfterResaleRefund(executor, message);
+      return;
+    }
     if (
       message.type !== "OrderConfirmed" &&
       message.type !== "OrderCancelled" &&
@@ -254,6 +258,55 @@ export class TicketHandler {
           secret_version: nextVersion,
           resale_order_id: sale.resale_order_id,
         },
+        {
+          trace_id: message.trace_id,
+          tenant_id: message.tenant_id ?? ticket.organizer_id ?? undefined,
+        },
+      ),
+      ticket.id,
+    );
+  }
+
+  /**
+   * Payment đã hoàn tiền cho đơn resale (khiếu nại, sự kiện hủy): vé đã chuyển cho người mua bị thu hồi, không trả lại người bán.
+   * Đơn chưa từng chuyển quyền (thanh toán muộn, chuyển quyền thất bại) không có gì để thu hồi. Vé đã check-in giữ nguyên.
+   */
+  private async revokeAfterResaleRefund(
+    executor: SqlExecutor,
+    message: Extract<ParsedMessage, { type: "ResaleRefundCompleted" }>,
+  ): Promise<void> {
+    const [transfer] = await executor.query<{ ticket_id: string; to_user_id: string }>(
+      "SELECT ticket_id,to_user_id FROM ticket_transfers WHERE resale_order_id=$1::uuid",
+      [message.data.resale_order_id],
+    );
+    if (!transfer) return;
+    const [ticket] = await executor.query<{
+      id: string;
+      owner_user_id: string;
+      organizer_id: string | null;
+      status: string;
+      version: number;
+    }>(
+      "SELECT id,owner_user_id,organizer_id,status,version FROM tickets WHERE id=$1::uuid FOR UPDATE",
+      [transfer.ticket_id],
+    );
+    // Vé đã sang người khác (bán tiếp) thì không thu hồi của người đó.
+    if (!ticket || ticket.owner_user_id !== transfer.to_user_id) return;
+    if (ticket.status !== "ACTIVE" && ticket.status !== "FROZEN") return;
+    const revoked = await executor.query(
+      "UPDATE tickets SET status='REFUNDED',version=version+1,updated_at=now() WHERE id=$1::uuid AND status IN ('ACTIVE','FROZEN') AND version=$2 RETURNING id",
+      [ticket.id, ticket.version],
+    );
+    if (revoked.length !== 1) throw new PermanentError("RESALE_REFUND_STATE_CONFLICT");
+    await executor.query(
+      "UPDATE ticket_secrets SET revoked_at=now() WHERE ticket_id=$1::uuid AND revoked_at IS NULL",
+      [ticket.id],
+    );
+    await this.outbox.add(
+      executor,
+      newMessage(
+        "TicketRevoked",
+        { ticket_id: ticket.id, reason: "REFUNDED" },
         {
           trace_id: message.trace_id,
           tenant_id: message.tenant_id ?? ticket.organizer_id ?? undefined,

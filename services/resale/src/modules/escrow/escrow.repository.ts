@@ -14,6 +14,20 @@ export interface ReleasedEscrow {
   amount_vnd: string;
   organizer_id: string | null;
   release_reason: string;
+  seller_id: string;
+}
+
+export interface LockedEscrow {
+  id: string;
+  resale_order_id: string;
+  listing_id: string;
+  payment_id: string;
+  seller_id: string;
+  amount_vnd: string;
+  status: string;
+  disputed: boolean;
+  organizer_id: string | null;
+  version: number;
 }
 
 @Injectable()
@@ -27,9 +41,10 @@ export class EscrowRepository {
     cancelled: boolean,
   ): Promise<void> {
     if (cancelled) {
-      // EventCancelled không mang end_at: chỉ đánh dấu nếu đã biết sự kiện.
+      // EventCancelled không mang end_at và có thể đến trước mọi snapshot: ghi nhận cờ hủy cả khi chưa biết sự kiện.
       await executor.query(
-        "UPDATE resale_events SET cancelled=true,updated_at=now() WHERE id=$1::uuid RETURNING id",
+        `INSERT INTO resale_events (id,end_at,event_version,cancelled) VALUES ($1::uuid,NULL,0,true)
+         ON CONFLICT (id) DO UPDATE SET cancelled=true,updated_at=now() RETURNING id`,
         [id],
       );
       return;
@@ -74,32 +89,14 @@ export class EscrowRepository {
              OR (ev.end_at IS NOT NULL AND NOT ev.cancelled AND ev.end_at + ($2::double precision * interval '1 hour') <= now()))
          ORDER BY x.created_at,x.id LIMIT $1 FOR UPDATE OF x SKIP LOCKED)
        AND e.status='HELD' AND NOT e.disputed
-       RETURNING e.id,e.resale_order_id,e.listing_id,e.payment_id,e.amount_vnd::text,e.organizer_id,e.release_reason`,
+       RETURNING e.id,e.resale_order_id,e.listing_id,e.payment_id,e.amount_vnd::text,e.organizer_id,e.release_reason,e.seller_id`,
       [limit, delayHours],
     );
   }
 
-  async lockEscrow(
-    executor: SqlExecutor,
-    orderId: string,
-  ): Promise<
-    | {
-        id: string;
-        status: string;
-        disputed: boolean;
-        organizer_id: string | null;
-        version: number;
-      }
-    | undefined
-  > {
-    const [row] = await executor.query<{
-      id: string;
-      status: string;
-      disputed: boolean;
-      organizer_id: string | null;
-      version: number;
-    }>(
-      "SELECT id,status,disputed,organizer_id,version FROM escrow_holds WHERE resale_order_id=$1::uuid FOR UPDATE",
+  async lockEscrow(executor: SqlExecutor, orderId: string): Promise<LockedEscrow | undefined> {
+    const [row] = await executor.query<LockedEscrow>(
+      "SELECT id,resale_order_id,listing_id,payment_id,seller_id,amount_vnd::text,status,disputed,organizer_id,version FROM escrow_holds WHERE resale_order_id=$1::uuid FOR UPDATE",
       [orderId],
     );
     return row;
@@ -161,11 +158,12 @@ export class EscrowRepository {
     dispute: DisputeRow,
     adminId: string,
     resolution: string,
+    decision: "RELEASE" | "REFUND",
   ): Promise<DisputeRow | undefined> {
     const [row] = await executor.query<DisputeRow>(
-      `UPDATE resale_disputes SET status='RESOLVED',decision='RELEASE',resolution=$3,resolved_by=$4::uuid,version=version+1,updated_at=now()
+      `UPDATE resale_disputes SET status='RESOLVED',decision=$5,resolution=$3,resolved_by=$4::uuid,version=version+1,updated_at=now()
        WHERE id=$1::uuid AND status='OPEN' AND version=$2 RETURNING ${disputeColumns}`,
-      [dispute.id, dispute.version, resolution, adminId],
+      [dispute.id, dispute.version, resolution, adminId, decision],
     );
     return row;
   }
@@ -190,5 +188,24 @@ export class EscrowRepository {
       [orderId],
     );
     return row ? row.organizer_id : undefined;
+  }
+
+  /** Đơn còn escrow HELD của một sự kiện (để hoàn tiền khi sự kiện bị hủy). */
+  async heldOrdersOfEvent(executor: SqlExecutor, eventId: string): Promise<string[]> {
+    return (
+      await executor.query<{ id: string }>(
+        `SELECT o.id FROM resale_orders o JOIN escrow_holds e ON e.resale_order_id=o.id
+         WHERE o.event_id=$1::uuid AND e.status='HELD' AND o.status IN ('PAID','COMPLETED') ORDER BY o.id`,
+        [eventId],
+      )
+    ).map((row) => row.id);
+  }
+
+  async isCancelled(executor: SqlExecutor, eventId: string): Promise<boolean> {
+    const [row] = await executor.query<{ cancelled: boolean }>(
+      "SELECT cancelled FROM resale_events WHERE id=$1::uuid",
+      [eventId],
+    );
+    return row?.cancelled === true;
   }
 }

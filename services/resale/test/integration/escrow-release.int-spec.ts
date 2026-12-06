@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
-import { newMessage } from "@ticketing/event-contracts";
+import { newMessage, parseMessage } from "@ticketing/event-contracts";
 import { EscrowService } from "../../src/modules/escrow/escrow.service";
 import { listingStack } from "../support/listing-stack";
 import { sale, settle, Stack } from "../support/purchase-stack";
@@ -174,7 +174,7 @@ describe("S-501 escrow release and disputes", () => {
         .auth(token, { type: "bearer" })
         .send(body);
     await resolve({ decision: "RELEASE", resolution: "ok" }, user).expect(403);
-    await resolve({ decision: "REFUND", resolution: "ok" }).expect(400);
+    await resolve({ decision: "HOLD", resolution: "ok" }).expect(400);
     await resolve(
       { decision: "RELEASE", resolution: "ok" },
       await stack.ticket.token(randomUUID(), ["ADMIN"], randomUUID()),
@@ -216,5 +216,158 @@ describe("S-501 escrow release and disputes", () => {
     expect((await done.escrow()).status).toBe("HELD");
     await service.releaseDue();
     expect((await done.escrow()).status).toBe("RELEASED");
+  });
+
+  const eventsOf = async (
+    current: Awaited<ReturnType<typeof sale>>,
+    type: string,
+    orderId: string,
+  ) =>
+    (await current.outbox(type)).filter(
+      (row) => (row.payload.data as { resale_order_id: string }).resale_order_id === orderId,
+    );
+
+  it("publishes ResaleEscrowReleased once per release, for the job and for an ADMIN decision", async () => {
+    const jobSale = await sale(stack);
+    const job = await settle(stack, jobSale);
+    await job.endEvent(48);
+    await service.releaseDue();
+    const jobEvents = await eventsOf(jobSale, "ResaleEscrowReleased", job.order.id);
+    expect(jobEvents).toHaveLength(1);
+    const escrowRow = (
+      await jobSale.sql<{ id: string; payment_id: string; seller_id: string }>(
+        "SELECT id,payment_id,seller_id FROM escrow_holds WHERE resale_order_id=$1",
+        [job.order.id],
+      )
+    )[0];
+    expect(parseMessage(jobEvents[0].payload)).toMatchObject({
+      type: "ResaleEscrowReleased",
+      data: {
+        escrow_id: escrowRow.id,
+        listing_id: jobSale.listing.id,
+        payment_id: escrowRow.payment_id,
+        seller_id: escrowRow.seller_id,
+        amount_vnd: 120,
+        reason: "EVENT_ENDED",
+      },
+    });
+    await service.releaseDue();
+    expect(await eventsOf(jobSale, "ResaleEscrowReleased", job.order.id)).toHaveLength(1);
+
+    const adminSale = await sale(stack);
+    const adminDone = await settle(stack, adminSale);
+    const dispute = await request(server())
+      .post(`/v1/resale-orders/${adminDone.order.id}/disputes`)
+      .auth(adminSale.buyerToken, { type: "bearer" })
+      .set("Idempotency-Key", randomUUID())
+      .send({ reason: "x" })
+      .expect(201);
+    const admin = await stack.ticket.token(randomUUID(), ["ADMIN"]);
+    await request(server())
+      .post(`/v1/admin/resale-disputes/${dispute.body.id}/resolve`)
+      .auth(admin, { type: "bearer" })
+      .send({ decision: "RELEASE", resolution: "hợp lệ" })
+      .expect(201);
+    const adminEvents = await eventsOf(adminSale, "ResaleEscrowReleased", adminDone.order.id);
+    expect(adminEvents).toHaveLength(1);
+    expect(adminEvents[0].payload.data).toMatchObject({ reason: "ADMIN", amount_vnd: 120 });
+  });
+
+  it("a REFUND decision refunds the buyer, keeps the escrow blocked until Payment finishes, then closes everything", async () => {
+    const current = await sale(stack);
+    const done = await settle(stack, current);
+    await done.endEvent(48);
+    const dispute = await request(server())
+      .post(`/v1/resale-orders/${done.order.id}/disputes`)
+      .auth(current.buyerToken, { type: "bearer" })
+      .set("Idempotency-Key", randomUUID())
+      .send({ reason: "Vé giả" })
+      .expect(201);
+    const admin = await stack.ticket.token(randomUUID(), ["ADMIN"]);
+    const resolve = () =>
+      request(server())
+        .post(`/v1/admin/resale-disputes/${dispute.body.id}/resolve`)
+        .auth(admin, { type: "bearer" })
+        .send({ decision: "REFUND", resolution: "Hoàn tiền người mua" });
+    const resolved = await resolve().expect(201);
+    expect(resolved.body).toMatchObject({ status: "RESOLVED", decision: "REFUND" });
+    expect((await resolve().expect(201)).body.id).toBe(dispute.body.id);
+    expect(await current.orderRow(done.order.id)).toMatchObject({
+      status: "REFUND_REQUIRED",
+      failure_code: "ADMIN_DISPUTE",
+    });
+    const requests = await eventsOf(current, "ResaleRefundRequested", done.order.id);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].payload.data).toMatchObject({ reason: "ADMIN_DISPUTE", amount_vnd: 120 });
+    // Không giải ngân được dù đã quá hạn, và không có ResaleEscrowReleased.
+    await service.releaseDue();
+    expect((await done.escrow()).status).toBe("HELD");
+    expect(await eventsOf(current, "ResaleEscrowReleased", done.order.id)).toHaveLength(0);
+    const paymentId = (
+      await current.sql<{ payment_id: string }>(
+        "SELECT payment_id FROM escrow_holds WHERE resale_order_id=$1",
+        [done.order.id],
+      )
+    )[0].payment_id;
+    expect(
+      await stack.deliver(
+        newMessage("ResaleRefundCompleted", {
+          refund_id: randomUUID(),
+          payment_id: paymentId,
+          resale_order_id: done.order.id,
+          amount_vnd: 120,
+        }),
+        "payment.events",
+      ),
+    ).toBe("processed");
+    expect((await current.orderRow(done.order.id)).status).toBe("REFUNDED");
+    expect((await done.escrow()).status).toBe("REFUNDED");
+  });
+
+  it("refunds held escrow when the event is cancelled, even if the event was never seen before", async () => {
+    const held = await sale(stack);
+    const heldDone = await settle(stack, held);
+    const released = await sale(stack);
+    const releasedDone = await settle(stack, released);
+    await releasedDone.endEvent(48);
+    await service.releaseDue();
+    expect((await releasedDone.escrow()).status).toBe("RELEASED");
+
+    const cancel = (current: Awaited<ReturnType<typeof sale>>) =>
+      newMessage(
+        "EventCancelled",
+        { event_id: current.listing.event_id, organizer_id: randomUUID(), reason: "hủy" },
+        { tenant_id: current.seller.order.tenant_id },
+      );
+    const message = cancel(held);
+    expect(await stack.deliver(message, "event.lifecycle")).toBe("processed");
+    expect(await stack.deliver(message, "event.lifecycle")).toBe("duplicate");
+    expect(await stack.deliver({ ...message, message_id: randomUUID() }, "event.lifecycle")).toBe(
+      "processed",
+    );
+    expect(await held.orderRow(heldDone.order.id)).toMatchObject({
+      status: "REFUND_REQUIRED",
+      failure_code: "EVENT_CANCELLED",
+    });
+    const requests = await eventsOf(held, "ResaleRefundRequested", heldDone.order.id);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].payload.data).toMatchObject({ reason: "EVENT_CANCELLED", amount_vnd: 120 });
+    expect((await heldDone.escrow()).status).toBe("HELD");
+    // Đã giải ngân trước khi hủy thì không đụng tới.
+    expect(await stack.deliver(cancel(released), "event.lifecycle")).toBe("processed");
+    expect((await released.orderRow(releasedDone.order.id)).status).toBe("COMPLETED");
+    expect(await eventsOf(released, "ResaleRefundRequested", releasedDone.order.id)).toHaveLength(
+      0,
+    );
+    // Sự kiện đã hủy: thanh toán đến sau bị hoàn, không bán vé.
+    const late = await sale(stack);
+    const order = await late.order();
+    await stack.deliver(cancel(late), "event.lifecycle");
+    expect(await late.pay(late.succeeded(order.id))).toBe("processed");
+    expect(await late.orderRow(order.id)).toMatchObject({
+      status: "REFUND_REQUIRED",
+      failure_code: "EVENT_CANCELLED",
+    });
+    expect(await eventsOf(late, "ResaleCompleted", order.id)).toHaveLength(0);
   });
 });
