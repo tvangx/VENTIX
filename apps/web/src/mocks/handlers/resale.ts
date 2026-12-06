@@ -64,6 +64,9 @@ export const resaleHandlers = [
       ask_price_vnd: String(price),
       max_percent: MAX_PERCENT,
       status: "ACTIVE" as const,
+      item_type: ticket.seat_id ? ("TICKET_SEAT" as const) : ("TICKET_GA" as const),
+      ref_id: ticket.ref_id,
+      seat_id: ticket.seat_id ?? null,
       version: 1,
     };
     state.listings.push(listing);

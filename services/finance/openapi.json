@@ -2044,6 +2044,424 @@
         "summary": "Xác nhận đã chuyển khoản payout (APPROVED -> PAID), kiểm tra số dư PLATFORM_CASH và ghi bút toán PAYOUT_DISBURSED",
         "tags": ["PayoutTreasury", "finance-admin-payouts"]
       }
+    },
+    "/v1/me/payout-account": {
+      "put": {
+        "operationId": "ResalePayoutsController_upsertAccount",
+        "parameters": [
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertSellerAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerAccountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Đăng ký/cập nhật tài khoản nhận tiền khi bán vé (số tài khoản được mã hóa)",
+        "tags": ["ResalePayouts", "resale-seller-payouts"]
+      },
+      "get": {
+        "operationId": "ResalePayoutsController_getAccount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerAccountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "SELLER_ACCOUNT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Xem tài khoản nhận tiền của tôi (số tài khoản được che)",
+        "tags": ["ResalePayouts", "resale-seller-payouts"]
+      }
+    },
+    "/v1/me/resale-payouts": {
+      "get": {
+        "operationId": "ResalePayoutsController_listMine",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Các khoản tiền bán vé của tôi và trạng thái chi trả",
+        "tags": ["ResalePayouts", "resale-seller-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts": {
+      "get": {
+        "operationId": "ResalePayoutsController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["PENDING_APPROVAL", "APPROVED", "PAID"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách payout người bán resale (lọc theo trạng thái)",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}": {
+      "get": {
+        "operationId": "ResalePayoutsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chi tiết payout (số tài khoản chỉ hiện 4 số cuối)",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}/bank-details": {
+      "get": {
+        "operationId": "ResalePayoutsController_bankDetails",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutBankDetailsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_PAYOUT_STATE (chưa duyệt)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Giải mã số tài khoản người bán để chuyển khoản (luôn ghi audit)",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}/approve": {
+      "post": {
+        "operationId": "ResalePayoutsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_PAYOUT_STATE | SELLER_ACCOUNT_REQUIRED"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Duyệt payout (PENDING_APPROVAL → APPROVED), chụp tài khoản nhận tiền của người bán",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}/pay": {
+      "post": {
+        "operationId": "ResalePayoutsController_pay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayResalePayoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_PAYOUT_STATE | DUPLICATE_BANK_REFERENCE | INSUFFICIENT_PLATFORM_CASH"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ghi nhận đã chuyển khoản thủ công (APPROVED → PAID) kèm mã giao dịch ngân hàng",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
     }
   },
   "info": {
@@ -3642,6 +4060,10 @@
           },
           "organizer_clawback_vnd": {
             "type": "string"
+          },
+          "seller_payable_vnd": {
+            "type": "string",
+            "description": "Công nợ phải trả người bán resale"
           }
         },
         "required": [
@@ -3655,7 +4077,8 @@
           "vat_payable_total_vnd",
           "platform_fee_revenue_vnd",
           "organizer_payable_vnd",
-          "organizer_clawback_vnd"
+          "organizer_clawback_vnd",
+          "seller_payable_vnd"
         ]
       },
       "AdminOverviewUnsettledDto": {
@@ -4143,6 +4566,258 @@
           }
         },
         "required": ["transfer_mode"]
+      },
+      "UpsertSellerAccountDto": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string",
+            "example": "VCB"
+          },
+          "bank_name": {
+            "type": "string",
+            "example": "Vietcombank"
+          },
+          "account_holder_name": {
+            "type": "string",
+            "example": "NGUYEN VAN A"
+          },
+          "account_number": {
+            "type": "string",
+            "example": "0123456789",
+            "writeOnly": true,
+            "description": "6–34 ký tự chữ/số"
+          }
+        },
+        "required": ["bank_code", "bank_name", "account_holder_name", "account_number"]
+      },
+      "SellerAccountResponse": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bank_code": {
+            "type": "string"
+          },
+          "bank_name": {
+            "type": "string"
+          },
+          "account_holder_name": {
+            "type": "string"
+          },
+          "account_number_masked": {
+            "type": "string",
+            "example": "******6789"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "user_id",
+          "bank_code",
+          "bank_name",
+          "account_holder_name",
+          "account_number_masked",
+          "version"
+        ]
+      },
+      "ResalePayoutBank": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string"
+          },
+          "bank_name": {
+            "type": "string"
+          },
+          "account_holder_name": {
+            "type": "string"
+          },
+          "account_number_last4": {
+            "type": "string",
+            "example": "6789"
+          }
+        },
+        "required": ["bank_code", "bank_name", "account_holder_name", "account_number_last4"]
+      },
+      "ResalePayoutResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "escrow_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resale_order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seller_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["BUYER_CHECKED_IN", "EVENT_ENDED", "ADMIN"]
+          },
+          "gross_amount_vnd": {
+            "type": "string",
+            "example": "120000",
+            "description": "Giá người mua đã trả"
+          },
+          "platform_fee_rate": {
+            "type": "string",
+            "example": "0.0500"
+          },
+          "platform_fee_vnd": {
+            "type": "string",
+            "example": "6000"
+          },
+          "payout_amount_vnd": {
+            "type": "string",
+            "example": "114000",
+            "description": "Số tiền chuyển cho người bán"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING_APPROVAL", "APPROVED", "PAID"]
+          },
+          "bank": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ResalePayoutBank"
+              }
+            ]
+          },
+          "approved_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "paid_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "bank_reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "escrow_id",
+          "resale_order_id",
+          "listing_id",
+          "payment_id",
+          "seller_id",
+          "reason",
+          "gross_amount_vnd",
+          "platform_fee_rate",
+          "platform_fee_vnd",
+          "payout_amount_vnd",
+          "status",
+          "bank",
+          "approved_at",
+          "paid_at",
+          "bank_reference",
+          "note",
+          "version",
+          "created_at"
+        ]
+      },
+      "ResalePayoutPageResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResalePayoutResponse"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": ["items", "next_cursor"]
+      },
+      "ResalePayoutBankDetailsResponse": {
+        "type": "object",
+        "properties": {
+          "payout_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bank_code": {
+            "type": "string"
+          },
+          "bank_name": {
+            "type": "string"
+          },
+          "account_holder_name": {
+            "type": "string"
+          },
+          "account_number": {
+            "type": "string",
+            "description": "Số tài khoản đầy đủ; mỗi lần xem được ghi audit"
+          },
+          "payout_amount_vnd": {
+            "type": "string",
+            "example": "114000"
+          },
+          "transfer_note": {
+            "type": "string",
+            "example": "VENTIX-RESALE-1A2B3C4D"
+          }
+        },
+        "required": [
+          "payout_id",
+          "bank_code",
+          "bank_name",
+          "account_holder_name",
+          "account_number",
+          "payout_amount_vnd",
+          "transfer_note"
+        ]
+      },
+      "PayResalePayoutDto": {
+        "type": "object",
+        "properties": {
+          "bank_reference": {
+            "type": "string",
+            "description": "Mã giao dịch chuyển khoản ngân hàng (duy nhất)",
+            "example": "FT26340123456"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["bank_reference"]
       }
     }
   }

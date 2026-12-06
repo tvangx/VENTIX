@@ -107,6 +107,17 @@ model TicketTransfer {
   @@map("ticket_transfers")
 }
 
+model TicketTransferFailure {
+  id            String   @id @db.Uuid
+  resaleOrderId String   @unique(map: "uq_ticket_transfer_failure_order") @map("resale_order_id") @db.Uuid
+  listingId     String   @map("listing_id") @db.Uuid
+  ticketId      String   @map("ticket_id") @db.Uuid
+  reason        String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("ticket_transfer_failures")
+}
+
 model TicketEvent {
   id            String   @id @db.Uuid
   organizerId   String   @map("organizer_id") @db.Uuid

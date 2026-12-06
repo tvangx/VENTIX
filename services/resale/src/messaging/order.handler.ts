@@ -4,11 +4,15 @@ import { OutboxService, ParsedMessage, PermanentError, SqlExecutor } from "@tick
 import { Counter } from "prom-client";
 import { MetricsService } from "../metrics/metrics";
 import { ListingRepository } from "../modules/listings/listing.repository";
+import { EscrowRepository } from "../modules/escrow/escrow.repository";
+import { RefundReason, RefundRequester } from "../modules/orders/refund-requester";
 import { ResaleOrderRow } from "../modules/orders/resale-order.dto";
 import { ResaleOrderRepository } from "../modules/orders/resale-order.repository";
 
 type Paid = Extract<ParsedMessage, { type: "PaymentSucceeded" }>;
 type Transferred = Extract<ParsedMessage, { type: "TicketTransferred" }>;
+type Failed = Extract<ParsedMessage, { type: "TicketTransferFailed" }>;
+type Refunded = Extract<ParsedMessage, { type: "ResaleRefundCompleted" }>;
 
 /**
  * Hoàn tất đơn resale từ sự kiện thanh toán và chuyển quyền (S-405).
@@ -21,6 +25,8 @@ export class OrderHandler {
   constructor(
     private readonly listings: ListingRepository,
     private readonly orders: ResaleOrderRepository,
+    private readonly escrow: EscrowRepository,
+    private readonly refunds: RefundRequester,
     metrics: MetricsService,
   ) {
     this.outcomes = new Counter({
@@ -35,6 +41,24 @@ export class OrderHandler {
     if (message.type === "PaymentSucceeded" && message.data.purpose === "RESALE")
       await this.paid(executor, message);
     else if (message.type === "TicketTransferred") await this.transferred(executor, message);
+    else if (message.type === "TicketTransferFailed") await this.transferFailed(executor, message);
+    else if (message.type === "ResaleRefundCompleted") await this.refunded(executor, message);
+    else if (message.type === "TicketCheckedIn") {
+      await this.listings.lockTicket(executor, message.data.ticket_id.toLowerCase());
+      await this.escrow.markCheckedIn(
+        executor,
+        message.data.ticket_id.toLowerCase(),
+        message.data.scanned_at,
+      );
+    } else if (message.type === "EventApproved" || message.type === "EventUpdated")
+      await this.escrow.upsertEvent(
+        executor,
+        message.data.event_id,
+        "end_at" in message.data ? message.data.end_at : null,
+        message.data.event_version,
+        false,
+      );
+    else if (message.type === "EventCancelled") await this.eventCancelled(executor, message);
     // PaymentFailed: đơn vẫn mở đến hạn để người mua thử lại, không đổi trạng thái.
   }
 
@@ -54,6 +78,32 @@ export class OrderHandler {
     return order;
   }
 
+  /**
+   * Sự kiện bị hủy: hoàn tiền mọi escrow còn giữ (EVENT_CANCELLED). Đơn đã giải ngân (RELEASED) không đụng tới.
+   * Cờ hủy được ghi trước nên job giải ngân không nhận thêm escrow của sự kiện này.
+   */
+  private async eventCancelled(
+    executor: SqlExecutor,
+    message: Extract<ParsedMessage, { type: "EventCancelled" }>,
+  ): Promise<void> {
+    await this.escrow.upsertEvent(executor, message.data.event_id, null, 0, true);
+    for (const orderId of await this.escrow.heldOrdersOfEvent(executor, message.data.event_id)) {
+      const order = await this.lockedOrder(executor, orderId, message.tenant_id);
+      const hold = await this.escrow.lockEscrow(executor, order.id);
+      // Có thể đã đổi trong lúc chờ khóa (giải ngân, hoàn tiền khác): bỏ qua.
+      if (!hold || hold.status !== "HELD" || !["PAID", "COMPLETED"].includes(order.status))
+        continue;
+      if (
+        !(await this.orders.transition(executor, order, "REFUND_REQUIRED", {
+          failure_code: "EVENT_CANCELLED",
+        }))
+      )
+        throw new PermanentError("RESALE_STATE_CONFLICT");
+      await this.requestRefund(executor, order, hold.payment_id, "EVENT_CANCELLED", message);
+      this.outcomes.inc({ outcome: "event_cancelled" });
+    }
+  }
+
   private async paid(executor: SqlExecutor, message: Paid): Promise<void> {
     const sale = message.data;
     const order = await this.lockedOrder(executor, sale.resale_order_id, message.tenant_id);
@@ -65,10 +115,19 @@ export class OrderHandler {
         this.outcomes.inc({ outcome: "duplicate" });
         return;
       }
-      throw new PermanentError("RESALE_DUPLICATE_PAYMENT");
+      // Thanh toán thứ hai cho đơn đã có thanh toán: hoàn riêng khoản này, không đụng escrow của khoản đầu.
+      await this.requestRefund(executor, order, sale.payment_id, "LISTING_UNAVAILABLE", message);
+      return;
+    }
+    if (await this.escrow.isCancelled(executor, order.event_id)) {
+      // Sự kiện đã hủy: không bán vé, hoàn tiền thanh toán này.
+      if (order.status === "AWAITING_PAYMENT" || order.status === "EXPIRED") {
+        await this.refundRequired(executor, order, sale.payment_id, "EVENT_CANCELLED", message);
+        return;
+      }
     }
     if (order.status === "EXPIRED") {
-      await this.refundRequired(executor, order, sale.payment_id, "LATE_PAYMENT");
+      await this.refundRequired(executor, order, sale.payment_id, "LATE_PAYMENT", message);
       return;
     }
     if (order.status !== "AWAITING_PAYMENT") throw new PermanentError("RESALE_ORDER_STATE");
@@ -78,7 +137,7 @@ export class OrderHandler {
       listing.status !== "ACTIVE" ||
       (await this.orders.invalidated(executor, order.ticket_id))
     ) {
-      await this.refundRequired(executor, order, sale.payment_id, "LISTING_UNAVAILABLE");
+      await this.refundRequired(executor, order, sale.payment_id, "LISTING_UNAVAILABLE", message);
       return;
     }
     if (
@@ -129,13 +188,14 @@ export class OrderHandler {
 
   /**
    * Thanh toán đến nhưng đơn không còn bán được: không chuyển quyền, không hồi sinh đơn.
-   * Chỉ ghi nhận REFUND_REQUIRED; phát yêu cầu hoàn tiền chờ hợp đồng #82 vào event-contracts (follow-up).
+   * Ghi REFUND_REQUIRED và phát ResaleRefundRequested cùng transaction (ADR-0023).
    */
   private async refundRequired(
     executor: SqlExecutor,
     order: ResaleOrderRow,
     paymentId: string,
-    code: "LATE_PAYMENT" | "LISTING_UNAVAILABLE",
+    code: "LATE_PAYMENT" | "LISTING_UNAVAILABLE" | "EVENT_CANCELLED",
+    message: Paid,
   ): Promise<void> {
     if (
       !(await this.orders.transition(executor, order, "REFUND_REQUIRED", {
@@ -144,7 +204,66 @@ export class OrderHandler {
       }))
     )
       throw new PermanentError("RESALE_STATE_CONFLICT");
+    await this.requestRefund(executor, order, paymentId, code, message);
     this.outcomes.inc({ outcome: code.toLowerCase() });
+  }
+
+  private async requestRefund(
+    executor: SqlExecutor,
+    order: ResaleOrderRow,
+    paymentId: string,
+    reason: RefundReason,
+    message: { trace_id?: string; tenant_id?: string },
+  ): Promise<void> {
+    const created = await this.refunds.request(executor, order, paymentId, reason, message);
+    this.outcomes.inc({ outcome: created ? "refund_requested" : "refund_duplicate" });
+  }
+
+  /** Payment đã hoàn tiền: đóng yêu cầu; nếu là khoản của đơn thì đơn/escrow sang REFUNDED. */
+  private async refunded(executor: SqlExecutor, message: Refunded): Promise<void> {
+    const done = message.data;
+    const order = await this.lockedOrder(executor, done.resale_order_id, message.tenant_id);
+    const refund = await this.orders.lockRefund(executor, done.payment_id);
+    if (
+      !refund ||
+      refund.resale_order_id !== order.id ||
+      BigInt(refund.amount_vnd) !== BigInt(done.amount_vnd)
+    )
+      throw new PermanentError("RESALE_REFUND_MISMATCH");
+    if (refund.status === "COMPLETED") return;
+    if (!(await this.orders.completeRefund(executor, refund.id, refund.version, done.refund_id)))
+      throw new PermanentError("RESALE_STATE_CONFLICT");
+    if (order.payment_id === done.payment_id && order.status === "REFUND_REQUIRED") {
+      if (!(await this.orders.transition(executor, order, "REFUNDED")))
+        throw new PermanentError("RESALE_STATE_CONFLICT");
+      await this.orders.refundEscrow(executor, order.id);
+    }
+    this.outcomes.inc({ outcome: "refunded" });
+  }
+
+  /**
+   * Ticket báo không thể chuyển quyền: đơn đã PAID nhưng người mua sẽ không nhận vé. Không chuyển quyền nữa,
+   * đặt đơn REFUND_REQUIRED và hoàn khoản thanh toán của đơn (ADR-0023). Escrow giữ HELD tới khi Payment hoàn xong.
+   */
+  private async transferFailed(executor: SqlExecutor, message: Failed): Promise<void> {
+    const failure = message.data;
+    const order = await this.lockedOrder(executor, failure.resale_order_id, message.tenant_id);
+    if (order.listing_id !== failure.listing_id || order.ticket_id !== failure.ticket_id)
+      throw new PermanentError("RESALE_TRANSFER_FAILURE_MISMATCH");
+    if ((["REFUND_REQUIRED", "REFUNDED"] as string[]).includes(order.status)) return;
+    // COMPLETED nghĩa là vé đã sang người mua: báo thất bại mâu thuẫn, cần người xử lý.
+    if (order.status !== "PAID" || !order.payment_id)
+      throw new PermanentError("RESALE_ORDER_STATE");
+    if (
+      !(await this.orders.transition(executor, order, "REFUND_REQUIRED", {
+        failure_code: "TRANSFER_FAILED",
+      }))
+    )
+      throw new PermanentError("RESALE_STATE_CONFLICT");
+    // Listing đã SOLD nhưng vé không sang người mua: đóng listing để không hiển thị như đã bán.
+    await this.orders.closeSoldListing(executor, order.listing_id);
+    await this.requestRefund(executor, order, order.payment_id, "TRANSFER_FAILED", message);
+    this.outcomes.inc({ outcome: "transfer_failed" });
   }
 
   private async transferred(executor: SqlExecutor, message: Transferred): Promise<void> {

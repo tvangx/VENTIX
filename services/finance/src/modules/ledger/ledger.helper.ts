@@ -9,7 +9,9 @@ export type LedgerKind =
   | "PAYOUT_REVERSAL"
   | "PAYOUT_DISBURSED"
   | "CLAWBACK"
-  | "CLAWBACK_SETTLED";
+  | "CLAWBACK_SETTLED"
+  | "RESALE_ACCRUAL"
+  | "RESALE_PAYOUT_DISBURSED";
 
 export type LedgerAccount =
   | "PROVIDER_RECEIVABLE"
@@ -20,9 +22,10 @@ export type LedgerAccount =
   | "VAT_PAYABLE_MERCH"
   | "PLATFORM_FEE_REVENUE"
   | "ORGANIZER_PAYABLE"
-  | "ORGANIZER_CLAWBACK";
+  | "ORGANIZER_CLAWBACK"
+  | "SELLER_PAYABLE";
 
-export type LedgerRefType = "ORDER" | "SETTLEMENT" | "PAYOUT" | "CLAWBACK";
+export type LedgerRefType = "ORDER" | "SETTLEMENT" | "PAYOUT" | "CLAWBACK" | "RESALE_PAYOUT";
 
 export interface LedgerEntryInput {
   account: LedgerAccount;
@@ -40,6 +43,7 @@ export interface LedgerBalances {
   platformFeeRevenue: bigint;
   organizerPayable: bigint;
   organizerClawback: bigint;
+  sellerPayable: bigint;
 }
 
 /**
@@ -129,5 +133,6 @@ export async function getLedgerBalances(exec: SqlExecutor): Promise<LedgerBalanc
     platformFeeRevenue: cr("PLATFORM_FEE_REVENUE"),
     organizerPayable: cr("ORGANIZER_PAYABLE"),
     organizerClawback: dr("ORGANIZER_CLAWBACK"),
+    sellerPayable: cr("SELLER_PAYABLE"),
   };
 }

@@ -11,9 +11,9 @@ export class ResaleOrderView {
   @ApiProperty({ example: "120000", description: "Giá server lấy từ listing, VND nguyên" })
   amount_vnd!: string;
   @ApiProperty({
-    enum: ["AWAITING_PAYMENT", "PAID", "COMPLETED", "EXPIRED", "REFUND_REQUIRED"],
+    enum: ["AWAITING_PAYMENT", "PAID", "COMPLETED", "EXPIRED", "REFUND_REQUIRED", "REFUNDED"],
     description:
-      "AWAITING_PAYMENT: chờ thanh toán; PAID: tiền đang giữ escrow, chờ chuyển quyền vé; COMPLETED: vé đã sang người mua; EXPIRED: hết hạn; REFUND_REQUIRED: thanh toán đến muộn/listing không còn, cần hoàn tiền",
+      "AWAITING_PAYMENT: chờ thanh toán; PAID: tiền đang giữ escrow, chờ chuyển quyền vé; COMPLETED: vé đã sang người mua; EXPIRED: hết hạn; REFUND_REQUIRED: thanh toán đến muộn/listing không còn, đã yêu cầu hoàn tiền; REFUNDED: Payment đã hoàn tiền",
   })
   status!: ResaleOrderStatus;
   @ApiProperty({ format: "date-time" }) expires_at!: string;

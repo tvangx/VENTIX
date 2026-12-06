@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
-import { newMessage } from "@ticketing/event-contracts";
+import { newMessage, TICKET_TRANSFER_FAILURE_REASONS } from "@ticketing/event-contracts";
 import { OutboxService, ParsedMessage, PermanentError, SqlExecutor } from "@ticketing/outbox-inbox";
 import { uuidv7 } from "uuidv7";
 import { TicketSecrets } from "../modules/tickets/ticket-secrets";
@@ -22,6 +22,10 @@ export class TicketHandler {
     }
     if (message.type === "ResaleCompleted") {
       await this.transfer(executor, message);
+      return;
+    }
+    if (message.type === "ResaleRefundCompleted") {
+      await this.revokeAfterResaleRefund(executor, message);
       return;
     }
     if (
@@ -149,7 +153,13 @@ export class TicketHandler {
        FROM tickets t LEFT JOIN ticket_events e ON e.id=t.event_id WHERE t.id=$1::uuid FOR UPDATE OF t`,
       [sale.ticket_id],
     );
-    if (!ticket) throw new PermanentError("TRANSFER_TICKET_NOT_FOUND");
+    // Đã báo thất bại cho đơn này thì không bao giờ chuyển quyền (Resale đã/đang hoàn tiền).
+    const [reported] = await executor.query(
+      "SELECT id FROM ticket_transfer_failures WHERE resale_order_id=$1::uuid",
+      [sale.resale_order_id],
+    );
+    if (reported) return;
+    if (!ticket) return this.failTransfer(executor, message, "TICKET_NOT_FOUND");
     const [done] = await executor.query<{
       resale_order_id: string;
       listing_id: string;
@@ -182,11 +192,13 @@ export class TicketHandler {
       [sale.listing_id],
     );
     if (!binding || binding.ticket_id !== sale.ticket_id || binding.seller_id !== sale.seller_id)
-      throw new PermanentError("TRANSFER_BINDING_MISMATCH");
-    if (binding.status !== "FROZEN") throw new PermanentError("TRANSFER_FREEZE_NOT_ACTIVE");
-    if (ticket.owner_user_id !== sale.seller_id) throw new PermanentError("TRANSFER_NOT_OWNER");
+      return this.failTransfer(executor, message, "BINDING_MISMATCH");
+    if (binding.status !== "FROZEN")
+      return this.failTransfer(executor, message, "FREEZE_NOT_ACTIVE");
+    if (ticket.owner_user_id !== sale.seller_id)
+      return this.failTransfer(executor, message, "NOT_OWNER");
     if (ticket.status !== "FROZEN" || ticket.event_cancelled)
-      throw new PermanentError("TRANSFER_TICKET_NOT_TRANSFERABLE");
+      return this.failTransfer(executor, message, "TICKET_NOT_TRANSFERABLE");
     const nextVersion = ticket.secret_version + 1;
     const moved = await executor.query(
       `UPDATE tickets SET owner_user_id=$2::uuid,status='ACTIVE',secret_version=$3,version=version+1,updated_at=now()
@@ -252,6 +264,87 @@ export class TicketHandler {
         },
       ),
       ticket.id,
+    );
+  }
+
+  /**
+   * Payment đã hoàn tiền cho đơn resale (khiếu nại, sự kiện hủy): vé đã chuyển cho người mua bị thu hồi, không trả lại người bán.
+   * Đơn chưa từng chuyển quyền (thanh toán muộn, chuyển quyền thất bại) không có gì để thu hồi. Vé đã check-in giữ nguyên.
+   */
+  private async revokeAfterResaleRefund(
+    executor: SqlExecutor,
+    message: Extract<ParsedMessage, { type: "ResaleRefundCompleted" }>,
+  ): Promise<void> {
+    const [transfer] = await executor.query<{ ticket_id: string; to_user_id: string }>(
+      "SELECT ticket_id,to_user_id FROM ticket_transfers WHERE resale_order_id=$1::uuid",
+      [message.data.resale_order_id],
+    );
+    if (!transfer) return;
+    const [ticket] = await executor.query<{
+      id: string;
+      owner_user_id: string;
+      organizer_id: string | null;
+      status: string;
+      version: number;
+    }>(
+      "SELECT id,owner_user_id,organizer_id,status,version FROM tickets WHERE id=$1::uuid FOR UPDATE",
+      [transfer.ticket_id],
+    );
+    // Vé đã sang người khác (bán tiếp) thì không thu hồi của người đó.
+    if (!ticket || ticket.owner_user_id !== transfer.to_user_id) return;
+    if (ticket.status !== "ACTIVE" && ticket.status !== "FROZEN") return;
+    const revoked = await executor.query(
+      "UPDATE tickets SET status='REFUNDED',version=version+1,updated_at=now() WHERE id=$1::uuid AND status IN ('ACTIVE','FROZEN') AND version=$2 RETURNING id",
+      [ticket.id, ticket.version],
+    );
+    if (revoked.length !== 1) throw new PermanentError("RESALE_REFUND_STATE_CONFLICT");
+    await executor.query(
+      "UPDATE ticket_secrets SET revoked_at=now() WHERE ticket_id=$1::uuid AND revoked_at IS NULL",
+      [ticket.id],
+    );
+    await this.outbox.add(
+      executor,
+      newMessage(
+        "TicketRevoked",
+        { ticket_id: ticket.id, reason: "REFUNDED" },
+        {
+          trace_id: message.trace_id,
+          tenant_id: message.tenant_id ?? ticket.organizer_id ?? undefined,
+        },
+      ),
+      ticket.id,
+    );
+  }
+
+  /**
+   * Lỗi nghiệp vụ không thể thành công về sau: ghi nhận một lần và báo Resale để hoàn tiền (thay vì chỉ vào DLQ).
+   * Lỗi toàn vẹn dữ liệu (tenant, xung đột khóa nghiệp vụ, xung đột trạng thái) vẫn là PermanentError.
+   */
+  private async failTransfer(
+    executor: SqlExecutor,
+    message: Extract<ParsedMessage, { type: "ResaleCompleted" }>,
+    reason: (typeof TICKET_TRANSFER_FAILURE_REASONS)[number],
+  ): Promise<void> {
+    const sale = message.data;
+    const inserted = await executor.query(
+      `INSERT INTO ticket_transfer_failures (id,resale_order_id,listing_id,ticket_id,reason)
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5) ON CONFLICT (resale_order_id) DO NOTHING RETURNING id`,
+      [uuidv7(), sale.resale_order_id, sale.listing_id, sale.ticket_id, reason],
+    );
+    if (inserted.length === 0) return;
+    await this.outbox.add(
+      executor,
+      newMessage(
+        "TicketTransferFailed",
+        {
+          resale_order_id: sale.resale_order_id,
+          listing_id: sale.listing_id,
+          ticket_id: sale.ticket_id,
+          reason,
+        },
+        { trace_id: message.trace_id, tenant_id: message.tenant_id },
+      ),
+      sale.ticket_id,
     );
   }
 

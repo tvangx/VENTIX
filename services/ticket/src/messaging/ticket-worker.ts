@@ -68,6 +68,7 @@ export class TicketWorker implements OnApplicationBootstrap, BeforeApplicationSh
           message.type !== "OrderCancelled" &&
           message.type !== "RefundCompleted" &&
           message.type !== "ResaleCompleted" &&
+          message.type !== "ResaleRefundCompleted" &&
           message.type !== "EventApproved" &&
           message.type !== "EventUpdated" &&
           message.type !== "EventCancelled"

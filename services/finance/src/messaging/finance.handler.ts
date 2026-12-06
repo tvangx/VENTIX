@@ -4,6 +4,7 @@ import { EventMessage, newMessage } from "@ticketing/event-contracts";
 import { OutboxService, ParsedMessage, PermanentError, SqlExecutor } from "@ticketing/outbox-inbox";
 import { ENV } from "../app.tokens";
 import { Env } from "../config/env.schema";
+import { ResalePayoutsService } from "../modules/resale-payouts/resale-payouts.service";
 import { AuditService } from "../modules/audit/audit.service";
 import { digest } from "../modules/audit/canonical";
 import { postLedgerTransaction } from "../modules/ledger/ledger.helper";
@@ -29,10 +30,12 @@ export class FinanceHandler {
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly audit: AuditService,
+    private readonly resalePayouts: ResalePayoutsService,
   ) {}
 
   async handle(exec: SqlExecutor, message: ParsedMessage): Promise<void> {
     if (message.type === "AuditRecorded") return this.audit.append(exec, message);
+    if (message.type === "ResaleEscrowReleased") return this.resalePayouts.accrue(exec, message);
     if (message.type === "EventApproved" || message.type === "EventUpdated") {
       const d = message.data;
       if (!("title" in d)) {

@@ -76,3 +76,7 @@ erDiagram
 ```
 
 `listings` có thêm snapshot `item_type`, `ref_id`, `seat_id` lấy từ Ticket lúc niêm yết. Partial unique `uq_resale_order_live_listing` cho phép một đơn AWAITING_PAYMENT/PAID/COMPLETED mỗi listing. `escrow_holds` do S-405 tạo ở trạng thái HELD; S-501 chuyển RELEASED/REFUNDED.
+
+## Giải ngân và khiếu nại — S-501
+
+`resale_events` giữ `end_at`, `cancelled`, `event_version` từ `event.lifecycle`. `escrow_holds` thêm `buyer_checked_in_at`, `disputed`, `released_at`, `release_reason` (BUYER_CHECKED_IN, EVENT_ENDED, ADMIN) và CHECK không có escrow vừa RELEASED vừa disputed. `resale_disputes`: partial unique một khiếu nại OPEN mỗi đơn, unique `(opened_by, request_key)`, `decision` hiện chỉ RELEASE.

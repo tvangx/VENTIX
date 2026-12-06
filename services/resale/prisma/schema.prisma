@@ -92,10 +92,61 @@ model ResaleOrder {
   updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz
   listing     Listing      @relation(fields: [listingId], references: [id], onDelete: Restrict)
   escrow      EscrowHold?
+  refunds     ResaleRefund[]
+  disputes    ResaleDispute[]
 
   @@unique([buyerId, requestKey], map: "uq_resale_order_request")
-  @@index([buyerId, id])
+  @@index([buyerId, id], map: "ix_resale_order_buyer")
   @@map("resale_orders")
+}
+
+model ResaleEvent {
+  id           String   @id @db.Uuid
+  endAt        DateTime? @map("end_at") @db.Timestamptz
+  cancelled    Boolean  @default(false)
+  eventVersion Int      @map("event_version")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("resale_events")
+}
+
+model ResaleDispute {
+  id            String      @id @db.Uuid
+  resaleOrderId String      @map("resale_order_id") @db.Uuid
+  openedBy      String      @map("opened_by") @db.Uuid
+  requestKey    String      @map("request_key") @db.Uuid
+  reason        String
+  status        String
+  decision      String?
+  resolution    String?
+  resolvedBy    String?     @map("resolved_by") @db.Uuid
+  version       Int         @default(1)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime    @default(now()) @map("updated_at") @db.Timestamptz
+  order         ResaleOrder @relation(fields: [resaleOrderId], references: [id], onDelete: Restrict)
+
+  @@unique([openedBy, requestKey], map: "uq_resale_dispute_request")
+  @@index([status, id], map: "ix_resale_dispute_status")
+  @@map("resale_disputes")
+}
+
+model ResaleRefund {
+  id            String      @id @db.Uuid
+  resaleOrderId String      @map("resale_order_id") @db.Uuid
+  listingId     String      @map("listing_id") @db.Uuid
+  paymentId     String      @unique(map: "uq_resale_refund_payment") @map("payment_id") @db.Uuid
+  amountVnd     BigInt      @map("amount_vnd")
+  reason        String
+  status        String
+  refundId      String?     @map("refund_id") @db.Uuid
+  version       Int         @default(1)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime    @default(now()) @map("updated_at") @db.Timestamptz
+  order         ResaleOrder @relation(fields: [resaleOrderId], references: [id], onDelete: Restrict)
+
+  @@index([resaleOrderId], map: "ix_resale_refund_order")
+  @@map("resale_refunds")
 }
 
 model EscrowHold {
@@ -110,6 +161,10 @@ model EscrowHold {
   amountVnd     BigInt      @map("amount_vnd")
   status        String
   heldAt        DateTime    @default(now()) @map("held_at") @db.Timestamptz
+  buyerCheckedInAt DateTime? @map("buyer_checked_in_at") @db.Timestamptz
+  disputed      Boolean     @default(false)
+  releasedAt    DateTime?   @map("released_at") @db.Timestamptz
+  releaseReason String?     @map("release_reason")
   version       Int         @default(1)
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime    @default(now()) @map("updated_at") @db.Timestamptz

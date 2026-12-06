@@ -24,6 +24,7 @@ describe("Finance worker với PostgreSQL + Kafka thật", () => {
       Topics.BOOKING_ORDERS,
       Topics.PAYMENT_EVENTS,
       Topics.AUDIT_EVENTS,
+      Topics.RESALE_EVENTS,
     ];
     await admin.createTopics({
       topics: topics.flatMap((topic) => [
@@ -127,6 +128,51 @@ describe("Finance worker với PostgreSQL + Kafka thật", () => {
           ])
         ).rowCount,
       ).toBe(1);
+    } finally {
+      await producer.disconnect();
+    }
+  });
+
+  it("ghi nhận payout resale từ ResaleEscrowReleased qua Kafka thật, đúng một lần dù giao trùng", async () => {
+    const producer = broker.kafka.producer();
+    await producer.connect();
+    try {
+      const message = newMessage(
+        "ResaleEscrowReleased",
+        {
+          escrow_id: randomUUID(),
+          resale_order_id: randomUUID(),
+          listing_id: randomUUID(),
+          payment_id: randomUUID(),
+          seller_id: randomUUID(),
+          amount_vnd: 120000,
+          reason: "BUYER_CHECKED_IN" as const,
+        },
+        { tenant_id: randomUUID() },
+      );
+      await producer.send({
+        topic: Topics.RESALE_EVENTS,
+        messages: [message, message, { ...message, message_id: randomUUID() }].map((value) => ({
+          key: message.data.listing_id,
+          value: JSON.stringify(value),
+        })),
+      });
+      await eventually(
+        async () =>
+          (
+            await f.repo.pool.query("SELECT 1 FROM resale_payouts WHERE escrow_id=$1", [
+              message.data.escrow_id,
+            ])
+          ).rowCount === 1,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const payouts = await f.repo.pool.query(
+        "SELECT status,platform_fee_vnd::text,payout_amount_vnd::text FROM resale_payouts WHERE escrow_id=$1",
+        [message.data.escrow_id],
+      );
+      expect(payouts.rows).toEqual([
+        { status: "PENDING_APPROVAL", platform_fee_vnd: "6000", payout_amount_vnd: "114000" },
+      ]);
     } finally {
       await producer.disconnect();
     }

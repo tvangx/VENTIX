@@ -17,6 +17,9 @@ export const envSchema = z
     /** Thời gian giữ listing cho một đơn chờ thanh toán trước khi hết hạn. */
     RESALE_ORDER_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
     RESALE_ORDER_SWEEP_POLL_MS: z.coerce.number().int().min(100).max(300000).default(5000),
+    /** ADR-0017: giải ngân 24 giờ sau khi sự kiện kết thúc nếu buyer chưa check-in. */
+    RESALE_ESCROW_RELEASE_DELAY_HOURS: z.coerce.number().min(0).max(168).default(24),
+    RESALE_ESCROW_RELEASE_POLL_MS: z.coerce.number().int().min(100).max(3600000).default(30000),
     KAFKA_BROKERS: z
       .string()
       .regex(/^[^,\s]+(?::\d+)?(\s*,\s*[^,\s]+(?::\d+)?)*$/)

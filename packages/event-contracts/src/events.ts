@@ -254,6 +254,21 @@ export const RefundCompleted = envelope(
   }),
 );
 
+/**
+ * CONTRACT CHANGE (đề xuất cho #82): kết quả hoàn tiền đơn resale. Là sự kiện MỚI thay vì RefundCompleted v2
+ * để không đổi kiểu `order_id` mà booking/ticket/finance đang dùng. Key Kafka: resale_order_id.
+ * Chỉ phát khi adapter thực sự hoàn tất (không phát cho yêu cầu đang chờ/thử lại).
+ */
+export const ResaleRefundCompleted = envelope(
+  "ResaleRefundCompleted",
+  z.object({
+    refund_id: id,
+    payment_id: id,
+    resale_order_id: id,
+    amount_vnd: vnd,
+  }),
+);
+
 // ===================== ticket.events =====================
 export const TicketIssued = envelope(
   "TicketIssued",
@@ -275,6 +290,28 @@ export const TicketTransferred = envelope(
     to_user_id: id,
     secret_version: z.number().int().positive(),
     resale_order_id: id,
+  }),
+);
+
+/**
+ * CONTRACT CHANGE (đề xuất, S-405 TRANSFER_FAILED): Ticket báo không thể chuyển quyền sau ResaleCompleted.
+ * Phát tối đa một lần cho mỗi resale_order_id; sau khi đã báo thất bại, Ticket không bao giờ chuyển quyền cho đơn đó.
+ * Key Kafka: ticket_id.
+ */
+export const TICKET_TRANSFER_FAILURE_REASONS = [
+  "TICKET_NOT_FOUND",
+  "BINDING_MISMATCH",
+  "FREEZE_NOT_ACTIVE",
+  "NOT_OWNER",
+  "TICKET_NOT_TRANSFERABLE",
+] as const;
+export const TicketTransferFailed = envelope(
+  "TicketTransferFailed",
+  z.object({
+    resale_order_id: id,
+    listing_id: id,
+    ticket_id: id,
+    reason: z.enum(TICKET_TRANSFER_FAILURE_REASONS),
   }),
 );
 
@@ -346,6 +383,46 @@ export const ResaleOrderAwaitingPayment = envelope(
   }),
 );
 
+/**
+ * CONTRACT CHANGE (đề xuất cho #82, S-405/S-501): resale yêu cầu payment hoàn tiền cho một thanh toán RESALE.
+ * Khóa nghiệp vụ idempotent: (resale_order_id, payment_id) — mỗi thanh toán chỉ hoàn một lần. Key Kafka: listing_id.
+ */
+export const RESALE_REFUND_REASONS = [
+  "LATE_PAYMENT",
+  "LISTING_UNAVAILABLE",
+  "EVENT_CANCELLED",
+  "TRANSFER_FAILED",
+  "ADMIN_DISPUTE",
+] as const;
+export const ResaleRefundRequested = envelope(
+  "ResaleRefundRequested",
+  z.object({
+    resale_order_id: id,
+    listing_id: id,
+    payment_id: id,
+    amount_vnd: vnd,
+    reason: z.enum(RESALE_REFUND_REASONS),
+  }),
+);
+
+/**
+ * CONTRACT CHANGE (S-501): escrow resale đã được giải ngân cho người bán. Finance/payout lắng nghe để chi trả.
+ * Phát đúng một lần cho mỗi escrow, cùng transaction với chuyển trạng thái RELEASED. Key Kafka: listing_id.
+ */
+export const RESALE_ESCROW_RELEASE_REASONS = ["BUYER_CHECKED_IN", "EVENT_ENDED", "ADMIN"] as const;
+export const ResaleEscrowReleased = envelope(
+  "ResaleEscrowReleased",
+  z.object({
+    escrow_id: id,
+    resale_order_id: id,
+    listing_id: id,
+    payment_id: id,
+    seller_id: id,
+    amount_vnd: vnd,
+    reason: z.enum(RESALE_ESCROW_RELEASE_REASONS),
+  }),
+);
+
 export const ResaleCompleted = envelope(
   "ResaleCompleted",
   z.object({
@@ -388,14 +465,18 @@ export const eventSchemas = {
   PaymentSucceeded,
   PaymentFailed,
   RefundCompleted,
+  ResaleRefundCompleted,
   TicketIssued,
   TicketTransferred,
+  TicketTransferFailed,
   TicketRevoked,
   TicketCheckedIn,
   ListingCreated,
   ListingCancelled,
   ResaleOrderAwaitingPayment,
   ResaleCompleted,
+  ResaleRefundRequested,
+  ResaleEscrowReleased,
   AuditRecorded,
 } as const;
 
@@ -418,14 +499,18 @@ export const topicOf: Record<EventType, string> = {
   PaymentSucceeded: Topics.PAYMENT_EVENTS,
   PaymentFailed: Topics.PAYMENT_EVENTS,
   RefundCompleted: Topics.PAYMENT_EVENTS,
+  ResaleRefundCompleted: Topics.PAYMENT_EVENTS,
   TicketIssued: Topics.TICKET_EVENTS,
   TicketTransferred: Topics.TICKET_EVENTS,
+  TicketTransferFailed: Topics.TICKET_EVENTS,
   TicketRevoked: Topics.TICKET_EVENTS,
   TicketCheckedIn: Topics.TICKET_EVENTS,
   ListingCreated: Topics.RESALE_EVENTS,
   ListingCancelled: Topics.RESALE_EVENTS,
   ResaleOrderAwaitingPayment: Topics.RESALE_EVENTS,
   ResaleCompleted: Topics.RESALE_EVENTS,
+  ResaleRefundRequested: Topics.RESALE_EVENTS,
+  ResaleEscrowReleased: Topics.RESALE_EVENTS,
   AuditRecorded: Topics.AUDIT_EVENTS,
 };
 
