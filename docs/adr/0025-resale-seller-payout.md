@@ -42,6 +42,13 @@ Quyết định của người giao việc: Admin có cả hai cách, trả lạ
 - `GET /v1/admin/resale-payouts?resolution=UNRESOLVED|RETURN_APPROVED|RETURNED|FORFEITED` để Admin tìm việc cần xử lý. Overview thêm `ledger.platform_other_income_vnd`. Người bán thấy `unclaimed_resolution` nhưng không thấy `resolution_note`.
 - **Cần xác nhận về pháp lý/thuế:** khoản sung công ghi nhận là thu nhập khác của sàn; ảnh hưởng thuế (và điều khoản dịch vụ cho phép sung công) do kế toán/pháp lý quyết định, hệ thống chỉ cung cấp cơ chế có lý do và audit.
 
+## Bổ sung (2026-12-06): thông báo khi tạm giữ
+
+- Hợp đồng additive `ResalePayoutHeld` v1 (`resale.events`, key `listing_id`: `hold_id`, `payout_id`, `resale_order_id`, `listing_id`, `seller_id`, `amount_vnd`). Finance phát qua Outbox cùng transaction với `ON_HOLD`, đúng một lần cho mỗi lần tạm giữ. Cố ý không mang lý do.
+- Một payout có thể bị giữ, tiếp tục, rồi giữ lại, nên mỗi lần có `hold_id` riêng và Notification khử trùng theo `hold_id` (không theo `payout_id`): mỗi lần giữ báo một thông báo, gửi lặp cùng sự kiện thì không báo thêm.
+- Mẫu `resale-payout-held` (EMAIL + IN-APP): "Khoản ... đang được tạm giữ để kiểm tra. Nếu cần hỗ trợ, vui lòng liên hệ bộ phận hỗ trợ." Không hứa sẽ báo khi tiếp tục vì chưa có thông báo khi tiếp tục.
+- Chưa có thông báo khi `resume` (tiếp tục): người bán biết bị giữ nhưng không được báo khi hết giữ ngoài việc payout được chi trả.
+
 ## Chưa làm
 
 - **VAT / hóa đơn cho phí nền tảng resale:** cần quyết định kế toán (thuế suất, phí đã gồm hay chưa gồm VAT, bên xuất/nhận hóa đơn).

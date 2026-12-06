@@ -259,4 +259,35 @@ describe("notifications (integration)", () => {
     expect(await inbox(sellerId)).toHaveLength(1);
     expect(await (await as(randomUUID())).list()).toHaveLength(0);
   });
+
+  it("tells the seller on every hold of a resale payout (once per hold), without any internal reason", async () => {
+    const sellerId = randomUUID();
+    const payoutId = randomUUID();
+    const held = (holdId: string) =>
+      newMessage("ResalePayoutHeld", {
+        hold_id: holdId,
+        payout_id: payoutId,
+        resale_order_id: randomUUID(),
+        listing_id: randomUUID(),
+        seller_id: sellerId,
+        amount_vnd: 57000,
+      });
+    const first = held(randomUUID());
+    for (const message of [first, first, { ...first, message_id: randomUUID() }])
+      await emit(message);
+    const user = await as(sellerId);
+    const items = await user.list();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      title: "Khoản tiền bán vé đang được tạm giữ",
+      read: false,
+    });
+    expect(items[0].body).toContain("57.000đ");
+    // Cùng payout bị giữ lần nữa (hold_id khác) là thông báo mới.
+    await emit(held(randomUUID()));
+    expect(await user.list()).toHaveLength(2);
+    await sendAll();
+    expect(await inbox(sellerId)).toHaveLength(2);
+    expect(await (await as(randomUUID())).list()).toHaveLength(0);
+  });
 });
