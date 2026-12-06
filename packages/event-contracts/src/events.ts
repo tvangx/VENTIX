@@ -423,6 +423,21 @@ export const ResaleEscrowReleased = envelope(
   }),
 );
 
+/**
+ * CONTRACT CHANGE (S-501): finance đã chuyển khoản thủ công cho người bán resale. Notification dùng để báo cho người bán.
+ * Do finance phát lên resale.events (key listing_id) cùng transaction với PAID; phát đúng một lần cho mỗi payout.
+ */
+export const ResalePayoutPaid = envelope(
+  "ResalePayoutPaid",
+  z.object({
+    payout_id: id,
+    resale_order_id: id,
+    listing_id: id,
+    seller_id: id,
+    amount_vnd: vnd,
+  }),
+);
+
 export const ResaleCompleted = envelope(
   "ResaleCompleted",
   z.object({
@@ -477,6 +492,7 @@ export const eventSchemas = {
   ResaleCompleted,
   ResaleRefundRequested,
   ResaleEscrowReleased,
+  ResalePayoutPaid,
   AuditRecorded,
 } as const;
 
@@ -511,6 +527,7 @@ export const topicOf: Record<EventType, string> = {
   ResaleCompleted: Topics.RESALE_EVENTS,
   ResaleRefundRequested: Topics.RESALE_EVENTS,
   ResaleEscrowReleased: Topics.RESALE_EVENTS,
+  ResalePayoutPaid: Topics.RESALE_EVENTS,
   AuditRecorded: Topics.AUDIT_EVENTS,
 };
 

@@ -23,6 +23,7 @@ import {
 import { AuthUser, CurrentUser, Roles } from "@ticketing/auth-guard";
 import { ProblemException } from "@ticketing/common";
 import {
+  HoldResalePayoutDto,
   PayResalePayoutDto,
   ResalePayoutBankDetailsResponse,
   ResalePayoutPageResponse,
@@ -38,7 +39,7 @@ function parseLimit(limit = "50"): number {
   return Number(limit);
 }
 function parseStatus(status: string | undefined): string | undefined {
-  if (status !== undefined && !["PENDING_APPROVAL", "APPROVED", "PAID"].includes(status))
+  if (status !== undefined && !["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID"].includes(status))
     throw new ProblemException("INVALID_STATUS", 400, "status không hợp lệ");
   return status;
 }
@@ -99,7 +100,11 @@ export class ResalePayoutsController {
   @Header("Cache-Control", "private, no-store")
   @ApiTags("finance-admin-resale-payouts")
   @ApiOperation({ summary: "Danh sách payout người bán resale (lọc theo trạng thái)" })
-  @ApiQuery({ name: "status", required: false, enum: ["PENDING_APPROVAL", "APPROVED", "PAID"] })
+  @ApiQuery({
+    name: "status",
+    required: false,
+    enum: ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID"],
+  })
   @ApiQuery({ name: "cursor", required: false })
   @ApiQuery({ name: "limit", required: false })
   @ApiOkResponse({ type: ResalePayoutPageResponse })
@@ -160,6 +165,41 @@ export class ResalePayoutsController {
     @Headers("x-request-id") traceId?: string,
   ) {
     return this.payouts.approve(id, user, key, traceId);
+  }
+
+  @Post("admin/resale-payouts/:id/hold")
+  @Roles("ADMIN")
+  @ApiTags("finance-admin-resale-payouts")
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiOperation({ summary: "Tạm giữ payout (PENDING_APPROVAL/APPROVED → ON_HOLD) kèm lý do" })
+  @ApiCreatedResponse({ type: ResalePayoutResponse })
+  @ApiResponse({ status: 404, description: "PAYOUT_NOT_FOUND" })
+  @ApiResponse({ status: 409, description: "INVALID_PAYOUT_STATE" })
+  hold(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Headers("idempotency-key") key: string | undefined,
+    @Body() body: HoldResalePayoutDto,
+    @Headers("x-request-id") traceId?: string,
+  ) {
+    return this.payouts.hold(id, user, key, body, traceId);
+  }
+
+  @Post("admin/resale-payouts/:id/resume")
+  @Roles("ADMIN")
+  @ApiTags("finance-admin-resale-payouts")
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiOperation({ summary: "Tiếp tục payout đang tạm giữ (ON_HOLD → trạng thái trước đó)" })
+  @ApiCreatedResponse({ type: ResalePayoutResponse })
+  @ApiResponse({ status: 404, description: "PAYOUT_NOT_FOUND" })
+  @ApiResponse({ status: 409, description: "INVALID_PAYOUT_STATE" })
+  resume(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Headers("idempotency-key") key: string | undefined,
+    @Headers("x-request-id") traceId?: string,
+  ) {
+    return this.payouts.resume(id, user, key, traceId);
   }
 
   @Post("admin/resale-payouts/:id/pay")

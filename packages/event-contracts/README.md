@@ -60,3 +60,4 @@ await producer.send({
 - `RefundCompleted` v1 (ORDER) không đổi. Xem ADR-0023 để biết vì sao dùng sự kiện mới thay vì v2.
 
 - `ResaleEscrowReleased` (v1, `resale.events`, key `listing_id`): `escrow_id`, `resale_order_id`, `listing_id`, `payment_id`, `seller_id`, `amount_vnd`, `reason` ∈ `BUYER_CHECKED_IN | EVENT_ENDED | ADMIN`. Phát đúng một lần cho mỗi escrow được giải ngân (ADR-0024).
+- `ResalePayoutPaid` (v1, `resale.events`, key `listing_id`): `payout_id`, `resale_order_id`, `listing_id`, `seller_id`, `amount_vnd`. Finance phát đúng một lần khi Admin ghi nhận đã chuyển khoản payout cho người bán (ADR-0025); Notification báo người bán.

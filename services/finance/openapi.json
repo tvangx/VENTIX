@@ -2184,7 +2184,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["PENDING_APPROVAL", "APPROVED", "PAID"],
+              "enum": ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID"],
               "type": "string"
             }
           },
@@ -2388,6 +2388,140 @@
           }
         ],
         "summary": "Duyệt payout (PENDING_APPROVAL → APPROVED), chụp tài khoản nhận tiền của người bán",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}/hold": {
+      "post": {
+        "operationId": "ResalePayoutsController_hold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldResalePayoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_PAYOUT_STATE"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tạm giữ payout (PENDING_APPROVAL/APPROVED → ON_HOLD) kèm lý do",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}/resume": {
+      "post": {
+        "operationId": "ResalePayoutsController_resume",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_PAYOUT_STATE"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tiếp tục payout đang tạm giữ (ON_HOLD → trạng thái trước đó)",
         "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
       }
     },
@@ -4694,7 +4828,18 @@
           },
           "status": {
             "type": "string",
-            "enum": ["PENDING_APPROVAL", "APPROVED", "PAID"]
+            "enum": ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID"]
+          },
+          "hold_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lý do tạm giữ khi ON_HOLD"
+          },
+          "held_from": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["PENDING_APPROVAL", "APPROVED"],
+            "description": "Trạng thái sẽ quay lại khi tiếp tục"
           },
           "bank": {
             "nullable": true,
@@ -4740,6 +4885,8 @@
           "platform_fee_vnd",
           "payout_amount_vnd",
           "status",
+          "hold_reason",
+          "held_from",
           "bank",
           "approved_at",
           "paid_at",
@@ -4804,6 +4951,17 @@
           "payout_amount_vnd",
           "transfer_note"
         ]
+      },
+      "HoldResalePayoutDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Lý do tạm giữ (hiển thị cho Admin, ghi audit)",
+            "maxLength": 500
+          }
+        },
+        "required": ["reason"]
       },
       "PayResalePayoutDto": {
         "type": "object",

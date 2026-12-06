@@ -262,6 +262,8 @@ services:
       PRICES_INCLUDE_VAT: "true"
       FINANCE_WORKERS_ENABLED: "true"
       INVOICE_WORKER_ENABLED: "false"
+      FINANCE_BANK_ENCRYPTION_KEYS: ${FINANCE_BANK_ENCRYPTION_KEYS:-}
+      FINANCE_BANK_ACTIVE_KEY_ID: ${FINANCE_BANK_ACTIVE_KEY_ID:-}
     command: ["pnpm", "--filter", "@ticketing/finance", "start"]
     depends_on:
       dev-migrate: { condition: service_completed_successfully }
