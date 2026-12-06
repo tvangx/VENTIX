@@ -6,6 +6,8 @@
 #
 # Cần trước: `make up-infra && make verify` và `pnpm build`.  Chạy: `make verify-resale`
 # Không dùng cổng/DB của `make up` đầy đủ: nếu 3004–3006 đang bận (make up), tắt các service đó hoặc đặt TICKET_PORT/RESALE_PORT/PAYMENT_PORT.
+# USE_RUNNING=1: dùng ticket/resale/payment/identity đang chạy trong `make up` (không tự dựng, token lấy thật từ identity qua IDENTITY_URL, mặc định http://localhost:3001);
+#   cần TICKET_WORKERS_ENABLED=true + khóa TICKET_* trong .env, resale/payment bật workers (mặc định của compose dev).
 # Biến: SKIP_MIGRATE=1 bỏ qua prisma migrate deploy; KEEP_LOGS=1 giữ thư mục log khi thành công.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -27,6 +29,19 @@ command -v node >/dev/null || die "thiếu node"
 for s in ticket resale payment; do
   [ -f "services/$s/dist/main.js" ] || die "chưa build services/$s (chạy: pnpm build)"
 done
+if [ -n "${USE_RUNNING:-}" ]; then
+  IDENTITY_URL="${IDENTITY_URL:-http://localhost:3001}"
+  for pair in "identity:3001" "ticket:$TICKET_PORT" "resale:$RESALE_PORT" "payment:$PAYMENT_PORT"; do
+    curl -fs "http://localhost:${pair##*:}/health/ready" >/dev/null 2>&1 || die "${pair%%:*} :${pair##*:} chưa ready (cần: make up, chờ vài chục giây)"
+  done
+  echo "== Dùng service đang chạy trong compose (identity thật) =="
+  IDENTITY_URL="$IDENTITY_URL" TICKET_PORT="$TICKET_PORT" RESALE_PORT="$RESALE_PORT" PAYMENT_PORT="$PAYMENT_PORT" \
+    KAFKA_BROKERS="$KAFKA_BROKERS" PGHOST_="$PGHOST_" PW_TICKET="$pw_ticket" PW_RESALE="$pw_resale" PW_PAYMENT="$pw_payment" \
+    node scripts/verify-resale-flow.mjs
+  RESULT=$?
+  if [ "$RESULT" -eq 0 ]; then echo "TẤT CẢ OK"; else echo "CÓ MỤC LỖI (mã $RESULT)"; fi
+  exit "$RESULT"
+fi
 node -e "
 const net=require('net');
 const probe=(h,p)=>new Promise(r=>{const s=net.connect(p,h);s.setTimeout(1500);s.on('connect',()=>{s.destroy();r(true)});s.on('error',()=>r(false));s.on('timeout',()=>{s.destroy();r(false)})});

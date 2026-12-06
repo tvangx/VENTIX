@@ -18,6 +18,7 @@ const PORTS = {
 };
 const HOST = env("PGHOST_", "localhost");
 const ISSUER = env("AUTH_ISSUER", "verify-resale");
+const IDENTITY_URL = process.env.IDENTITY_URL; // đặt khi chạy với service trong compose: token lấy thật từ identity
 const AUDIENCE = env("AUTH_AUDIENCE", "api");
 
 const results = [];
@@ -46,8 +47,10 @@ const pool = (svc, password) =>
   new Pool({ connectionString: `postgresql://${svc}_user:${password}@${HOST}:5432/${svc}_db` });
 
 async function main() {
-  const key = await importPKCS8(fs.readFileSync(env("PRIV_PEM"), "utf8"), "RS256");
-  const token = (sub, roles = ["USER"]) =>
+  const key = IDENTITY_URL
+    ? null
+    : await importPKCS8(fs.readFileSync(env("PRIV_PEM"), "utf8"), "RS256");
+  const sign = (sub, roles = ["USER"]) =>
     new SignJWT({ roles })
       .setProtectedHeader({ alg: "RS256" })
       .setSubject(sub)
@@ -55,6 +58,32 @@ async function main() {
       .setAudience(AUDIENCE)
       .setExpirationTime("10m")
       .sign(key);
+  // Người dùng mới: ký local (service tự chạy) hoặc đăng ký + đăng nhập qua identity thật (service trong compose).
+  const newUser = async () => {
+    if (!IDENTITY_URL) {
+      const id = randomUUID();
+      return { id, token: await sign(id) };
+    }
+    const credentials = {
+      email: `verify-${randomUUID()}@ventix.local`,
+      password: `Verify-${randomUUID()}`,
+    };
+    const post = async (path) => {
+      const response = await fetch(`${IDENTITY_URL}/v1/auth/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": randomUUID() },
+        body: JSON.stringify(credentials),
+      });
+      if (!response.ok) throw new Error(`identity ${path} HTTP ${response.status}`);
+      return response.json();
+    };
+    await post("register");
+    const { access_token: accessToken } = await post("login");
+    return {
+      id: JSON.parse(Buffer.from(accessToken.split(".")[1], "base64url").toString()).sub,
+      token: accessToken,
+    };
+  };
   const http = async (service, method, path, bearer, body, headers = {}) => {
     const response = await fetch(`http://localhost:${PORTS[service]}${path}`, {
       method,
@@ -96,7 +125,8 @@ async function main() {
   });
 
   async function issueTicket() {
-    const seller = randomUUID(),
+    const sellerUser = await newUser(),
+      seller = sellerUser.id,
       event = randomUUID(),
       organizer = randomUUID(),
       order = randomUUID();
@@ -127,7 +157,7 @@ async function main() {
         organizer,
       ),
     );
-    const sellerToken = await token(seller);
+    const sellerToken = sellerUser.token;
     const ticket = await until("vé được phát hành từ OrderConfirmed qua Kafka", async () => {
       const response = await http("ticket", "GET", "/v1/tickets?limit=10", sellerToken);
       return (
@@ -146,8 +176,9 @@ async function main() {
       { "idempotency-key": randomUUID() },
     );
     check("niêm yết (freeze vé qua HTTP nội bộ)", listing.status === 201, `HTTP ${listing.status}`);
-    const buyer = randomUUID(),
-      buyerToken = await token(buyer);
+    const buyerUser = await newUser(),
+      buyer = buyerUser.id,
+      buyerToken = buyerUser.token;
     const order = await http(
       "resale",
       "POST",
@@ -171,7 +202,7 @@ async function main() {
         "payment",
         "POST",
         "/v1/payments",
-        await token(buyer.buyer),
+        buyer.buyerToken,
         { resale_order_id: buyer.order.id, provider: "MOCK" },
         { "idempotency-key": randomUUID() },
       );
@@ -305,8 +336,9 @@ async function main() {
   );
   check("niêm yết", listing3.status === 201);
   await ticketDb.query("update tickets set status='REVOKED' where id=$1", [s3.ticket.id]);
-  const buyer3 = randomUUID(),
-    buyerToken3 = await token(buyer3);
+  const buyerUser3 = await newUser(),
+    buyer3 = buyerUser3.id,
+    buyerToken3 = buyerUser3.token;
   const order3 = await http(
     "resale",
     "POST",

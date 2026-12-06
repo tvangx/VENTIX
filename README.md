@@ -15,6 +15,7 @@ cp .env.example .env               # hoặc: make env
 pnpm install
 make up                            # bật Postgres, Redis, Kafka, MinIO, Mailpit, Kong
 make verify                        # chờ ~30-60 giây rồi chạy: phải ra "TẤT CẢ OK"
+make verify-resale                 # luồng resale (mua, escrow, chuyển quyền, hoàn tiền) trên hạ tầng thật; sau `make up` dùng: USE_RUNNING=1 make verify-resale
 ```
 
 Windows: khuyến nghị **WSL2** (Docker Desktop bật WSL integration). Git Bash cũng chạy được vì `Makefile` và `verify-infra.sh` đã tắt tự đổi đường dẫn (`MSYS_NO_PATHCONV=1`); nếu tự gõ `docker exec ... /opt/...` trong Git Bash, hãy đặt `MSYS_NO_PATHCONV=1` trước lệnh.
