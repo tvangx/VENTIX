@@ -415,6 +415,16 @@ describe("S-501 payout cho người bán resale: ghi nhận, duyệt, chuyển k
       amount_vnd: 57000,
     });
     expect(JSON.stringify(heldEvents)).not.toContain("Xác minh tài khoản");
+    // Mỗi lần tiếp tục phát đúng một ResalePayoutResumed (resume_id riêng): r1 và r2.
+    const resumedEvents = (
+      await f.repo.pool.query(
+        "SELECT payload,message_key FROM outbox_events WHERE event_type='ResalePayoutResumed' AND payload->'data'->>'payout_id'=$1",
+        [payout.id],
+      )
+    ).rows;
+    expect(resumedEvents).toHaveLength(2);
+    expect(new Set(resumedEvents.map((row) => row.payload.data.resume_id)).size).toBe(2);
+    expect(resumedEvents.every((row) => row.message_key === message.data.listing_id)).toBe(true);
   });
 
   it("reject is permanent: moves the seller's money to the unclaimed fund, wipes the bank snapshot, hides the reason from the seller", async () => {

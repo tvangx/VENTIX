@@ -894,6 +894,22 @@ export class ResalePayoutsService {
           traceId,
           payout.organizer_id,
         );
+        await this.outbox.add(
+          exec,
+          newMessage(
+            "ResalePayoutResumed",
+            {
+              resume_id: randomUUID(),
+              payout_id: payout.id,
+              resale_order_id: payout.resale_order_id,
+              listing_id: payout.listing_id,
+              seller_id: payout.seller_id,
+              amount_vnd: Number(payout.payout_amount_vnd),
+            },
+            { trace_id: traceId, tenant_id: payout.organizer_id ?? undefined },
+          ),
+          payout.listing_id,
+        );
         return view(updated);
       },
     );

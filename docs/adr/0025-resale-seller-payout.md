@@ -47,7 +47,7 @@ Quyết định của người giao việc: Admin có cả hai cách, trả lạ
 - Hợp đồng additive `ResalePayoutHeld` v1 (`resale.events`, key `listing_id`: `hold_id`, `payout_id`, `resale_order_id`, `listing_id`, `seller_id`, `amount_vnd`). Finance phát qua Outbox cùng transaction với `ON_HOLD`, đúng một lần cho mỗi lần tạm giữ. Cố ý không mang lý do.
 - Một payout có thể bị giữ, tiếp tục, rồi giữ lại, nên mỗi lần có `hold_id` riêng và Notification khử trùng theo `hold_id` (không theo `payout_id`): mỗi lần giữ báo một thông báo, gửi lặp cùng sự kiện thì không báo thêm.
 - Mẫu `resale-payout-held` (EMAIL + IN-APP): "Khoản ... đang được tạm giữ để kiểm tra. Nếu cần hỗ trợ, vui lòng liên hệ bộ phận hỗ trợ." Không hứa sẽ báo khi tiếp tục vì chưa có thông báo khi tiếp tục.
-- Chưa có thông báo khi `resume` (tiếp tục): người bán biết bị giữ nhưng không được báo khi hết giữ ngoài việc payout được chi trả.
+- **Thông báo khi tiếp tục:** hợp đồng additive `ResalePayoutResumed` v1 (`resume_id` riêng từng lần, như `hold_id`), phát cùng transaction với việc rời `ON_HOLD`, đúng một lần mỗi lần tiếp tục; mẫu `resale-payout-resumed` (EMAIL + IN-APP): "đã hết tạm giữ và đang được xử lý tiếp".
 
 ## Chưa làm
 

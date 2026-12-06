@@ -290,4 +290,32 @@ describe("notifications (integration)", () => {
     expect(await inbox(sellerId)).toHaveLength(2);
     expect(await (await as(randomUUID())).list()).toHaveLength(0);
   });
+
+  it("tells the seller once per resume when a held resale payout is resumed", async () => {
+    const sellerId = randomUUID();
+    const resumed = newMessage("ResalePayoutResumed", {
+      resume_id: randomUUID(),
+      payout_id: randomUUID(),
+      resale_order_id: randomUUID(),
+      listing_id: randomUUID(),
+      seller_id: sellerId,
+      amount_vnd: 57000,
+    });
+    for (const message of [resumed, resumed, { ...resumed, message_id: randomUUID() }])
+      await emit(message);
+    const user = await as(sellerId);
+    const items = await user.list();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: "Khoản tiền bán vé đã hết tạm giữ", read: false });
+    expect(items[0].body).toContain("57.000đ");
+    await emit({
+      ...resumed,
+      message_id: randomUUID(),
+      data: { ...resumed.data, resume_id: randomUUID() },
+    });
+    expect(await user.list()).toHaveLength(2);
+    await sendAll();
+    expect(await inbox(sellerId)).toHaveLength(2);
+    expect(await (await as(randomUUID())).list()).toHaveLength(0);
+  });
 });

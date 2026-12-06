@@ -41,6 +41,7 @@ Consumer `notification-v1` đọc `booking.orders`, `ticket.events` và `resale.
 | `TicketIssued`                                                                               | có    | có       |
 | `OrderCancelled`                                                                             | có    | có       |
 | `OrderExpired`                                                                               | không | có       |
+| `ResalePayoutResumed` (payout hết tạm giữ, mỗi lần tiếp tục một thông báo, ADR-0025)         | có    | có       |
 | `ResalePayoutHeld` (payout bị tạm giữ, mỗi lần giữ một thông báo, không nêu lý do, ADR-0025) | có    | có       |
 | `ResalePayoutRejected` (payout bị Admin từ chối, không nêu lý do, ADR-0025)                  | có    | có       |
 | `ResalePayoutPaid` (người bán nhận tiền bán vé, ADR-0025)                                    | có    | có       |
