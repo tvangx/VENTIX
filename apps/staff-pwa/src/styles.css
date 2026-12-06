@@ -11,3 +11,21 @@
     opacity: 0;
   }
 }
+
+/* Rung nhẹ khi mã PIN sai. */
+@keyframes pin-shake {
+  20%,
+  60% {
+    translate: -8px 0;
+  }
+  40%,
+  80% {
+    translate: 8px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[pin-shake_0\.4s\] {
+    animation: none;
+  }
+}

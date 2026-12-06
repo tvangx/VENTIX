@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
+import { QrImageInput } from "./qr-image-input";
 
 const SCAN_EVERY_MS = 120;
 const FRAME_WIDTH = 480;
@@ -47,9 +48,13 @@ export function Camera({ paused, onCode }: { paused: boolean; onCode: (text: str
   return (
     <div className="relative flex min-h-72 flex-1 items-center justify-center overflow-hidden rounded-[28px] bg-card">
       {failed ? (
-        <p role="alert" className="m-6 text-center font-bold">
-          Chưa mở được camera. Hãy cho phép dùng camera trong cài đặt trình duyệt rồi tải lại trang.
-        </p>
+        <div className="m-6 flex flex-col items-center gap-4 text-center">
+          <p role="alert" className="m-0 font-bold">
+            Chưa mở được camera. Hãy cho phép dùng camera trong cài đặt trình duyệt rồi tải lại
+            trang.
+          </p>
+          <QrImageInput paused={paused} onCode={onCode} />
+        </div>
       ) : (
         <>
           <video
