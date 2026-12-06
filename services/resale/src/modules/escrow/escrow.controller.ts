@@ -90,7 +90,7 @@ export class AdminEscrowController {
   @Header("Cache-Control", "private, no-store")
   @ApiOperation({
     summary:
-      "Resolve an open dispute in favour of the seller: releases the escrow. Leaving it OPEN keeps the escrow held",
+      "Resolve an open dispute: RELEASE pays the seller; REFUND refunds the buyer and revokes the ticket once Payment completes. Leaving it OPEN keeps the escrow held",
   })
   @ApiParam({ name: "disputeId", format: "uuid" })
   @ApiCreatedResponse({ type: DisputeView })
@@ -101,6 +101,6 @@ export class AdminEscrowController {
     @Param("disputeId", ParseUUIDPipe) disputeId: string,
     @Body() body: ResolveDisputeRequest,
   ): Promise<DisputeView> {
-    return this.escrow.resolve(user, disputeId, body.resolution);
+    return this.escrow.resolve(user, disputeId, body.decision, body.resolution);
   }
 }

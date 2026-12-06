@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ENV } from "../../app.tokens";
 import { Env } from "../../config/env.schema";
 import { ListingRepository } from "../listings/listing.repository";
+import { RefundRequester } from "../orders/refund-requester";
 import { ResaleOrderRepository } from "../orders/resale-order.repository";
 import { DisputePage, DisputeQuery, DisputeRow, DisputeView } from "./escrow.dto";
 import { EscrowRepository } from "./escrow.repository";
@@ -21,6 +22,7 @@ export class EscrowService {
     private readonly listings: ListingRepository,
     private readonly orders: ResaleOrderRepository,
     private readonly escrow: EscrowRepository,
+    private readonly refunds: RefundRequester,
   ) {}
 
   private key(value: string): string {
@@ -73,7 +75,8 @@ export class EscrowService {
         limit,
         this.env.RESALE_ESCROW_RELEASE_DELAY_HOURS,
       );
-      for (const item of released)
+      for (const item of released) {
+        await this.emitReleased(executor, item, item.release_reason);
         await this.audit(
           executor,
           null,
@@ -88,8 +91,42 @@ export class EscrowService {
           },
           item.organizer_id,
         );
+      }
       return released.length;
     });
+  }
+
+  /** Sự kiện cho finance/payout: phát đúng một lần cùng transaction với chuyển RELEASED. */
+  private async emitReleased(
+    executor: SqlExecutor,
+    item: {
+      id: string;
+      resale_order_id: string;
+      listing_id: string;
+      payment_id: string;
+      seller_id: string;
+      amount_vnd: string;
+      organizer_id: string | null;
+    },
+    reason: string,
+  ): Promise<void> {
+    await this.outbox.add(
+      executor,
+      newMessage(
+        "ResaleEscrowReleased",
+        {
+          escrow_id: item.id,
+          resale_order_id: item.resale_order_id,
+          listing_id: item.listing_id,
+          payment_id: item.payment_id,
+          seller_id: item.seller_id,
+          amount_vnd: Number(item.amount_vnd),
+          reason: reason as "BUYER_CHECKED_IN" | "EVENT_ENDED" | "ADMIN",
+        },
+        { trace_id: this.trace(), tenant_id: item.organizer_id ?? undefined },
+      ),
+      item.listing_id,
+    );
   }
 
   async openDispute(
@@ -156,8 +193,13 @@ export class EscrowService {
     return { items, next_cursor: rows.length > query.limit ? items[items.length - 1].id : null };
   }
 
-  /** Admin cho giải ngân. "Giữ" là để khiếu nại ở trạng thái OPEN (chặn giải ngân). */
-  async resolve(user: AuthUser, disputeId: string, resolution: string): Promise<DisputeView> {
+  /** Admin: RELEASE giải ngân, REFUND hoàn tiền người mua. "Giữ" là để khiếu nại ở trạng thái OPEN (chặn giải ngân). */
+  async resolve(
+    user: AuthUser,
+    disputeId: string,
+    decision: "RELEASE" | "REFUND",
+    resolution: string,
+  ): Promise<DisputeView> {
     return this.listings.db.transaction(async (executor) => {
       const first = await this.escrow.lockDispute(executor, disputeId.toLowerCase());
       const notFound = new ProblemException("DISPUTE_NOT_FOUND", 404, "Dispute is unavailable");
@@ -169,20 +211,44 @@ export class EscrowService {
       const organizer = await this.escrow.orderOrganizer(executor, first.resale_order_id);
       if (!dispute || (user.organizerId && organizer !== user.organizerId)) throw notFound;
       if (dispute.status !== "OPEN") {
-        if (dispute.resolution === resolution) return toView(dispute);
+        if (dispute.resolution === resolution && dispute.decision === decision)
+          return toView(dispute);
         throw new ProblemException("DISPUTE_NOT_OPEN", 409, "Dispute was already resolved");
       }
       const order = await this.orders.lock(executor, dispute.resale_order_id);
       const hold = await this.escrow.lockEscrow(executor, dispute.resale_order_id);
-      const resolved = await this.escrow.resolveDispute(executor, dispute, user.userId, resolution);
+      const resolved = await this.escrow.resolveDispute(
+        executor,
+        dispute,
+        user.userId,
+        resolution,
+        decision,
+      );
       if (!resolved || !order || !hold)
         throw new ProblemException("DISPUTE_STATE_CONFLICT", 409, "Dispute changed");
-      if (hold.status === "HELD") {
+      let released = false;
+      if (decision === "REFUND") {
+        // Escrow giữ nguyên HELD và disputed (không giải ngân được) tới khi Payment hoàn xong; đơn chuyển REFUND_REQUIRED.
+        if (hold.status !== "HELD" || !["PAID", "COMPLETED"].includes(order.status))
+          throw new ProblemException("ESCROW_NOT_HELD", 409, "Escrow is no longer held");
+        if (
+          !(await this.orders.transition(executor, order, "REFUND_REQUIRED", {
+            failure_code: "ADMIN_DISPUTE",
+          }))
+        )
+          throw new ProblemException("ESCROW_STATE_CONFLICT", 409, "Order changed");
+        await this.refunds.request(executor, order, hold.payment_id, "ADMIN_DISPUTE", {
+          trace_id: this.trace(),
+        });
+      } else if (hold.status === "HELD") {
         const ok =
           order.status === "COMPLETED"
             ? await this.escrow.adminRelease(executor, hold.id, hold.version)
             : await this.escrow.setDisputed(executor, hold.id, hold.version, false);
         if (!ok) throw new ProblemException("ESCROW_STATE_CONFLICT", 409, "Escrow changed");
+        released = order.status === "COMPLETED";
+        if (released)
+          await this.emitReleased(executor, { ...hold, organizer_id: hold.organizer_id }, "ADMIN");
       }
       await this.audit(
         executor,
@@ -190,7 +256,7 @@ export class EscrowService {
         "RESALE_DISPUTE_RESOLVED",
         "resale_dispute",
         dispute.id,
-        { resale_order_id: order.id, decision: "RELEASE", released: order.status === "COMPLETED" },
+        { resale_order_id: order.id, decision, released },
         order.organizer_id,
       );
       return toView(resolved);

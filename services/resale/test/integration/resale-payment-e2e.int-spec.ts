@@ -214,6 +214,7 @@ describe("S-405/S-501 Resale + Payment + Ticket over real Kafka", () => {
         )[0].status === "RELEASED",
       "escrow RELEASED",
     );
+    await expectCount("ResaleEscrowReleased", order.id, 1);
   });
 
   it("late payment → ResaleRefundRequested → Payment refund → ResaleRefundCompleted → order REFUNDED, ticket untouched", async () => {
@@ -315,5 +316,60 @@ describe("S-405/S-501 Resale + Payment + Ticket over real Kafka", () => {
         )
       ).rows[0],
     ).toEqual({ owner_user_id: current.seller.order.data.user_id, secret_version: 1 });
+  });
+
+  it("admin refunds a disputed sale → Payment refunds the buyer → Resale closes → Ticket revokes the buyer's ticket", async () => {
+    const current = await sale(stack);
+    const order = await current.order();
+    await payFor(current.buyerId, order.id);
+    await eventually(
+      async () => (await current.orderRow(order.id)).status === "COMPLETED",
+      "order COMPLETED",
+    );
+    const server = stack.resale.app.getHttpServer();
+    const dispute = await request(server)
+      .post(`/v1/resale-orders/${order.id}/disputes`)
+      .auth(current.buyerToken, { type: "bearer" })
+      .set("Idempotency-Key", randomUUID())
+      .send({ reason: "Vé không vào được cổng" })
+      .expect(201);
+    const admin = await stack.ticket.token(randomUUID(), ["ADMIN"]);
+    await request(server)
+      .post(`/v1/admin/resale-disputes/${dispute.body.id}/resolve`)
+      .auth(admin, { type: "bearer" })
+      .send({ decision: "REFUND", resolution: "Hoàn tiền người mua" })
+      .expect(201);
+
+    await eventually(
+      async () => (await current.orderRow(order.id)).status === "REFUNDED",
+      "order REFUNDED",
+    );
+    const payment = await pay.row(order.id);
+    expect(
+      (
+        await pay.repo.pool.query("SELECT status,reason FROM refunds WHERE payment_id=$1", [
+          payment.id,
+        ])
+      ).rows,
+    ).toEqual([{ status: "SUCCEEDED", reason: "ADMIN_DISPUTE" }]);
+    expect(
+      await current.sql("SELECT status FROM escrow_holds WHERE resale_order_id=$1", [order.id]),
+    ).toEqual([{ status: "REFUNDED" }]);
+    await eventually(
+      async () =>
+        (
+          await stack.ticket.repo.pool.query("SELECT status FROM tickets WHERE id=$1", [
+            current.listing.ticket_id,
+          ])
+        ).rows[0].status === "REFUNDED",
+      "ticket revoked after the refund",
+    );
+    await expectCount("ResaleRefundRequested", order.id, 1);
+    await expectCount("ResaleRefundCompleted", order.id, 1);
+    await expectCount("ResaleEscrowReleased", order.id, 0);
+    await request(stack.ticket.app.getHttpServer())
+      .get(`/v1/tickets/${current.listing.ticket_id}/token`)
+      .auth(current.buyerToken, { type: "bearer" })
+      .expect(409);
   });
 });

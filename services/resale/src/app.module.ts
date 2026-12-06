@@ -17,6 +17,7 @@ import { ListingOperationsService } from "./modules/listings/listing-operations.
 import { TicketFreezes } from "./modules/listings/ticket-freezes";
 import { ResaleOrderController } from "./modules/orders/resale-order.controller";
 import { ResaleOrderService } from "./modules/orders/resale-order.service";
+import { RefundRequester } from "./modules/orders/refund-requester";
 import { ResaleOrderRepository } from "./modules/orders/resale-order.repository";
 import { AdminEscrowController, EscrowController } from "./modules/escrow/escrow.controller";
 import { EscrowRepository } from "./modules/escrow/escrow.repository";
@@ -59,6 +60,7 @@ export class AppModule implements NestModule {
         ListingOperationsService,
         TicketFreezes,
         ResaleOrderRepository,
+        RefundRequester,
         EscrowRepository,
         EscrowService,
         ResaleOrderService,

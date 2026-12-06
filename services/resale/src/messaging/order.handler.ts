@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common";
-import { newMessage, RESALE_REFUND_REASONS } from "@ticketing/event-contracts";
+import { newMessage } from "@ticketing/event-contracts";
 import { OutboxService, ParsedMessage, PermanentError, SqlExecutor } from "@ticketing/outbox-inbox";
 import { Counter } from "prom-client";
 import { MetricsService } from "../metrics/metrics";
 import { ListingRepository } from "../modules/listings/listing.repository";
 import { EscrowRepository } from "../modules/escrow/escrow.repository";
+import { RefundReason, RefundRequester } from "../modules/orders/refund-requester";
 import { ResaleOrderRow } from "../modules/orders/resale-order.dto";
 import { ResaleOrderRepository } from "../modules/orders/resale-order.repository";
 
@@ -12,7 +13,6 @@ type Paid = Extract<ParsedMessage, { type: "PaymentSucceeded" }>;
 type Transferred = Extract<ParsedMessage, { type: "TicketTransferred" }>;
 type Failed = Extract<ParsedMessage, { type: "TicketTransferFailed" }>;
 type Refunded = Extract<ParsedMessage, { type: "ResaleRefundCompleted" }>;
-type RefundReason = (typeof RESALE_REFUND_REASONS)[number];
 
 /**
  * Hoàn tất đơn resale từ sự kiện thanh toán và chuyển quyền (S-405).
@@ -26,6 +26,7 @@ export class OrderHandler {
     private readonly listings: ListingRepository,
     private readonly orders: ResaleOrderRepository,
     private readonly escrow: EscrowRepository,
+    private readonly refunds: RefundRequester,
     metrics: MetricsService,
   ) {
     this.outcomes = new Counter({
@@ -57,8 +58,7 @@ export class OrderHandler {
         message.data.event_version,
         false,
       );
-    else if (message.type === "EventCancelled")
-      await this.escrow.upsertEvent(executor, message.data.event_id, null, 0, true);
+    else if (message.type === "EventCancelled") await this.eventCancelled(executor, message);
     // PaymentFailed: đơn vẫn mở đến hạn để người mua thử lại, không đổi trạng thái.
   }
 
@@ -78,6 +78,32 @@ export class OrderHandler {
     return order;
   }
 
+  /**
+   * Sự kiện bị hủy: hoàn tiền mọi escrow còn giữ (EVENT_CANCELLED). Đơn đã giải ngân (RELEASED) không đụng tới.
+   * Cờ hủy được ghi trước nên job giải ngân không nhận thêm escrow của sự kiện này.
+   */
+  private async eventCancelled(
+    executor: SqlExecutor,
+    message: Extract<ParsedMessage, { type: "EventCancelled" }>,
+  ): Promise<void> {
+    await this.escrow.upsertEvent(executor, message.data.event_id, null, 0, true);
+    for (const orderId of await this.escrow.heldOrdersOfEvent(executor, message.data.event_id)) {
+      const order = await this.lockedOrder(executor, orderId, message.tenant_id);
+      const hold = await this.escrow.lockEscrow(executor, order.id);
+      // Có thể đã đổi trong lúc chờ khóa (giải ngân, hoàn tiền khác): bỏ qua.
+      if (!hold || hold.status !== "HELD" || !["PAID", "COMPLETED"].includes(order.status))
+        continue;
+      if (
+        !(await this.orders.transition(executor, order, "REFUND_REQUIRED", {
+          failure_code: "EVENT_CANCELLED",
+        }))
+      )
+        throw new PermanentError("RESALE_STATE_CONFLICT");
+      await this.requestRefund(executor, order, hold.payment_id, "EVENT_CANCELLED", message);
+      this.outcomes.inc({ outcome: "event_cancelled" });
+    }
+  }
+
   private async paid(executor: SqlExecutor, message: Paid): Promise<void> {
     const sale = message.data;
     const order = await this.lockedOrder(executor, sale.resale_order_id, message.tenant_id);
@@ -92,6 +118,13 @@ export class OrderHandler {
       // Thanh toán thứ hai cho đơn đã có thanh toán: hoàn riêng khoản này, không đụng escrow của khoản đầu.
       await this.requestRefund(executor, order, sale.payment_id, "LISTING_UNAVAILABLE", message);
       return;
+    }
+    if (await this.escrow.isCancelled(executor, order.event_id)) {
+      // Sự kiện đã hủy: không bán vé, hoàn tiền thanh toán này.
+      if (order.status === "AWAITING_PAYMENT" || order.status === "EXPIRED") {
+        await this.refundRequired(executor, order, sale.payment_id, "EVENT_CANCELLED", message);
+        return;
+      }
     }
     if (order.status === "EXPIRED") {
       await this.refundRequired(executor, order, sale.payment_id, "LATE_PAYMENT", message);
@@ -161,7 +194,7 @@ export class OrderHandler {
     executor: SqlExecutor,
     order: ResaleOrderRow,
     paymentId: string,
-    code: "LATE_PAYMENT" | "LISTING_UNAVAILABLE",
+    code: "LATE_PAYMENT" | "LISTING_UNAVAILABLE" | "EVENT_CANCELLED",
     message: Paid,
   ): Promise<void> {
     if (
@@ -182,27 +215,8 @@ export class OrderHandler {
     reason: RefundReason,
     message: { trace_id?: string; tenant_id?: string },
   ): Promise<void> {
-    // Chỉ phát khi tạo mới: khóa nghiệp vụ payment_id chặn trùng dù message_id khác.
-    if (!(await this.orders.insertRefund(executor, order, paymentId, reason))) {
-      this.outcomes.inc({ outcome: "refund_duplicate" });
-      return;
-    }
-    await this.outbox.add(
-      executor,
-      newMessage(
-        "ResaleRefundRequested",
-        {
-          resale_order_id: order.id,
-          listing_id: order.listing_id,
-          payment_id: paymentId,
-          amount_vnd: Number(order.amount_vnd),
-          reason,
-        },
-        { trace_id: message.trace_id, tenant_id: order.organizer_id ?? message.tenant_id },
-      ),
-      order.listing_id,
-    );
-    this.outcomes.inc({ outcome: "refund_requested" });
+    const created = await this.refunds.request(executor, order, paymentId, reason, message);
+    this.outcomes.inc({ outcome: created ? "refund_requested" : "refund_duplicate" });
   }
 
   /** Payment đã hoàn tiền: đóng yêu cầu; nếu là khoản của đơn thì đơn/escrow sang REFUNDED. */

@@ -405,6 +405,24 @@ export const ResaleRefundRequested = envelope(
   }),
 );
 
+/**
+ * CONTRACT CHANGE (S-501): escrow resale đã được giải ngân cho người bán. Finance/payout lắng nghe để chi trả.
+ * Phát đúng một lần cho mỗi escrow, cùng transaction với chuyển trạng thái RELEASED. Key Kafka: listing_id.
+ */
+export const RESALE_ESCROW_RELEASE_REASONS = ["BUYER_CHECKED_IN", "EVENT_ENDED", "ADMIN"] as const;
+export const ResaleEscrowReleased = envelope(
+  "ResaleEscrowReleased",
+  z.object({
+    escrow_id: id,
+    resale_order_id: id,
+    listing_id: id,
+    payment_id: id,
+    seller_id: id,
+    amount_vnd: vnd,
+    reason: z.enum(RESALE_ESCROW_RELEASE_REASONS),
+  }),
+);
+
 export const ResaleCompleted = envelope(
   "ResaleCompleted",
   z.object({
@@ -458,6 +476,7 @@ export const eventSchemas = {
   ResaleOrderAwaitingPayment,
   ResaleCompleted,
   ResaleRefundRequested,
+  ResaleEscrowReleased,
   AuditRecorded,
 } as const;
 
@@ -491,6 +510,7 @@ export const topicOf: Record<EventType, string> = {
   ResaleOrderAwaitingPayment: Topics.RESALE_EVENTS,
   ResaleCompleted: Topics.RESALE_EVENTS,
   ResaleRefundRequested: Topics.RESALE_EVENTS,
+  ResaleEscrowReleased: Topics.RESALE_EVENTS,
   AuditRecorded: Topics.AUDIT_EVENTS,
 };
 
