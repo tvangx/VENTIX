@@ -122,7 +122,9 @@ describe("hậu trường ban tổ chức", () => {
   });
 });
 
-describe("wizard tạo sự kiện", () => {
+// Các test wizard gõ nhiều ô và chuyển bước bằng userEvent: máy CI chậm vượt 5 giây mặc định (issue #207).
+// Chỉ nới timeout của nhóm này; không đổi assertion và không bỏ test nào.
+describe("wizard tạo sự kiện", { timeout: 30_000 }, () => {
   it("lịch diễn: nhiều ngày lưu được, không có giờ kết thúc thì lưu 23:59 ngày kết thúc", async () => {
     const user = userEvent.setup();
     asOrganizer("/organizer/events/new");
