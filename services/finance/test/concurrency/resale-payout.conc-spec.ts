@@ -129,6 +129,71 @@ describe("S-501 payout resale: đua duyệt/chi trả", () => {
         ])
       ).rows[0];
       expect(row).toEqual({ status: "PAID", bank_reference: "FT26340099999" });
+
+      // Đua từ chối với chi trả trên một payout đã duyệt: đúng một bên thắng, sổ cái nhất quán.
+      const second = newMessage(
+        "ResaleEscrowReleased",
+        {
+          ...message.data,
+          escrow_id: randomUUID(),
+          resale_order_id: randomUUID(),
+          amount_vnd: 100000,
+        },
+        { tenant_id: randomUUID() },
+      );
+      await f.inbox.process(f.record(second));
+      const raceId = (
+        await f.repo.pool.query("SELECT id FROM resale_payouts WHERE escrow_id=$1", [
+          second.data.escrow_id,
+        ])
+      ).rows[0].id;
+      await request(server)
+        .post(`/v1/admin/resale-payouts/${raceId}/approve`)
+        .set("Authorization", `Bearer ${admin}`)
+        .set("Idempotency-Key", "race-approve")
+        .send()
+        .expect(201);
+      await request(server)
+        .post("/v1/admin/finance/settlements")
+        .set("Authorization", `Bearer ${admin}`)
+        .set("Idempotency-Key", "fund-race")
+        .send({
+          provider: "VNPAY",
+          amount_vnd: "95000",
+          bank_reference: "VNP-FUND-2",
+          period_end: "2026-10-04T00:00:00.000Z",
+        })
+        .expect(201);
+      const racers = await Promise.all([
+        ...Array.from({ length: 10 }, (_, index) =>
+          request(server)
+            .post(`/v1/admin/resale-payouts/${raceId}/reject`)
+            .set("Authorization", `Bearer ${admin}`)
+            .set("Idempotency-Key", `race-reject-${index}`)
+            .send({ reason: "đua" }),
+        ),
+        ...Array.from({ length: 10 }, (_, index) =>
+          request(server)
+            .post(`/v1/admin/resale-payouts/${raceId}/pay`)
+            .set("Authorization", `Bearer ${admin}`)
+            .set("Idempotency-Key", `race-pay-${index}`)
+            .send({ bank_reference: "FT26340088888" }),
+        ),
+      ]);
+      expect(racers.filter((r) => r.status === 201).length).toBeGreaterThanOrEqual(1);
+      expect(racers.filter((r) => r.status !== 201).every((r) => r.status === 409)).toBe(true);
+      const final = (
+        await f.repo.pool.query("SELECT status FROM resale_payouts WHERE id=$1", [raceId])
+      ).rows[0].status;
+      const kinds = (
+        await f.repo.pool.query(
+          "SELECT kind FROM ledger_transactions WHERE order_id=$1 AND kind IN ('RESALE_PAYOUT_DISBURSED','RESALE_PAYOUT_REJECTED')",
+          [raceId],
+        )
+      ).rows.map((r) => r.kind);
+      expect(kinds).toEqual([
+        final === "PAID" ? "RESALE_PAYOUT_DISBURSED" : "RESALE_PAYOUT_REJECTED",
+      ]);
     } finally {
       await f.close();
     }

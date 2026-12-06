@@ -24,6 +24,7 @@ import { AuthUser, CurrentUser, Roles } from "@ticketing/auth-guard";
 import { ProblemException } from "@ticketing/common";
 import {
   HoldResalePayoutDto,
+  RejectResalePayoutDto,
   PayResalePayoutDto,
   ResalePayoutBankDetailsResponse,
   ResalePayoutPageResponse,
@@ -39,7 +40,10 @@ function parseLimit(limit = "50"): number {
   return Number(limit);
 }
 function parseStatus(status: string | undefined): string | undefined {
-  if (status !== undefined && !["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID"].includes(status))
+  if (
+    status !== undefined &&
+    !["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID", "REJECTED"].includes(status)
+  )
     throw new ProblemException("INVALID_STATUS", 400, "status không hợp lệ");
   return status;
 }
@@ -103,7 +107,7 @@ export class ResalePayoutsController {
   @ApiQuery({
     name: "status",
     required: false,
-    enum: ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID"],
+    enum: ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID", "REJECTED"],
   })
   @ApiQuery({ name: "cursor", required: false })
   @ApiQuery({ name: "limit", required: false })
@@ -200,6 +204,27 @@ export class ResalePayoutsController {
     @Headers("x-request-id") traceId?: string,
   ) {
     return this.payouts.resume(id, user, key, traceId);
+  }
+
+  @Post("admin/resale-payouts/:id/reject")
+  @Roles("ADMIN")
+  @ApiTags("finance-admin-resale-payouts")
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiOperation({
+    summary:
+      "Từ chối vĩnh viễn payout (PENDING_APPROVAL/APPROVED/ON_HOLD → REJECTED): chuyển sang quỹ chờ xử lý, xóa snapshot tài khoản",
+  })
+  @ApiCreatedResponse({ type: ResalePayoutResponse })
+  @ApiResponse({ status: 404, description: "PAYOUT_NOT_FOUND" })
+  @ApiResponse({ status: 409, description: "INVALID_PAYOUT_STATE | PAYOUT_CONFLICT" })
+  reject(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Headers("idempotency-key") key: string | undefined,
+    @Body() body: RejectResalePayoutDto,
+    @Headers("x-request-id") traceId?: string,
+  ) {
+    return this.payouts.reject(id, user, key, body, traceId);
   }
 
   @Post("admin/resale-payouts/:id/pay")

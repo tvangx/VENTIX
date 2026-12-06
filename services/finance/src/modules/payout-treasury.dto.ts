@@ -525,6 +525,11 @@ class AdminOverviewLedgerDto {
   @ApiProperty() organizer_payable_vnd!: string;
   @ApiProperty() organizer_clawback_vnd!: string;
   @ApiProperty({ description: "Công nợ phải trả người bán resale" }) seller_payable_vnd!: string;
+  @ApiProperty({
+    description:
+      "Tiền payout bị từ chối, chờ xử lý ngoài hệ thống (trả lại người bán hoặc sung công)",
+  })
+  unclaimed_seller_funds_vnd!: string;
 }
 
 class AdminOverviewUnsettledDto {

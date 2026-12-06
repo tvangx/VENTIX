@@ -50,6 +50,17 @@ export class HoldResalePayoutDto {
   reason!: string;
 }
 
+export class RejectResalePayoutDto {
+  @ApiProperty({
+    description: "Lý do từ chối vĩnh viễn (ghi audit, chỉ Admin thấy)",
+    maxLength: 500,
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+}
+
 export class ResalePayoutBank {
   @ApiProperty() bank_code!: string;
   @ApiProperty() bank_name!: string;
@@ -71,7 +82,8 @@ export class ResalePayoutResponse {
   @ApiProperty({ example: "6000" }) platform_fee_vnd!: string;
   @ApiProperty({ example: "114000", description: "Số tiền chuyển cho người bán" })
   payout_amount_vnd!: string;
-  @ApiProperty({ enum: ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID"] }) status!: string;
+  @ApiProperty({ enum: ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID", "REJECTED"] })
+  status!: string;
   @ApiProperty({ nullable: true, type: String, description: "Lý do tạm giữ khi ON_HOLD" })
   hold_reason!: string | null;
   @ApiProperty({
@@ -81,6 +93,12 @@ export class ResalePayoutResponse {
     description: "Trạng thái sẽ quay lại khi tiếp tục",
   })
   held_from!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "Lý do từ chối khi REJECTED (chỉ Admin thấy; người bán nhận null)",
+  })
+  reject_reason!: string | null;
   @ApiProperty({ type: ResalePayoutBank, nullable: true }) bank!: ResalePayoutBank | null;
   @ApiProperty({ nullable: true, type: String }) approved_at!: string | null;
   @ApiProperty({ nullable: true, type: String }) paid_at!: string | null;

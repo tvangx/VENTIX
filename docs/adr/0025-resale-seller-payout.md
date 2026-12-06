@@ -14,13 +14,25 @@ Ngày 2026-12-06. Trạng thái: **Đã chấp nhận** (người giao việc qu
 ## Bổ sung (2026-12-06): tạm giữ, thông báo, hợp đồng `ResalePayoutPaid`
 
 - **Tạm giữ / tiếp tục:** `POST /v1/admin/resale-payouts/:id/hold {reason}` đưa payout `PENDING_APPROVAL` hoặc `APPROVED` sang `ON_HOLD` (nhớ `held_from`, `hold_reason`, `held_by`, `held_at`; audit); `POST .../:id/resume` đưa về đúng trạng thái trước đó (khóa cập nhật có điều kiện theo `version`). Đang `ON_HOLD` thì không duyệt và không chi trả được; `PAID` thì không tạm giữ được.
-- **Không có "từ chối vĩnh viễn":** sau khi sàn đã giữ tiền thì từ chối cần chính sách kế toán (hoàn lại người mua? tịch thu? bút toán đảo `SELLER_PAYABLE`). Chưa chốt nên chỉ có tạm giữ; khiếu nại trước khi giải ngân vẫn đi qua luồng dispute của Resale (ADR-0024).
+- **Từ chối vĩnh viễn:** xem mục bên dưới (quyết định 2026-12-06, trạng thái `REJECTED`).
 - **Hợp đồng mới (thêm, v1):** `ResalePayoutPaid` (`resale.events`, key `listing_id`: `payout_id`, `resale_order_id`, `listing_id`, `seller_id`, `amount_vnd`). Finance phát qua Outbox cùng transaction với trạng thái `PAID`, đúng một lần.
 - **Thông báo người bán:** Notification consume `ResalePayoutPaid` (thêm `resale.events` vào worker), mẫu `resale-payout-paid` (EMAIL + IN-APP, link `/tickets`), idempotent theo `payout_id`.
 - **Kiểm chứng:** `make verify-resale` có thêm luồng 1b (payout → tài khoản → tạm giữ → tiếp tục → duyệt → bank-details → chi trả → bút toán → `ResalePayoutPaid`), chạy cả finance thật trên compose. Chế độ `USE_RUNNING=1` cần `ADMIN_EMAIL/ADMIN_PASSWORD` và `FINANCE_BANK_*` trong `.env`, thiếu thì bước này được báo "BỎ QUA" chứ không âm thầm đạt.
 
+## Bổ sung (2026-12-06): từ chối vĩnh viễn payout
+
+Quyết định của người giao việc: tiền chuyển sang quỹ chờ xử lý, và `REJECTED` là trạng thái cuối.
+
+- `POST /v1/admin/resale-payouts/:id/reject {reason}` (Idempotency-Key, chỉ Admin toàn sàn): `PENDING_APPROVAL | APPROVED | ON_HOLD → REJECTED`; `PAID` hoặc đã `REJECTED` trả 409 `INVALID_PAYOUT_STATE`. Cập nhật có điều kiện theo `status` + `version` nên đua với `pay` chỉ một bên thắng.
+- **Sổ cái** `RESALE_PAYOUT_REJECTED` (cân, append-only): Nợ `SELLER_PAYABLE` net / Có `UNCLAIMED_SELLER_FUNDS` net (tài khoản mới, nợ phải trả chờ xử lý, không phải doanh thu). Phí 5% (`PLATFORM_FEE_REVENUE`) giữ nguyên. Không hoàn tiền người mua, vé không đổi.
+- Việc trả lại người bán hay sung công làm ngoài hệ thống; khi có chính sách sẽ thêm bút toán xử lý quỹ (`UNCLAIMED_SELLER_FUNDS` → `PLATFORM_CASH` hoặc doanh thu khác). Số dư hiển thị ở `GET /v1/admin/finance/overview` (`ledger.unclaimed_seller_funds_vnd`).
+- Xóa snapshot tài khoản ngân hàng (số tài khoản mã hóa, tên ngân hàng, chủ tài khoản) và dữ liệu tạm giữ khi từ chối; lý do và người từ chối nằm ở `reject_reason`, `rejected_by`, `rejected_at` và audit `RESALE_PAYOUT_REJECTED`.
+- Người bán xem được trạng thái `REJECTED` ở `GET /v1/me/resale-payouts` nhưng `reject_reason`, `hold_reason`, `held_from` bị ẩn (ghi chú nội bộ của Admin). Trước đó `hold_reason` bị lộ cho người bán qua endpoint này; đã sửa cùng lượt.
+- Không gửi thông báo cho người bán khi từ chối (chưa có yêu cầu và nội dung cần thống nhất): để mở.
+
 ## Chưa làm
 
-- **VAT / hóa đơn cho phí nền tảng resale:** cần quyết định kế toán (thuế suất, phí đã gồm hay chưa gồm VAT, ai là bên xuất hóa đơn cho ai: sàn cho người bán hay cho người mua). Chưa có thì không tự đặt chính sách thuế.
-- Từ chối vĩnh viễn payout (xem trên) và xử lý khi người bán không có tài khoản trong thời gian dài.
-- UI Admin duyệt/tạm giữ và người bán nhập tài khoản: issue #200 (V-511, giao Vũ).
+- **VAT / hóa đơn cho phí nền tảng resale:** cần quyết định kế toán (thuế suất, phí đã gồm hay chưa gồm VAT, bên xuất/nhận hóa đơn). Không tự đặt chính sách thuế.
+- Xử lý quỹ `UNCLAIMED_SELLER_FUNDS` (trả lại người bán, sung công) và mở lại payout đã từ chối (đã quyết định không mở lại trong hệ thống).
+- Thông báo cho người bán khi payout bị từ chối; xử lý khi người bán không có tài khoản trong thời gian dài.
+- UI Admin duyệt/tạm giữ/từ chối và người bán nhập tài khoản: issue #200 (V-511, giao Vũ).
