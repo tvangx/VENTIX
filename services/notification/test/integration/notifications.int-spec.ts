@@ -239,4 +239,24 @@ describe("notifications (integration)", () => {
     // Người khác không thấy.
     expect(await (await as(randomUUID())).list()).toHaveLength(0);
   });
+
+  it("tells the seller once, per channel, when a resale payout is rejected, without any internal reason", async () => {
+    const sellerId = randomUUID();
+    const rejected = newMessage("ResalePayoutRejected", {
+      payout_id: randomUUID(),
+      resale_order_id: randomUUID(),
+      listing_id: randomUUID(),
+      seller_id: sellerId,
+      amount_vnd: 76000,
+    });
+    for (const message of [rejected, rejected, { ...rejected, message_id: randomUUID() }])
+      await emit(message);
+    const items = await (await as(sellerId)).list();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: "Khoản tiền bán vé chưa thể chuyển", read: false });
+    expect(items[0].body).toContain("76.000đ");
+    await sendAll();
+    expect(await inbox(sellerId)).toHaveLength(1);
+    expect(await (await as(randomUUID())).list()).toHaveLength(0);
+  });
 });
