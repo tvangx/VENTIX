@@ -70,6 +70,16 @@ export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): 
         { amount: vnd(message.data.amount_vnd) },
         { payout_id: message.data.payout_id, resale_order_id: message.data.resale_order_id },
       );
+    case "ResalePayoutResumed":
+      return createFor(
+        exec,
+        message.occurred_at,
+        "resale-payout-resumed",
+        message.data.seller_id,
+        message.data.resume_id,
+        { amount: vnd(message.data.amount_vnd) },
+        { payout_id: message.data.payout_id, resale_order_id: message.data.resale_order_id },
+      );
     case "ResalePayoutRejected":
       return createFor(
         exec,

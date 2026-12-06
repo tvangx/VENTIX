@@ -89,3 +89,23 @@ describe("S-501 ResalePayoutHeld contract", () => {
     expect(Object.keys(message.data)).not.toContain("reason");
   });
 });
+
+describe("S-501 ResalePayoutResumed contract", () => {
+  const resumed = (overrides: Record<string, unknown> = {}) =>
+    newMessage("ResalePayoutResumed", {
+      resume_id: randomUUID(),
+      payout_id: randomUUID(),
+      resale_order_id: randomUUID(),
+      listing_id: randomUUID(),
+      seller_id: randomUUID(),
+      amount_vnd: 114000,
+      ...overrides,
+    });
+  it("is accepted on resale.events and needs a resume_id", () => {
+    const message = resumed();
+    expect(parseMessage(message)).toEqual(message);
+    expect(topicOf.ResalePayoutResumed).toBe(Topics.RESALE_EVENTS);
+    expect(() => parseMessage(resumed({ resume_id: "x" }))).toThrow();
+    expect(() => parseMessage(resumed({ amount_vnd: -1 }))).toThrow();
+  });
+});

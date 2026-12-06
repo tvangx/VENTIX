@@ -470,6 +470,22 @@ export const ResalePayoutHeld = envelope(
   }),
 );
 
+/**
+ * Admin tiếp tục payout đang tạm giữ (ADR-0025). `resume_id` riêng từng lần để Notification khử trùng theo lần.
+ * Do finance phát lên resale.events (key listing_id) cùng transaction với việc rời ON_HOLD; đúng một lần cho mỗi lần tiếp tục.
+ */
+export const ResalePayoutResumed = envelope(
+  "ResalePayoutResumed",
+  z.object({
+    resume_id: id,
+    payout_id: id,
+    resale_order_id: id,
+    listing_id: id,
+    seller_id: id,
+    amount_vnd: vnd,
+  }),
+);
+
 export const ResaleCompleted = envelope(
   "ResaleCompleted",
   z.object({
@@ -527,6 +543,7 @@ export const eventSchemas = {
   ResalePayoutPaid,
   ResalePayoutRejected,
   ResalePayoutHeld,
+  ResalePayoutResumed,
   AuditRecorded,
 } as const;
 
@@ -564,6 +581,7 @@ export const topicOf: Record<EventType, string> = {
   ResalePayoutPaid: Topics.RESALE_EVENTS,
   ResalePayoutRejected: Topics.RESALE_EVENTS,
   ResalePayoutHeld: Topics.RESALE_EVENTS,
+  ResalePayoutResumed: Topics.RESALE_EVENTS,
   AuditRecorded: Topics.AUDIT_EVENTS,
 };
 
