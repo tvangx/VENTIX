@@ -35,14 +35,15 @@ OpenTelemetry chỉ bật khi đặt `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 Consumer `notification-v1` đọc `booking.orders`, `ticket.events` và `resale.events`, tạo thông báo theo mẫu trong bảng `templates`:
 
-| Sự kiện                                                                     | Email | Trên web |
-| --------------------------------------------------------------------------- | ----- | -------- |
-| `OrderConfirmed`                                                            | có    | có       |
-| `TicketIssued`                                                              | có    | có       |
-| `OrderCancelled`                                                            | có    | có       |
-| `OrderExpired`                                                              | không | có       |
-| `ResalePayoutRejected` (payout bị Admin từ chối, không nêu lý do, ADR-0025) | có    | có       |
-| `ResalePayoutPaid` (người bán nhận tiền bán vé, ADR-0025)                   | có    | có       |
+| Sự kiện                                                                                      | Email | Trên web |
+| -------------------------------------------------------------------------------------------- | ----- | -------- |
+| `OrderConfirmed`                                                                             | có    | có       |
+| `TicketIssued`                                                                               | có    | có       |
+| `OrderCancelled`                                                                             | có    | có       |
+| `OrderExpired`                                                                               | không | có       |
+| `ResalePayoutHeld` (payout bị tạm giữ, mỗi lần giữ một thông báo, không nêu lý do, ADR-0025) | có    | có       |
+| `ResalePayoutRejected` (payout bị Admin từ chối, không nêu lý do, ADR-0025)                  | có    | có       |
+| `ResalePayoutPaid` (người bán nhận tiền bán vé, ADR-0025)                                    | có    | có       |
 
 - `dedupe_key` gồm loại thông báo, mã đơn và kênh: đơn nhiều vé hay sự kiện phát lại vẫn chỉ ra một email.
 - Email lỗi được gửi lại tối đa 5 lần. Email của sự kiện quá một ngày bị bỏ.

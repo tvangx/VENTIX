@@ -400,6 +400,21 @@ describe("S-501 payout cho người bán resale: ghi nhận, duyệt, chuyển k
     expect(actions).toEqual(
       expect.arrayContaining(["RESALE_PAYOUT_HELD", "RESALE_PAYOUT_RESUMED", "RESALE_PAYOUT_PAID"]),
     );
+    // Mỗi lần tạm giữ phát đúng một ResalePayoutHeld (hold_id riêng), không mang lý do nội bộ.
+    const heldEvents = (
+      await f.repo.pool.query(
+        "SELECT payload,message_key FROM outbox_events WHERE event_type='ResalePayoutHeld' AND payload->'data'->>'payout_id'=$1",
+        [payout.id],
+      )
+    ).rows;
+    expect(heldEvents).toHaveLength(2); // h1 (trước khi duyệt) và h3 (sau khi duyệt); h2/h4 bị 409 nên không phát
+    expect(new Set(heldEvents.map((row) => row.payload.data.hold_id)).size).toBe(2);
+    expect(heldEvents.every((row) => row.message_key === message.data.listing_id)).toBe(true);
+    expect(heldEvents[0].payload.data).toMatchObject({
+      seller_id: subject(seller),
+      amount_vnd: 57000,
+    });
+    expect(JSON.stringify(heldEvents)).not.toContain("Xác minh tài khoản");
   });
 
   it("reject is permanent: moves the seller's money to the unclaimed fund, wipes the bank snapshot, hides the reason from the seller", async () => {
