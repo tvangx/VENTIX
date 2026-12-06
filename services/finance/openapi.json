@@ -2184,7 +2184,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID"],
+              "enum": ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID", "REJECTED"],
               "type": "string"
             }
           },
@@ -2522,6 +2522,78 @@
           }
         ],
         "summary": "Tiếp tục payout đang tạm giữ (ON_HOLD → trạng thái trước đó)",
+        "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
+      }
+    },
+    "/v1/admin/resale-payouts/{id}/reject": {
+      "post": {
+        "operationId": "ResalePayoutsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectResalePayoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResalePayoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role (problem+json)"
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_PAYOUT_STATE | PAYOUT_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Từ chối vĩnh viễn payout (PENDING_APPROVAL/APPROVED/ON_HOLD → REJECTED): chuyển sang quỹ chờ xử lý, xóa snapshot tài khoản",
         "tags": ["ResalePayouts", "finance-admin-resale-payouts"]
       }
     },
@@ -4198,6 +4270,10 @@
           "seller_payable_vnd": {
             "type": "string",
             "description": "Công nợ phải trả người bán resale"
+          },
+          "unclaimed_seller_funds_vnd": {
+            "type": "string",
+            "description": "Tiền payout bị từ chối, chờ xử lý ngoài hệ thống (trả lại người bán hoặc sung công)"
           }
         },
         "required": [
@@ -4212,7 +4288,8 @@
           "platform_fee_revenue_vnd",
           "organizer_payable_vnd",
           "organizer_clawback_vnd",
-          "seller_payable_vnd"
+          "seller_payable_vnd",
+          "unclaimed_seller_funds_vnd"
         ]
       },
       "AdminOverviewUnsettledDto": {
@@ -4828,7 +4905,7 @@
           },
           "status": {
             "type": "string",
-            "enum": ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID"]
+            "enum": ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID", "REJECTED"]
           },
           "hold_reason": {
             "type": "string",
@@ -4840,6 +4917,11 @@
             "nullable": true,
             "enum": ["PENDING_APPROVAL", "APPROVED"],
             "description": "Trạng thái sẽ quay lại khi tiếp tục"
+          },
+          "reject_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lý do từ chối khi REJECTED (chỉ Admin thấy; người bán nhận null)"
           },
           "bank": {
             "nullable": true,
@@ -4887,6 +4969,7 @@
           "status",
           "hold_reason",
           "held_from",
+          "reject_reason",
           "bank",
           "approved_at",
           "paid_at",
@@ -4958,6 +5041,17 @@
           "reason": {
             "type": "string",
             "description": "Lý do tạm giữ (hiển thị cho Admin, ghi audit)",
+            "maxLength": 500
+          }
+        },
+        "required": ["reason"]
+      },
+      "RejectResalePayoutDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Lý do từ chối vĩnh viễn (ghi audit, chỉ Admin thấy)",
             "maxLength": 500
           }
         },

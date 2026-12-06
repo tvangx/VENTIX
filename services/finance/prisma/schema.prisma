@@ -447,6 +447,9 @@ model ResalePayout {
   heldBy             String?   @map("held_by") @db.Uuid
   heldAt             DateTime? @map("held_at") @db.Timestamptz
   heldFrom           String?   @map("held_from")
+  rejectReason       String?   @map("reject_reason")
+  rejectedBy         String?   @map("rejected_by") @db.Uuid
+  rejectedAt         DateTime? @map("rejected_at") @db.Timestamptz
   version            Int       @default(1)
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz

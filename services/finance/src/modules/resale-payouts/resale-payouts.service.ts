@@ -13,6 +13,7 @@ import { splitPlatformFee } from "../ledger/fee";
 import { getLedgerBalances, postLedgerTransaction } from "../ledger/ledger.helper";
 import {
   HoldResalePayoutDto,
+  RejectResalePayoutDto,
   PayResalePayoutDto,
   ResalePayoutBankDetailsResponse,
   ResalePayoutPageResponse,
@@ -34,9 +35,10 @@ interface PayoutRow {
   platform_fee_rate: string;
   platform_fee_vnd: string;
   payout_amount_vnd: string;
-  status: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID";
+  status: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID" | "REJECTED";
   hold_reason: string | null;
   held_from: string | null;
+  reject_reason: string | null;
   bank_code: string | null;
   bank_name: string | null;
   account_holder_name: string | null;
@@ -52,9 +54,10 @@ interface PayoutRow {
 }
 const COLUMNS = `id,escrow_id,resale_order_id,listing_id,payment_id,seller_id,organizer_id,reason,gross_amount_vnd::text,
   platform_fee_rate::text,platform_fee_vnd::text,payout_amount_vnd::text,status,bank_code,bank_name,account_holder_name,
-  account_number_enc,account_number_last4,key_id,approved_at,paid_at,bank_reference,note,hold_reason,held_from,version,created_at`;
+  account_number_enc,account_number_last4,key_id,approved_at,paid_at,bank_reference,note,hold_reason,held_from,reject_reason,version,created_at`;
 
-function view(row: PayoutRow): ResalePayoutResponse {
+/** `internal=false` (người bán) ẩn lý do tạm giữ/từ chối: đó là ghi chú nội bộ của Admin. */
+function view(row: PayoutRow, internal = true): ResalePayoutResponse {
   return {
     id: row.id,
     escrow_id: row.escrow_id,
@@ -68,8 +71,9 @@ function view(row: PayoutRow): ResalePayoutResponse {
     platform_fee_vnd: row.platform_fee_vnd,
     payout_amount_vnd: row.payout_amount_vnd,
     status: row.status,
-    hold_reason: row.hold_reason,
-    held_from: row.held_from,
+    hold_reason: internal ? row.hold_reason : null,
+    held_from: internal ? row.held_from : null,
+    reject_reason: internal ? row.reject_reason : null,
     bank: row.bank_code
       ? {
           bank_code: row.bank_code,
@@ -283,7 +287,7 @@ export class ResalePayoutsService {
     cursor: string | undefined,
     limit: number,
   ): Promise<ResalePayoutPageResponse> {
-    return this.page({ sellerId: user.userId, cursor, limit });
+    return this.page({ sellerId: user.userId, cursor, limit }, false);
   }
 
   async list(
@@ -294,12 +298,15 @@ export class ResalePayoutsService {
     return this.page(query);
   }
 
-  private async page(query: {
-    status?: string;
-    sellerId?: string;
-    cursor?: string;
-    limit: number;
-  }): Promise<ResalePayoutPageResponse> {
+  private async page(
+    query: {
+      status?: string;
+      sellerId?: string;
+      cursor?: string;
+      limit: number;
+    },
+    internal = true,
+  ): Promise<ResalePayoutPageResponse> {
     const rows = await this.repo.db.transaction((exec) =>
       exec.query<PayoutRow>(
         `SELECT ${COLUMNS} FROM resale_payouts WHERE ($1::text IS NULL OR status=$1) AND ($2::uuid IS NULL OR seller_id=$2::uuid)
@@ -307,7 +314,7 @@ export class ResalePayoutsService {
         [query.status ?? null, query.sellerId ?? null, query.cursor ?? null, query.limit + 1],
       ),
     );
-    const items = rows.slice(0, query.limit).map(view);
+    const items = rows.slice(0, query.limit).map((row) => view(row, internal));
     return { items, next_cursor: rows.length > query.limit ? items[items.length - 1].id : null };
   }
 
@@ -404,6 +411,67 @@ export class ResalePayoutsService {
             payout_amount_vnd: payout.payout_amount_vnd,
             account_number_last4: account.account_number_last4,
           },
+          traceId,
+          payout.organizer_id,
+        );
+        return view(updated);
+      },
+    );
+  }
+
+  /**
+   * Từ chối vĩnh viễn (PENDING_APPROVAL/APPROVED/ON_HOLD → REJECTED). Tiền người bán chuyển từ SELLER_PAYABLE sang
+   * UNCLAIMED_SELLER_FUNDS (quỹ chờ xử lý ngoài hệ thống, ADR-0025); phí nền tảng, người mua và vé không đổi.
+   * Snapshot tài khoản ngân hàng bị xóa. PAID thì không từ chối được.
+   */
+  async reject(
+    id: string,
+    user: AuthUser,
+    key: string | undefined,
+    input: RejectResalePayoutDto,
+    traceId?: string,
+  ): Promise<ResalePayoutResponse> {
+    this.assertPlatformAdmin(user);
+    return this.idempotency.execute(
+      `resale-payout:reject:${id}`,
+      key,
+      user,
+      { id, ...input },
+      async (exec) => {
+        const payout = await this.lockPayout(exec, id);
+        if (payout.status === "PAID" || payout.status === "REJECTED")
+          throw new ProblemException(
+            "INVALID_PAYOUT_STATE",
+            409,
+            `Payout đang ở trạng thái ${payout.status}`,
+          );
+        const reason = input.reason.trim();
+        const [updated] = await exec.query<PayoutRow>(
+          `UPDATE resale_payouts SET status='REJECTED',reject_reason=$3,rejected_by=$4::uuid,rejected_at=now(),
+           held_from=NULL,hold_reason=NULL,held_by=NULL,held_at=NULL,
+           bank_code=NULL,bank_name=NULL,account_holder_name=NULL,account_number_enc=NULL,account_number_last4=NULL,key_id=NULL,
+           version=version+1,updated_at=now()
+         WHERE id=$1::uuid AND status=$2 AND version=$5 RETURNING ${COLUMNS}`,
+          [payout.id, payout.status, reason, user.userId, payout.version],
+        );
+        if (!updated)
+          throw new ProblemException("PAYOUT_CONFLICT", 409, "Payout vừa thay đổi đồng thời");
+        await postLedgerTransaction(exec, {
+          referenceId: payout.id,
+          kind: "RESALE_PAYOUT_REJECTED",
+          refType: "RESALE_PAYOUT",
+          entries: [
+            { account: "SELLER_PAYABLE", debitVnd: BigInt(payout.payout_amount_vnd) },
+            { account: "UNCLAIMED_SELLER_FUNDS", creditVnd: BigInt(payout.payout_amount_vnd) },
+          ],
+        });
+        await this.audit(
+          exec,
+          user.userId,
+          "RESALE_PAYOUT_REJECTED",
+          payout.id,
+          "resale_payout",
+          { from: payout.status, reason, amount_vnd: payout.payout_amount_vnd },
           traceId,
           payout.organizer_id,
         );

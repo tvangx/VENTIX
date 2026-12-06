@@ -724,6 +724,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/resale-payouts/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Từ chối vĩnh viễn payout (PENDING_APPROVAL/APPROVED/ON_HOLD → REJECTED): chuyển sang quỹ chờ xử lý, xóa snapshot tài khoản */
+        post: operations["ResalePayoutsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/resale-payouts/{id}/pay": {
         parameters: {
             query?: never;
@@ -1285,6 +1302,8 @@ export interface components {
             organizer_clawback_vnd: string;
             /** @description Công nợ phải trả người bán resale */
             seller_payable_vnd: string;
+            /** @description Tiền payout bị từ chối, chờ xử lý ngoài hệ thống (trả lại người bán hoặc sung công) */
+            unclaimed_seller_funds_vnd: string;
         };
         AdminOverviewUnsettledDto: {
             event_count: number;
@@ -1507,7 +1526,7 @@ export interface components {
              */
             payout_amount_vnd: string;
             /** @enum {string} */
-            status: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID";
+            status: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID" | "REJECTED";
             /** @description Lý do tạm giữ khi ON_HOLD */
             hold_reason: string | null;
             /**
@@ -1515,6 +1534,8 @@ export interface components {
              * @enum {string|null}
              */
             held_from: "PENDING_APPROVAL" | "APPROVED" | null;
+            /** @description Lý do từ chối khi REJECTED (chỉ Admin thấy; người bán nhận null) */
+            reject_reason: string | null;
             bank: components["schemas"]["ResalePayoutBank"] | null;
             approved_at: string | null;
             paid_at: string | null;
@@ -1543,6 +1564,10 @@ export interface components {
         };
         HoldResalePayoutDto: {
             /** @description Lý do tạm giữ (hiển thị cho Admin, ghi audit) */
+            reason: string;
+        };
+        RejectResalePayoutDto: {
+            /** @description Lý do từ chối vĩnh viễn (ghi audit, chỉ Admin thấy) */
             reason: string;
         };
         PayResalePayoutDto: {
@@ -3351,7 +3376,7 @@ export interface operations {
     ResalePayoutsController_list: {
         parameters: {
             query?: {
-                status?: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID";
+                status?: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID" | "REJECTED";
                 cursor?: string;
                 limit?: string;
             };
@@ -3630,6 +3655,62 @@ export interface operations {
                 content?: never;
             };
             /** @description INVALID_PAYOUT_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResalePayoutsController_reject: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-request-id": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectResalePayoutDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResalePayoutResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_PAYOUT_STATE | PAYOUT_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;

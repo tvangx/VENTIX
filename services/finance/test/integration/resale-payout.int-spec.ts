@@ -402,6 +402,136 @@ describe("S-501 payout cho người bán resale: ghi nhận, duyệt, chuyển k
     );
   });
 
+  it("reject is permanent: moves the seller's money to the unclaimed fund, wipes the bank snapshot, hides the reason from the seller", async () => {
+    const admin = await f.token(["ADMIN"]);
+    const seller = await f.token(["USER"]);
+    await saveAccount(seller, "5554443332").expect(200);
+    const reject = (
+      id: string,
+      key: string | undefined,
+      token = admin,
+      body: object = { reason: "Nghi gian lận" },
+    ) => post(`/v1/admin/resale-payouts/${id}/reject`, token, key, body);
+
+    // Từ chối khi đã duyệt (có snapshot) và đang tạm giữ.
+    const message = released({ seller_id: subject(seller), amount_vnd: 80000 });
+    await f.deliver(message);
+    const payout = await payoutOf(message.data.escrow_id);
+    await post(`/v1/admin/resale-payouts/${payout.id}/approve`, admin, "rj-a").expect(201);
+    await post(`/v1/admin/resale-payouts/${payout.id}/hold`, admin, "rj-h", {
+      reason: "kiểm tra",
+    }).expect(201);
+    const payableBefore = await balance("SELLER_PAYABLE");
+    const unclaimedBefore = await balance("UNCLAIMED_SELLER_FUNDS");
+    const feeBefore = await balance("PLATFORM_FEE_REVENUE");
+    await reject(payout.id, "rj-1", seller).expect(403);
+    await reject(payout.id, undefined).expect(400);
+    await reject(payout.id, "rj-empty", admin, { reason: "" }).expect(400);
+    const rejected = await reject(payout.id, "rj-1").expect(201);
+    expect(rejected.body).toMatchObject({
+      status: "REJECTED",
+      reject_reason: "Nghi gian lận",
+      hold_reason: null,
+      held_from: null,
+      bank: null,
+    });
+    // Idempotent theo khóa: không ghi bút toán lần hai.
+    expect((await reject(payout.id, "rj-1").expect(201)).body.version).toBe(rejected.body.version);
+    expect((await reject(payout.id, "rj-2").expect(409)).body.code).toBe("INVALID_PAYOUT_STATE");
+
+    const row = await payoutOf(message.data.escrow_id);
+    expect(row).toMatchObject({
+      status: "REJECTED",
+      account_number_enc: null,
+      key_id: null,
+      bank_code: null,
+    });
+    const payableAfter = await balance("SELLER_PAYABLE");
+    const unclaimedAfter = await balance("UNCLAIMED_SELLER_FUNDS");
+    expect(payableAfter.debit - payableBefore.debit).toBe(76000n);
+    expect(unclaimedAfter.credit - unclaimedBefore.credit).toBe(76000n);
+    expect((await balance("PLATFORM_FEE_REVENUE")).credit).toBe(feeBefore.credit);
+
+    // Cuối cùng: không duyệt/giữ/tiếp tục/chi trả/xem tài khoản được nữa.
+    const afterReject: Array<[string, object]> = [
+      ["approve", {}],
+      ["hold", { reason: "x" }],
+      ["resume", {}],
+      ["pay", { bank_reference: "FT26340055555" }],
+    ];
+    for (const [path, body] of afterReject) {
+      const response = await post(
+        `/v1/admin/resale-payouts/${payout.id}/${path}`,
+        admin,
+        `rj-${path}`,
+        body,
+      ).expect(409);
+      expect(response.body.code).toBe("INVALID_PAYOUT_STATE");
+    }
+    await request(server())
+      .get(`/v1/admin/resale-payouts/${payout.id}/bank-details`)
+      .set("Authorization", `Bearer ${admin}`)
+      .expect(409);
+
+    // Người bán thấy trạng thái nhưng không thấy lý do nội bộ.
+    const mine = await request(server())
+      .get("/v1/me/resale-payouts")
+      .set("Authorization", `Bearer ${seller}`)
+      .expect(200);
+    const mineRow = mine.body.items.find((item: { id: string }) => item.id === payout.id);
+    expect(mineRow).toMatchObject({ status: "REJECTED", reject_reason: null, hold_reason: null });
+    const adminView = await request(server())
+      .get(`/v1/admin/resale-payouts/${payout.id}`)
+      .set("Authorization", `Bearer ${admin}`)
+      .expect(200);
+    expect(adminView.body.reject_reason).toBe("Nghi gian lận");
+    const filtered = await request(server())
+      .get("/v1/admin/resale-payouts")
+      .set("Authorization", `Bearer ${admin}`)
+      .query({ status: "REJECTED" })
+      .expect(200);
+    expect(filtered.body.items.map((item: { id: string }) => item.id)).toContain(payout.id);
+
+    // Từ chối khi chưa duyệt; tổng bút toán RESALE_PAYOUT_REJECTED cân và không có ResalePayoutPaid.
+    const other = released({ seller_id: subject(seller), amount_vnd: 40000 });
+    await f.deliver(other);
+    const pending = await payoutOf(other.data.escrow_id);
+    expect((await reject(pending.id, "rj-p").expect(201)).body.status).toBe("REJECTED");
+    const entries = (
+      await f.repo.pool.query(
+        "SELECT account,debit_vnd::text d,credit_vnd::text c FROM ledger_entries WHERE ref_id=$1 AND txn_id IN (SELECT id FROM ledger_transactions WHERE kind='RESALE_PAYOUT_REJECTED') ORDER BY account",
+        [pending.id],
+      )
+    ).rows;
+    expect(entries).toEqual([
+      { account: "SELLER_PAYABLE", d: "38000", c: "0" },
+      { account: "UNCLAIMED_SELLER_FUNDS", d: "0", c: "38000" },
+    ]);
+    expect(
+      (
+        await f.repo.pool.query(
+          "SELECT 1 FROM outbox_events WHERE event_type='ResalePayoutPaid' AND payload->'data'->>'payout_id' = ANY($1)",
+          [[payout.id, pending.id]],
+        )
+      ).rowCount,
+    ).toBe(0);
+    const actions = (
+      await f.repo.pool.query(
+        "SELECT payload->'data'->>'action' AS action FROM outbox_events WHERE event_type='AuditRecorded' AND message_key=$1",
+        [payout.id],
+      )
+    ).rows.map((r) => r.action);
+    expect(actions).toContain("RESALE_PAYOUT_REJECTED");
+    const overview = await request(server())
+      .get("/v1/admin/finance/overview")
+      .set("Authorization", `Bearer ${admin}`)
+      .expect(200);
+    const unclaimedNow = await balance("UNCLAIMED_SELLER_FUNDS");
+    expect(overview.body.ledger.unclaimed_seller_funds_vnd).toBe(
+      (unclaimedNow.credit - unclaimedNow.debit).toString(),
+    );
+  });
+
   it("rolls back the accrual when its audit record cannot be written", async () => {
     const message = released();
     await f.admin.query(
