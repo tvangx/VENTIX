@@ -27,9 +27,9 @@ export function MerchCard({
   return (
     <Link
       to={merchProductPath(eventId, product.id)}
-      className="group flex h-full flex-col rounded-[22px] border border-foreground/10 bg-card p-2.5 pb-4 text-card-foreground no-underline outline-none transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-emphasis/50 hover:shadow-[0_24px_50px_-28px_rgb(0_0_0/0.55)] focus-visible:ring-4 focus-visible:ring-ring"
+      className="group flex h-full flex-col rounded-[1.375rem] border border-foreground/10 bg-card p-2.5 pb-4 text-card-foreground no-underline outline-none transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-emphasis/50 hover:shadow-[0_24px_50px_-28px_rgb(0_0_0/0.55)] focus-visible:ring-4 focus-visible:ring-ring"
     >
-      <span className="relative block aspect-square overflow-hidden rounded-[18px] bg-accent">
+      <span className="relative block aspect-square overflow-hidden rounded-[1.125rem] bg-accent">
         <Image
           src={product.thumbnail_url}
           className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -40,7 +40,7 @@ export function MerchCard({
           }
         />
         {soldOut ? (
-          <span className="absolute top-3 left-3 rounded-full bg-secondary px-3 py-1 text-[13px] font-bold text-secondary-foreground">
+          <span className="absolute top-3 left-3 rounded-full bg-secondary px-3 py-1 text-[0.8125rem] font-bold text-secondary-foreground">
             Hết hàng
           </span>
         ) : null}
@@ -52,7 +52,7 @@ export function MerchCard({
             {formatDayMonth(event.start_at)} · {event.title}
           </span>
         ) : null}
-        <span className="mt-auto pt-1 text-[17px] font-bold">
+        <span className="mt-auto pt-1 text-[1.0625rem] font-bold">
           {minPrice === null ? "Chưa có giá" : `từ ${formatVnd(minPrice)}`}
         </span>
       </span>

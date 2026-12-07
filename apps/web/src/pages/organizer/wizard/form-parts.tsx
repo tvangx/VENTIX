@@ -17,13 +17,15 @@ import { cn } from "@/lib/utils";
 
 // pt-1 bù gạch chân 4px ở cạnh dưới để chữ nằm giữa ô theo chiều dọc.
 const control =
-  "w-full min-w-0 rounded-[12px] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-dashed aria-invalid:border-destructive disabled:opacity-60";
+  "w-full min-w-0 rounded-[0.75rem] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-dashed aria-invalid:border-destructive disabled:opacity-60";
 
 interface Shared {
   label: string;
   error?: string;
   hint?: string;
   className?: string;
+  /** Ẩn nhãn khỏi mắt (vẫn đọc được bằng trình đọc màn hình), khi nhãn nhóm đã nói đủ. */
+  hideLabel?: boolean;
 }
 
 function Wrap({
@@ -32,11 +34,12 @@ function Wrap({
   error,
   hint,
   className,
+  hideLabel,
   children,
 }: Shared & { id: string; children: ReactNode }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-semibold">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-sm font-semibold"}>
         {label}
       </label>
       {children}
@@ -91,7 +94,7 @@ export function SelectField({
     <Wrap id={id} label={label} error={error} hint={hint} className={className}>
       <select
         id={id}
-        className={cn(control, "h-12 cursor-pointer")}
+        className={cn(control, "h-12 cursor-pointer truncate")}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
         {...props}
@@ -204,6 +207,7 @@ export function TimeField({
   error,
   hint,
   className,
+  hideLabel,
   disabled,
 }: Shared & { value: string; onChange: (value: string) => void; disabled?: boolean }) {
   const id = useId();
@@ -248,7 +252,7 @@ export function TimeField({
 
   const cell = (selected: boolean) =>
     cn(
-      "h-9 w-full shrink-0 cursor-pointer rounded-[10px] text-[15px] font-semibold tabular-nums transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60",
+      "h-9 w-full shrink-0 cursor-pointer rounded-[0.625rem] text-[0.9375rem] font-semibold tabular-nums transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60",
       selected ? "bg-[#11804a] text-white" : "hover:bg-accent hover:text-accent-foreground",
     );
   const column = (title: string, children: ReactNode, wide = false) => (
@@ -265,7 +269,14 @@ export function TimeField({
   );
 
   return (
-    <Wrap id={id} label={label} error={error} hint={hint} className={className}>
+    <Wrap
+      id={id}
+      label={label}
+      error={error}
+      hint={hint}
+      className={className}
+      hideLabel={hideLabel}
+    >
       <div ref={rootRef} className="relative">
         <input
           id={id}
@@ -294,14 +305,14 @@ export function TimeField({
           onClick={() => setOpen(!open)}
           className="absolute top-1/2 right-1.5 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 disabled:cursor-not-allowed"
         >
-          <Clock aria-hidden="true" className="size-[18px]" />
+          <Clock aria-hidden="true" className="size-[1.125rem]" />
         </button>
         {open ? (
           <div
             ref={panelRef}
             role="dialog"
             aria-label={`Chọn ${label.toLowerCase()}`}
-            className="absolute top-full left-0 z-30 mt-2 flex animate-[pop-in_140ms_ease-out] flex-col gap-2 rounded-[18px] border-2 border-foreground/10 bg-card p-2 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
+            className="absolute top-full left-0 z-30 mt-2 flex animate-[pop-in_140ms_ease-out] flex-col gap-2 rounded-[1.125rem] border-2 border-foreground/10 bg-card p-2 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
           >
             <div className="flex gap-2">
               {column(
@@ -353,7 +364,7 @@ export function TimeField({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="h-9 cursor-pointer rounded-full bg-primary text-[15px] font-bold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+              className="h-9 cursor-pointer rounded-full bg-primary text-[0.9375rem] font-bold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
             >
               Xong
             </button>
@@ -380,9 +391,11 @@ export function DateTimeField({
   const join = (d: string, t: string) => (d || t ? `${d}T${t}` : "");
   const lower = label.toLowerCase();
   return (
-    <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-1.5">
+    <div role="group" aria-label={label} className="@container flex min-w-0 flex-col gap-1.5">
       <span className="text-sm font-semibold">{label}</span>
-      <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
+      {/* Khung hẹp: ngày và giờ xếp chồng. Đủ chỗ: nằm cạnh nhau, ô giờ giữ tối thiểu 9rem để
+          "hh:mm AM" và nút đồng hồ không bị cắt. */}
+      <div className="grid gap-2 @min-[19rem]:grid-cols-[minmax(0,1.3fr)_minmax(9rem,1fr)]">
         <input
           type="date"
           aria-label={`Ngày ${lower}`}
@@ -391,7 +404,13 @@ export function DateTimeField({
           aria-invalid={error ? true : undefined}
           className={cn(control, "h-12 cursor-pointer")}
         />
-        <TimeField label={`Giờ ${lower}`} value={time} onChange={(t) => onChange(join(date, t))} />
+        {/* Nhãn nhóm ("Mở bán") đã nói đủ: ẩn nhãn riêng của ô giờ để hai ô thẳng hàng. */}
+        <TimeField
+          label={`Giờ ${lower}`}
+          hideLabel
+          value={time}
+          onChange={(t) => onChange(join(date, t))}
+        />
       </div>
       {error ? <FieldError>{error}</FieldError> : null}
     </div>

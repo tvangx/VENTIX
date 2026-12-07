@@ -65,7 +65,7 @@ export function AdminPage({
   return (
     <section className="flex w-full flex-col gap-6">
       <div className="flex flex-col gap-2 border-b border-foreground/10 pb-5">
-        <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[60px]">
+        <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
           {title} <span className="font-serif font-medium text-emphasis italic">{emphasis}</span>
         </h1>
         {description ? (

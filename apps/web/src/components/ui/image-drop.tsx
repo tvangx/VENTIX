@@ -68,7 +68,7 @@ export function ImageDrop({
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
         className={cn(
-          "group relative flex aspect-square w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-[20px] border-2 border-dashed text-center transition-colors",
+          "group relative flex aspect-square w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] border-2 border-dashed text-center transition-colors",
           over
             ? "border-emphasis bg-accent"
             : "border-foreground/25 bg-field hover:border-emphasis hover:bg-accent/60",
@@ -79,7 +79,7 @@ export function ImageDrop({
         ) : (
           <>
             <ImagePlus aria-hidden="true" className="size-9 text-muted-foreground" />
-            <span className="px-4 text-[15px] font-semibold">
+            <span className="px-4 text-[0.9375rem] font-semibold">
               Kéo thả ảnh vào đây
               <span className="block text-sm font-normal text-muted-foreground">
                 hoặc bấm để chọn tệp

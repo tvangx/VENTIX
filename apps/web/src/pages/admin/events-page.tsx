@@ -74,7 +74,7 @@ function EventReview({ id }: { id: string }) {
             <Panel
               title="Quyết định"
               description="Từ chối cần ghi lý do để ban tổ chức sửa lại."
-              className="flex-[1_1_280px] lg:sticky lg:top-6"
+              className="flex-[1_1_17.5rem] lg:sticky lg:top-6"
             >
               <form onSubmit={reject} className="flex flex-col gap-5">
                 <TextAreaField label="Lý do từ chối" name="reason" maxLength={1000} required />
@@ -151,14 +151,14 @@ function EventSummary({ event }: { event: Review }) {
     ],
   ];
   return (
-    <Panel as="article" title={event.title} className="flex-[999_1_420px]">
+    <Panel as="article" title={event.title} className="flex-[999_1_26.25rem]">
       <InfoGrid items={facts} />
       {rows.map(([name, lines]) => (
         <div key={name} className="flex flex-col gap-2">
           <h3 className="m-0 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
             {name}
           </h3>
-          <ul className="m-0 flex list-none flex-col divide-y divide-foreground/10 rounded-[14px] border border-foreground/12 p-0">
+          <ul className="m-0 flex list-none flex-col divide-y divide-foreground/10 rounded-[0.875rem] border border-foreground/12 p-0">
             {lines.map((line) => (
               <li key={line} className="px-4 py-2.5 font-semibold break-words">
                 {line}
@@ -172,13 +172,13 @@ function EventSummary({ event }: { event: Review }) {
           <h3 className="m-0 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
             Mô tả
           </h3>
-          <p className="m-0 rounded-[14px] bg-field px-4 py-3 break-words whitespace-pre-line">
+          <p className="m-0 rounded-[0.875rem] bg-field px-4 py-3 break-words whitespace-pre-line">
             {event.description}
           </p>
         </div>
       ) : null}
       {geometry ? (
-        <div className="relative h-[320px] overflow-hidden rounded-[24px]">
+        <div className="relative h-[20rem] overflow-hidden rounded-[1.5rem]">
           <SeatMapCanvas
             geometry={geometry}
             classColors={colors}

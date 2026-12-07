@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 // ghế, vị trí, hình dạng), ghép hạng vé cũ sang hạng của sự kiện này rồi sửa tiếp.
 
 const input =
-  "h-10 w-full min-w-0 rounded-[10px] border-0 border-b-[3px] border-input bg-field px-2.5 text-[15px] text-foreground outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40";
+  "h-10 w-full min-w-0 rounded-[0.625rem] border-0 border-b-[3px] border-input bg-field px-2.5 text-[0.9375rem] text-foreground outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40";
 
 const toReuse = (c: { id: string; name: string; kind: string }): ReuseClass => ({
   id: c.id,
@@ -54,20 +54,20 @@ export function ReuseSeatMap({
   );
 
   return (
-    <details className="rounded-[18px] border-2 border-dashed border-foreground/30">
-      <summary className="cursor-pointer rounded-[16px] px-4 py-3 font-bold outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
+    <details className="rounded-[1.125rem] border-2 border-dashed border-foreground/30">
+      <summary className="cursor-pointer rounded-[1rem] px-4 py-3 font-bold outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
         Dùng lại sơ đồ của sự kiện khác
       </summary>
       <div role="group" aria-label="Dùng lại sơ đồ" className="flex flex-col gap-3 px-4 pb-4">
-        <p className="m-0 text-[15px]">
+        <p className="m-0 text-[0.9375rem]">
           Địa điểm đã tổ chức trước đó thì chép sơ đồ đã lưu của sự kiện đó: khu, hàng, số ghế, vị
           trí và hình dạng. Ghép hạng vé cũ sang hạng của sự kiện này rồi sửa tiếp. Sơ đồ đang sửa
           sẽ bị thay; chỉ lưu khi bấm “Lưu sơ đồ”.
         </p>
         {events.isPending ? (
-          <p className="m-0 text-[15px]">Đang tải danh sách sự kiện…</p>
+          <p className="m-0 text-[0.9375rem]">Đang tải danh sách sự kiện…</p>
         ) : others.length === 0 ? (
-          <p className="m-0 text-[15px]">Chưa có sự kiện nào khác để dùng lại.</p>
+          <p className="m-0 text-[0.9375rem]">Chưa có sự kiện nào khác để dùng lại.</p>
         ) : (
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Sự kiện nguồn
@@ -86,7 +86,9 @@ export function ReuseSeatMap({
             </select>
           </label>
         )}
-        {sourceId && source.isPending ? <p className="m-0 text-[15px]">Đang tải sơ đồ…</p> : null}
+        {sourceId && source.isPending ? (
+          <p className="m-0 text-[0.9375rem]">Đang tải sơ đồ…</p>
+        ) : null}
         {sourceId && source.isError ? (
           <p className="m-0 text-sm font-bold">Không tải được sự kiện này.</p>
         ) : null}
@@ -116,7 +118,7 @@ function SourceMapping({
   const used = layout ? classesUsed(layout, source.ticketClasses.map(toReuse)) : [];
   const [mapping, setMapping] = useState(() => suggestMapping(used, targetClasses));
   if (!layout) {
-    return <p className="m-0 text-[15px]">Sự kiện này chưa có sơ đồ đã lưu.</p>;
+    return <p className="m-0 text-[0.9375rem]">Sự kiện này chưa có sơ đồ đã lưu.</p>;
   }
   const seats = layout.zones.reduce(
     (sum, z) => sum + z.blocks.reduce((s, b) => s + b.rows.reduce((r, row) => r + row.seats, 0), 0),
@@ -124,7 +126,7 @@ function SourceMapping({
   );
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 text-[15px]">
+      <p className="m-0 text-[0.9375rem]">
         Sơ đồ phiên bản {source.seatMap?.version}: {layout.zones.length} block,{" "}
         {seats.toLocaleString("vi-VN")} ghế, {(layout.ga_areas ?? []).length} khu đứng
         {layout.canvas ? ", có vị trí và hình dạng" : ""}.

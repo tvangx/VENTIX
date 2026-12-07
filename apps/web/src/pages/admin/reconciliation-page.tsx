@@ -79,7 +79,7 @@ function Settlements() {
           <select
             value={provider}
             onChange={(e) => setProvider(e.target.value as SettlementInput["provider"])}
-            className="h-12 rounded-[12px] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base"
+            className="h-12 rounded-[0.75rem] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base"
           >
             {PROVIDERS.map((p) => (
               <option key={p} value={p}>
@@ -199,7 +199,7 @@ function ClawbackRow({ clawback }: { clawback: Clawback }) {
   };
 
   return (
-    <li className="flex flex-col gap-3 rounded-[16px] border border-foreground/12 p-4">
+    <li className="flex flex-col gap-3 rounded-[1rem] border border-foreground/12 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex flex-col">
           <b className="tabular-nums">Còn nợ {formatVnd(vnd(clawback.outstanding_vnd))}</b>

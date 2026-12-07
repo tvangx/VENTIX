@@ -128,7 +128,7 @@ export function MerchStorePage() {
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
         <div className="relative mx-auto flex max-w-[82rem] flex-col gap-5 px-4 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16 xl:px-16">
-          <h1 className="m-0 text-[56px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[96px]">
+          <h1 className="m-0 text-[3.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[6rem]">
             Cửa hàng{" "}
             <span className="font-serif font-medium text-stage-emphasis italic">merch</span>
           </h1>
@@ -167,7 +167,7 @@ export function MerchStorePage() {
             }}
           />
           <div className="flex flex-wrap items-center gap-4">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[15px] font-semibold">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-[0.9375rem] font-semibold">
               <input
                 type="checkbox"
                 checked={inStock}
@@ -176,7 +176,7 @@ export function MerchStorePage() {
               />
               Chỉ hiện còn hàng
             </label>
-            <label className="inline-flex items-center gap-2 text-[15px] font-semibold">
+            <label className="inline-flex items-center gap-2 text-[0.9375rem] font-semibold">
               Sắp xếp
               <select
                 value={sort}
@@ -201,7 +201,7 @@ export function MerchStorePage() {
             className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4"
           >
             {Array.from({ length: 8 }, (_, i) => (
-              <li key={i} className="aspect-[4/5] animate-pulse rounded-[22px] bg-muted/60" />
+              <li key={i} className="aspect-[4/5] animate-pulse rounded-[1.375rem] bg-muted/60" />
             ))}
           </ul>
         ) : source.failed ? (
@@ -216,7 +216,7 @@ export function MerchStorePage() {
           </EmptyState>
         ) : (
           <>
-            <p className="m-0 inline-flex flex-wrap items-center gap-2 text-[15px] text-muted-foreground">
+            <p className="m-0 inline-flex flex-wrap items-center gap-2 text-[0.9375rem] text-muted-foreground">
               <ShoppingBag aria-hidden="true" className="size-4" />
               {sorted.length} sản phẩm
               {eventId === null && upcoming.partial

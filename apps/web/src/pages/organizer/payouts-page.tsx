@@ -41,7 +41,7 @@ export function OrganizerPayoutsPage() {
     <div className="flex w-full flex-col gap-12">
       <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 border-b border-foreground/10 pb-5">
-          <h1 className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[56px]">
+          <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
             Quyết <span className="font-serif font-medium text-emphasis italic">toán</span>
           </h1>
           <p className="m-0 max-w-[70ch] text-muted-foreground">
@@ -204,7 +204,7 @@ function EventSummary({ organizerId, eventId }: { organizerId: string; eventId: 
                       value={note}
                       maxLength={500}
                       onChange={(e) => setNote(e.target.value)}
-                      className="h-11 rounded-[12px] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                      className="h-11 rounded-[0.75rem] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40"
                     />
                   </label>
                   <Button type="submit" className="self-start" disabled={request.isPending}>
@@ -349,7 +349,7 @@ function PayoutHistory({ organizerId }: { organizerId: string }) {
       ) : (
         <ul
           aria-label="Các đợt quyết toán"
-          className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[18px] border border-foreground/12 bg-card p-0 text-card-foreground"
+          className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[1.125rem] border border-foreground/12 bg-card p-0 text-card-foreground"
         >
           {rows.map((payout) => (
             <li key={payout.id}>

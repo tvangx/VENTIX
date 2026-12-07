@@ -130,30 +130,28 @@ export function OrganizerWizardPage() {
   return (
     <div className="flex flex-col gap-8 md:gap-9">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="m-0 text-[40px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[60px]">
+        <h1 className="m-0 text-[2.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
           Dựng một đêm
           <br />
-          <span className="font-serif text-[28px] font-medium tracking-[-0.02em] text-emphasis italic md:text-[60px]">
+          <span className="font-serif text-[1.75rem] font-medium tracking-[-0.02em] text-emphasis italic md:text-[3.75rem]">
             {bundle?.event.title ?? "sự kiện mới"}
           </span>
         </h1>
         {bundle ? (
-          <span className="rounded-full bg-card px-4 py-2.5 text-[15px] font-semibold">
+          <span className="rounded-full bg-card px-4 py-2.5 text-[0.9375rem] font-semibold">
             {STATUS_LABEL[bundle.event.status]} · lưu lúc {formatTime(bundle.event.updated_at)}
           </span>
         ) : null}
       </div>
 
-      <ol
-        aria-label="Các bước"
-        className="m-0 flex list-none gap-3 overflow-x-auto p-0 pb-2 xl:grid xl:grid-flow-col xl:auto-cols-fr xl:overflow-visible"
-      >
+      <ol aria-label="Các bước" className="m-0 flex list-none gap-3 overflow-x-auto p-0 pb-2">
         {steps.map((s, i) => {
           const current = s === step;
           const done = stepDone(s, r, bundle);
           const reachable = s === "info" || bundle !== undefined;
           return (
-            <li key={s} className="min-w-0 shrink-0">
+            // Giãn đều khi đủ chỗ, không co nhỏ hơn chữ (thiếu chỗ thì cuộn ngang, không cắt chữ).
+            <li key={s} className="flex-[1_0_auto]">
               <button
                 type="button"
                 disabled={!reachable}
@@ -190,7 +188,7 @@ export function OrganizerWizardPage() {
       <div className="flex flex-wrap gap-10">
         <section
           aria-label={STEP_LABEL[step]}
-          className="flex min-w-0 flex-[999_1_520px] flex-col gap-5 rounded-[24px] border border-foreground/12 bg-card p-5 text-card-foreground shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)] md:p-7"
+          className="flex min-w-0 flex-[999_1_32.5rem] flex-col gap-5 rounded-[1.5rem] border border-foreground/12 bg-card p-5 text-card-foreground shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)] md:p-7"
         >
           {notice ? <Alert>{notice}</Alert> : null}
           {step === "info" || !shared ? (
@@ -226,7 +224,10 @@ export function OrganizerWizardPage() {
             <ReviewStep {...shared} readiness={r} goTo={go} stepLabel={STEP_LABEL} />
           )}
         </section>
-        <PreviewCard bundle={bundle} venueName={venueName} bannerPreview={bannerPreview} />
+        {/* Bước Sơ đồ cần hết bề ngang cho khung vẽ và công cụ; chính sơ đồ đã là phần xem trước. */}
+        {step === "seatmap" ? null : (
+          <PreviewCard bundle={bundle} venueName={venueName} bannerPreview={bannerPreview} />
+        )}
       </div>
 
       <p className="m-0">
@@ -254,27 +255,27 @@ function PreviewCard({
   const event = bundle?.event;
   const classes = [...(bundle?.ticketClasses ?? [])].sort((a, b) => b.price_vnd - a.price_vnd);
   return (
-    <aside aria-label="Xem trước" className="flex flex-[1_1_300px] flex-col gap-3.5">
-      <h2 className="m-0 font-serif text-[22px] font-medium italic">khán giả sẽ thấy…</h2>
+    <aside aria-label="Xem trước" className="flex flex-[1_1_18.75rem] flex-col gap-3.5">
+      <h2 className="m-0 font-serif text-[1.375rem] font-medium italic">khán giả sẽ thấy…</h2>
       <div className="bg-[#1c1c20] text-[#f4f4f5] ring-[#3f3f46] md:rotate-[1.5deg] dark:ring-2">
         {bannerPreview ? (
           <img
             src={bannerPreview}
             alt="Ảnh banner đã chọn"
-            className="block h-[170px] w-full object-cover"
+            className="block h-[10.625rem] w-full object-cover"
           />
         ) : (
-          <div className="flex h-[170px] items-end bg-[#27272a] p-4 font-serif text-2xl italic text-[#a7e8c5]">
+          <div className="flex h-[10.625rem] items-end bg-[#27272a] p-4 font-serif text-2xl italic text-[#a7e8c5]">
             {event?.banner_key ? "Đã có banner" : "Chưa có banner"}
           </div>
         )}
-        <div className="flex flex-col gap-2 p-[18px]">
+        <div className="flex flex-col gap-2 p-[1.125rem]">
           <span className="text-sm font-semibold">
             {event
               ? `${formatDate(event.start_at)} · ${formatTime(event.start_at)}${venueName ? ` · ${venueName}` : ""}`
               : "Ngày giờ · địa điểm"}
           </span>
-          <b className="text-[28px] leading-none font-extrabold tracking-[-0.03em] break-words">
+          <b className="text-[1.75rem] leading-none font-extrabold tracking-[-0.03em] break-words">
             {event?.title ?? "Tên sự kiện"}
           </b>
           {classes.length > 0 ? (
@@ -282,7 +283,7 @@ function PreviewCard({
               {classes.map((c) => (
                 <li
                   key={c.id}
-                  className="rounded-full bg-[#2dc275] px-2.5 py-1 text-[13px] font-bold text-[#1c1c20]"
+                  className="rounded-full bg-[#2dc275] px-2.5 py-1 text-[0.8125rem] font-bold text-[#1c1c20]"
                 >
                   {c.name} {formatVnd(c.price_vnd)}
                 </li>

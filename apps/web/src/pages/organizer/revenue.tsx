@@ -66,7 +66,7 @@ export function RevenueOverview({
       <div className="flex flex-col gap-2 border-b border-foreground/10 pb-5">
         <h1
           id="revenue-title"
-          className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[56px]"
+          className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]"
         >
           Doanh <span className="font-serif font-medium text-emphasis italic">thu</span>
         </h1>
@@ -113,7 +113,7 @@ export function RevenueOverview({
               <li key={row.id}>
                 <Link
                   to={`?event=${row.id}`}
-                  className="flex flex-col gap-1.5 rounded-[12px] px-3 py-3 text-foreground no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                  className="flex flex-col gap-1.5 rounded-[0.75rem] px-3 py-3 text-foreground no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
                 >
                   <span className="flex flex-wrap justify-between gap-x-4">
                     <b className="min-w-0 break-words">{row.title}</b>
@@ -155,7 +155,7 @@ function Tile({
   return (
     <li
       className={cn(
-        "lift flex flex-col gap-1.5 rounded-[20px] p-5",
+        "lift row-span-3 grid grid-rows-subgrid gap-y-1.5 rounded-[1.25rem] p-5",
         hero
           ? "bg-[#11804a] text-white"
           : "border border-foreground/10 bg-card text-card-foreground",
@@ -164,13 +164,14 @@ function Tile({
       <span className="text-sm font-semibold opacity-85">{label}</span>
       <b
         className={cn(
-          "text-[28px] leading-none font-extrabold tracking-[-0.04em] tabular-nums md:text-[34px]",
+          "text-[1.75rem] leading-none font-extrabold tracking-[-0.04em] tabular-nums md:text-[2.125rem]",
           loading && "opacity-40",
         )}
       >
         {loading ? "…" : value}
       </b>
-      {note ? <span className="text-sm opacity-75">{note}</span> : null}
+      {/* Luôn có ô ghi chú để các thẻ cùng hàng thẳng hàng nhau qua subgrid. */}
+      <span className="text-sm opacity-75">{note}</span>
     </li>
   );
 }
@@ -208,7 +209,7 @@ function DailyChart({ series }: { series: { date: string; revenue: number; sold:
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-[15px]">
+      <p className="m-0 text-[0.9375rem]">
         Tổng {DAYS} ngày: <b className="tabular-nums">{formatVnd(total)}</b>
       </p>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
@@ -244,11 +245,11 @@ function DailyChart({ series }: { series: { date: string; revenue: number; sold:
                   onPointerEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
                   onBlur={() => setActive(null)}
-                  className="flex h-full w-full max-w-6 cursor-default items-end rounded-t-[4px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                  className="flex h-full w-full max-w-6 cursor-default items-end rounded-t-[0.25rem] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
                 >
                   <span
                     className={cn(
-                      "block w-full rounded-t-[4px] bg-chart-1 transition-opacity",
+                      "block w-full rounded-t-[0.25rem] bg-chart-1 transition-opacity",
                       active !== null && active !== i && "opacity-45",
                     )}
                     style={{
@@ -262,7 +263,7 @@ function DailyChart({ series }: { series: { date: string; revenue: number; sold:
           {shown && active !== null ? (
             <div
               role="status"
-              className="pointer-events-none absolute -top-2 z-10 flex -translate-x-1/2 -translate-y-full flex-col rounded-[12px] border border-foreground/10 bg-card px-3 py-2 text-sm whitespace-nowrap text-card-foreground shadow-[0_12px_30px_-14px_rgb(0_0_0/0.45)]"
+              className="pointer-events-none absolute -top-2 z-10 flex -translate-x-1/2 -translate-y-full flex-col rounded-[0.75rem] border border-foreground/10 bg-card px-3 py-2 text-sm whitespace-nowrap text-card-foreground shadow-[0_12px_30px_-14px_rgb(0_0_0/0.45)]"
               style={{
                 left: `clamp(4rem, ${((active + 0.5) / series.length) * 100}%, calc(100% - 4rem))`,
               }}
@@ -338,7 +339,7 @@ export function RecentOrders({
           ) : (
             <ul
               aria-label="Đơn gần đây"
-              className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[14px] border border-foreground/12 p-0"
+              className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[0.875rem] border border-foreground/12 p-0"
             >
               {rows.map((order) => {
                 const counts = new Map<string, number>();

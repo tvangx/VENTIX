@@ -30,8 +30,8 @@ function Perforation() {
   return (
     <div aria-hidden="true" className="relative h-0">
       <div className="absolute inset-x-4 -top-px border-t-[3px] border-dashed border-card-foreground md:inset-x-6" />
-      <div className="absolute -top-[13px] -left-[13px] size-[26px] rounded-full bg-stage md:-top-[18px] md:-left-[18px] md:size-9" />
-      <div className="absolute -top-[13px] -right-[13px] size-[26px] rounded-full bg-stage md:-top-[18px] md:-right-[18px] md:size-9" />
+      <div className="absolute -top-[0.8125rem] -left-[0.8125rem] size-[1.625rem] rounded-full bg-stage md:-top-[1.125rem] md:-left-[1.125rem] md:size-9" />
+      <div className="absolute -top-[0.8125rem] -right-[0.8125rem] size-[1.625rem] rounded-full bg-stage md:-top-[1.125rem] md:-right-[1.125rem] md:size-9" />
     </div>
   );
 }
@@ -45,7 +45,7 @@ function ModeTabs({ mode, nextQuery }: { mode: Mode; nextQuery: string }) {
         replace
         aria-current={active ? "page" : undefined}
         className={cn(
-          "inline-flex h-11 flex-1 items-center justify-center rounded-full px-[22px] text-[15px] font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 md:h-12 md:flex-none md:text-base",
+          "inline-flex h-11 flex-1 items-center justify-center rounded-full px-[1.375rem] text-[0.9375rem] font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 md:h-12 md:flex-none md:text-base",
           active
             ? "bg-secondary text-secondary-foreground"
             : "border-2 border-card-foreground hover:bg-accent",
@@ -72,14 +72,14 @@ export function AuthPage({ mode }: { mode: Mode }) {
   return (
     <main className="relative min-h-screen overflow-hidden bg-stage text-stage-foreground">
       <StageBeams />
-      <div className="relative mx-auto flex min-h-screen max-w-[82rem] flex-wrap content-start items-center gap-x-14 gap-y-6 px-4 pt-[18px] pb-10 md:px-8 md:pt-8 md:pb-16 xl:px-16">
+      <div className="relative mx-auto flex min-h-screen max-w-[82rem] flex-wrap content-start items-center gap-x-14 gap-y-6 px-4 pt-[1.125rem] pb-10 md:px-8 md:pt-8 md:pb-16 xl:px-16">
         <div className="flex w-full items-center justify-between gap-4">
           <LogoLink />
           <ThemeToggle />
         </div>
 
-        <section className="relative flex flex-[1_1_420px] flex-col gap-5 md:gap-7">
-          <h1 className="m-0 mt-2 text-[54px] leading-[0.86] font-extrabold tracking-[-0.06em] md:mt-8 md:text-[clamp(88px,8.6vw,132px)] md:leading-[0.84]">
+        <section className="relative flex flex-[1_1_26.25rem] flex-col gap-5 md:gap-7">
+          <h1 className="m-0 mt-2 text-[3.375rem] leading-[0.86] font-extrabold tracking-[-0.06em] md:mt-8 md:text-[clamp(5.5rem,8.6vw,8.25rem)] md:leading-[0.84]">
             {copy.title}
             <br />
             <span className="font-serif font-medium text-stage-emphasis italic">
@@ -87,7 +87,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
             </span>
           </h1>
           <p className="m-0 hidden max-w-[34ch] text-xl leading-normal md:block">{copy.lead}</p>
-          <div className="relative mt-2.5 hidden h-[200px] w-[320px] -rotate-6 lg:block">
+          <div className="relative mt-2.5 hidden h-[12.5rem] w-[20rem] -rotate-6 lg:block">
             <img
               src="/seed/banners/neon-pulse-2027.jpg"
               alt=""
@@ -98,10 +98,10 @@ export function AuthPage({ mode }: { mode: Mode }) {
           </div>
         </section>
 
-        <div className="relative w-full min-w-0 flex-[1_1_480px] md:max-w-[620px]">
+        <div className="relative w-full min-w-0 flex-[1_1_30rem] md:max-w-[38.75rem]">
           <div
             aria-hidden="true"
-            className="absolute -top-10 -right-5 z-10 hidden size-[140px] rotate-[14deg] lg:block"
+            className="absolute -top-10 -right-5 z-10 hidden size-[8.75rem] rotate-[14deg] lg:block"
           >
             <svg viewBox="0 0 100 100" className="absolute inset-0 size-full">
               <polygon
@@ -109,19 +109,19 @@ export function AuthPage({ mode }: { mode: Mode }) {
                 points="50,0 59,21 80,8 75,32 99,33 81,49 99,66 75,67 80,92 59,79 50,100 41,79 20,92 25,67 1,66 19,49 1,33 25,32 20,8 41,21"
               />
             </svg>
-            <span className="absolute inset-0 flex items-center justify-center text-center text-[15px] leading-[1.05] font-extrabold text-[#1c1c20]">
+            <span className="absolute inset-0 flex items-center justify-center text-center text-[0.9375rem] leading-[1.05] font-extrabold text-[#1c1c20]">
               Vé vào
               <br />
               cửa
             </span>
           </div>
           <div className="rotate-1 bg-card text-card-foreground outline-2 outline-card-foreground md:rotate-[1.2deg] dark:outline-0">
-            <div className="flex flex-col gap-3 px-[18px] pt-5 pb-4 md:gap-[18px] md:px-9 md:pt-8 md:pb-6">
+            <div className="flex flex-col gap-3 px-[1.125rem] pt-5 pb-4 md:gap-[1.125rem] md:px-9 md:pt-8 md:pb-6">
               <ModeTabs mode={mode} nextQuery={nextQuery} />
               <GoogleButton label={copy.google} next={next} />
             </div>
             <Perforation />
-            <div className="flex flex-col gap-3 px-[18px] pt-[18px] pb-[22px] md:gap-[18px] md:px-9 md:pt-[26px] md:pb-9">
+            <div className="flex flex-col gap-3 px-[1.125rem] pt-[1.125rem] pb-[1.375rem] md:gap-[1.125rem] md:px-9 md:pt-[1.625rem] md:pb-9">
               <h2 className="m-0 font-serif text-lg font-medium italic">hoặc dùng email</h2>
               {mode === "login" ? <LoginForm next={next} /> : <RegisterForm next={next} />}
             </div>

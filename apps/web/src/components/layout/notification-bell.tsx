@@ -80,7 +80,7 @@ export function NotificationBell() {
         role="region"
         aria-label="Danh sách thông báo"
         hidden={!open}
-        className="animate-[pop-in_160ms_ease-out] fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-[20px] border-2 border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none md:absolute md:inset-x-auto md:top-full md:right-0 md:mt-3 md:w-[25rem]"
+        className="animate-[pop-in_160ms_ease-out] fixed inset-x-3 top-[4.25rem] z-50 overflow-hidden rounded-[1.25rem] border-2 border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none md:absolute md:inset-x-auto md:top-full md:right-0 md:mt-3 md:w-[25rem]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-foreground/10 px-5 py-4">
           <b className="text-lg">Thông báo</b>
@@ -114,13 +114,13 @@ export function NotificationBell() {
         ) : (
           <ul
             aria-label="Thông báo mới"
-            className="m-0 flex max-h-[min(420px,60vh)] list-none flex-col overflow-y-auto p-2"
+            className="m-0 flex max-h-[min(26.25rem,60vh)] list-none flex-col overflow-y-auto p-2"
           >
             {items.slice(0, PREVIEW).map((item) => (
               <li key={item.id}>
                 <Link
                   to={item.link}
-                  className="group/item flex items-start gap-3 rounded-[14px] px-3 py-3 text-inherit no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                  className="group/item flex items-start gap-3 rounded-[0.875rem] px-3 py-3 text-inherit no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
                 >
                   <span
                     aria-hidden="true"

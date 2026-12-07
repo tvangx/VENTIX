@@ -120,13 +120,13 @@ export function AdminAuditPage() {
                         <div className="grid gap-3 px-5 pb-4 lg:grid-cols-2">
                           <div className="flex flex-col gap-1">
                             <b className="text-sm">Trước</b>
-                            <pre className="m-0 max-h-60 overflow-auto rounded-[10px] bg-field p-3 font-mono text-xs whitespace-pre-wrap">
+                            <pre className="m-0 max-h-60 overflow-auto rounded-[0.625rem] bg-field p-3 font-mono text-xs whitespace-pre-wrap">
                               {json(row.before_state)}
                             </pre>
                           </div>
                           <div className="flex flex-col gap-1">
                             <b className="text-sm">Sau</b>
-                            <pre className="m-0 max-h-60 overflow-auto rounded-[10px] bg-field p-3 font-mono text-xs whitespace-pre-wrap">
+                            <pre className="m-0 max-h-60 overflow-auto rounded-[0.625rem] bg-field p-3 font-mono text-xs whitespace-pre-wrap">
                               {json(row.after_state)}
                             </pre>
                           </div>

@@ -39,11 +39,11 @@ export function ResaleOrderPage() {
     <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-10 md:px-8 md:py-14 xl:px-16">
       <Link
         to="/resale"
-        className="w-fit rounded-full text-[15px] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+        className="w-fit rounded-full text-[0.9375rem] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
       >
         ← Sàn bán lại
       </Link>
-      <h1 className="m-0 text-[44px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[72px]">
+      <h1 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[4.5rem]">
         Mua lại <span className="font-serif font-medium text-emphasis italic">vé</span>
       </h1>
       {order.isPending ? (
@@ -94,7 +94,7 @@ function OrderView({ order }: { order: ResaleOrder }) {
                 key={step.label}
                 aria-current={current ? "step" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-[14px] px-4 py-3",
+                  "flex items-center gap-3 rounded-[0.875rem] px-4 py-3",
                   current ? "bg-accent font-bold" : done ? "" : "opacity-55",
                 )}
               >
@@ -169,7 +169,7 @@ function OrderView({ order }: { order: ResaleOrder }) {
       </Panel>
 
       <Panel title="Chi tiết đơn">
-        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px]">
+        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[0.9375rem]">
           <dt className="text-muted-foreground">Giá mua</dt>
           <dd className="m-0 text-right font-bold tabular-nums">
             {formatVnd(Number(order.amount_vnd))}

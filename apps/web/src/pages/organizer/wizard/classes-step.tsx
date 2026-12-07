@@ -91,7 +91,7 @@ export function ClassesStep({
             <div
               role="img"
               aria-label={`Đã dùng ${Math.round((total / capacity) * 100)}% sức chứa`}
-              className="flex h-3.5 min-w-[160px] flex-[1_1_200px] overflow-hidden rounded-full bg-card"
+              className="flex h-3.5 min-w-[10rem] flex-[1_1_12.5rem] overflow-hidden rounded-full bg-foreground/10"
             >
               <div
                 className={overCapacity ? "bg-destructive" : "bg-[#2dc275]"}
@@ -209,18 +209,20 @@ function ClassRow({
     <div
       role="group"
       aria-label={current ? `Hạng ${label}` : "Hạng vé mới"}
+      // @container: số cột tính theo bề rộng thật của thẻ (khung wizard hẹp hơn màn hình vì có
+      // menu và cột xem trước), không theo bề rộng màn hình.
       className={cn(
-        "flex flex-col",
+        "@container flex flex-col",
         current
-          ? "rounded-[18px] border border-foreground/12 bg-card shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)]"
-          : "rounded-[18px] border-2 border-dashed border-foreground/30",
+          ? "rounded-[1.125rem] border border-foreground/12 bg-card shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)]"
+          : "rounded-[1.125rem] border-2 border-dashed border-foreground/30",
       )}
     >
       <div className="flex">
         {current ? <div aria-hidden="true" className={cn("w-3.5 shrink-0", tone)} /> : null}
         <fieldset
           disabled={readOnly}
-          className="m-0 grid min-w-0 flex-1 gap-3.5 border-0 p-4 sm:grid-cols-2 md:p-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.8fr)]"
+          className="m-0 grid min-w-0 flex-1 gap-3.5 border-0 p-4 @min-[28rem]:grid-cols-2 @min-[40rem]:p-5 @min-[54rem]:grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.8fr)]"
         >
           <TextField
             label="Tên hạng"
@@ -256,14 +258,20 @@ function ClassRow({
           />
         </fieldset>
         {current ? (
-          <div className="hidden w-[8.125rem] shrink-0 flex-col items-center justify-center border-l-[3px] border-dashed border-foreground px-2 text-center md:flex">
+          <div className="hidden w-[8.125rem] shrink-0 flex-col items-center justify-center border-l-[3px] border-dashed border-foreground px-2 text-center @min-[40rem]:flex">
             <span className="text-xs font-semibold">Doanh thu tối đa</span>
             <b className="text-base">{maxRevenue ?? "—"}</b>
           </div>
         ) : null}
       </div>
       {readOnly ? null : (
-        <div className="flex flex-wrap items-center gap-3 px-4 pb-4 md:px-5">
+        <div className="flex flex-wrap items-center gap-3 px-4 pb-4 @min-[40rem]:px-5">
+          {current ? (
+            // Thẻ hẹp không có cột doanh thu bên phải: hiện ngay trên hàng nút.
+            <span className="w-full text-sm @min-[40rem]:hidden">
+              Doanh thu tối đa: <b>{maxRevenue ?? "—"}</b>
+            </span>
+          ) : null}
           {dirty ? (
             <Button
               type="button"

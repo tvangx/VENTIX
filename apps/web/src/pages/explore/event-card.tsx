@@ -45,19 +45,19 @@ export function EventTicketCard({ card, index }: { card: CatalogCard; index: num
           fallback={
             <div aria-hidden="true" className="relative size-full">
               <span className="absolute -top-8 -right-8 size-32 rounded-full bg-current opacity-20" />
-              <span className="absolute bottom-1 left-4 text-[88px] leading-[0.8] font-extrabold tracking-[-0.06em]">
+              <span className="absolute bottom-1 left-4 text-[5.5rem] leading-[0.8] font-extrabold tracking-[-0.06em]">
                 {String(vnParts(card.start_at).day).padStart(2, "0")}
               </span>
             </div>
           }
         />
-        <span className="absolute top-3 left-3 rounded-full bg-secondary px-3 py-1 text-[13px] font-bold text-secondary-foreground">
+        <span className="absolute top-3 left-3 rounded-full bg-secondary px-3 py-1 text-[0.8125rem] font-bold text-secondary-foreground">
           {cardStatusLabel(card)}
         </span>
       </div>
       <TearLine />
       <div className="flex flex-col gap-1 px-4 pt-4 pb-5">
-        <span className="text-[13px] font-semibold">{whenText(card)}</span>
+        <span className="text-[0.8125rem] font-semibold">{whenText(card)}</span>
         <h3 className="m-0 text-xl leading-[1.1] font-extrabold tracking-[-0.03em]">
           {card.title}
         </h3>
@@ -80,14 +80,14 @@ export function EventListRow({ card }: { card: CatalogCard }) {
         <b className="text-3xl leading-[0.9] font-extrabold tracking-[-0.05em]">
           {String(p.day).padStart(2, "0")}
         </b>
-        <span className="font-serif text-[13px] italic">th {p.month}</span>
+        <span className="font-serif text-[0.8125rem] italic">th {p.month}</span>
       </span>
       <span className="flex min-w-0 flex-col gap-1 py-3 pr-4">
-        <b className="text-[17px] leading-[1.15] font-extrabold">{card.title}</b>
-        <span className="text-[13px]">
+        <b className="text-[1.0625rem] leading-[1.15] font-extrabold">{card.title}</b>
+        <span className="text-[0.8125rem]">
           {p.weekday} · {formatTime(card.start_at)} · {card.venue_name}
         </span>
-        <span className="text-[13px]">
+        <span className="text-[0.8125rem]">
           <b>{priceText(card)}</b> · {cardStatusLabel(card)}
         </span>
       </span>
@@ -105,8 +105,8 @@ export function TearLine() {
   return (
     <div aria-hidden="true" className="relative h-0">
       <div className="absolute inset-x-3.5 -top-px border-t-[3px] border-dashed border-background" />
-      <div className="absolute -top-[11px] -left-[11px] size-[22px] rounded-full bg-background" />
-      <div className="absolute -top-[11px] -right-[11px] size-[22px] rounded-full bg-background" />
+      <div className="absolute -top-[0.6875rem] -left-[0.6875rem] size-[1.375rem] rounded-full bg-background" />
+      <div className="absolute -top-[0.6875rem] -right-[0.6875rem] size-[1.375rem] rounded-full bg-background" />
     </div>
   );
 }

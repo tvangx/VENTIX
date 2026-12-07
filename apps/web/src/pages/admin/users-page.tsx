@@ -130,7 +130,7 @@ export function AdminUsersPage() {
         <>
           <ul
             aria-label="Người dùng"
-            className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[18px] border border-foreground/12 bg-card p-0 text-card-foreground"
+            className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[1.125rem] border border-foreground/12 bg-card p-0 text-card-foreground"
           >
             {rows.map((user) => (
               <li key={user.id}>
@@ -188,7 +188,7 @@ function UserRow({ user }: { user: AdminUser }) {
 
 export function StatusBadge({ status }: { status: UserStatus }) {
   return status === "LOCKED" ? (
-    <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-destructive-soft px-3 text-[13px] font-bold text-destructive">
+    <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-destructive-soft px-3 text-[0.8125rem] font-bold text-destructive">
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       {STATUS_LABELS.LOCKED}
     </span>

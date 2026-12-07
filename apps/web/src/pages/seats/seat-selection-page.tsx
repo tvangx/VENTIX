@@ -197,7 +197,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
   return (
     <div className="overflow-x-clip bg-[#1c1c20] text-[#f4f4f5]">
       <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-6 md:px-8 md:py-10 xl:px-16">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-[15px] font-semibold md:text-[17px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[0.9375rem] font-semibold md:text-[1.0625rem]">
           <span>
             {event.title} · {formatDayMonth(event.start_at)} {formatTime(event.start_at)} ·{" "}
             <span className="font-serif font-medium italic">{event.venue.name}</span>
@@ -211,7 +211,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
         </div>
 
         <div className="flex flex-wrap gap-8 lg:gap-10">
-          <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-4">
+          <div className="flex min-w-0 flex-[999_1_40rem] flex-col gap-4">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h1 className="m-0 text-5xl leading-[0.88] font-extrabold tracking-[-0.055em] md:text-7xl">
                 Chọn <span className="font-serif font-medium text-[#2dc275] italic">chỗ ngồi</span>
@@ -228,7 +228,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                     aria-pressed={area.zone === zone.index}
                     onClick={() => openArea(areaOfZone(layout, zone.index))}
                     className={cn(
-                      "h-11 shrink-0 cursor-pointer rounded-full px-4 text-[15px] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white",
+                      "h-11 shrink-0 cursor-pointer rounded-full px-4 text-[0.9375rem] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white",
                       TONE_CLASS[zoneTone(zone.index)],
                       area.zone === zone.index && "ring-[3px] ring-[#f4f4f5]",
                     )}
@@ -260,7 +260,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                       aria-pressed={area.block === index}
                       onClick={() => openArea({ zone: area.zone, block: index })}
                       className={cn(
-                        "h-11 shrink-0 cursor-pointer rounded-full bg-[#27272a] px-4 text-[15px] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white",
+                        "h-11 shrink-0 cursor-pointer rounded-full bg-[#27272a] px-4 text-[0.9375rem] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white",
                         area.block === index && "bg-[#f4f4f5] text-[#1c1c20]",
                       )}
                     >
@@ -271,7 +271,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
               ) : null}
             </div>
 
-            <div className="relative h-[420px] overflow-hidden rounded-[24px] md:h-[560px] md:rounded-[28px]">
+            <div className="relative h-[26.25rem] overflow-hidden rounded-[1.5rem] md:h-[35rem] md:rounded-[1.75rem]">
               <SeatMapCanvas
                 ref={mapRef}
                 geometry={geometry}
@@ -288,12 +288,12 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                 className="size-full"
               />
               {area.block === null ? (
-                <span className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-[14px] bg-[#1c1c20] px-3 py-1.5 text-xs">
+                <span className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-[0.875rem] bg-[#1c1c20] px-3 py-1.5 text-xs">
                   Kéo để di chuyển · lăn chuột hoặc chụm hai ngón để phóng to
                 </span>
               ) : null}
               {phase !== "off" && phase !== "ready" ? (
-                <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-3 rounded-[14px] bg-[#f4f4f5] px-4 py-2.5 text-[15px] font-bold text-[#1c1c20]">
+                <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-3 rounded-[0.875rem] bg-[#f4f4f5] px-4 py-2.5 text-[0.9375rem] font-bold text-[#1c1c20]">
                   {PHASE_MESSAGES[phase]}
                   {phase === "queue" ? (
                     <Button asChild size="sm">
@@ -322,7 +322,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
 
             <ul
               aria-label="Chú thích"
-              className="m-0 flex list-none flex-wrap items-center gap-x-5 gap-y-2 p-0 text-[15px]"
+              className="m-0 flex list-none flex-wrap items-center gap-x-5 gap-y-2 p-0 text-[0.9375rem]"
             >
               {legendClasses.map((tc) => (
                 <li key={tc.id} className="inline-flex items-center gap-2">
@@ -359,13 +359,13 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
             ) : null}
           </div>
 
-          <aside className="flex flex-[1_1_300px] flex-col gap-5 self-start">
+          <aside className="flex flex-[1_1_18.75rem] flex-col gap-5 self-start">
             <section aria-labelledby="your-seats" className="-rotate-1 bg-[#f4f4f5] text-[#1c1c20]">
               <div className="px-6 pt-6 pb-4">
                 <h2 id="your-seats" className="m-0 text-3xl font-extrabold tracking-[-0.03em]">
                   Ghế <span className="font-serif font-medium text-[#11804a] italic">của bạn</span>
                 </h2>
-                <span className="text-[15px]">
+                <span className="text-[0.9375rem]">
                   {limit > 0
                     ? `${picked.length} / ${limit} ghế · giới hạn của đợt mở bán`
                     : "Chưa mở bán, chưa chọn ghế được"}
@@ -389,13 +389,13 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                     {picked.map((seat) => (
                       <li
                         key={seat.key}
-                        className="flex items-center justify-between gap-3 rounded-[14px] bg-[#11804a] py-2.5 pr-2 pl-4 text-white"
+                        className="flex items-center justify-between gap-3 rounded-[0.875rem] bg-[#11804a] py-2.5 pr-2 pl-4 text-white"
                       >
                         <span className="min-w-0">
                           <b className="text-2xl font-extrabold">{seatName(seat)}</b>{" "}
                           <span className="text-sm">{seatPlace(seat)}</span>
                           <br />
-                          <b className="text-[15px]">
+                          <b className="text-[0.9375rem]">
                             {formatVnd(classes.get(seat.ticketClassId)?.price_vnd ?? 0)}
                           </b>
                         </span>
@@ -423,15 +423,15 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
               </div>
             </section>
             {session === "anonymous" && limit > 0 ? (
-              <Button asChild size="lg" className="h-16 text-[19px]">
+              <Button asChild size="lg" className="h-16 text-[1.1875rem]">
                 <Link to={loginPathFor(`/events/${event.id}/seats`)}>Đăng nhập để chọn ghế</Link>
               </Button>
             ) : picked.length > 0 && !live.busy ? (
-              <Button asChild size="lg" className="h-16 text-[19px]">
+              <Button asChild size="lg" className="h-16 text-[1.1875rem]">
                 <Link to={`/events/${event.id}/buy`}>Tiếp tục đặt vé</Link>
               </Button>
             ) : (
-              <Button type="button" size="lg" className="h-16 text-[19px]" disabled>
+              <Button type="button" size="lg" className="h-16 text-[1.1875rem]" disabled>
                 Tiếp tục đặt vé
               </Button>
             )}
@@ -517,11 +517,11 @@ function KeyboardPicker({
   const [seatNo, setSeatNo] = useState(1);
   const seatCount = rows[row]?.seats ?? 0;
   const select =
-    "h-11 min-w-0 cursor-pointer rounded-[12px] border-0 border-b-4 border-[#f4f4f5] bg-[#27272a] px-3 text-base text-[#f4f4f5] outline-none focus-visible:border-[#2dc275]";
+    "h-11 min-w-0 cursor-pointer rounded-[0.75rem] border-0 border-b-4 border-[#f4f4f5] bg-[#27272a] px-3 text-base text-[#f4f4f5] outline-none focus-visible:border-[#2dc275]";
   return (
     <form
       aria-label="Chọn ghế bằng bàn phím"
-      className="flex flex-wrap items-end gap-3 rounded-[18px] bg-[#27272a] p-4"
+      className="flex flex-wrap items-end gap-3 rounded-[1.125rem] bg-[#27272a] p-4"
       onSubmit={(e) => {
         e.preventDefault();
         onAdd(row, seatNo);

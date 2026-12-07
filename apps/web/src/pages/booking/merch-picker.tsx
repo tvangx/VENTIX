@@ -40,7 +40,7 @@ export function MerchPicker({
   if (merch.isPending || merch.data?.length === 0) return null;
   return (
     <section className="flex w-full flex-col items-start gap-6">
-      <h2 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[44px]">
+      <h2 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
         Thêm <span className="font-serif font-medium text-emphasis italic">kỷ niệm</span>
       </h2>
       {merch.data
@@ -157,7 +157,7 @@ function ProductCard({
         }
       />
       <div className="flex flex-col gap-3 px-5 pb-5">
-        <b className="text-[19px]">{product.name}</b>
+        <b className="text-[1.1875rem]">{product.name}</b>
         {product.skus.length > 1 ? (
           <div role="group" aria-label={`Loại ${product.name}`} className="flex flex-wrap gap-2">
             {product.skus.map((option) => (

@@ -71,7 +71,7 @@ export function AdminPayoutsPage() {
       ) : (
         <ul
           aria-label="Các đợt quyết toán"
-          className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[18px] border border-foreground/12 bg-card p-0 text-card-foreground"
+          className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[1.125rem] border border-foreground/12 bg-card p-0 text-card-foreground"
         >
           {rows.map((payout) => (
             <li key={payout.id}>
@@ -119,7 +119,7 @@ export function AdminPayoutDetailPage() {
     <AdminPage title="Đợt" emphasis="quyết toán">
       <Link
         to="/admin/payouts"
-        className="inline-flex w-fit items-center gap-1 rounded-full text-[15px] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+        className="inline-flex w-fit items-center gap-1 rounded-full text-[0.9375rem] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
       >
         <ChevronLeft aria-hidden="true" className="size-4" />
         Danh sách quyết toán
@@ -293,7 +293,7 @@ function BankDetails({ payout }: { payout: PayoutDetail }) {
   return (
     <Panel title="Số tài khoản thụ hưởng" description="Lần xem được ghi vào nhật ký quản trị.">
       {reveal.data ? (
-        <div className="flex flex-col gap-1 rounded-[16px] border border-foreground/12 bg-field px-4 py-3">
+        <div className="flex flex-col gap-1 rounded-[1rem] border border-foreground/12 bg-field px-4 py-3">
           <span className="flex flex-wrap items-center gap-3">
             <b className="font-mono text-xl tracking-wider">{reveal.data.account_number}</b>
             <CopyButton text={reveal.data.account_number} />

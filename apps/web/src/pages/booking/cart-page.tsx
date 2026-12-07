@@ -142,7 +142,7 @@ function Cart({ event }: { event: CatalogDetail }) {
       aside={
         <>
           <Receipt total={lines.reduce((sum, line) => sum + line.price, 0)}>
-            <p className="m-0 text-[17px]">
+            <p className="m-0 text-[1.0625rem]">
               {count} / {limit} vé · giới hạn của đợt mở bán
             </p>
             {seatIds.length > 0 && expiresAt !== null ? (
@@ -153,14 +153,14 @@ function Cart({ event }: { event: CatalogDetail }) {
           </Receipt>
           {order.isError ? <Alert>{orderErrorMessage(order.error)}</Alert> : null}
           {admission.data?.status === "waiting" ? (
-            <Button asChild size="lg" className="h-16 text-[19px]">
+            <Button asChild size="lg" className="h-16 text-[1.1875rem]">
               <Link to={`/events/${event.id}/queue`}>Chưa tới lượt · Mở phòng chờ</Link>
             </Button>
           ) : (
             <Button
               type="button"
               size="lg"
-              className="h-16 text-[19px]"
+              className="h-16 text-[1.1875rem]"
               disabled={!admitted || loading || failed.length > 0 || count === 0 || order.isPending}
               onClick={() => order.mutate()}
             >
@@ -187,8 +187,10 @@ function Cart({ event }: { event: CatalogDetail }) {
       ) : null}
 
       <section className="flex w-full flex-col items-start gap-4">
-        <h2 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[44px]">Trong giỏ</h2>
-        <p className="m-0 text-[17px]">
+        <h2 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
+          Trong giỏ
+        </h2>
+        <p className="m-0 text-[1.0625rem]">
           {event.title} · {formatDateTime(event.start_at)}
         </p>
         {failed.length > 0 ? (
@@ -218,7 +220,7 @@ function Cart({ event }: { event: CatalogDetail }) {
 
       {standing.length > 0 ? (
         <section className="flex w-full flex-col gap-4">
-          <h2 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[44px]">
+          <h2 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
             Vé <span className="font-serif font-medium text-emphasis italic">đứng</span>
           </h2>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -227,7 +229,7 @@ function Cart({ event }: { event: CatalogDetail }) {
               return (
                 <li
                   key={tc.id}
-                  className="flex flex-wrap items-center justify-between gap-3 bg-card px-5 py-4 text-card-foreground rounded-[18px]"
+                  className="flex flex-wrap items-center justify-between gap-3 bg-card px-5 py-4 text-card-foreground rounded-[1.125rem]"
                 >
                   <span>
                     <b className="text-xl">{tc.name}</b>

@@ -37,7 +37,7 @@ export function ThemeToggle({ className }: { className?: string }) {
                 : "text-stage-foreground hover:bg-stage-foreground/15",
             )}
           >
-            <Icon aria-hidden className="size-[18px]" />
+            <Icon aria-hidden className="size-[1.125rem]" />
             <span className="sr-only">{label}</span>
           </button>
         );

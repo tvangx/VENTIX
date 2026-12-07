@@ -27,14 +27,14 @@ export function CheckoutLayout({
         <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 pt-6 pb-8 md:px-8 md:pt-8 md:pb-10 xl:px-16">
           <ol
             aria-label="Các bước"
-            className="m-0 flex list-none flex-wrap gap-2 p-0 text-sm font-bold md:gap-3 md:text-[15px]"
+            className="m-0 flex list-none flex-wrap gap-2 p-0 text-sm font-bold md:gap-3 md:text-[0.9375rem]"
           >
             {STEPS.map((name, i) => (
               <li
                 key={name}
                 aria-current={i + 1 === step ? "step" : undefined}
                 className={cn(
-                  "px-3 py-2 md:px-[18px]",
+                  "px-3 py-2 md:px-[1.125rem]",
                   i + 1 < step && "bg-stage-muted",
                   i + 1 === step && "rotate-1 bg-tier-1 text-tier-1-foreground",
                   i + 1 > step && "outline-2 -outline-offset-2 outline-current outline-dashed",
@@ -45,16 +45,16 @@ export function CheckoutLayout({
               </li>
             ))}
           </ol>
-          <h1 className="m-0 text-[56px] leading-[0.88] font-extrabold tracking-[-0.055em] md:text-[88px]">
+          <h1 className="m-0 text-[3.5rem] leading-[0.88] font-extrabold tracking-[-0.055em] md:text-[5.5rem]">
             {title}{" "}
             <span className="font-serif font-medium text-stage-emphasis italic">{emphasis}</span>
           </h1>
         </div>
       </section>
       <div className="mx-auto flex max-w-[82rem] flex-wrap items-start gap-10 px-4 py-6 md:px-8 md:py-10 lg:gap-14 xl:px-16">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col items-start gap-8">{children}</div>
+        <div className="flex min-w-0 flex-[999_1_35rem] flex-col items-start gap-8">{children}</div>
         {aside ? (
-          <aside className="flex flex-[1_1_320px] flex-col gap-5 self-start">{aside}</aside>
+          <aside className="flex flex-[1_1_20rem] flex-col gap-5 self-start">{aside}</aside>
         ) : null}
       </div>
     </div>
@@ -74,11 +74,11 @@ export function TicketList({ label, lines }: { label: string; lines: readonly Ti
           )}
         >
           <span className="min-w-0">
-            <b className="block text-2xl font-extrabold tracking-[-0.03em] md:text-[32px]">
+            <b className="block text-2xl font-extrabold tracking-[-0.03em] md:text-[2rem]">
               {line.name}
               {line.seats.length > 0 ? ` · ${line.seats.join(", ")}` : ""}
             </b>
-            <span className="font-serif text-[17px] italic">
+            <span className="font-serif text-[1.0625rem] italic">
               {line.quantity} × {formatVnd(line.price / line.quantity)}
             </span>
           </span>
@@ -142,7 +142,7 @@ export function Receipt({ total, children }: { total: number; children?: ReactNo
     >
       {children}
       <p className="m-0 flex flex-wrap items-end justify-between gap-2 border-dashed border-current not-first:border-t-[3px] not-first:pt-4">
-        <span className="text-[17px]">Tổng cộng</span>
+        <span className="text-[1.0625rem]">Tổng cộng</span>
         <b className="text-4xl font-extrabold tracking-[-0.04em]">{formatVnd(total)}</b>
       </p>
     </section>

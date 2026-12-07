@@ -57,7 +57,7 @@ export function PayoutBreakdown({ payout }: { payout: PayoutDetail }) {
           </dd>
         </dl>
         {reason ? (
-          <p className="m-0 text-[15px]">
+          <p className="m-0 text-[0.9375rem]">
             <b>Lý do: </b>
             {reason}
           </p>
@@ -108,7 +108,7 @@ export function PayoutBreakdown({ payout }: { payout: PayoutDetail }) {
 
       <Panel title={`Các đơn trong đợt (${payout.items.length})`}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] border-collapse text-[15px] tabular-nums [&_td]:px-3 [&_th]:px-3 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0">
+          <table className="w-full min-w-[36rem] border-collapse text-[0.9375rem] tabular-nums [&_td]:px-3 [&_th]:px-3 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0">
             <thead>
               <tr className="text-left text-sm text-muted-foreground">
                 <th className="py-2 font-semibold">Ngày</th>

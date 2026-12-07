@@ -7,7 +7,7 @@ import { FormAlert } from "./form-alert";
 
 function GoogleMark() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[22px]!">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.375rem]!">
       <path
         fill="#4285F4"
         d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7Z"

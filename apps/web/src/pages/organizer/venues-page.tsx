@@ -63,7 +63,7 @@ export function OrganizerVenuesPage() {
     <section className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-foreground/10 pb-5">
         <div className="flex flex-col gap-2">
-          <h1 className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[56px]">
+          <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
             Địa <span className="font-serif font-medium text-emphasis italic">điểm</span>
           </h1>
           <p className="m-0 text-muted-foreground">
@@ -210,7 +210,7 @@ function VenueCard({
         />
       ) : (
         <>
-          <p className="m-0 inline-flex items-center gap-2 text-[15px]">
+          <p className="m-0 inline-flex items-center gap-2 text-[0.9375rem]">
             <MapPin aria-hidden="true" className="size-4 text-muted-foreground" />
             Sức chứa <b className="tabular-nums">{venue.capacity.toLocaleString("vi-VN")}</b> ·{" "}
             {usedBy > 0 ? `${usedBy} sự kiện` : "chưa có sự kiện"}

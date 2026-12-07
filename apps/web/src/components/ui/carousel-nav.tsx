@@ -53,7 +53,7 @@ export function CarouselNav({
         <ChevronLeft
           aria-hidden="true"
           strokeWidth={2.25}
-          className="size-[18px] -translate-x-px"
+          className="size-[1.125rem] -translate-x-px"
         />
       </button>
       <div className="flex items-center gap-1.5">
@@ -96,7 +96,7 @@ export function CarouselNav({
         <ChevronRight
           aria-hidden="true"
           strokeWidth={2.25}
-          className="size-[18px] translate-x-px"
+          className="size-[1.125rem] translate-x-px"
         />
       </button>
     </div>

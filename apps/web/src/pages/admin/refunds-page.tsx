@@ -147,7 +147,7 @@ function OrderRefund() {
           onChange={(e) => setReason(e.target.value)}
           error={errors.reason}
         />
-        <label className="flex items-start gap-2 text-[15px]">
+        <label className="flex items-start gap-2 text-[0.9375rem]">
           <input
             type="checkbox"
             checked={confirmed}
@@ -189,7 +189,7 @@ function RefundList() {
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as RefundStatus | "")}
-            className="h-10 rounded-full border-2 border-foreground/15 bg-card px-4 text-[15px] font-semibold"
+            className="h-10 rounded-full border-2 border-foreground/15 bg-card px-4 text-[0.9375rem] font-semibold"
           >
             <option value="">Tất cả</option>
             {(Object.keys(STATUS_LABELS) as RefundStatus[]).map((s) => (
@@ -215,10 +215,10 @@ function RefundList() {
           {rows.map((item) => (
             <li
               key={item.id}
-              className="flex flex-wrap items-end justify-between gap-3 rounded-[16px] border border-foreground/12 p-3"
+              className="flex flex-wrap items-end justify-between gap-3 rounded-[1rem] border border-foreground/12 p-3"
             >
               <InfoGrid
-                className="flex-[1_1_320px]"
+                className="flex-[1_1_20rem]"
                 columns={4}
                 items={[
                   ["Số tiền", formatVnd(Number(item.amount_vnd))],
@@ -271,7 +271,7 @@ function BatchProgress({ id }: { id: string }) {
       {(data) => (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-4 rounded-[14px] border-l-[6px] border-emphasis bg-accent px-5 py-4 text-accent-foreground"
+          className="flex flex-wrap items-center gap-4 rounded-[0.875rem] border-l-[6px] border-emphasis bg-accent px-5 py-4 text-accent-foreground"
         >
           <b>
             {`Đã hoàn ${data.succeeded}/${data.total} đơn · đang xử lý ${data.pending} · lỗi ${data.needs_manual}`}

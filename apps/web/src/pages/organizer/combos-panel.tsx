@@ -80,7 +80,7 @@ export function CombosPanel({ eventId }: { eventId: string }) {
               {items.map((combo) => (
                 <li
                   key={combo.id}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded-[16px] border border-foreground/12 p-4"
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-[1rem] border border-foreground/12 p-4"
                 >
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-2">
@@ -90,7 +90,7 @@ export function CombosPanel({ eventId }: { eventId: string }) {
                     <span className="text-sm text-muted-foreground">
                       Khi mua vé {className(combo.ticket_class_id)}
                     </span>
-                    <span className="text-[15px]">
+                    <span className="text-[0.9375rem]">
                       {combo.items
                         .map((item) => `${item.quantity} × ${skuLabel(item.sku_id)}`)
                         .join(" · ")}
@@ -192,7 +192,7 @@ function NewCombo({
       noValidate
       onSubmit={submit}
       aria-label="Combo mới"
-      className="flex flex-col gap-4 rounded-[16px] border-2 border-dashed border-foreground/25 p-4"
+      className="flex flex-col gap-4 rounded-[1rem] border-2 border-dashed border-foreground/25 p-4"
     >
       <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,8rem)]">
         <TextField
@@ -208,7 +208,7 @@ function NewCombo({
             value={classId}
             onChange={(e) => setClassId(e.target.value)}
             aria-invalid={errors.classId ? true : undefined}
-            className="h-12 rounded-[12px] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base aria-invalid:border-destructive"
+            className="h-12 rounded-[0.75rem] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base aria-invalid:border-destructive"
           >
             <option value="" disabled>
               Chọn hạng vé
@@ -240,7 +240,7 @@ function NewCombo({
               aria-label={`Món ${i + 1}`}
               value={item.skuId}
               onChange={(e) => update(item.key, { skuId: e.target.value })}
-              className="h-11 min-w-0 flex-[1_1_16rem] rounded-[12px] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base"
+              className="h-11 min-w-0 flex-[1_1_16rem] rounded-[0.75rem] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base"
             >
               <option value="">Chọn món</option>
               {skus.map((sku) => (
@@ -254,7 +254,7 @@ function NewCombo({
               inputMode="numeric"
               value={item.quantity}
               onChange={(e) => update(item.key, { quantity: e.target.value })}
-              className="h-11 w-20 rounded-[12px] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base"
+              className="h-11 w-20 rounded-[0.75rem] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base"
             />
             {items.length > 1 ? (
               <Button

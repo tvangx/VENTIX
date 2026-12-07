@@ -74,7 +74,7 @@ export function MerchProductPage() {
     <div className="mx-auto flex max-w-[82rem] flex-col gap-14 px-4 py-8 md:px-8 md:py-12 xl:px-16">
       <Link
         to={`/merch?event=${detail.data.id}`}
-        className="inline-flex w-fit items-center gap-1 rounded-full text-[15px] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+        className="inline-flex w-fit items-center gap-1 rounded-full text-[0.9375rem] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
       >
         <ChevronLeft aria-hidden="true" className="size-4" />
         Merch của sự kiện
@@ -84,7 +84,7 @@ export function MerchProductPage() {
         <section aria-labelledby="others-title" className="flex flex-col gap-6">
           <h2
             id="others-title"
-            className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[44px]"
+            className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-[2.75rem]"
           >
             Merch khác của{" "}
             <span className="font-serif font-medium text-emphasis italic">sự kiện</span>
@@ -158,7 +158,7 @@ function ProductView({
   const total = sku ? sku.price_vnd * quantity : 0;
   return (
     <article className="grid gap-8 lg:grid-cols-2 lg:gap-14">
-      <div className="relative aspect-square overflow-hidden rounded-[28px] bg-accent">
+      <div className="relative aspect-square overflow-hidden rounded-[1.75rem] bg-accent">
         <Image
           src={product.thumbnail_url}
           alt={product.name}
@@ -173,12 +173,12 @@ function ProductView({
 
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
-          <h1 className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[56px]">
+          <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[3.5rem]">
             {product.name}
           </h1>
           <Link
             to={`/events/${event.id}`}
-            className="flex w-fit flex-col gap-1 rounded-[14px] text-[15px] text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60"
+            className="flex w-fit flex-col gap-1 rounded-[0.875rem] text-[0.9375rem] text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60"
           >
             <b className="text-lg text-foreground">{event.title}</b>
             <span className="inline-flex items-center gap-1.5">
@@ -193,7 +193,7 @@ function ProductView({
         </div>
 
         {product.description ? (
-          <p className="m-0 max-w-[60ch] text-[17px] leading-relaxed">{product.description}</p>
+          <p className="m-0 max-w-[60ch] text-[1.0625rem] leading-relaxed">{product.description}</p>
         ) : null}
 
         {skus.length > 0 ? (
@@ -209,7 +209,7 @@ function ProductView({
                   <label
                     key={item.id}
                     className={cn(
-                      "flex cursor-pointer flex-col rounded-[16px] border-2 px-4 py-2.5 transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring",
+                      "flex cursor-pointer flex-col rounded-[1rem] border-2 px-4 py-2.5 transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring",
                       on
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-foreground/15 hover:border-emphasis",
@@ -228,7 +228,7 @@ function ProductView({
                       }}
                       className="sr-only"
                     />
-                    <b className="text-[15px]">{variantName(item) || item.sku_code}</b>
+                    <b className="text-[0.9375rem]">{variantName(item) || item.sku_code}</b>
                     <span className="text-sm">
                       {formatVnd(item.price_vnd)}
                       {out ? " · Hết hàng" : ""}
@@ -248,7 +248,7 @@ function ProductView({
         {available === 0 ? (
           <Alert>Sản phẩm đã hết hàng.</Alert>
         ) : (
-          <div className="flex flex-col gap-5 rounded-[22px] border border-foreground/10 bg-card p-5 text-card-foreground">
+          <div className="flex flex-col gap-5 rounded-[1.375rem] border border-foreground/10 bg-card p-5 text-card-foreground">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <span className="flex flex-col gap-1">
                 <span className="text-sm text-muted-foreground">Số lượng</span>

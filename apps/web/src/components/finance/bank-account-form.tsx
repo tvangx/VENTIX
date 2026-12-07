@@ -117,7 +117,7 @@ export function BankAccountCard({
   };
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-[16px] border border-foreground/12 bg-field px-4 py-3">
+    <div className="flex flex-col gap-1 rounded-[1rem] border border-foreground/12 bg-field px-4 py-3">
       <b className="text-lg tabular-nums">{account.account_number_masked}</b>
       <span>{account.account_holder_name}</span>
       <span className="text-sm text-muted-foreground">

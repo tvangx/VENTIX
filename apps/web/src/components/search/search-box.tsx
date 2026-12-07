@@ -16,7 +16,7 @@ const MAX_SUGGESTIONS = 5;
 export function SearchBox({
   initial = "",
   onSearch,
-  placeholder = "Tên sự kiện, địa điểm, thành phố…",
+  placeholder = "Sự kiện, địa điểm, thành phố…",
   maxLength = 100,
   size = "lg",
   className,
@@ -105,8 +105,8 @@ export function SearchBox({
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
         className={cn(
-          "min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground",
-          size === "lg" ? "h-12 text-[17px] md:h-13 md:text-lg" : "h-11 text-base",
+          "min-w-0 flex-1 text-ellipsis bg-transparent text-foreground outline-none placeholder:text-muted-foreground",
+          size === "lg" ? "h-12 text-[1.0625rem] md:h-13 md:text-lg" : "h-11 text-base",
         )}
       />
       <Button type="submit" size={size === "lg" ? "default" : "sm"}>
@@ -115,7 +115,7 @@ export function SearchBox({
 
       <div
         hidden={!showList}
-        className="absolute inset-x-0 top-[calc(100%+8px)] z-40 animate-[pop-in_140ms_ease-out] overflow-hidden rounded-[20px] border-2 border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
+        className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-40 animate-[pop-in_140ms_ease-out] overflow-hidden rounded-[1.25rem] border-2 border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
       >
         <ul id={listId} role="listbox" aria-label="Gợi ý sự kiện" className="m-0 list-none p-1.5">
           {items.map((card, i) => (
@@ -128,11 +128,11 @@ export function SearchBox({
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => pick(card)}
               className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-[14px] px-3 py-2.5 transition-colors",
+                "flex cursor-pointer items-center gap-3 rounded-[0.875rem] px-3 py-2.5 transition-colors",
                 i === active ? "bg-accent text-accent-foreground" : "hover:bg-accent",
               )}
             >
-              <span className="size-12 shrink-0 overflow-hidden rounded-[10px] bg-tier-2">
+              <span className="size-12 shrink-0 overflow-hidden rounded-[0.625rem] bg-tier-2">
                 <Image
                   src={bannerSrc(card.banner_key, card.banner_url)}
                   className="size-full object-cover"
@@ -180,7 +180,7 @@ export function Highlight({ text, term }: { text: string; term: string }) {
   return (
     <>
       {text.slice(0, at)}
-      <mark className="rounded-[3px] bg-tier-1 px-0.5 text-tier-1-foreground">
+      <mark className="rounded-[0.1875rem] bg-tier-1 px-0.5 text-tier-1-foreground">
         {text.slice(at, at + term.length)}
       </mark>
       {text.slice(at + term.length)}

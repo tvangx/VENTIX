@@ -49,7 +49,7 @@ export function CancelEvent({ organizerId, event }: { organizerId: string; event
       noValidate
       onSubmit={submit}
       aria-label={`Hủy sự kiện ${event.title}`}
-      className="flex w-full flex-col gap-3 rounded-[16px] border-2 border-destructive/40 bg-destructive-soft p-4"
+      className="flex w-full flex-col gap-3 rounded-[1rem] border-2 border-destructive/40 bg-destructive-soft p-4"
     >
       <TextAreaField
         label="Lý do hủy"
@@ -58,7 +58,7 @@ export function CancelEvent({ organizerId, event }: { organizerId: string; event
         rows={2}
         onChange={(e) => setReason(e.target.value)}
       />
-      <label className="flex items-start gap-2 text-[15px]">
+      <label className="flex items-start gap-2 text-[0.9375rem]">
         <input
           type="checkbox"
           checked={understood}

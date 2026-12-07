@@ -71,7 +71,7 @@ function Hero({ spotlights }: { spotlights: CatalogCard[] }) {
       <StageBeams />
       <div className="relative mx-auto grid max-w-[82rem] grid-cols-[minmax(0,1fr)] gap-10 px-4 pt-10 pb-14 md:px-8 md:pt-16 md:pb-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center xl:px-16">
         <div className="flex flex-col gap-6">
-          <h1 className="m-0 text-[64px] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[clamp(96px,9vw,150px)]">
+          <h1 className="m-0 text-[4rem] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[clamp(6rem,9vw,9.375rem)]">
             Đêm nay
             <br />
             <span className="font-serif font-medium text-stage-emphasis italic">đi đâu?</span>
@@ -184,16 +184,16 @@ function Spotlight({ card }: { card: CatalogCard }) {
             className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
             fallback={<span className="block size-full bg-tier-2" />}
           />
-          <span className="absolute top-4 left-4 rounded-full bg-primary px-3 py-1 text-[13px] font-bold text-primary-foreground">
+          <span className="absolute top-4 left-4 rounded-full bg-primary px-3 py-1 text-[0.8125rem] font-bold text-primary-foreground">
             Sắp diễn ra
           </span>
         </span>
         <span className="flex flex-col gap-1.5 px-6 pt-5 pb-6">
           <span className="text-sm font-semibold">{formatDateTime(card.start_at)}</span>
-          <b className="text-[28px] leading-[1.05] font-extrabold tracking-[-0.03em]">
+          <b className="text-[1.75rem] leading-[1.05] font-extrabold tracking-[-0.03em]">
             {card.title}
           </b>
-          <span className="flex items-center justify-between gap-3 text-[15px]">
+          <span className="flex items-center justify-between gap-3 text-[0.9375rem]">
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <MapPin aria-hidden="true" className="size-4 shrink-0" />
               <span className="truncate">{card.venue_name}</span>
@@ -223,7 +223,7 @@ function SectionHeading({
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <h2 className="m-0 text-[36px] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[56px]">
+      <h2 className="m-0 text-[2.25rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
         {title}{" "}
         <span
           className={cn(
@@ -316,7 +316,7 @@ function Upcoming({ query }: { query: ReturnType<typeof useUpcoming> }) {
           className="m-0 grid list-none gap-6 p-0 sm:grid-cols-2 lg:grid-cols-4"
         >
           {Array.from({ length: 4 }, (_, i) => (
-            <li key={i} className="h-[300px] animate-pulse rounded-[4px] bg-muted/60" />
+            <li key={i} className="h-[18.75rem] animate-pulse rounded-[0.25rem] bg-muted/60" />
           ))}
         </ul>
       ) : query.isError && items.length === 0 ? (
@@ -375,7 +375,7 @@ function Merch({ events }: { events: CatalogCard[] }) {
             {Array.from({ length: 4 }, (_, i) => (
               <li
                 key={i}
-                className="aspect-[4/5] animate-pulse rounded-[22px] bg-stage-foreground/10"
+                className="aspect-[4/5] animate-pulse rounded-[1.375rem] bg-stage-foreground/10"
               />
             ))}
           </ul>
@@ -397,7 +397,7 @@ function Merch({ events }: { events: CatalogCard[] }) {
             ))}
           </ul>
         )}
-        <p className="m-0 inline-flex items-center gap-2 text-[15px] opacity-80">
+        <p className="m-0 inline-flex items-center gap-2 text-[0.9375rem] opacity-80">
           <ShoppingBag aria-hidden="true" className="size-4" />
           Mua riêng hoặc kèm vé, nhận tại quầy merch ngày diễn.
         </p>

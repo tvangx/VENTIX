@@ -50,10 +50,10 @@ export function ConsoleShell({
         >
           <Link
             to="/"
-            className="w-fit rounded-md text-[28px] leading-none font-extrabold tracking-[-0.05em] text-[#f4f4f5] no-underline outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-[#a7e8c5] md:text-[32px]"
+            className="w-fit rounded-md text-[1.75rem] leading-none font-extrabold tracking-[-0.05em] text-[#f4f4f5] no-underline outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-[#a7e8c5] md:text-[2rem]"
           >
             ventix<span className="text-[#a7e8c5]">.</span>
-            <span className="ml-2 font-serif text-base font-medium tracking-normal italic md:mt-1 md:ml-0 md:block md:text-[17px]">
+            <span className="ml-2 font-serif text-base font-medium tracking-normal italic md:mt-1 md:ml-0 md:block md:text-[1.0625rem]">
               {tagline}
             </span>
           </Link>
@@ -62,7 +62,7 @@ export function ConsoleShell({
             {items.map(([to, name, Icon]) => (
               <li key={to} className="shrink-0">
                 <NavLink to={to} className={navClass}>
-                  {Icon ? <Icon aria-hidden="true" className="size-[18px] shrink-0" /> : null}
+                  {Icon ? <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" /> : null}
                   {name}
                 </NavLink>
               </li>
@@ -71,14 +71,14 @@ export function ConsoleShell({
           {/* Trang trí cuối thanh bên (chỉ desktop): cuống vé với lỗ khuyết. */}
           <div
             aria-hidden="true"
-            className="relative mt-auto hidden overflow-hidden rounded-[18px] bg-white/8 p-5 md:block"
+            className="relative mt-auto hidden overflow-hidden rounded-[1.125rem] bg-white/8 p-5 md:block"
           >
             <span className="absolute top-1/2 -left-3 size-6 -translate-y-1/2 rounded-full bg-black/25" />
             <span className="absolute top-1/2 -right-3 size-6 -translate-y-1/2 rounded-full bg-black/25" />
             <span className="block font-serif text-lg leading-snug italic opacity-90">
               Mỗi đêm diễn bắt đầu từ đây.
             </span>
-            <span className="mt-3 block border-t-2 border-dashed border-white/25 pt-3 text-[13px] font-semibold tracking-[0.12em] uppercase opacity-60">
+            <span className="mt-3 block border-t-2 border-dashed border-white/25 pt-3 text-[0.8125rem] font-semibold tracking-[0.12em] uppercase opacity-60">
               ventix · {tagline}
             </span>
           </div>
@@ -90,16 +90,16 @@ export function ConsoleShell({
       >
         {/* Mảng trang trí nền: vệt sáng xanh và vòng tròn mảnh, không bắt chuột. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-0">
-          <div className="absolute -top-40 -right-40 size-[520px] rounded-full bg-[radial-gradient(circle,rgb(45_194_117/0.18),transparent_65%)]" />
-          <div className="absolute top-[45%] -left-48 size-[420px] rounded-full bg-[radial-gradient(circle,rgb(167_232_197/0.16),transparent_65%)]" />
+          <div className="absolute -top-40 -right-40 size-[32.5rem] rounded-full bg-[radial-gradient(circle,rgb(45_194_117/0.18),transparent_65%)]" />
+          <div className="absolute top-[45%] -left-48 size-[26.25rem] rounded-full bg-[radial-gradient(circle,rgb(167_232_197/0.16),transparent_65%)]" />
           <div className="absolute top-24 right-16 hidden size-40 rounded-full border-2 border-dashed border-foreground/8 2xl:block" />
-          <div className="absolute right-40 bottom-24 hidden size-24 rotate-12 rounded-[22px] border-2 border-foreground/6 2xl:block" />
+          <div className="absolute right-40 bottom-24 hidden size-24 rotate-12 rounded-[1.375rem] border-2 border-foreground/6 2xl:block" />
         </div>
         <div className="relative mx-auto w-full max-w-[77.5rem]">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-foreground/10 pb-4 md:mb-8">
             <Link
               to="/"
-              className="group inline-flex h-10 items-center gap-2 rounded-full border-2 border-foreground/15 px-4 text-[15px] font-bold no-underline outline-none transition-colors hover:border-emphasis hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
+              className="group inline-flex h-10 items-center gap-2 rounded-full border-2 border-foreground/15 px-4 text-[0.9375rem] font-bold no-underline outline-none transition-colors hover:border-emphasis hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
             >
               <ArrowLeft
                 aria-hidden="true"
@@ -110,7 +110,7 @@ export function ConsoleShell({
             {switchTo ? (
               <Link
                 to={switchTo.to}
-                className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-bold text-link no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-[0.9375rem] font-bold text-link no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
               >
                 {switchTo.label}
                 <ArrowRight aria-hidden="true" className="size-4" />
