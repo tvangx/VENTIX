@@ -81,13 +81,13 @@ export function FilterBar({ filters, onChange, onReset }: FilterBarProps) {
             aria-controls={open === stub.key ? panelId : undefined}
             onClick={() => setOpen(open === stub.key ? null : stub.key)}
             className={cn(
-              "relative flex min-w-[132px] cursor-pointer flex-col gap-1 px-[18px] pt-3.5 pb-4 text-left outline-none transition-transform duration-200 hover:-translate-y-1 hover:rotate-0 focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transition-none md:min-w-[180px]",
+              "relative flex min-w-[8.25rem] cursor-pointer flex-col gap-1 px-[1.125rem] pt-3.5 pb-4 text-left outline-none transition-transform duration-200 hover:-translate-y-1 hover:rotate-0 focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transition-none md:min-w-[11.25rem]",
               stub.tone,
               stub.tilt,
               open === stub.key && "rotate-0 ring-2 ring-foreground",
             )}
           >
-            <span className="text-[13px] font-semibold">{stub.name}</span>
+            <span className="text-[0.8125rem] font-semibold">{stub.name}</span>
             <span className="text-xl leading-none font-extrabold tracking-[-0.03em] whitespace-nowrap">
               {values[stub.key]}
             </span>
@@ -118,10 +118,10 @@ export function FilterBar({ filters, onChange, onReset }: FilterBarProps) {
         <section
           id={panelId}
           aria-label={PANEL_TITLES[open]}
-          className="mt-5 flex flex-col gap-5 bg-card p-5 text-card-foreground md:p-7 rounded-[18px]"
+          className="mt-5 flex flex-col gap-5 bg-card p-5 text-card-foreground md:p-7 rounded-[1.125rem]"
         >
           <div className="flex items-center justify-between gap-4 border-b-[3px] border-dashed border-foreground pb-4">
-            <h2 className="m-0 text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">
+            <h2 className="m-0 text-2xl font-extrabold tracking-[-0.03em] md:text-[1.75rem]">
               {PANEL_TITLES[open]}
             </h2>
             <button
@@ -196,7 +196,7 @@ function DatePanel({ filters, onChange }: Pick<FilterBarProps, "filters" | "onCh
       </ChipGroup>
       {filters.date === "range" ? (
         <div className="flex flex-wrap gap-4">
-          <label htmlFor={fromId} className="flex flex-col gap-2 text-[15px] font-semibold">
+          <label htmlFor={fromId} className="flex flex-col gap-2 text-[0.9375rem] font-semibold">
             Từ ngày
             <input
               id={fromId}
@@ -204,10 +204,10 @@ function DatePanel({ filters, onChange }: Pick<FilterBarProps, "filters" | "onCh
               value={filters.from ?? ""}
               max={filters.to ?? undefined}
               onChange={(e) => onChange({ from: e.target.value || null })}
-              className="h-12 rounded-[14px] border-0 border-b-4 border-input bg-field px-4 text-base text-foreground outline-none focus-visible:border-link"
+              className="h-12 rounded-[0.875rem] border-0 border-b-4 border-input bg-field px-4 text-base text-foreground outline-none focus-visible:border-link"
             />
           </label>
-          <label htmlFor={toId} className="flex flex-col gap-2 text-[15px] font-semibold">
+          <label htmlFor={toId} className="flex flex-col gap-2 text-[0.9375rem] font-semibold">
             Đến ngày
             <input
               id={toId}
@@ -215,7 +215,7 @@ function DatePanel({ filters, onChange }: Pick<FilterBarProps, "filters" | "onCh
               value={filters.to ?? ""}
               min={filters.from ?? undefined}
               onChange={(e) => onChange({ to: e.target.value || null })}
-              className="h-12 rounded-[14px] border-0 border-b-4 border-input bg-field px-4 text-base text-foreground outline-none focus-visible:border-link"
+              className="h-12 rounded-[0.875rem] border-0 border-b-4 border-input bg-field px-4 text-base text-foreground outline-none focus-visible:border-link"
             />
           </label>
         </div>
@@ -242,7 +242,7 @@ function ProvincePanel({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="relative w-full max-w-[360px]">
+        <label className="relative w-full max-w-[22.5rem]">
           <span className="sr-only">Tìm tỉnh, thành phố</span>
           <Search
             aria-hidden="true"
@@ -319,8 +319,8 @@ function Chip({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "min-h-11 cursor-pointer rounded-[14px] px-4 py-2 text-left font-extrabold outline-none transition-[transform,background-color,border-color] hover:scale-105 focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transition-none",
-        size === "md" ? "text-lg" : "min-h-10 rounded-full text-[15px]",
+        "min-h-11 cursor-pointer rounded-[0.875rem] px-4 py-2 text-left font-extrabold outline-none transition-[transform,background-color,border-color] hover:scale-105 focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transition-none",
+        size === "md" ? "text-lg" : "min-h-10 rounded-full text-[0.9375rem]",
         on
           ? "bg-primary text-primary-foreground"
           : "border-2 border-foreground/70 bg-transparent hover:border-emphasis hover:bg-accent hover:text-accent-foreground",

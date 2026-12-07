@@ -72,7 +72,7 @@ function Products({ eventId }: { eventId: string }) {
               </Alert>
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="m-0 text-[15px] text-muted-foreground">
+              <p className="m-0 text-[0.9375rem] text-muted-foreground">
                 {products.length > 0
                   ? `${products.length} sản phẩm · ${products.filter((p) => p.status === "ACTIVE").length} đang bán`
                   : "Sự kiện này chưa có merch."}
@@ -179,7 +179,7 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
       <QueryState query={categories}>
         {(rows) => (
           <form
-            className="grid gap-6 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]"
+            className="grid gap-6 lg:grid-cols-[minmax(0,16.25rem)_minmax(0,1fr)]"
             onSubmit={(event) => {
               event.preventDefault();
               const error = check();
@@ -234,7 +234,7 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
                 max={INT32_MAX}
                 step={1}
                 defaultValue={10}
-                className="sm:max-w-[220px]"
+                className="sm:max-w-[13.75rem]"
               />
               <FormAlert
                 message={problem ?? (save.isError ? organizerErrorMessage(save.error) : null)}
@@ -267,13 +267,13 @@ function VariantTable({
   onRemove: (key: string) => void;
 }) {
   const cell =
-    "h-11 w-full min-w-0 rounded-[12px] border-2 border-foreground/12 bg-field px-3 text-base outline-none transition-colors hover:border-emphasis/60 focus-visible:border-emphasis focus-visible:ring-[3px] focus-visible:ring-ring/40";
+    "h-11 w-full min-w-0 rounded-[0.75rem] border-2 border-foreground/12 bg-field px-3 text-base outline-none transition-colors hover:border-emphasis/60 focus-visible:border-emphasis focus-visible:ring-[3px] focus-visible:ring-ring/40";
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-2 rounded-[18px] border-2 border-foreground/10 p-3 md:p-4">
+    <fieldset className="m-0 flex min-w-0 flex-col gap-2 rounded-[1.125rem] border-2 border-foreground/10 p-3 md:p-4">
       <legend className="px-1 text-sm font-bold">Phân loại và giá</legend>
       <div
         aria-hidden="true"
-        className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_40px] gap-2 px-1 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase sm:grid"
+        className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_2.5rem] gap-2 px-1 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase sm:grid"
       >
         <span>Phân loại</span>
         <span>Giá (VND)</span>
@@ -287,7 +287,7 @@ function VariantTable({
             key={row.key}
             role="group"
             aria-label={`Phân loại ${n}`}
-            className="grid grid-cols-2 gap-2 rounded-[14px] p-1 transition-colors hover:bg-accent/50 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_40px]"
+            className="grid grid-cols-2 gap-2 rounded-[0.875rem] p-1 transition-colors hover:bg-accent/50 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_2.5rem]"
           >
             <input
               aria-label={`Phân loại ${n}`}
@@ -328,7 +328,7 @@ function VariantTable({
       <button
         type="button"
         onClick={onAdd}
-        className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-[15px] font-bold text-link transition-colors hover:bg-accent"
+        className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-[0.9375rem] font-bold text-link transition-colors hover:bg-accent"
       >
         <Plus aria-hidden="true" className="size-4" />
         Thêm phân loại
@@ -351,18 +351,18 @@ function ProductCard({ product }: { product: Product }) {
   return (
     <section
       aria-label={product.name}
-      className="lift flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-foreground/12 bg-card text-card-foreground shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)] hover:border-emphasis/50"
+      className="lift flex min-w-0 flex-col overflow-hidden rounded-[1.375rem] border border-foreground/12 bg-card text-card-foreground shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)] hover:border-emphasis/50"
     >
       <div className="flex gap-4 p-5 md:p-6">
         {product.thumbnail_url ? (
           <Image
             src={product.thumbnail_url}
-            className="size-24 shrink-0 rounded-[16px] object-cover md:size-28"
+            className="size-24 shrink-0 rounded-[1rem] object-cover md:size-28"
           />
         ) : (
           <div
             aria-hidden="true"
-            className="flex size-24 shrink-0 items-center justify-center rounded-[16px] bg-accent text-accent-foreground md:size-28"
+            className="flex size-24 shrink-0 items-center justify-center rounded-[1rem] bg-accent text-accent-foreground md:size-28"
           >
             <Package className="size-9" />
           </div>
@@ -380,7 +380,7 @@ function ProductCard({ product }: { product: Product }) {
             {product.name}
             {product.status === "INACTIVE" ? " (ngừng bán)" : ""}
           </h2>
-          <p className="m-0 text-[15px]">
+          <p className="m-0 text-[0.9375rem]">
             <b>{priceRange(product.skus)}</b>
             <span className="text-muted-foreground">
               {" · "}còn {available.toLocaleString("vi-VN")} sản phẩm
@@ -426,7 +426,7 @@ function ProductCard({ product }: { product: Product }) {
 function SkuRow({ sku }: { sku: Sku }) {
   const low = isLowStock(sku);
   return (
-    <li className="flex flex-col gap-1 rounded-[14px] px-3 py-2.5 transition-colors hover:bg-accent/60">
+    <li className="flex flex-col gap-1 rounded-[0.875rem] px-3 py-2.5 transition-colors hover:bg-accent/60">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span>
           <b>{variantName(sku) || "Một loại"}</b> · {formatVnd(sku.price_vnd)}
@@ -483,7 +483,7 @@ function EditProduct({ product }: { product: Product }) {
           action={(form) => updateProduct(product, form, image)}
           onSaved={() => setImage(null)}
         >
-          <div className="grid gap-5 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)]">
+          <div className="grid gap-5 sm:grid-cols-[minmax(0,12.5rem)_minmax(0,1fr)]">
             <ImageDrop
               label="Ảnh sản phẩm"
               hint={IMAGE_HINT}
@@ -569,7 +569,7 @@ function Disclosure({
           "inline-flex cursor-pointer items-center gap-1.5 rounded-full font-bold text-link transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60",
           compact
             ? "-ml-2 px-2 py-1 text-sm"
-            : "border-2 border-foreground/12 px-4 py-2 text-[15px] hover:border-emphasis/60",
+            : "border-2 border-foreground/12 px-4 py-2 text-[0.9375rem] hover:border-emphasis/60",
           open && "bg-accent",
         )}
       >
@@ -580,7 +580,7 @@ function Disclosure({
       <div
         id={id}
         hidden={!open}
-        className="mt-3 flex animate-[fade-up_200ms_ease-out] flex-col gap-6 rounded-[18px] border border-foreground/10 bg-background/60 p-4 motion-reduce:animate-none"
+        className="mt-3 flex animate-[fade-up_200ms_ease-out] flex-col gap-6 rounded-[1.125rem] border border-foreground/10 bg-background/60 p-4 motion-reduce:animate-none"
       >
         {children}
       </div>

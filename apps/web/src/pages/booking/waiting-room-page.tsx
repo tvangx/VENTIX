@@ -101,13 +101,13 @@ function Waiting({
   return (
     <Frame event={event}>
       <div className="flex w-full flex-wrap items-end gap-x-12 gap-y-4">
-        <h1 className="m-0 flex-[999_1_520px] font-serif text-[28px] font-medium text-[#2dc275] italic md:text-[40px]">
+        <h1 className="m-0 flex-[999_1_32.5rem] font-serif text-[1.75rem] font-medium text-[#2dc275] italic md:text-[2.5rem]">
           Bạn đang đứng thứ{" "}
-          <span className="block font-sans text-[clamp(88px,20vw,280px)] leading-[0.85] font-extrabold tracking-[-0.065em] text-[#f4f4f5] not-italic tabular-nums">
+          <span className="block font-sans text-[clamp(5.5rem,20vw,17.5rem)] leading-[0.85] font-extrabold tracking-[-0.065em] text-[#f4f4f5] not-italic tabular-nums">
             {(position + 1).toLocaleString("vi-VN")}
           </span>
         </h1>
-        <p className="m-0 flex-[1_1_300px] text-[17px] leading-normal md:pb-5 md:text-[21px]">
+        <p className="m-0 flex-[1_1_18.75rem] text-[1.0625rem] leading-normal md:pb-5 md:text-[1.3125rem]">
           {admission.reconnecting ? (
             <b>Mất kết nối, đang nối lại. Bạn vẫn giữ chỗ trong hàng.</b>
           ) : (
@@ -121,13 +121,13 @@ function Waiting({
 
       <div
         aria-hidden="true"
-        className="relative h-[110px] w-full overflow-hidden rounded-[20px] bg-[#27272a] md:h-[170px] md:rounded-[24px]"
+        className="relative h-[6.875rem] w-full overflow-hidden rounded-[1.25rem] bg-[#27272a] md:h-[10.625rem] md:rounded-[1.5rem]"
       >
         <div className="absolute inset-y-0 right-24 left-4 flex items-center gap-2 overflow-hidden md:right-48 md:left-6 md:gap-3">
           {Array.from({ length: 48 }, (_, i) => (
             <span
               key={i}
-              className={`w-2.5 shrink-0 rounded-t-[7px] rounded-b-[3px] opacity-45 md:w-3.5 ${PERSON_COLORS[i % 3]} ${PERSON_HEIGHTS[i % 4]}`}
+              className={`w-2.5 shrink-0 rounded-t-[0.4375rem] rounded-b-[0.1875rem] opacity-45 md:w-3.5 ${PERSON_COLORS[i % 3]} ${PERSON_HEIGHTS[i % 4]}`}
             />
           ))}
         </div>
@@ -147,7 +147,7 @@ function Waiting({
             </svg>
           </div>
         </div>
-        <div className="absolute inset-y-0 right-0 flex w-[84px] items-center justify-center bg-[#f4f4f5] pl-3 text-center text-sm font-extrabold text-[#1c1c20] [clip-path:polygon(16%_0,100%_0,100%_100%,16%_100%,0_50%)] md:w-[170px] md:text-[22px]">
+        <div className="absolute inset-y-0 right-0 flex w-[5.25rem] items-center justify-center bg-[#f4f4f5] pl-3 text-center text-sm font-extrabold text-[#1c1c20] [clip-path:polygon(16%_0,100%_0,100%_100%,16%_100%,0_50%)] md:w-[10.625rem] md:text-[1.375rem]">
           Sân khấu
         </div>
       </div>
@@ -204,12 +204,12 @@ function Admitted({
       message="Vào mua vé trước khi lượt hết hạn, nếu không bạn phải xếp hàng lại."
     >
       <p role="timer" className="m-0 -rotate-2 bg-[#f4f4f5] px-7 py-5 text-[#1c1c20]">
-        <span className="text-[15px] font-semibold">Lượt vào hết hạn sau</span>
+        <span className="text-[0.9375rem] font-semibold">Lượt vào hết hạn sau</span>
         <b className="block text-7xl leading-none font-extrabold tracking-[-0.05em] tabular-nums">
           {formatClock(expiresAt - now)}
         </b>
       </p>
-      <Button asChild size="lg" className="h-16 px-10 text-[19px]">
+      <Button asChild size="lg" className="h-16 px-10 text-[1.1875rem]">
         <Link to={`/events/${event.id}/${step.to}`}>{step.label}</Link>
       </Button>
     </Frame>
@@ -233,7 +233,7 @@ function Frame({
     <div className="bg-[#1c1c20] text-[#f4f4f5]">
       <div className="mx-auto flex min-h-[70vh] max-w-[82rem] flex-col items-start gap-8 px-4 py-6 md:px-8 md:py-10 xl:px-16">
         {event ? (
-          <div className="flex w-full flex-wrap items-center justify-between gap-3 text-[15px] font-semibold md:text-[17px]">
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 text-[0.9375rem] font-semibold md:text-[1.0625rem]">
             <span>{event.title}</span>
             <Link
               to={`/events/${event.id}`}
@@ -244,13 +244,13 @@ function Frame({
           </div>
         ) : null}
         {title ? (
-          <h1 className="m-0 text-6xl leading-[0.88] font-extrabold tracking-[-0.055em] md:text-[120px]">
+          <h1 className="m-0 text-6xl leading-[0.88] font-extrabold tracking-[-0.055em] md:text-[7.5rem]">
             {title}
             <br />
             <span className="font-serif font-medium text-[#2dc275] italic">{emphasis}</span>
           </h1>
         ) : null}
-        {message ? <p className="m-0 max-w-[44ch] text-lg md:text-[21px]">{message}</p> : null}
+        {message ? <p className="m-0 max-w-[44ch] text-lg md:text-[1.3125rem]">{message}</p> : null}
         {children}
         {/* Đọc khi đổi trạng thái (tới lượt, hết hạn), không đọc lại vị trí mỗi giây. */}
         <p role="status" className="sr-only">
@@ -274,7 +274,7 @@ function Note({
     <li className={`p-4 md:p-5 ${className}`}>
       <b className="text-lg md:text-xl">{title}</b>
       <br />
-      <span className="text-[15px]">{children}</span>
+      <span className="text-[0.9375rem]">{children}</span>
     </li>
   );
 }

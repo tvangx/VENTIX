@@ -75,7 +75,7 @@ const noop = () => undefined;
 const OPEN_ALL_MAX = 4;
 
 const input =
-  "h-10 w-full min-w-0 rounded-[10px] border-0 border-b-[3px] border-input bg-field px-2.5 pt-[3px] text-[15px] text-foreground outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-dashed aria-invalid:border-destructive disabled:opacity-60";
+  "h-10 w-full min-w-0 rounded-[0.625rem] border-0 border-b-[3px] border-input bg-field px-2.5 pt-[0.1875rem] text-[0.9375rem] text-foreground outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-dashed aria-invalid:border-destructive disabled:opacity-60";
 
 function quickDraft(classes: TicketClass[]): Draft {
   return draftFromLayout(buildLayout(classes.map((c) => suggestPlan(c.id, c.capacity))));
@@ -348,7 +348,8 @@ export function SeatMapStep({
     check.issues.find((i) => i.path.level === "ga" && i.path.area === ai);
 
   return (
-    <div className="flex flex-col gap-5">
+    // @container: chia cột theo bề rộng thật của khung bước, không theo bề rộng màn hình.
+    <div className="@container flex flex-col gap-5">
       <StepHeading title="Sơ đồ">
         {seated.length > 0
           ? "Vé có ghế: sơ đồ gồm các Block, mỗi Block chia thành các Khu, mỗi Khu có các hàng ghế. Mỗi hàng có số ghế và hạng vé riêng. Tổng ghế của mỗi hạng phải bằng số lượng vé của hạng. Block trên cùng gần sân khấu nhất; trong một Block, khu trên cùng ở bên trái. Dùng nút ↑↓ để đổi vị trí. "
@@ -373,16 +374,16 @@ export function SeatMapStep({
         />
       )}
 
-      {/* Màn rộng: cột trái sửa block/khu, cột phải sơ đồ dính theo khi cuộn để vừa sửa vừa xem. */}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:items-start">
+      {/* Khung rộng: cột trái sửa block/khu, cột phải sơ đồ dính theo khi cuộn để vừa sửa vừa xem. */}
+      <div className="grid gap-5 @min-[60rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] @min-[60rem]:items-start">
         <div className="flex min-w-0 flex-col gap-5">
           {standing.length > 0 ? (
             <section
               aria-label="Khu đứng"
-              className="flex flex-col gap-3 bg-card p-4 md:p-5 rounded-[18px]"
+              className="flex flex-col gap-3 bg-card p-4 md:p-5 rounded-[1.125rem]"
             >
               <h3 className="m-0 text-lg font-bold">Khu đứng</h3>
-              <p className="m-0 text-[15px]">
+              <p className="m-0 text-[0.9375rem]">
                 Ví dụ: “Khu đứng A – sát sân khấu, bên trái”, “Fanzone – giữa sân”. Khu đứng nằm sát
                 sân khấu; khu trên cùng của danh sách ở bên trái sơ đồ.
               </p>
@@ -463,10 +464,10 @@ export function SeatMapStep({
                   <div
                     role="group"
                     aria-label={label}
-                    className="flex flex-col gap-3 bg-card p-4 md:p-5 rounded-[18px]"
+                    className="flex flex-col gap-3 bg-card p-4 md:p-5 rounded-[1.125rem]"
                   >
                     <div className="flex flex-wrap items-end gap-3">
-                      <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1 text-sm font-semibold">
+                      <label className="flex min-w-0 flex-[1_1_13.75rem] flex-col gap-1 text-sm font-semibold">
                         Tên block
                         <input
                           className={cn(input, "h-11 text-base font-bold")}
@@ -477,7 +478,7 @@ export function SeatMapStep({
                           onChange={(e) => setBlock(bi, (b) => ({ ...b, name: e.target.value }))}
                         />
                       </label>
-                      <span className="pb-2 text-[15px]">
+                      <span className="pb-2 text-[0.9375rem]">
                         {block.khus.length} khu ·{" "}
                         {block.khus.reduce((s, k) => s + khuSeats(k), 0).toLocaleString("vi-VN")}{" "}
                         ghế
@@ -594,19 +595,33 @@ export function SeatMapStep({
             <Issues items={mapIssues} />
           </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:pr-1">
+        <div className="@container flex min-w-0 flex-col gap-5 @min-[60rem]:sticky @min-[60rem]:top-4">
           {placed && frame.canvas ? (
             <section
               aria-label="Vị trí trên sơ đồ"
               data-testid="placement-note"
               className="flex flex-col gap-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[18px]">
-                <p className="m-0 text-[15px]">
-                  {readOnly
-                    ? "Sơ đồ có vị trí và hình dạng riêng cho sân khấu và từng khu."
-                    : "Kéo hình trên sơ đồ để dời. Bấm chọn một hình để đổi cỡ, xoay bằng tay nắm; với đa giác, kéo chấm ở đỉnh, bấm đúp vào chấm để bỏ đỉnh. Kéo tay nắm xanh ở cạnh phải, cạnh dưới hoặc góc khung để đổi kích thước nơi tổ chức. Lăn chuột để phóng to, kéo nền để dời khung nhìn."}
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[1.125rem]">
+                {readOnly ? (
+                  <p className="m-0 text-[0.9375rem]">
+                    Sơ đồ có vị trí và hình dạng riêng cho sân khấu và từng khu.
+                  </p>
+                ) : (
+                  // Hướng dẫn đầy đủ gập lại: không đẩy sơ đồ và công cụ xuống dưới.
+                  <details className="min-w-0 flex-[1_1_16rem] text-[0.9375rem]">
+                    <summary className="cursor-pointer">
+                      Kéo hình để dời, bấm một hình để đổi hình dạng trong bảng công cụ cạnh sơ đồ.{" "}
+                      <span className="font-semibold text-link">Cách dùng</span>
+                    </summary>
+                    <p className="m-0 mt-2">
+                      Bấm chọn một hình để đổi cỡ, xoay bằng tay nắm; với đa giác, kéo chấm ở đỉnh,
+                      bấm đúp vào chấm để bỏ đỉnh. Kéo tay nắm xanh ở cạnh phải, cạnh dưới hoặc góc
+                      khung để đổi kích thước nơi tổ chức. Lăn chuột để phóng to, kéo nền để dời
+                      khung nhìn.
+                    </p>
+                  </details>
+                )}
                 {readOnly ? null : (
                   <div className="flex flex-wrap gap-2">
                     {missingPlacement ? (
@@ -620,52 +635,57 @@ export function SeatMapStep({
                   </div>
                 )}
               </div>
-              <div className="relative h-[420px] overflow-hidden rounded-[24px] md:h-[560px]">
-                <PlacementEditor
-                  canvas={frame.canvas}
+              {/* Đủ rộng: công cụ nằm cạnh sơ đồ (cao bằng sơ đồ, tự cuộn bên trong); hẹp: ngay dưới.
+                  Sơ đồ không cao quá màn hình để luôn thấy cả sơ đồ lẫn công cụ. */}
+              <div className="grid gap-3 @min-[36rem]:grid-cols-[minmax(0,1fr)_17rem]">
+                <div className="relative h-[min(26rem,calc(100dvh-22rem))] min-h-[16rem] overflow-hidden @min-[36rem]:h-[min(35rem,calc(100dvh-10rem))] @min-[36rem]:min-h-[20rem] rounded-[1.5rem]">
+                  <PlacementEditor
+                    canvas={frame.canvas}
+                    items={placementItems}
+                    geometry={geometry?.placed ? geometry : null}
+                    classColors={classColors}
+                    selected={selectedPlace}
+                    onSelect={setSelectedPlace}
+                    onChange={(id, placement) =>
+                      applyPlacement(setPlacement(placementState, id, placement))
+                    }
+                    onCanvasChange={(size) => applyPlacement(resizeCanvas(placementState, size))}
+                    readOnly={readOnly}
+                    background={background}
+                    grid={snapToGrid ? gridStep(frame.canvas) : null}
+                    overlapping={overlapping}
+                    label={placementLabel(placementItems)}
+                    className="size-full"
+                  />
+                </div>
+                <PlacementPanel
+                  className="@min-[36rem]:h-[min(35rem,calc(100dvh-10rem))] @min-[36rem]:min-h-[20rem] @min-[36rem]:overflow-y-auto"
+                  state={placementState}
                   items={placementItems}
-                  geometry={geometry?.placed ? geometry : null}
-                  classColors={classColors}
                   selected={selectedPlace}
-                  onSelect={setSelectedPlace}
-                  onChange={(id, placement) =>
-                    applyPlacement(setPlacement(placementState, id, placement))
-                  }
-                  onCanvasChange={(size) => applyPlacement(resizeCanvas(placementState, size))}
                   readOnly={readOnly}
+                  onSelect={setSelectedPlace}
+                  onState={applyPlacement}
                   background={background}
-                  grid={snapToGrid ? gridStep(frame.canvas) : null}
-                  overlapping={overlapping}
-                  label={placementLabel(placementItems)}
-                  className="size-full"
+                  onBackground={setBackground}
+                  snapToGrid={snapToGrid}
+                  onSnapToGrid={setSnapToGrid}
+                  overlaps={overlaps}
+                  onReset={() => {
+                    setSelectedPlace(null);
+                    applyPlacement(autoPlace({ ...withoutPlacement(draft, gaAreas), frame: {} }));
+                  }}
                 />
               </div>
-              <PlacementPanel
-                state={placementState}
-                items={placementItems}
-                selected={selectedPlace}
-                readOnly={readOnly}
-                onSelect={setSelectedPlace}
-                onState={applyPlacement}
-                background={background}
-                onBackground={setBackground}
-                snapToGrid={snapToGrid}
-                onSnapToGrid={setSnapToGrid}
-                overlaps={overlaps}
-                onReset={() => {
-                  setSelectedPlace(null);
-                  applyPlacement(autoPlace({ ...withoutPlacement(draft, gaAreas), frame: {} }));
-                }}
-              />
             </section>
           ) : (
             <>
               {placed ? (
                 <div
                   data-testid="placement-note"
-                  className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[18px]"
+                  className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[1.125rem]"
                 >
-                  <p className="m-0 text-[15px]">
+                  <p className="m-0 text-[0.9375rem]">
                     Sơ đồ đã lưu có vị trí nhưng thiếu khung sơ đồ. Bỏ vị trí để sơ đồ tự xếp lại.
                   </p>
                   {readOnly ? null : (
@@ -675,8 +695,8 @@ export function SeatMapStep({
                   )}
                 </div>
               ) : readOnly || (seated.length === 0 && standing.length === 0) ? null : (
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[18px]">
-                  <p className="m-0 text-[15px]">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[1.125rem]">
+                  <p className="m-0 text-[0.9375rem]">
                     Sơ đồ đang tự xếp vòng cung quanh sân khấu. Muốn tự đặt vị trí, hình dạng cho
                     sân khấu và từng khu thì bật chế độ kéo thả.
                   </p>
@@ -686,7 +706,7 @@ export function SeatMapStep({
                 </div>
               )}
               {geometry ? (
-                <div className="relative h-[320px] overflow-hidden rounded-[24px] md:h-[420px]">
+                <div className="relative h-[20rem] overflow-hidden rounded-[1.5rem] md:h-[26.25rem]">
                   <SeatMapCanvas
                     geometry={geometry}
                     classColors={classColors}
@@ -698,7 +718,7 @@ export function SeatMapStep({
                   />
                 </div>
               ) : seated.length > 0 || draft.length > 0 ? (
-                <p className="m-0 bg-card px-4 py-6 text-center rounded-[18px]">
+                <p className="m-0 bg-card px-4 py-6 text-center rounded-[1.125rem]">
                   Sửa hết lỗi để xem trước sơ đồ.
                 </p>
               ) : null}
@@ -855,11 +875,11 @@ function KhuEditor({
       open={open}
       onToggle={(e) => onToggle(e.currentTarget.open)}
       className={cn(
-        "min-w-0 flex-1 rounded-[16px] bg-background",
+        "min-w-0 flex-1 rounded-[1rem] bg-background",
         issues.length > 0 && "outline-2 -outline-offset-2 outline-foreground outline-dashed",
       )}
     >
-      <summary className="cursor-pointer rounded-[16px] px-4 py-3 font-bold outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
+      <summary className="cursor-pointer rounded-[1rem] px-4 py-3 font-bold outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
         Khu {title}
         <span className="font-normal">
           {" "}
@@ -870,7 +890,7 @@ function KhuEditor({
       {open ? (
         <div role="group" aria-label={`Khu ${title}`} className="flex flex-col gap-3 px-4 pb-4">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex min-w-0 flex-[1_1_180px] flex-col gap-1 text-sm font-semibold">
+            <label className="flex min-w-0 flex-[1_1_11.25rem] flex-col gap-1 text-sm font-semibold">
               Tên khu
               <input
                 className={input}
@@ -1062,18 +1082,18 @@ function QuickGenerate({
     classes.map((c) => ({ id: c.id, name: c.name, capacity: c.capacity })),
   );
   return (
-    <details className="rounded-[18px] border-2 border-dashed border-foreground/30">
-      <summary className="cursor-pointer rounded-[16px] px-4 py-3 font-bold outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
+    <details className="rounded-[1.125rem] border-2 border-dashed border-foreground/30">
+      <summary className="cursor-pointer rounded-[1rem] px-4 py-3 font-bold outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
         Tạo nhanh từ hạng vé
       </summary>
       <div role="group" aria-label="Tạo nhanh" className="flex flex-col gap-3 px-4 pb-4">
-        <p className="m-0 text-[15px]">
+        <p className="m-0 text-[0.9375rem]">
           Mỗi hạng có chỗ ngồi thành một Block chia đều. Bấm tạo sẽ thay sơ đồ đang sửa, sau đó sửa
           tiếp từng phần.
         </p>
         {classes.map((c) => (
           <div key={c.id} className="flex flex-wrap items-end gap-2">
-            <b className="w-full text-[15px]">
+            <b className="w-full text-[0.9375rem]">
               {c.name} · {c.capacity.toLocaleString("vi-VN")} vé
             </b>
             {(Object.keys(QUICK_LABEL) as QuickField[]).map((f) => (

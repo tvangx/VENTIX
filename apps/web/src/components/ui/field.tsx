@@ -34,7 +34,7 @@ export function Field({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-[15px] font-semibold">
+        <label htmlFor={id} className="text-[0.9375rem] font-semibold">
           {label}
         </label>
         {aside}
@@ -63,7 +63,7 @@ export function Field({
             aria-label={revealed ? `Ẩn ${label.toLowerCase()}` : `Hiện ${label.toLowerCase()}`}
             aria-pressed={revealed}
             aria-controls={id}
-            className="absolute inset-y-0 right-1 flex w-12 cursor-pointer items-center justify-center rounded-[10px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40"
+            className="absolute inset-y-0 right-1 flex w-12 cursor-pointer items-center justify-center rounded-[0.625rem] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40"
           >
             {revealed ? (
               <EyeOff aria-hidden="true" className="size-5" strokeWidth={2.2} />

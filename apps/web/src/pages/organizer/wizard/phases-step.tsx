@@ -159,17 +159,21 @@ function PhaseRow({
     <div
       role="group"
       aria-label={title}
+      // @container: chia cột theo bề rộng thật của thẻ, không theo bề rộng màn hình.
       className={
         current
-          ? "rounded-[18px] border border-foreground/12 bg-card shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)]"
-          : "rounded-[18px] border-2 border-dashed border-foreground/30"
+          ? "@container rounded-[1.125rem] border border-foreground/12 bg-card shadow-[0_14px_34px_-28px_rgb(0_0_0/0.55)]"
+          : "@container rounded-[1.125rem] border-2 border-dashed border-foreground/30"
       }
     >
-      <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-4 md:p-5">
+      <fieldset
+        disabled={readOnly}
+        className="m-0 flex min-w-0 flex-col gap-4 border-0 p-4 @min-[40rem]:p-5"
+      >
         <b aria-hidden="true" className="text-lg">
           {title}
         </b>
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid gap-3.5 @min-[40rem]:grid-cols-2">
           <DateTimeField
             label="Mở bán"
             value={form.starts_local}
@@ -198,7 +202,7 @@ function PhaseRow({
             hint="Chỉ dùng khi bật hàng chờ."
           />
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:gap-8">
+        <div className="flex flex-col gap-3 @min-[40rem]:flex-row @min-[40rem]:gap-8">
           <CheckField
             label="Bật hàng chờ"
             hint="Người mua vào phòng chờ, được cho vào dần."
@@ -214,7 +218,7 @@ function PhaseRow({
         </div>
       </fieldset>
       {readOnly ? null : (
-        <div className="flex flex-wrap items-center gap-3 px-4 pb-4 md:px-5">
+        <div className="flex flex-wrap items-center gap-3 px-4 pb-4 @min-[40rem]:px-5">
           {dirty ? (
             <Button type="button" size="sm" onClick={save} disabled={busy}>
               {busy ? "Đang lưu…" : `Lưu ${title.toLowerCase()}`}

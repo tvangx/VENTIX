@@ -60,7 +60,7 @@ export function TicketsPage() {
         <StageBeams />
         <div className="relative mx-auto flex max-w-[82rem] flex-col gap-10 px-4 pt-6 pb-14 md:gap-14 md:px-8 md:pt-8 md:pb-24 xl:px-16">
           <div className="flex flex-wrap items-end justify-between gap-6">
-            <h1 className="m-0 text-[60px] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[104px]">
+            <h1 className="m-0 text-[3.75rem] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[6.5rem]">
               Vé <span className="font-serif font-medium text-stage-emphasis italic">của tôi</span>
             </h1>
             <div role="group" aria-label="Lọc vé" className="flex flex-wrap gap-2 md:gap-3">
@@ -115,7 +115,7 @@ export function TicketsPage() {
 
       {!loading && others.length > 0 ? (
         <section className="mx-auto flex max-w-[82rem] flex-col gap-7 px-4 py-12 md:px-8 md:py-20 xl:px-16">
-          <h2 className="m-0 text-[32px] font-extrabold tracking-[-0.05em] md:text-[56px]">
+          <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
             Vé <span className="font-serif font-medium text-emphasis italic">khác</span>
           </h2>
           <ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-2 md:gap-7 lg:grid-cols-3">
@@ -227,11 +227,11 @@ function TicketPass({
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-6 px-5 py-6 md:px-9 md:py-9">
           <div>
             {event ? (
-              <p className="m-0 text-sm font-semibold md:text-[17px]">
+              <p className="m-0 text-sm font-semibold md:text-[1.0625rem]">
                 {formatDateTime(event.start_at)} · {event.venue.name}
               </p>
             ) : null}
-            <h2 className="m-0 mt-2 text-[38px] leading-[0.95] font-extrabold tracking-[-0.05em] break-words md:text-[64px]">
+            <h2 className="m-0 mt-2 text-[2.375rem] leading-[0.95] font-extrabold tracking-[-0.05em] break-words md:text-[4rem]">
               {event?.title ?? "Vé sự kiện"}
             </h2>
           </div>
@@ -242,8 +242,8 @@ function TicketPass({
                   key={label}
                   className="bg-white px-3 py-2 text-[#1c1c20] odd:-rotate-1 even:rotate-1 last:bg-tier-1 md:px-4 md:py-3"
                 >
-                  <dt className="text-[13px] font-semibold">{label}</dt>
-                  <dd className="m-0 text-xl font-extrabold md:text-[28px]">{value ?? "…"}</dd>
+                  <dt className="text-[0.8125rem] font-semibold">{label}</dt>
+                  <dd className="m-0 text-xl font-extrabold md:text-[1.75rem]">{value ?? "…"}</dd>
                 </div>
               ),
             )}
@@ -321,7 +321,7 @@ function TicketQr({ ticket }: { ticket: Ticket }) {
   );
   return (
     <>
-      <div className="rounded-[18px] bg-white p-4">
+      <div className="rounded-[1.125rem] bg-white p-4">
         <QRCodeSVG value={code.payload} size={250} title="Mã QR vé" className="block max-w-full" />
       </div>
       <div className="flex w-[17.625rem] max-w-full flex-col gap-2">
@@ -335,7 +335,7 @@ function TicketQr({ ticket }: { ticket: Ticket }) {
           {seconds > 0 ? `Mã đổi sau ${seconds} giây` : "Đang lấy mã mới…"}
         </p>
       </div>
-      <p className="m-0 max-w-[26ch] text-center font-serif text-[17px] leading-snug italic">
+      <p className="m-0 max-w-[26ch] text-center font-serif text-[1.0625rem] leading-snug italic">
         Ảnh chụp màn hình không dùng được. Tăng độ sáng khi soát vé.
       </p>
     </>
@@ -387,7 +387,7 @@ function OtherTicket({
           <b className="mt-1 block text-xl leading-tight font-extrabold">
             {event?.title ?? "Vé sự kiện"}
           </b>
-          <span className="text-[15px]">{count > 1 ? `${count} vé` : label}</span>
+          <span className="text-[0.9375rem]">{count > 1 ? `${count} vé` : label}</span>
         </span>
         <b className="border-l-[3px] border-dashed border-current py-3 pl-4">Mở</b>
       </button>

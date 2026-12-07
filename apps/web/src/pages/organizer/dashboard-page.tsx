@@ -62,18 +62,18 @@ function Sales({ organizerId, eventId }: { organizerId: string; eventId: string 
               </p>
             )}
             <div className="grid gap-5 md:grid-cols-[2fr_1fr]">
-              <div className="lift flex flex-col gap-2 rounded-[20px] bg-[#11804a] p-6 text-white">
+              <div className="lift flex flex-col gap-2 rounded-[1.25rem] bg-[#11804a] p-6 text-white">
                 <span className="font-semibold">Doanh thu đã thanh toán</span>
-                <b className="text-[40px] leading-none font-extrabold tracking-[-0.05em] md:text-[60px]">
+                <b className="text-[2.5rem] leading-none font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
                   {formatVnd(gross("TICKET") + gross("MERCH"))}
                 </b>
                 <span>
                   vé {formatVnd(gross("TICKET"))} · merch {formatVnd(gross("MERCH"))}
                 </span>
               </div>
-              <div className="lift flex flex-col gap-2 rounded-[20px] bg-[#a7e8c5] p-6 text-[#1c1c20]">
+              <div className="lift flex flex-col gap-2 rounded-[1.25rem] bg-[#a7e8c5] p-6 text-[#1c1c20]">
                 <span className="font-semibold">Vé đã bán</span>
-                <b className="text-[40px] leading-none font-extrabold md:text-5xl">
+                <b className="text-[2.5rem] leading-none font-extrabold md:text-5xl">
                   {sold.toLocaleString("vi-VN")}
                 </b>
               </div>
@@ -89,7 +89,7 @@ function Sales({ organizerId, eventId }: { organizerId: string; eventId: string 
                         return (
                           <li
                             key={c.id}
-                            className="flex flex-col gap-1.5 rounded-[12px] px-3 py-3 transition-colors hover:bg-accent"
+                            className="flex flex-col gap-1.5 rounded-[0.75rem] px-3 py-3 transition-colors hover:bg-accent"
                           >
                             <span className="flex flex-wrap justify-between gap-x-4">
                               <span>
@@ -134,7 +134,7 @@ function MerchStock({ eventId }: { eventId: string }) {
           ) : (
             <ul
               aria-label="Merch còn lại"
-              className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[14px] border border-foreground/12 p-0"
+              className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[0.875rem] border border-foreground/12 p-0"
             >
               {products.flatMap((product) =>
                 product.skus.map((sku) => (
@@ -171,7 +171,7 @@ function CheckIn({ organizerId, eventId }: { organizerId: string; eventId: strin
           const percent = total > 0 ? Math.round((done / total) * 100) : 0;
           return (
             <div className="flex flex-col gap-2">
-              <p className="m-0 text-[15px]">
+              <p className="m-0 text-[0.9375rem]">
                 <b className="text-3xl font-extrabold tabular-nums">
                   {done.toLocaleString("vi-VN")}
                 </b>{" "}

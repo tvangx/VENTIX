@@ -35,7 +35,7 @@ export function VerifyPage() {
   return (
     <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-10 md:px-8 md:py-16 xl:px-16">
       <div className="flex flex-col gap-3">
-        <h1 className="m-0 text-[44px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[72px]">
+        <h1 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[4.5rem]">
           Tra cứu <span className="font-serif font-medium text-emphasis italic">vé</span>
         </h1>
         <p className="m-0 max-w-[60ch] text-lg">
@@ -112,7 +112,7 @@ function Result({ ticketId }: { ticketId: string }) {
       description={<span className="font-mono">{ticket.data.ticket_id}</span>}
     >
       <p className="m-0 text-lg">{status.note}</p>
-      <p className="m-0 text-[15px]">
+      <p className="m-0 text-[0.9375rem]">
         <b>{NFT_STATUS[ticket.data.nft.status]}</b>
         {ticket.data.nft.token_id ? ` · token #${ticket.data.nft.token_id}` : ""}
         {ticket.data.nft.tx_hash ? (

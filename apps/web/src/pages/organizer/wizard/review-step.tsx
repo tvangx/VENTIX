@@ -93,7 +93,7 @@ export function ReviewStep({
         {checks.map((c) => (
           <li
             key={c.step}
-            className="flex flex-wrap items-center justify-between gap-3 bg-card px-4 py-3 rounded-[18px]"
+            className="flex flex-wrap items-center justify-between gap-3 bg-card px-4 py-3 rounded-[1.125rem]"
           >
             <span className="min-w-0">
               <b className="flex items-center gap-1.5">
@@ -109,7 +109,7 @@ export function ReviewStep({
                 </span>
                 {stepLabel[c.step]}
               </b>
-              <span className="block text-[15px] break-words">{c.text}</span>
+              <span className="block text-[0.9375rem] break-words">{c.text}</span>
             </span>
             {!readOnly && !c.ok ? (
               <Button type="button" size="sm" variant="outline" onClick={() => goTo(c.step)}>

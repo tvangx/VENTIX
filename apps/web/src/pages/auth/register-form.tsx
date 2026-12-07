@@ -43,7 +43,12 @@ export function RegisterForm({ next }: { next: string }) {
   });
 
   return (
-    <form noValidate onSubmit={onSubmit} aria-busy={pending} className="flex flex-col gap-[18px]">
+    <form
+      noValidate
+      onSubmit={onSubmit}
+      aria-busy={pending}
+      className="flex flex-col gap-[1.125rem]"
+    >
       <Field
         label="Email"
         name="email"
@@ -64,7 +69,7 @@ export function RegisterForm({ next }: { next: string }) {
         error={errors.password}
       />
       <FormAlert message={formError} />
-      <Button type="submit" size="lg" className="h-[62px] text-lg" disabled={pending}>
+      <Button type="submit" size="lg" className="h-[3.875rem] text-lg" disabled={pending}>
         {pending ? "Đang tạo tài khoản…" : "Tạo tài khoản →"}
       </Button>
     </form>

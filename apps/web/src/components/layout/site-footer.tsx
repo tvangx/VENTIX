@@ -78,10 +78,10 @@ export function SiteFooter() {
       <div className="relative mx-auto max-w-[82rem] px-4 pt-14 md:px-8 md:pt-20 xl:px-16">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] lg:gap-8">
           <div className="flex flex-col gap-3">
-            <p className="m-0 font-serif text-3xl leading-[1.1] text-stage-emphasis italic md:text-[40px]">
+            <p className="m-0 font-serif text-3xl leading-[1.1] text-stage-emphasis italic md:text-[2.5rem]">
               Hẹn gặp ở hàng ghế đầu.
             </p>
-            <p className="m-0 max-w-[36ch] text-[15px] opacity-80">
+            <p className="m-0 max-w-[36ch] text-[0.9375rem] opacity-80">
               Vé sự kiện, merchandise và sàn bán lại có kiểm soát giá, trong một tài khoản.
             </p>
           </div>

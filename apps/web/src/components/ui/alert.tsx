@@ -50,7 +50,7 @@ export function Alert({
     <div
       role={role ?? (tone === "error" || tone === "warning" ? "alert" : "status")}
       className={cn(
-        "flex w-full max-w-full items-start gap-3 rounded-[14px] px-4 py-3 text-left text-[15px] leading-snug",
+        "flex w-full max-w-full items-start gap-3 rounded-[0.875rem] px-4 py-3 text-left text-[0.9375rem] leading-snug",
         toneClass,
         className,
       )}

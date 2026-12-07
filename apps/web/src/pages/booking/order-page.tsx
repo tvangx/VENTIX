@@ -153,7 +153,7 @@ function BookingOrder() {
               type="button"
               size="lg"
               variant={processing ? "outline" : "default"}
-              className="h-16 text-[19px]"
+              className="h-16 text-[1.1875rem]"
               disabled={payment.isPending}
               onClick={() => payment.mutate(id)}
             >
@@ -166,7 +166,7 @@ function BookingOrder() {
           ) : null}
           {payment.isError ? <Alert>{paymentErrorMessage(payment.error)}</Alert> : null}
           {status === "CONFIRMED" ? (
-            <Button asChild size="lg" className="h-16 text-[19px]">
+            <Button asChild size="lg" className="h-16 text-[1.1875rem]">
               <Link to="/tickets">Xem vé của tôi</Link>
             </Button>
           ) : null}
@@ -182,7 +182,7 @@ function BookingOrder() {
         {message}
       </p>
       {event.data ? (
-        <p className="m-0 text-[17px] font-semibold">
+        <p className="m-0 text-[1.0625rem] font-semibold">
           {event.data.title} · {formatDateTime(event.data.start_at)}
         </p>
       ) : null}

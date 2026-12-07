@@ -43,7 +43,7 @@ export function AdminDlqPage() {
       emphasis="lỗi"
       description="Tin nhắn giữa các dịch vụ chưa xử lý được (DLQ)."
     >
-      <label className="inline-flex w-fit cursor-pointer items-center gap-2 text-[15px] font-semibold">
+      <label className="inline-flex w-fit cursor-pointer items-center gap-2 text-[0.9375rem] font-semibold">
         <input
           type="checkbox"
           checked={showAll}
@@ -71,11 +71,11 @@ export function AdminDlqPage() {
                     description={formatDateTime(item.created_at)}
                     actions={<Badge tone={status.tone}>{status.label}</Badge>}
                   >
-                    <p className="m-0 rounded-[12px] bg-field px-4 py-3 font-mono text-sm break-words">
+                    <p className="m-0 rounded-[0.75rem] bg-field px-4 py-3 font-mono text-sm break-words">
                       {item.error}
                     </p>
-                    <details className="rounded-[12px] border border-foreground/12">
-                      <summary className="cursor-pointer rounded-[12px] px-4 py-2.5 text-[15px] font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">
+                    <details className="rounded-[0.75rem] border border-foreground/12">
+                      <summary className="cursor-pointer rounded-[0.75rem] px-4 py-2.5 text-[0.9375rem] font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">
                         Xem nội dung tin
                       </summary>
                       <dl className="m-0 flex flex-col gap-2 px-4 pb-4 text-sm">
@@ -83,7 +83,7 @@ export function AdminDlqPage() {
                         <dd className="m-0 font-mono break-all">{decode(item.message_key)}</dd>
                         <dt className="font-semibold">Nội dung</dt>
                         <dd className="m-0">
-                          <pre className="m-0 max-h-72 overflow-auto rounded-[10px] bg-field p-3 font-mono text-xs whitespace-pre-wrap break-all">
+                          <pre className="m-0 max-h-72 overflow-auto rounded-[0.625rem] bg-field p-3 font-mono text-xs whitespace-pre-wrap break-all">
                             {decode(item.payload)}
                           </pre>
                         </dd>

@@ -45,7 +45,7 @@ export function AdminFinancePage() {
             ) : null}
             <ul
               aria-label="Số dư sổ cái"
-              className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-4"
+              className="m-0 grid list-none gap-x-4 gap-y-4 p-0 sm:grid-cols-2 xl:grid-cols-4"
             >
               <Tile label="Tiền tại ngân hàng sàn" value={o.ledger.platform_cash_vnd} hero />
               <Tile
@@ -84,7 +84,7 @@ export function AdminFinancePage() {
                     <li key={bucket.status}>
                       <Link
                         to={`/admin/payouts?status=${bucket.status}`}
-                        className="flex flex-col gap-1 rounded-[14px] border border-foreground/12 px-4 py-3 text-foreground no-underline hover:bg-accent"
+                        className="flex flex-col gap-1 rounded-[0.875rem] border border-foreground/12 px-4 py-3 text-foreground no-underline hover:bg-accent"
                       >
                         <span className="text-sm">
                           {PAYOUT_STATUS_LABELS[bucket.status as PayoutStatus] ?? bucket.status} ·{" "}
@@ -121,15 +121,17 @@ function Tile({
     <li
       className={
         hero
-          ? "flex flex-col gap-1.5 rounded-[20px] bg-[#11804a] p-5 text-white"
-          : "flex flex-col gap-1.5 rounded-[20px] border border-foreground/10 bg-card p-5 text-card-foreground"
+          ? "row-span-3 grid grid-rows-subgrid gap-y-1.5 rounded-[1.25rem] bg-[#11804a] p-5 text-white"
+          : "row-span-3 grid grid-rows-subgrid gap-y-1.5 rounded-[1.25rem] border border-foreground/10 bg-card p-5 text-card-foreground"
       }
     >
       <span className="text-sm font-semibold opacity-85">{label}</span>
       <b className="text-2xl leading-none font-extrabold tracking-[-0.03em] tabular-nums">
         {formatVnd(vnd(value))}
       </b>
-      {note ? <span className="text-sm opacity-75">{note}</span> : null}
+      {/* Luôn có ô ghi chú (rỗng nếu không có) để nhãn/số/ghi chú của các thẻ cùng hàng thẳng
+          hàng nhau qua subgrid, kể cả khi nhãn dài xuống hai dòng. */}
+      <span className="text-sm opacity-75">{note}</span>
     </li>
   );
 }
@@ -174,7 +176,7 @@ function PlatformAccountPanel() {
                       onChange={(e) =>
                         setGateway(e.target.value as PlatformAccountInput["gateway_provider"])
                       }
-                      className="h-12 max-w-xs rounded-[12px] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base"
+                      className="h-12 max-w-xs rounded-[0.75rem] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base"
                     >
                       {GATEWAYS.map((g) => (
                         <option key={g} value={g}>
@@ -229,7 +231,7 @@ function EventsTable() {
         <div className="overflow-x-auto">
           <table
             aria-label="Đối soát theo sự kiện"
-            className="w-full min-w-[52rem] border-collapse text-[15px] tabular-nums [&_td]:px-3 [&_th]:px-3 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0"
+            className="w-full min-w-[52rem] border-collapse text-[0.9375rem] tabular-nums [&_td]:px-3 [&_th]:px-3 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0"
           >
             <thead>
               <tr className="text-left text-sm text-muted-foreground">
@@ -346,9 +348,9 @@ function EventRow({ row }: { row: FinanceEventRow }) {
               noValidate
               onSubmit={submit}
               aria-label={`Lập quyết toán cho ${row.title}`}
-              className="flex max-w-xl flex-col gap-3 rounded-[16px] border border-foreground/12 bg-field p-4"
+              className="flex max-w-xl flex-col gap-3 rounded-[1rem] border border-foreground/12 bg-field p-4"
             >
-              <label className="flex items-start gap-2 text-[15px]">
+              <label className="flex items-start gap-2 text-[0.9375rem]">
                 <input
                   type="checkbox"
                   checked={force}

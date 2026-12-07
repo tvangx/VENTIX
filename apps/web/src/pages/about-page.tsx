@@ -47,7 +47,7 @@ export function AboutPage() {
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
         <div className="relative mx-auto flex max-w-[82rem] flex-col gap-5 px-4 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16 xl:px-16">
-          <h1 className="m-0 text-[56px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[96px]">
+          <h1 className="m-0 text-[3.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[6rem]">
             Về <span className="font-serif font-medium text-stage-emphasis italic">VENTIX</span>
           </h1>
           <p className="m-0 max-w-[60ch] text-lg">
@@ -63,11 +63,11 @@ export function AboutPage() {
           {HIGHLIGHTS.map(({ icon: Icon, title, body }) => (
             <li
               key={title}
-              className="flex flex-col gap-3 rounded-[22px] border border-foreground/10 bg-card p-6 text-card-foreground"
+              className="flex flex-col gap-3 rounded-[1.375rem] border border-foreground/10 bg-card p-6 text-card-foreground"
             >
               <Icon aria-hidden="true" className="size-7 text-emphasis" />
               <b className="text-xl leading-tight font-extrabold">{title}</b>
-              <p className="m-0 text-[15px] text-muted-foreground">{body}</p>
+              <p className="m-0 text-[0.9375rem] text-muted-foreground">{body}</p>
             </li>
           ))}
         </ul>
@@ -75,7 +75,7 @@ export function AboutPage() {
         <section id="faq" aria-labelledby="faq-title" className="flex scroll-mt-24 flex-col gap-6">
           <h2
             id="faq-title"
-            className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[56px]"
+            className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[3.5rem]"
           >
             Câu hỏi <span className="font-serif font-medium text-emphasis italic">thường gặp</span>
           </h2>
@@ -93,16 +93,16 @@ export function AboutPage() {
                   {items.map((item) => (
                     <details
                       key={item.id}
-                      className="group rounded-[18px] border border-foreground/10 bg-card text-card-foreground open:border-emphasis/40"
+                      className="group rounded-[1.125rem] border border-foreground/10 bg-card text-card-foreground open:border-emphasis/40"
                     >
-                      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 rounded-[18px] px-5 py-4 text-[17px] font-bold outline-none focus-visible:ring-4 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 rounded-[1.125rem] px-5 py-4 text-[1.0625rem] font-bold outline-none focus-visible:ring-4 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                         {item.question}
                         <ChevronDown
                           aria-hidden="true"
                           className="mt-1 size-5 shrink-0 transition-transform group-open:rotate-180"
                         />
                       </summary>
-                      <p className="m-0 px-5 pb-5 text-[15px] leading-relaxed text-muted-foreground">
+                      <p className="m-0 px-5 pb-5 text-[0.9375rem] leading-relaxed text-muted-foreground">
                         {item.answer}
                       </p>
                     </details>
@@ -116,11 +116,11 @@ export function AboutPage() {
         <section
           id="lien-he"
           aria-labelledby="contact-title"
-          className="flex scroll-mt-24 flex-col gap-6 rounded-[28px] bg-stage p-6 text-stage-foreground md:p-10"
+          className="flex scroll-mt-24 flex-col gap-6 rounded-[1.75rem] bg-stage p-6 text-stage-foreground md:p-10"
         >
           <h2
             id="contact-title"
-            className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[56px]"
+            className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[3.5rem]"
           >
             Liên hệ{" "}
             <span className="font-serif font-medium text-stage-emphasis italic">ban quản trị</span>
@@ -171,7 +171,7 @@ function ContactItem({
   href?: string;
 }) {
   return (
-    <span className="flex items-start gap-3 rounded-[18px] border border-stage-foreground/15 p-4">
+    <span className="flex items-start gap-3 rounded-[1.125rem] border border-stage-foreground/15 p-4">
       <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-stage-emphasis" />
       <span className="flex flex-col gap-0.5">
         <span className="text-sm opacity-70">{label}</span>

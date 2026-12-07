@@ -31,7 +31,7 @@ export function ResalePage() {
     <div>
       <section className="bg-tier-3 text-tier-3-foreground">
         <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-10 md:px-8 md:py-16 xl:px-16">
-          <h1 className="m-0 text-[60px] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[120px]">
+          <h1 className="m-0 text-[3.75rem] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[7.5rem]">
             Sàn bán lại
           </h1>
           <p className="m-0 max-w-[44ch] text-lg md:text-xl">
@@ -43,7 +43,7 @@ export function ResalePage() {
         {status === "authenticated" ? (
           <>
             <Market />
-            <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-12">
+            <aside className="flex min-w-0 flex-[1_1_21.25rem] flex-col gap-12">
               <SellForm />
               <MyListings />
             </aside>
@@ -67,8 +67,8 @@ function Market() {
     .flatMap((page) => page.items)
     .filter((listing) => !mine.has(listing.id));
   return (
-    <section className="flex min-w-0 flex-[999_1_560px] flex-col items-start gap-7">
-      <h2 className="m-0 text-[32px] font-extrabold tracking-[-0.05em] md:text-[56px]">
+    <section className="flex min-w-0 flex-[999_1_35rem] flex-col items-start gap-7">
+      <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
         Đang <span className="font-serif font-medium text-emphasis italic">chờ chủ mới</span>
       </h2>
       <p className="m-0">
@@ -153,7 +153,7 @@ function ListingCard({
         Giá gốc {formatVnd(original)}
         {change === 0 ? "" : ` · ${change > 0 ? "+" : ""}${change}%`}
       </span>
-      <b className="text-[28px] leading-none">{formatVnd(price)}</b>
+      <b className="text-[1.75rem] leading-none">{formatVnd(price)}</b>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button
           type="button"
@@ -194,7 +194,7 @@ function SellForm() {
   const sellable = all.filter((ticket) => ticketGroup(ticket, eventOf(ticket), now) === "upcoming");
   const ticket = sellable.find((item) => item.id === picked) ?? sellable[0];
   return (
-    <section className="flex flex-col gap-5 bg-card p-6 text-card-foreground rounded-[18px]">
+    <section className="flex flex-col gap-5 bg-card p-6 text-card-foreground rounded-[1.125rem]">
       <h2 className="m-0 text-4xl leading-none font-extrabold tracking-[-0.04em]">
         Bán <span className="font-serif font-medium text-emphasis italic">vé của bạn</span>
       </h2>
@@ -216,14 +216,14 @@ function SellForm() {
           }}
         >
           <div className="flex flex-col gap-2">
-            <label htmlFor={selectId} className="text-[15px] font-semibold">
+            <label htmlFor={selectId} className="text-[0.9375rem] font-semibold">
               Vé muốn bán
             </label>
             <select
               id={selectId}
               value={ticket.id}
               onChange={(event) => setPicked(event.target.value)}
-              className="h-14 w-full rounded-[14px] border-0 border-b-4 border-input bg-field px-3 text-[17px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+              className="h-14 w-full rounded-[0.875rem] border-0 border-b-4 border-input bg-field px-3 text-[1.0625rem] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
             >
               {sellable.map((item) => (
                 <TicketOption key={item.id} ticket={item} event={eventOf(item)} />

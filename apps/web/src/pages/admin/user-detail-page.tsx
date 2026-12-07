@@ -39,7 +39,7 @@ export function AdminUserDetailPage() {
     <AdminPage title="Tài khoản" emphasis="người dùng">
       <Link
         to="/admin/users"
-        className="inline-flex w-fit items-center gap-1 rounded-full text-[15px] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+        className="inline-flex w-fit items-center gap-1 rounded-full text-[0.9375rem] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
       >
         <ChevronLeft aria-hidden="true" className="size-4" />
         Danh sách người dùng

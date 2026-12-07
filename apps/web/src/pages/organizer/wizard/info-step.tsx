@@ -188,7 +188,7 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
           onChange={(e) => set("description")(e.target.value)}
           error={errors.description}
         />
-        <fieldset className="m-0 flex min-w-0 flex-col gap-4 rounded-[18px] border-2 border-foreground/10 p-4 md:p-5">
+        <fieldset className="m-0 flex min-w-0 flex-col gap-4 rounded-[1.125rem] border-2 border-foreground/10 p-4 md:p-5">
           <legend className="px-1 text-sm font-bold">Lịch diễn</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
@@ -225,7 +225,7 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
             {schedule.noEndTime ? (
               <div className="flex flex-col justify-end gap-1.5">
                 <span className="text-sm font-semibold">Giờ kết thúc</span>
-                <p className="m-0 flex h-12 items-center rounded-[12px] border-2 border-dashed border-foreground/20 px-3 text-muted-foreground">
+                <p className="m-0 flex h-12 items-center rounded-[0.75rem] border-2 border-dashed border-foreground/20 px-3 text-muted-foreground">
                   Không đặt · mở tới hết ngày kết thúc
                 </p>
               </div>
@@ -252,7 +252,7 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
         <div className="flex flex-wrap items-end gap-3">
           <SelectField
             label="Địa điểm"
-            className="flex-[1_1_280px]"
+            className="flex-[1_1_17.5rem]"
             value={form.venue_id}
             onChange={(e) => set("venue_id")(e.target.value)}
             error={errors.venue_id}
@@ -339,7 +339,7 @@ function NewVenue({
     <div
       role="group"
       aria-label="Địa điểm mới"
-      className="flex flex-col gap-4 rounded-[18px] border-2 border-dashed border-foreground/30 p-4"
+      className="flex flex-col gap-4 rounded-[1.125rem] border-2 border-dashed border-foreground/30 p-4"
     >
       <b className="text-lg">Địa điểm mới</b>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,0.8fr)]">

@@ -51,7 +51,7 @@ const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 const IMAGE_MAX_BYTES = 15 * 1024 * 1024;
 
 const input =
-  "h-10 w-full min-w-0 rounded-[10px] border-0 border-b-[3px] border-input bg-field px-2.5 text-[15px] text-foreground outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-60";
+  "h-10 w-full min-w-0 rounded-[0.625rem] border-0 border-b-[3px] border-input bg-field px-2.5 text-[0.9375rem] text-foreground outline-none focus-visible:border-link focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-60";
 
 const SHAPES: { kind: ShapeKind; label: string }[] = [
   { kind: "rect", label: "Chữ nhật" },
@@ -79,6 +79,7 @@ export function PlacementPanel({
   snapToGrid,
   onSnapToGrid,
   overlaps,
+  className,
 }: {
   state: PlacementState;
   items: PlacementItem[];
@@ -92,6 +93,7 @@ export function PlacementPanel({
   snapToGrid: boolean;
   onSnapToGrid: (on: boolean) => void;
   overlaps: [PlacementItem, PlacementItem][];
+  className?: string;
 }) {
   const canvas = state.frame.canvas;
   const item = items.find((i) => i.id === selected) ?? null;
@@ -101,94 +103,10 @@ export function PlacementPanel({
 
   return (
     <div
-      className="flex flex-col gap-4 bg-card p-4 rounded-[18px]"
+      className={cn("flex flex-col gap-4 bg-card p-4 rounded-[1.125rem]", className)}
       role="group"
       aria-label="Chỉnh vị trí"
     >
-      <div className="flex flex-wrap items-end gap-3">
-        <NumberField
-          label="Khung rộng"
-          value={canvas.width}
-          min={1}
-          max={CANVAS_MAX}
-          disabled={readOnly}
-          onCommit={(width) => onState(resizeCanvas(state, { ...canvas, width }))}
-        />
-        <NumberField
-          label="Khung cao"
-          value={canvas.height}
-          min={1}
-          max={CANVAS_MAX}
-          disabled={readOnly}
-          onCommit={(height) => onState(resizeCanvas(state, { ...canvas, height }))}
-        />
-        {readOnly ? null : (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                const next = toggleStage(state);
-                onState(next);
-                onSelect(next.frame.stage ? "stage" : null);
-              }}
-            >
-              {state.frame.stage ? "Bỏ sân khấu" : "Thêm sân khấu"}
-            </Button>
-            <Button type="button" variant="outline" onClick={onReset}>
-              Xếp lại từ đầu
-            </Button>
-          </>
-        )}
-      </div>
-
-      {readOnly ? null : (
-        <label className="flex cursor-pointer items-center gap-2 text-[15px] font-semibold">
-          <input
-            type="checkbox"
-            className="size-5 accent-primary"
-            checked={snapToGrid}
-            onChange={(e) => onSnapToGrid(e.target.checked)}
-          />
-          Bắt dính lưới ({gridStep(canvas)} đơn vị)
-        </label>
-      )}
-
-      <div role="status">
-        {overlaps.length > 0 && !readOnly ? (
-          <div className="text-[15px]">
-            <p className="m-0 font-bold">
-              Có {overlaps.length} cặp hình chồng lên nhau (viền đứt trên sơ đồ). Vẫn lưu được.
-            </p>
-            <ul className="m-0 mt-1 list-disc pl-5">
-              {overlaps.slice(0, OVERLAPS_SHOWN).map(([a, b]) => (
-                <li key={`${a.id}|${b.id}`}>
-                  {itemName(a)} và {itemName(b)}
-                </li>
-              ))}
-              {overlaps.length > OVERLAPS_SHOWN ? (
-                <li>và {overlaps.length - OVERLAPS_SHOWN} cặp khác</li>
-              ) : null}
-            </ul>
-          </div>
-        ) : null}
-      </div>
-
-      {readOnly ? null : (
-        <BackgroundFields
-          background={background}
-          onBackground={onBackground}
-          onFitCanvas={(image) =>
-            onState(
-              resizeCanvas(state, {
-                width: canvas.width,
-                height: Math.min(CANVAS_MAX, (canvas.width * image.height) / image.width),
-              }),
-            )
-          }
-        />
-      )}
-
       <label className="flex flex-col gap-1 text-sm font-semibold">
         Phần đang chọn
         <select
@@ -214,6 +132,99 @@ export function PlacementPanel({
           onPreset={(preset) => change(item.id, applyPreset(item.placement, preset, canvas))}
         />
       ) : null}
+
+      <div role="status">
+        {overlaps.length > 0 && !readOnly ? (
+          <div className="text-[0.9375rem]">
+            <p className="m-0 font-bold">
+              Có {overlaps.length} cặp hình chồng lên nhau (viền đứt trên sơ đồ). Vẫn lưu được.
+            </p>
+            <ul className="m-0 mt-1 list-disc pl-5">
+              {overlaps.slice(0, OVERLAPS_SHOWN).map(([a, b]) => (
+                <li key={`${a.id}|${b.id}`}>
+                  {itemName(a)} và {itemName(b)}
+                </li>
+              ))}
+              {overlaps.length > OVERLAPS_SHOWN ? (
+                <li>và {overlaps.length - OVERLAPS_SHOWN} cặp khác</li>
+              ) : null}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Ít dùng: gom lại, gập được, để công cụ của phần đang chọn nằm ngay dưới sơ đồ. */}
+      <details className="group flex flex-col gap-4 border-t border-foreground/10 pt-3">
+        <summary className="cursor-pointer list-none text-[0.9375rem] font-bold">
+          <span className="inline-block transition-transform group-open:rotate-90">›</span> Khung,
+          lưới và ảnh nền
+        </summary>
+        <div className="mt-3 flex flex-col gap-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <NumberField
+              label="Khung rộng"
+              value={canvas.width}
+              min={1}
+              max={CANVAS_MAX}
+              disabled={readOnly}
+              onCommit={(width) => onState(resizeCanvas(state, { ...canvas, width }))}
+            />
+            <NumberField
+              label="Khung cao"
+              value={canvas.height}
+              min={1}
+              max={CANVAS_MAX}
+              disabled={readOnly}
+              onCommit={(height) => onState(resizeCanvas(state, { ...canvas, height }))}
+            />
+            {readOnly ? null : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const next = toggleStage(state);
+                    onState(next);
+                    onSelect(next.frame.stage ? "stage" : null);
+                  }}
+                >
+                  {state.frame.stage ? "Bỏ sân khấu" : "Thêm sân khấu"}
+                </Button>
+                <Button type="button" variant="outline" onClick={onReset}>
+                  Xếp lại từ đầu
+                </Button>
+              </>
+            )}
+          </div>
+
+          {readOnly ? null : (
+            <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] font-semibold">
+              <input
+                type="checkbox"
+                className="size-5 accent-primary"
+                checked={snapToGrid}
+                onChange={(e) => onSnapToGrid(e.target.checked)}
+              />
+              Bắt dính lưới ({gridStep(canvas)} đơn vị)
+            </label>
+          )}
+
+          {readOnly ? null : (
+            <BackgroundFields
+              background={background}
+              onBackground={onBackground}
+              onFitCanvas={(image) =>
+                onState(
+                  resizeCanvas(state, {
+                    width: canvas.width,
+                    height: Math.min(CANVAS_MAX, (canvas.width * image.height) / image.width),
+                  }),
+                )
+              }
+            />
+          )}
+        </div>
+      </details>
     </div>
   );
 }
@@ -343,7 +354,7 @@ function ItemFields({
       </div>
       {kind === "polygon" ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[15px]">{points} đỉnh</span>
+          <span className="text-[0.9375rem]">{points} đỉnh</span>
           <Button
             type="button"
             size="sm"
@@ -426,7 +437,7 @@ function BackgroundFields({
   return (
     <div role="group" aria-label="Ảnh nền" className="flex flex-col gap-2">
       <span className="text-sm font-semibold">Ảnh sơ đồ làm nền để vẽ theo</span>
-      <p className="m-0 text-[15px]">
+      <p className="m-0 text-[0.9375rem]">
         Chọn ảnh sơ đồ địa điểm (ảnh chụp, bản vẽ tay) để hiện mờ dưới sơ đồ, rồi kéo các khu khớp
         theo ảnh. Ảnh được lưu cùng sơ đồ khi bấm Lưu.
       </p>
@@ -448,7 +459,7 @@ function BackgroundFields({
           <input
             type="file"
             accept={IMAGE_TYPES}
-            className="text-[15px]"
+            className="text-[0.9375rem]"
             onChange={(e) => {
               pick(e.target.files?.[0]);
               e.target.value = "";

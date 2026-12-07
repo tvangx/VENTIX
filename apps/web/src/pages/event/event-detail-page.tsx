@@ -112,12 +112,12 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
           </div>
 
           <div className="flex flex-col gap-6 md:order-2">
-            <h1 className="m-0 text-[52px] leading-[0.88] font-extrabold tracking-[-0.055em] break-words md:text-[88px]">
+            <h1 className="m-0 text-[3.25rem] leading-[0.88] font-extrabold tracking-[-0.055em] break-words md:text-[5.5rem]">
               {event.title}
             </h1>
             <dl className="m-0 grid grid-cols-2 gap-4">
               <div>
-                <dt className="text-[13px] font-semibold">Khi nào</dt>
+                <dt className="text-[0.8125rem] font-semibold">Khi nào</dt>
                 <dd className="m-0 mt-0.5 text-lg font-extrabold md:text-xl">
                   {vnParts(event.start_at).weekday} {formatDate(event.start_at)}
                   <br />
@@ -127,7 +127,7 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
                 </dd>
               </div>
               <div>
-                <dt className="text-[13px] font-semibold">Ở đâu</dt>
+                <dt className="text-[0.8125rem] font-semibold">Ở đâu</dt>
                 <dd className="m-0 mt-0.5 text-lg font-extrabold md:text-xl">
                   {event.venue.name}
                   <br />
@@ -148,16 +148,16 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
 
       <section className="mx-auto grid max-w-[82rem] gap-8 px-4 py-14 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:px-8 md:py-20 xl:px-16">
         <div className="flex flex-col gap-4">
-          <h2 className="m-0 text-[44px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
+          <h2 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
             Về <span className="font-serif font-medium text-emphasis italic">đêm diễn</span>
           </h2>
-          <p className="m-0 max-w-[65ch] text-[17px] leading-relaxed whitespace-pre-line">
+          <p className="m-0 max-w-[65ch] text-[1.0625rem] leading-relaxed whitespace-pre-line">
             {event.description}
           </p>
         </div>
         <div className="flex flex-col items-start gap-2 self-start bg-card p-5 text-card-foreground md:rotate-[1.2deg]">
           <b className="text-xl">{event.venue.name}</b>
-          <span className="text-[15px]">{event.venue.address}</span>
+          <span className="text-[0.9375rem]">{event.venue.address}</span>
           <a
             href={mapsUrl(event.venue)}
             target="_blank"
@@ -169,13 +169,13 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
         </div>
       </section>
 
-      <div className="sticky bottom-4 z-30 mx-3 flex max-w-[720px] md:mx-auto items-center gap-3 rounded-full bg-secondary py-2 pr-2 pl-6 text-secondary-foreground shadow-lg">
-        <span className="flex-1 text-[13px] leading-tight">
+      <div className="sticky bottom-4 z-30 mx-3 flex max-w-[45rem] md:mx-auto items-center gap-3 rounded-full bg-secondary py-2 pr-2 pl-6 text-secondary-foreground shadow-lg">
+        <span className="flex-1 text-[0.8125rem] leading-tight">
           {minPrice === null ? (
             "Chưa có giá vé"
           ) : (
             <>
-              Từ <b className="text-[17px]">{formatVnd(minPrice)}</b>
+              Từ <b className="text-[1.0625rem]">{formatVnd(minPrice)}</b>
             </>
           )}
           <br />
@@ -200,7 +200,7 @@ function CoverTicket({ event, sale }: { event: CatalogDetail; sale: SaleState })
   const limit = sale.phase?.per_user_limit;
   return (
     <div className="relative md:order-1">
-      <div className="mx-auto w-full max-w-[520px] -rotate-3 bg-card text-card-foreground">
+      <div className="mx-auto w-full max-w-[32.5rem] -rotate-3 bg-card text-card-foreground">
         <Image
           src={src}
           className="block aspect-[16/10] w-full object-cover"
@@ -210,7 +210,7 @@ function CoverTicket({ event, sale }: { event: CatalogDetail; sale: SaleState })
               className="relative aspect-[16/10] overflow-hidden bg-tier-2 text-tier-2-foreground"
             >
               <span className="absolute -top-10 -right-10 size-48 rounded-full bg-current opacity-20" />
-              <span className="absolute bottom-2 left-5 text-[120px] leading-[0.8] font-extrabold tracking-[-0.06em]">
+              <span className="absolute bottom-2 left-5 text-[7.5rem] leading-[0.8] font-extrabold tracking-[-0.06em]">
                 {String(vnParts(event.start_at).day).padStart(2, "0")}
               </span>
             </div>
@@ -224,7 +224,7 @@ function CoverTicket({ event, sale }: { event: CatalogDetail; sale: SaleState })
       {limit ? (
         <div
           aria-hidden="true"
-          className="absolute -top-5 -right-1 size-[96px] rotate-12 md:top-auto md:right-4 md:-bottom-6 md:size-[130px]"
+          className="absolute -top-5 -right-1 size-[6rem] rotate-12 md:top-auto md:right-4 md:-bottom-6 md:size-[8.125rem]"
         >
           <svg viewBox="0 0 100 100" className="absolute inset-0 size-full">
             <polygon
@@ -257,12 +257,12 @@ function SaleCountdown({ sale, now }: { sale: SaleState; now: number }) {
   ];
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[15px] font-semibold">{caption}</span>
+      <span className="text-[0.9375rem] font-semibold">{caption}</span>
       {/* Nhãn đọc theo phút để trình đọc màn hình không đọc lại mỗi giây. */}
       <div
         role="timer"
         aria-label={`${caption} ${left.days} ngày ${left.hours} giờ ${left.minutes} phút`}
-        className="flex max-w-[440px] gap-2"
+        className="flex max-w-[27.5rem] gap-2"
       >
         {parts.map((part, i) => (
           <div
@@ -297,7 +297,7 @@ function TicketClassesSection({ event }: { event: CatalogDetail }) {
   return (
     <section className="bg-card text-card-foreground">
       <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-14 md:px-8 md:py-20 xl:px-16">
-        <h2 className="m-0 text-[44px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
+        <h2 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
           {countWord(classes.length)} hạng vé
           {seated ? (
             <>
@@ -316,7 +316,7 @@ function TicketClassesSection({ event }: { event: CatalogDetail }) {
                 TILTS[i % TILTS.length],
               )}
             >
-              <b className="block text-[26px] leading-tight font-extrabold md:text-[32px]">
+              <b className="block text-[1.625rem] leading-tight font-extrabold md:text-[2rem]">
                 {tc.name}
               </b>
               <span className="block text-lg font-extrabold">{formatVnd(tc.price_vnd)}</span>
@@ -352,7 +352,7 @@ function SalePhasesSection({
   if (phases.length === 0) return null;
   return (
     <section className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-14 md:px-8 md:py-20 xl:px-16">
-      <h2 className="m-0 text-[44px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
+      <h2 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
         {countWord(phases.length)} đợt{" "}
         <span className="font-serif font-medium text-emphasis italic">mở bán</span>
       </h2>
@@ -379,10 +379,10 @@ function SalePhasesSection({
                 Đợt {i + 1}
                 {current ? " · Đang mở" : ended ? " · Đã kết thúc" : ""}
               </span>
-              <b className="text-2xl leading-none font-extrabold md:text-[28px]">
+              <b className="text-2xl leading-none font-extrabold md:text-[1.75rem]">
                 {formatShortDateTime(phase.starts_at)} → {formatShortDateTime(phase.ends_at)}
               </b>
-              <span className="text-[15px]">{rules.join(" · ")}</span>
+              <span className="text-[0.9375rem]">{rules.join(" · ")}</span>
             </li>
           );
         })}
@@ -410,7 +410,7 @@ function MerchSection({ eventId }: { eventId: string }) {
     >
       <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-14 md:px-8 md:py-20 xl:px-16">
         <div className="flex flex-col gap-3">
-          <h2 className="m-0 text-[44px] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
+          <h2 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
             Merch <span className="font-serif font-medium text-stage-emphasis italic">đi kèm</span>
           </h2>
           <p className="m-0 max-w-[60ch] text-lg opacity-85">

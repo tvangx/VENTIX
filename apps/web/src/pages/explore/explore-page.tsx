@@ -47,10 +47,10 @@ export function ExplorePage() {
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
         <div className="relative mx-auto flex max-w-[82rem] flex-col gap-6 px-4 pt-8 pb-12 md:px-8 md:pt-14 md:pb-16 lg:flex-row lg:items-end lg:justify-between xl:px-16">
-          <h1 className="m-0 text-[56px] leading-[0.86] font-extrabold tracking-[-0.055em] whitespace-nowrap md:text-[96px] xl:text-[120px]">
+          <h1 className="m-0 text-[3.5rem] leading-[0.86] font-extrabold tracking-[-0.055em] whitespace-nowrap md:text-[6rem] xl:text-[7.5rem]">
             Khám phá
             {/* Dòng phụ là khối riêng có leading riêng: không kế thừa leading 0.86 của chữ lớn. */}
-            <span className="mt-2 block font-serif text-[28px] leading-tight font-medium tracking-[-0.02em] whitespace-normal text-stage-emphasis italic md:text-[40px] xl:text-[44px]">
+            <span className="mt-2 block font-serif text-[1.75rem] leading-tight font-medium tracking-[-0.02em] whitespace-normal text-stage-emphasis italic md:text-[2.5rem] xl:text-[2.75rem]">
               những đêm đang chờ bạn
             </span>
           </h1>
@@ -60,7 +60,7 @@ export function ExplorePage() {
             maxLength={MAX_QUERY_LENGTH}
             placeholder="Tên sự kiện, địa điểm"
             onSearch={(q) => update({ q })}
-            className="lg:max-w-[560px]"
+            className="lg:max-w-[35rem]"
           />
         </div>
       </section>
@@ -79,7 +79,7 @@ export function ExplorePage() {
               <span className="text-lg">Đang tìm…</span>
             ) : failed ? null : (
               <>
-                <b className="text-[40px] font-extrabold tracking-[-0.05em] md:text-[56px]">
+                <b className="text-[2.5rem] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
                   {items.length}
                   {list.hasNextPage ? "+" : ""}
                 </b>{" "}
@@ -134,7 +134,7 @@ export function ExplorePage() {
         ) : null}
 
         {!loading && !failed && items.length === 0 ? (
-          <div className="flex flex-col items-start gap-4 bg-card p-6 text-card-foreground md:p-10 rounded-[18px]">
+          <div className="flex flex-col items-start gap-4 bg-card p-6 text-card-foreground md:p-10 rounded-[1.125rem]">
             <p className="m-0 text-2xl font-extrabold tracking-[-0.03em]">
               Chưa có đêm nào khớp{" "}
               <span className="font-serif font-medium text-emphasis italic">bộ lọc này</span>
@@ -202,7 +202,7 @@ function SortSelect({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span id="sort-label" className="text-[15px] font-semibold">
+      <span id="sort-label" className="text-[0.9375rem] font-semibold">
         Sắp xếp
       </span>
       <Dropdown

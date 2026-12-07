@@ -80,7 +80,7 @@ export function Dropdown<T extends string>({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         className={cn(
-          "inline-flex h-11 min-w-[11.25rem] cursor-pointer items-center justify-between gap-3 rounded-full border-2 border-foreground/20 bg-card px-4 text-[15px] font-semibold text-card-foreground outline-none transition-colors hover:border-emphasis focus-visible:ring-4 focus-visible:ring-ring",
+          "inline-flex h-11 min-w-[11.25rem] cursor-pointer items-center justify-between gap-3 rounded-full border-2 border-foreground/20 bg-card px-4 text-[0.9375rem] font-semibold text-card-foreground outline-none transition-colors hover:border-emphasis focus-visible:ring-4 focus-visible:ring-ring",
           open && "border-emphasis",
         )}
       >
@@ -92,7 +92,7 @@ export function Dropdown<T extends string>({
         role="listbox"
         aria-labelledby={labelledBy}
         hidden={!open}
-        className="absolute top-full right-0 z-30 mt-2 max-h-80 min-w-full overflow-y-auto animate-[pop-in_140ms_ease-out] list-none rounded-[18px] border-2 border-foreground/10 bg-card p-1.5 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
+        className="absolute top-full right-0 z-30 mt-2 max-h-80 min-w-full overflow-y-auto animate-[pop-in_140ms_ease-out] list-none rounded-[1.125rem] border-2 border-foreground/10 bg-card p-1.5 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
       >
         {options.map((option, i) => (
           <li
@@ -103,7 +103,7 @@ export function Dropdown<T extends string>({
             onPointerEnter={() => setActive(i)}
             onClick={() => choose(i)}
             className={cn(
-              "flex cursor-pointer items-center justify-between gap-4 rounded-[12px] px-3.5 py-2.5 text-[15px] font-semibold whitespace-nowrap transition-colors",
+              "flex cursor-pointer items-center justify-between gap-4 rounded-[0.75rem] px-3.5 py-2.5 text-[0.9375rem] font-semibold whitespace-nowrap transition-colors",
               i === active ? "bg-accent text-accent-foreground" : "",
             )}
           >
