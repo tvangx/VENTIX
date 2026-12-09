@@ -47,6 +47,29 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | T-603  | 6    | Tài liệu                                                            | —                          | Todo       |     |                                                        |
 | T-604  | 6    | Hỗ trợ + tập dượt                                                   | —                          | Todo       |     |                                                        |
 
+## Task AI (UC-06 gợi ý, UC-16 trợ lý RAG)
+
+Đặc tả: [AI_PLAN.md](AI_PLAN.md), [ADR-0026](../adr/0026-ai-approach.md). Mốc: nộp báo cáo 2026-12-17, dừng code 2026-12-20, bảo vệ 2026-12-22.
+
+| ID    | Đợt    | Tên                                                   | Phụ thuộc               | Trạng thái | PR  | Ghi chú                                         |
+| ----- | ------ | ----------------------------------------------------- | ----------------------- | ---------- | --- | ----------------------------------------------- |
+| AI-00 | —      | Kế hoạch AI, ADR-0026, đặc tả UC-06/UC-16             | —                       | In review  |     | Xem runs/AI-00.md                               |
+| AI-01 | MUST   | Nền tảng ai-service, postgres-ai, Kong, LlmClient     | AI-00                   | Todo       |     | Cần Tuấn tạo khóa Gemini bậc miễn phí           |
+| AI-02 | MUST   | Ingest Inbox + catalog có nhãn (Wikidata, persona)    | AI-01                   | Todo       |     |                                                 |
+| AI-03 | MUST   | Recommender: tương tự, thịnh hành, thể loại, merch    | AI-02                   | Todo       |     |                                                 |
+| AI-04 | MUST   | Đánh giá recommender offline (tổng hợp + UCI)         | AI-03                   | Todo       |     |                                                 |
+| AI-05 | MUST   | Kho tri thức + truy xuất lai RRF                      | AI-01                   | Todo       |     |                                                 |
+| AI-06 | MUST   | Chat RAG: ý định, từ chối, trích nguồn, che PII       | AI-05                   | Todo       |     | Cần 2 người đọc                                 |
+| AI-07 | MUST   | Đánh giá RAG ≥ 50 câu                                 | AI-06                   | Todo       |     |                                                 |
+| AI-08 | MUST   | Deploy hoàn chỉnh lên EC2                             | Tới 20/12               | Todo       |     | 21/12                                           |
+| AI-09 | MUST   | FE: widget, lọc thể loại, ghi xem/click, khung chat   | AI-03, AI-06            | Todo       |     | Vũ review                                       |
+| AI-10 | SHOULD | "Dành cho bạn" + giải thích                           | AI-03                   | Todo       |     |                                                 |
+| AI-11 | SHOULD | Dự phòng LLM bằng Bedrock Nova                        | AI-06                   | Bỏ         |     | Tuấn bỏ 2026-12-09; dự phòng là chỉ truy xuất   |
+| AI-12 | SHOULD | Đánh giá trong CI + dashboard                         | AI-07                   | Todo       |     |                                                 |
+| AI-13 | COULD  | Tìm kiếm ngôn ngữ tự nhiên                            | AI-01, AI-03            | Todo       |     |                                                 |
+| AI-14 | COULD  | Công cụ chỉ đọc cho chatbot                           | AI-06                   | Todo       |     | Cần 2 người đọc                                 |
+| AI-15 | COULD  | Nháp mô tả sự kiện (+ tóm tắt bán vé)                 | AI-01                   | Todo       |     |                                                 |
+
 ## Task của Sơn/Vũ ảnh hưởng đến việc của Tuấn (theo dõi, không do agent làm)
 
 S-201b/S-605 (ID tạm) In review tại [#103](https://github.com/tvangx/VENTIX/pull/103): upload banner presign/confirm, sharp WebP + thumbnail, `banner_url`/`thumbnail_url` catalog, CONTRACT CHANGE additive đã chốt A + A. Xem [run report](runs/S-201b.md).
