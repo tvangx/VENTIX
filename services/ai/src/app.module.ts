@@ -1,0 +1,45 @@
+import { DynamicModule, MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
+import { AuthModule } from "@ticketing/auth-guard";
+import { Logger, RequestIdMiddleware } from "@ticketing/common";
+import { ENV, LOGGER } from "./app.tokens";
+import { HttpLoggingMiddleware } from "./common/http-logging.middleware";
+import type { Env } from "./config/env.schema";
+import { DbModule } from "./db/db-health.service";
+import { HealthController } from "./health/health.controller";
+import { MetricsController, MetricsService } from "./metrics/metrics";
+import { AiCoreModule } from "./modules/ai-core/ai-core.module";
+import { AiEnabledMiddleware } from "./modules/ai-core/ai-switch";
+import { StatusController } from "./modules/status/status.controller";
+
+@Module({})
+export class AppModule implements NestModule {
+  static register(env: Env, logger: Logger): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        DbModule,
+        AiCoreModule,
+        AuthModule.register({
+          issuer: env.AUTH_ISSUER,
+          audience: env.AUTH_AUDIENCE,
+          jwksUri: env.AUTH_JWKS_URI,
+          publicKeyPem: env.AUTH_PUBLIC_KEY_PEM,
+        }),
+      ],
+      controllers: [HealthController, MetricsController, StatusController],
+      providers: [
+        { provide: ENV, useValue: env },
+        { provide: LOGGER, useValue: logger },
+        MetricsService,
+      ],
+      // global + exports: để các module con (DbModule, AiCoreModule…) inject được ENV/LOGGER/metrics.
+      exports: [ENV, LOGGER, MetricsService],
+      global: true,
+    };
+  }
+
+  configure(consumer: MiddlewareConsumer): void {
+    // AiEnabledMiddleware sau RequestId để lỗi 503 vẫn mang request_id.
+    consumer.apply(RequestIdMiddleware, HttpLoggingMiddleware, AiEnabledMiddleware).forRoutes("*");
+  }
+}
