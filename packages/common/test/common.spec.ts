@@ -1,6 +1,6 @@
 import { HttpException } from "@nestjs/common";
 import { Writable } from "node:stream";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -50,6 +50,71 @@ describe("loadEnv", () => {
     } catch (e) {
       expect((e as Error).message).not.toContain("abc-secret");
     }
+  });
+
+  describe("fileVars (*_FILE)", () => {
+    const keySchema = z.object({ API_KEY: z.string().min(1) });
+    let dir: string;
+    beforeAll(async () => {
+      dir = await mkdtemp(join(tmpdir(), "ticketing-env-"));
+    });
+
+    it("reads K from K_FILE and trims the trailing newline", async () => {
+      const path = join(dir, "key");
+      await writeFile(path, "file-secret-value\n");
+      expect(loadEnv(keySchema, { API_KEY_FILE: path }, { fileVars: ["API_KEY"] })).toEqual({
+        API_KEY: "file-secret-value",
+      });
+    });
+
+    it("treats an empty K as unset so compose blanks do not conflict", async () => {
+      const path = join(dir, "key2");
+      await writeFile(path, "v2");
+      expect(
+        loadEnv(keySchema, { API_KEY: "", API_KEY_FILE: path }, { fileVars: ["API_KEY"] }),
+      ).toEqual({ API_KEY: "v2" });
+    });
+
+    it("rejects K and K_FILE set together without printing either value", async () => {
+      const path = join(dir, "key3");
+      await writeFile(path, "file-secret-3");
+      const run = () =>
+        loadEnv(
+          keySchema,
+          { API_KEY: "inline-secret", API_KEY_FILE: path },
+          { fileVars: ["API_KEY"] },
+        );
+      expect(run).toThrow(/API_KEY_FILE, not both/);
+      try {
+        run();
+      } catch (e) {
+        expect((e as Error).message).not.toContain("inline-secret");
+        expect((e as Error).message).not.toContain("file-secret-3");
+      }
+    });
+
+    it("fails on a missing or empty file without printing the path", async () => {
+      const missing = join(dir, "does-not-exist");
+      expect(() =>
+        loadEnv(keySchema, { API_KEY_FILE: missing }, { fileVars: ["API_KEY"] }),
+      ).toThrow(/API_KEY_FILE: file is not readable/);
+      try {
+        loadEnv(keySchema, { API_KEY_FILE: missing }, { fileVars: ["API_KEY"] });
+      } catch (e) {
+        expect((e as Error).message).not.toContain(missing);
+      }
+      const empty = join(dir, "empty");
+      await writeFile(empty, "  \n");
+      expect(() => loadEnv(keySchema, { API_KEY_FILE: empty }, { fileVars: ["API_KEY"] })).toThrow(
+        /API_KEY_FILE: file is empty/,
+      );
+    });
+
+    it("ignores K_FILE when K is not opted in", async () => {
+      const path = join(dir, "key4");
+      await writeFile(path, "should-not-be-read");
+      expect(() => loadEnv(keySchema, { API_KEY_FILE: path })).toThrow(/API_KEY/);
+    });
   });
 });
 
