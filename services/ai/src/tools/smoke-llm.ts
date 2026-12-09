@@ -29,12 +29,13 @@ async function main(): Promise<void> {
       breaker: new CircuitBreaker({ failureThreshold: 1, cooldownMs: 60_000 }),
       usage: new InMemoryUsageStore(),
       logger,
+      retry: { maxRetries: 0, baseDelayMs: 250, maxDelayMs: 250 },
     });
 
   const llm = new ResilientLlmClient(
     new GeminiLlmProvider(sdk.models, env.LLM_MODEL),
     executorFor("gemini", env.LLM_MODEL),
-    { defaultMaxOutputTokens: 64, logger },
+    { defaultMaxOutputTokens: 64, maxInputChars: env.LLM_MAX_INPUT_CHARS, logger },
   );
   const answer = await llm.generate({
     purpose: "smoke",
@@ -46,6 +47,7 @@ async function main(): Promise<void> {
     new GeminiEmbeddingBackend(sdk.models, env.EMBEDDING_MODEL, env.EMBEDDING_DIM),
     executorFor("gemini", env.EMBEDDING_MODEL),
     env.EMBEDDING_DIM,
+    { maxBatch: env.EMBED_MAX_BATCH, maxInputChars: env.EMBED_MAX_INPUT_CHARS },
   );
   const [vector] = await embedder.embed(["chính sách hoàn tiền vé"], "smoke");
 

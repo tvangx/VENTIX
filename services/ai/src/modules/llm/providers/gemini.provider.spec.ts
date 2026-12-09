@@ -13,7 +13,12 @@ function fakeModels(impl: (params: unknown) => Promise<unknown>) {
   return { models, calls };
 }
 
-const request = { purpose: "t", system: "SYS", prompt: "Hỏi gì đó", maxOutputTokens: 64 };
+const request = {
+  purpose: "eval" as const,
+  system: "SYS",
+  prompt: "Hỏi gì đó",
+  maxOutputTokens: 64,
+};
 
 describe("GeminiLlmProvider (fake SDK, no network)", () => {
   it("sends system instruction, token cap and abort signal — and never any tools", async () => {

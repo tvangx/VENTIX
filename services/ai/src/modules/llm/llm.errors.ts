@@ -6,7 +6,9 @@ export type LlmFailureReason =
   | "LLM_UNAVAILABLE"
   | "LLM_RATE_LIMITED"
   | "LLM_CIRCUIT_OPEN"
-  | "LLM_BUDGET_EXCEEDED";
+  | "LLM_BUDGET_EXCEEDED"
+  /** Nhà cung cấp trả 4xx (khác 429): yêu cầu sai, không tính vào circuit breaker. */
+  | "LLM_REQUEST_REJECTED";
 
 /**
  * Lỗi của lớp AI (LLM hoặc embedding). Kế thừa ProblemException nên nếu không được bắt
@@ -49,6 +51,24 @@ export class LlmCircuitOpenError extends AiDegradedError {
 export class LlmBudgetExceededError extends AiDegradedError {
   constructor() {
     super("LLM_BUDGET_EXCEEDED", "Daily AI token budget exhausted");
+  }
+}
+
+export class LlmRequestRejectedError extends AiDegradedError {
+  constructor() {
+    super("LLM_REQUEST_REJECTED", "AI provider rejected the request");
+  }
+}
+
+/**
+ * Đầu vào vượt trần cấu hình (LLM_MAX_INPUT_CHARS / EMBED_MAX_INPUT_CHARS): 422, không gọi
+ * nhà cung cấp, không tốn ngân sách. Không phải AI_DEGRADED vì lỗi nằm ở yêu cầu.
+ */
+export class AiInputTooLongError extends ProblemException {
+  constructor(maxChars: number) {
+    super("AI_INPUT_TOO_LONG", 422, `Input exceeds ${maxChars} characters`, {
+      max_chars: maxChars,
+    });
   }
 }
 

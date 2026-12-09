@@ -47,6 +47,11 @@ function executor(
       }),
       usage: new PgUsageStore(pool),
       logger,
+      retry: {
+        maxRetries: env.LLM_RETRY_MAX,
+        baseDelayMs: env.LLM_RETRY_BASE_MS,
+        maxDelayMs: env.LLM_RETRY_MAX_DELAY_MS,
+      },
     },
     metrics.ai,
   );
@@ -73,6 +78,7 @@ function executor(
           executor(env, logger, pool, metrics, provider.name, provider.model),
           {
             defaultMaxOutputTokens: env.LLM_MAX_OUTPUT_TOKENS,
+            maxInputChars: env.LLM_MAX_INPUT_CHARS,
             logger,
             onMasked: (counts) => metrics.ai.countMasked(counts),
           },
@@ -95,6 +101,7 @@ function executor(
           backend,
           executor(env, logger, pool, metrics, backend.name, backend.model),
           env.EMBEDDING_DIM,
+          { maxBatch: env.EMBED_MAX_BATCH, maxInputChars: env.EMBED_MAX_INPUT_CHARS },
           (counts) => metrics.ai.countMasked(counts),
         );
       },

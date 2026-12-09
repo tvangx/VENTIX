@@ -101,7 +101,7 @@ model faq_documents {
   source     String
   source_url String?
   content    String
-  trusted    Boolean      @default(true)
+  trusted    Boolean      @default(false)
   status     String       @default("ACTIVE")
   version    Int          @default(1)
   created_at DateTime     @default(now()) @db.Timestamptz(6)

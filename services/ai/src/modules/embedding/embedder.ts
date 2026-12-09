@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import type { GoogleGenAI } from "@google/genai";
 import { maskPii } from "../guardrail/pii";
 import type { ResilientExecutor } from "../llm/resilient-executor";
-import { estimateTokens } from "../llm/llm.types";
+import { AiInputTooLongError } from "../llm/llm.errors";
+import { AiPurpose, estimateTokens } from "../llm/llm.types";
 import { toProviderError } from "../llm/providers/gemini.provider";
 
 /** Một backend embedding thô (không che PII, không timeout); dùng qua ResilientEmbedder. */
@@ -16,7 +17,7 @@ export interface EmbeddingBackend {
 export interface Embedder {
   readonly model: string;
   readonly dim: number;
-  embed(texts: string[], purpose: string): Promise<number[][]>;
+  embed(texts: string[], purpose: AiPurpose): Promise<number[][]>;
 }
 
 export function l2Normalize(vector: number[]): number[] {
@@ -86,12 +87,23 @@ export class MockEmbeddingBackend implements EmbeddingBackend {
 
 export class EmbeddingShapeError extends Error {}
 
-/** Che PII → gọi backend qua ResilientExecutor → kiểm số chiều → chuẩn hóa L2. */
+export interface EmbedderLimits {
+  /** Số đoạn tối đa mỗi lượt gọi (EMBED_MAX_BATCH); danh sách dài hơn được tự chia lô. */
+  maxBatch: number;
+  /**
+   * Số ký tự tối đa mỗi đoạn (EMBED_MAX_INPUT_CHARS). Tài liệu Gemini: quá 8.192 token thì
+   * bị CẮT ÂM THẦM, nên vượt trần là lỗi 422 thay vì để vector mất nội dung.
+   */
+  maxInputChars: number;
+}
+
+/** Kiểm trần → che PII → chia lô → gọi backend qua ResilientExecutor → kiểm số chiều → chuẩn hóa L2. */
 export class ResilientEmbedder implements Embedder {
   constructor(
     private readonly backend: EmbeddingBackend,
     private readonly executor: ResilientExecutor,
     readonly dim: number,
+    private readonly limits: EmbedderLimits,
     private readonly onMasked?: (counts: ReturnType<typeof maskPii>["counts"]) => void,
   ) {}
 
@@ -99,24 +111,37 @@ export class ResilientEmbedder implements Embedder {
     return this.backend.model;
   }
 
-  async embed(texts: string[], purpose: string): Promise<number[][]> {
+  async embed(texts: string[], purpose: AiPurpose): Promise<number[][]> {
     if (texts.length === 0) return [];
+    if (texts.some((t) => t.length > this.limits.maxInputChars)) {
+      throw new AiInputTooLongError(this.limits.maxInputChars);
+    }
     const masked = texts.map((t) => {
       const result = maskPii(t);
       if (Object.values(result.counts).some((n) => n > 0)) this.onMasked?.(result.counts);
       return result.text;
     });
-    const estimated = masked.reduce((sum, t) => sum + estimateTokens(t), 0);
+    const vectors: number[][] = [];
+    // Tuần tự từng lô: mỗi lô qua ngân sách/breaker/retry riêng, không dồn quota cùng lúc.
+    for (let i = 0; i < masked.length; i += this.limits.maxBatch) {
+      vectors.push(...(await this.embedBatch(masked.slice(i, i + this.limits.maxBatch), purpose)));
+    }
+    return vectors;
+  }
+
+  private async embedBatch(batch: string[], purpose: AiPurpose): Promise<number[][]> {
+    const estimated = batch.reduce((sum, t) => sum + estimateTokens(t), 0);
     let vectors: number[][] = [];
     await this.executor.execute({
       purpose,
-      estimatedTokens: estimated,
+      estimatedInputTokens: estimated,
+      maxOutputTokens: 0,
       run: async (signal) => {
-        const raw = await this.backend.embedBatch(masked, signal);
+        const raw = await this.backend.embedBatch(batch, signal);
         // Sai hình dạng được tính là lỗi nhà cung cấp (breaker + AI_DEGRADED), không lưu vector hỏng.
-        if (raw.length !== masked.length || raw.some((v) => v.length !== this.dim)) {
+        if (raw.length !== batch.length || raw.some((v) => v.length !== this.dim)) {
           throw new EmbeddingShapeError(
-            `expected ${masked.length} vectors of ${this.dim} dims from ${this.backend.model}`,
+            `expected ${batch.length} vectors of ${this.dim} dims from ${this.backend.model}`,
           );
         }
         vectors = raw.map(l2Normalize);

@@ -93,7 +93,7 @@ describe("ai-service (integration, postgres-ai with pgvector via Testcontainers)
         "Áo thun lưu niệm tour",
         "Hội thảo công nghệ",
       ];
-      const vectors = await embedder.embed(texts, "int-test");
+      const vectors = await embedder.embed(texts, "kb-index");
       const ids: string[] = [];
       for (const [i, text] of texts.entries()) {
         const id = randomUUID();
@@ -185,6 +185,44 @@ describe("ai-service (integration, postgres-ai with pgvector via Testcontainers)
       ).rejects.toThrow(/interactions_purchase_order_chk/);
     });
 
+    it("review fixes: faq trusted defaults false; anonymous_id and purpose are format-checked", async () => {
+      const doc = randomUUID();
+      await db.admin.query(
+        `INSERT INTO faq_documents (id, title, source, content) VALUES ($1, 't', 'int', 'c')`,
+        [doc],
+      );
+      const trusted = await db.admin.query<{ trusted: boolean }>(
+        "SELECT trusted FROM faq_documents WHERE id = $1",
+        [doc],
+      );
+      expect(trusted.rows[0]?.trusted).toBe(false);
+
+      const item = randomUUID();
+      await db.admin.query(
+        `INSERT INTO items (id, item_type, ref_id, title, content) VALUES ($1, 'EVENT', $2, 't', 'c')`,
+        [item, randomUUID()],
+      );
+      const view = (anon: string) =>
+        db.admin.query(
+          `INSERT INTO interactions (anonymous_id, item_id, kind) VALUES ($1, $2, 'VIEW')`,
+          [anon, item],
+        );
+      await expect(view("V1StGXR8_Z5jdHi6B-myT")).resolves.toBeDefined();
+      await expect(view("alice@example.com")).rejects.toThrow(
+        /interactions_anonymous_id_format_chk/,
+      );
+
+      const usage = (purpose: string) =>
+        db.admin.query(
+          `INSERT INTO llm_usage (id, purpose, provider, model, status, input_tokens, output_tokens, latency_ms)
+           VALUES ($1, $2, 'mock', 'mock-llm', 'OK', 0, 0, 0)`,
+          [randomUUID(), purpose],
+        );
+      await expect(usage("Free text with PII a@b.vn")).rejects.toThrow(
+        /llm_usage_purpose_format_chk/,
+      );
+    });
+
     it("refuses a citation outside the retrieved chunks and defaults a 30-day TTL", async () => {
       const session = randomUUID();
       await db.admin.query("INSERT INTO chat_sessions (id) VALUES ($1)", [session]);
@@ -207,20 +245,20 @@ describe("ai-service (integration, postgres-ai with pgvector via Testcontainers)
   describe("LlmClient (Mock) against llm_usage", () => {
     it("writes usage rows and enforces the daily budget from the database", async () => {
       const llm = app.get<LlmClient>(LLM_CLIENT);
-      await llm.generate({ purpose: "int-llm", system: "s", prompt: "xin chào" });
+      await llm.generate({ purpose: "eval", system: "s", prompt: "xin chào" });
       const rows = await db.admin.query<{ status: string; provider: string }>(
-        "SELECT status, provider FROM llm_usage WHERE purpose = 'int-llm'",
+        "SELECT status, provider FROM llm_usage WHERE purpose = 'eval'",
       );
       expect(rows.rows).toEqual([{ status: "OK", provider: "mock" }]);
 
       // Một lượt khác hôm nay đã tiêu gần hết trần 2000 token.
       await db.admin.query(
         `INSERT INTO llm_usage (id, purpose, provider, model, status, input_tokens, output_tokens, latency_ms)
-         VALUES ($1, 'other', 'mock', 'mock-llm', 'OK', 1500, 400, 1)`,
+         VALUES ($1, 'smoke', 'mock', 'mock-llm', 'OK', 1500, 400, 1)`,
         [randomUUID()],
       );
       await expect(
-        llm.generate({ purpose: "int-llm", system: "s", prompt: "xin chào" }),
+        llm.generate({ purpose: "eval", system: "s", prompt: "xin chào" }),
       ).rejects.toBeInstanceOf(LlmBudgetExceededError);
     });
   });

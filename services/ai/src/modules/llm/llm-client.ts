@@ -1,11 +1,14 @@
 import type { Logger } from "@ticketing/common";
 import { maskPii, totalMasked } from "../guardrail/pii";
+import { AiInputTooLongError } from "./llm.errors";
 import type { LlmClient, LlmProvider, LlmRequest, LlmResult } from "./llm.types";
 import { estimateTokens } from "./llm.types";
 import type { ResilientExecutor } from "./resilient-executor";
 
 export interface ResilientLlmClientOptions {
   defaultMaxOutputTokens: number;
+  /** Trần tổng ký tự system + prompt (LLM_MAX_INPUT_CHARS); vượt thì 422, không gọi provider. */
+  maxInputChars: number;
   logger: Logger;
   /** Đếm số PII đã che theo loại (metric); không nhận giá trị gốc. */
   onMasked?: (counts: ReturnType<typeof maskPii>["counts"]) => void;
@@ -27,6 +30,10 @@ export class ResilientLlmClient implements LlmClient {
   }
 
   async generate(request: LlmRequest): Promise<LlmResult> {
+    // Kiểm trước mọi thứ: một prompt rất dài có thể ăn phần lớn ngân sách ngày (review AI-01 #7).
+    if (request.system.length + request.prompt.length > this.options.maxInputChars) {
+      throw new AiInputTooLongError(this.options.maxInputChars);
+    }
     const system = maskPii(request.system);
     const prompt = maskPii(request.prompt);
     const masked = {
@@ -46,10 +53,8 @@ export class ResilientLlmClient implements LlmClient {
     };
     const output = await this.executor.execute({
       purpose: request.purpose,
-      estimatedTokens:
-        estimateTokens(safeRequest.system) +
-        estimateTokens(safeRequest.prompt) +
-        (safeRequest.maxOutputTokens ?? 0),
+      estimatedInputTokens: estimateTokens(safeRequest.system) + estimateTokens(safeRequest.prompt),
+      maxOutputTokens: safeRequest.maxOutputTokens ?? 0,
       run: (signal) => this.provider.generate(safeRequest, signal),
     });
     this.options.logger.info(

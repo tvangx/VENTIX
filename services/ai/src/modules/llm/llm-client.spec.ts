@@ -6,7 +6,9 @@ import {
   AiDegradedError,
   LlmBudgetExceededError,
   LlmCircuitOpenError,
+  AiInputTooLongError,
   LlmRateLimitedError,
+  LlmRequestRejectedError,
   LlmTimeoutError,
   LlmUnavailableError,
 } from "./llm.errors";
@@ -34,6 +36,8 @@ function setup(
     failures?: number;
     cooldownMs?: number;
     usage?: UsageStore;
+    maxRetries?: number;
+    maxInputChars?: number;
   } = {},
 ) {
   let clock = Date.UTC(2026, 11, 10, 8, 0, 0);
@@ -49,6 +53,7 @@ function setup(
     now,
   });
   const provider = new MockLlmProvider();
+  const sleeps: number[] = [];
   const executor = new ResilientExecutor({
     provider: provider.name,
     model: provider.model,
@@ -58,18 +63,25 @@ function setup(
     usage,
     logger,
     now,
+    retry: { maxRetries: overrides.maxRetries ?? 0, baseDelayMs: 100, maxDelayMs: 1000 },
+    random: () => 0.5,
+    sleep: (ms) => {
+      sleeps.push(ms);
+      return Promise.resolve();
+    },
   });
   const masked: Array<Record<string, number>> = [];
   const client = new ResilientLlmClient(provider, executor, {
     defaultMaxOutputTokens: 256,
+    maxInputChars: overrides.maxInputChars ?? 10_000,
     logger,
     onMasked: (c) => masked.push(c),
   });
-  return { client, provider, breaker, usage, lines, advance, masked };
+  return { client, provider, breaker, usage, lines, advance, masked, sleeps, executor };
 }
 
 const ask = (prompt = "Chính sách hoàn tiền?") => ({
-  purpose: "test",
+  purpose: "eval" as const,
   system: "Chỉ trả lời từ ngữ cảnh.",
   prompt,
 });
@@ -78,12 +90,12 @@ describe("ResilientLlmClient (Mock)", () => {
   it("returns the mock answer with tokens and latency, and records usage", async () => {
     const { client, usage } = setup();
     const result = await client.generate(ask());
-    expect(result.text).toBe("[mock] test");
+    expect(result.text).toBe("[mock] eval");
     expect(result.model).toBe("mock-llm");
     expect(result.inputTokens).toBeGreaterThan(0);
     expect(result.outputTokens).toBeGreaterThan(0);
     expect((usage as InMemoryUsageStore).records).toEqual([
-      expect.objectContaining({ status: "OK", purpose: "test", provider: "mock" }),
+      expect.objectContaining({ status: "OK", purpose: "eval" as const, provider: "mock" }),
     ]);
   });
 
@@ -140,7 +152,7 @@ describe("ResilientLlmClient (Mock)", () => {
     it("lets a slow-but-in-time answer through", async () => {
       const { client, provider } = setup({ timeoutMs: 500 });
       provider.setBehavior({ kind: "reply", delayMs: 20 });
-      await expect(client.generate(ask())).resolves.toMatchObject({ text: "[mock] test" });
+      await expect(client.generate(ask())).resolves.toMatchObject({ text: "[mock] eval" });
     });
   });
 
@@ -234,7 +246,7 @@ describe("ResilientLlmClient (Mock)", () => {
       await expect(client.generate(ask())).resolves.toBeDefined();
       // Hôm nay đã tiêu thêm 200 token (lượt khác) → 200 + ~16 đã dùng + 269 > 400.
       await usage.record({
-        purpose: "other",
+        purpose: "smoke",
         provider: "mock",
         model: "mock-llm",
         status: "OK",
@@ -283,7 +295,156 @@ describe("ResilientLlmClient (Mock)", () => {
         record: () => Promise.reject(new Error("insert failed")),
       };
       const { client } = setup({ usage: flaky });
-      await expect(client.generate(ask())).resolves.toMatchObject({ text: "[mock] test" });
+      await expect(client.generate(ask())).resolves.toMatchObject({ text: "[mock] eval" });
     });
+  });
+  describe("failure classification (review #2)", () => {
+    it("4xx caused by a bad request does NOT count toward the circuit breaker", async () => {
+      const { client, provider, breaker } = setup({ failures: 2 });
+      provider.setBehavior({ kind: "http_error", status: 400 });
+      for (let i = 0; i < 5; i += 1) {
+        const error = await client.generate(ask()).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(LlmRequestRejectedError);
+        expect((error as AiDegradedError).getStatus()).toBe(503);
+      }
+      expect(breaker.state).toBe("closed");
+      expect(provider.calls).toHaveLength(5);
+    });
+
+    it.each([500, 502, 503, 429])(
+      "provider status %p counts toward the breaker",
+      async (status) => {
+        const { client, provider, breaker } = setup({ failures: 2 });
+        provider.setBehavior({ kind: "http_error", status });
+        await expect(client.generate(ask())).rejects.toBeInstanceOf(AiDegradedError);
+        await expect(client.generate(ask())).rejects.toBeInstanceOf(AiDegradedError);
+        expect(breaker.state).toBe("open");
+      },
+    );
+
+    it("network errors (status 0) count toward the breaker", async () => {
+      const { client, provider, breaker } = setup({ failures: 1 });
+      provider.setBehavior({ kind: "http_error", status: 0 });
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmUnavailableError);
+      expect(breaker.state).toBe("open");
+    });
+
+    it("a 4xx half-open trial releases the slot without closing or re-opening", async () => {
+      const { client, provider, breaker, advance } = setup({ failures: 1, cooldownMs: 1000 });
+      provider.setBehavior({ kind: "http_error", status: 500 });
+      await expect(client.generate(ask())).rejects.toThrow();
+      advance(1000);
+      provider.setBehavior({ kind: "http_error", status: 400 });
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmRequestRejectedError);
+      expect(breaker.state).toBe("half_open");
+      provider.setBehavior({ kind: "reply" });
+      await client.generate(ask());
+      expect(breaker.state).toBe("closed");
+    });
+  });
+
+  describe("timeout charges the budget (review #3)", () => {
+    it("records estimated input + max output tokens on timeout", async () => {
+      const { client, provider, usage } = setup({ timeoutMs: 20 });
+      provider.setBehavior({ kind: "hang" });
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmTimeoutError);
+      const rec = (usage as InMemoryUsageStore).records.at(-1);
+      expect(rec).toMatchObject({ status: "TIMEOUT", outputTokens: 256, tokensEstimated: true });
+      expect(rec?.inputTokens).toBeGreaterThan(0);
+    });
+
+    it("repeated timeouts exhaust the daily budget", async () => {
+      // mỗi lượt ≈ 13 + 256 = 269; trần 600 → lượt thứ 3 bị từ chối vì ngân sách
+      const { client, provider } = setup({ timeoutMs: 20, budget: 600, failures: 10 });
+      provider.setBehavior({ kind: "hang" });
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmTimeoutError);
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmTimeoutError);
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmBudgetExceededError);
+      expect(provider.calls).toHaveLength(2);
+    });
+  });
+
+  describe("bounded retry with backoff + jitter (review #8)", () => {
+    it("retries a transient 503 and succeeds, sleeping with jittered backoff", async () => {
+      const { client, provider, usage, sleeps, breaker } = setup({ maxRetries: 2, failures: 1 });
+      provider.enqueue({ kind: "http_error", status: 503 }, { kind: "http_error", status: 429 });
+      await expect(client.generate(ask())).resolves.toMatchObject({ text: "[mock] eval" });
+      expect(provider.calls).toHaveLength(3);
+      // random()=0.5 → floor(0.5 * min(1000, 100*2^(n-1)))
+      expect(sleeps).toEqual([50, 100]);
+      expect((usage as InMemoryUsageStore).records.map((r) => r.status)).toEqual([
+        "ERROR",
+        "ERROR",
+        "OK",
+      ]);
+      // các lần thử trong cùng một lượt chỉ tính MỘT kết quả cho breaker
+      expect(breaker.state).toBe("closed");
+    });
+
+    it("gives up after maxRetries and counts one breaker failure", async () => {
+      const { client, provider, breaker, sleeps } = setup({ maxRetries: 2, failures: 2 });
+      provider.setBehavior({ kind: "http_error", status: 500 });
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmUnavailableError);
+      expect(provider.calls).toHaveLength(3);
+      expect(sleeps).toHaveLength(2);
+      expect(breaker.state).toBe("closed");
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmUnavailableError);
+      expect(breaker.state).toBe("open");
+    });
+
+    it("does not retry a 4xx request error", async () => {
+      const { client, provider, sleeps } = setup({ maxRetries: 3 });
+      provider.setBehavior({ kind: "http_error", status: 400 });
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmRequestRejectedError);
+      expect(provider.calls).toHaveLength(1);
+      expect(sleeps).toHaveLength(0);
+    });
+
+    it("does not retry a timeout", async () => {
+      const { client, provider, sleeps } = setup({ maxRetries: 3, timeoutMs: 20 });
+      provider.setBehavior({ kind: "hang" });
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmTimeoutError);
+      expect(provider.calls).toHaveLength(1);
+      expect(sleeps).toHaveLength(0);
+    });
+
+    it("stops retrying when the budget is used up meanwhile", async () => {
+      // Lần kiểm đầu thấy 0 token; trước lần retry, lượt khác đã tiêu hết trần.
+      let reads = 0;
+      const usage: UsageStore = {
+        tokensUsedSince: () => Promise.resolve(reads++ === 0 ? 0 : 1_000_000),
+        record: () => Promise.resolve(),
+      };
+      const { client, provider, sleeps } = setup({ maxRetries: 3, usage });
+      provider.setBehavior({ kind: "http_error", status: 503 });
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmUnavailableError);
+      expect(provider.calls).toHaveLength(1);
+      expect(sleeps).toHaveLength(0);
+    });
+
+    it("backoff delay is capped by maxDelayMs and uses full jitter", () => {
+      const { executor } = setup({ maxRetries: 3 });
+      expect(executor.backoffDelay(1)).toBe(50);
+      expect(executor.backoffDelay(2)).toBe(100);
+      expect(executor.backoffDelay(10)).toBe(500);
+    });
+  });
+
+  describe("input length cap (review #7)", () => {
+    it("rejects an over-long prompt with 422 AI_INPUT_TOO_LONG before any provider call", async () => {
+      const { client, provider, usage } = setup({ maxInputChars: 200 });
+      const error = await client.generate(ask("x".repeat(500))).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AiInputTooLongError);
+      expect((error as AiInputTooLongError).getStatus()).toBe(422);
+      expect(provider.calls).toHaveLength(0);
+      expect((usage as InMemoryUsageStore).records).toHaveLength(0);
+    });
+  });
+
+  it("rejects an unknown purpose label at runtime", async () => {
+    const { client } = setup();
+    await expect(
+      client.generate({ ...ask(), purpose: "free text" as unknown as "eval" }),
+    ).rejects.toThrow(/unknown AI purpose/);
   });
 });

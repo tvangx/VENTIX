@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
+import type { AiPurpose } from "./llm.types";
 
 export type UsageStatus = "OK" | "ERROR" | "TIMEOUT" | "REJECTED";
 
 export interface UsageRecord {
-  purpose: string;
+  purpose: AiPurpose;
   provider: string;
   model: string;
   status: UsageStatus;

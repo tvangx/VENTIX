@@ -2,11 +2,17 @@
  * Che PII trước khi văn bản tới LLM, embedding, log hoặc DB (ADR-0026 quyết định 7, AI_PLAN §10).
  *
  * Phạm vi và giới hạn (ghi vào báo cáo):
- * - Email, số điện thoại Việt Nam (0… / +84…, cho phép khoảng trắng, chấm, gạch), CCCD 12 số,
- *   CMND 9 số (liền nhau).
+ * - Chuẩn hóa NFKC trước: chữ số/ký tự full-width ("０９１２…", "＠") thành ASCII.
+ * - Email.
+ * - Số điện thoại Việt Nam: 0… / 84… / +84… / (+84)… / +84 (0)…, cho phép dấu cách, chấm, gạch.
+ * - CCCD 12 số và CMND 9 số: liền nhau hoặc chia nhóm 3-3-3(-3) / 4-4-4 bằng CÙNG một dấu
+ *   (cách, chấm, gạch).
+ * - Hộ chiếu Việt Nam: 1 chữ cái + 7 chữ số.
+ * - Dãy 9 số có ngữ cảnh tiền tệ ("giá 150.000.000", "150000000 đồng") KHÔNG bị che.
+ *   Đánh đổi: một CMND đứng ngay sau "giá"/trước "đồng" sẽ lọt.
  * - Họ tên chỉ được che khi đi sau cụm dẫn ("tên tôi là", "họ tên:", "tôi là" + chữ hoa…).
  *   Regex không thể nhận ra mọi họ tên; tên đứng một mình không có cụm dẫn sẽ lọt.
- * - Thiên về che thừa: dãy 9 hoặc 12 chữ số liền nhau (kể cả số tiền không có dấu chấm) bị che.
+ * - Mã dạng 1 chữ + 7 số khác (nếu có) bị che nhầm thành [ID_NUMBER] (thiên về che thừa).
  */
 
 export type PiiKind = "email" | "phone" | "id_number" | "name";
@@ -25,11 +31,38 @@ export const PII_TOKENS: Record<PiiKind, string> = {
 };
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+
+// Ranh giới số: không dính chữ/số, và không phải một phần của dãy số dài hơn có dấu phân cách.
+const NUM_START = "(?<![\\p{L}\\d])(?<!\\d[ .\\-])";
+const NUM_END = "(?![\\p{L}\\d])(?![ .\\-]\\d)";
+
+// Hộ chiếu chạy trước để "C1234567" không bị phần khác cắt.
+const PASSPORT = new RegExp(`${NUM_START}[A-Za-z]\\d{7}${NUM_END}`, "gu");
 // CCCD 12 số chạy TRƯỚC số điện thoại để dãy 12 số bắt đầu bằng 0 không bị cắt thành SĐT.
-const ID_12 = /(?<!\d)\d{12}(?!\d)/g;
-// Di động 10 số (0 + 9) hoặc cố định 11 số (0 + 10); dạng +84/84 bỏ số 0 đầu.
-const PHONE = /(?<![\d+])(?:\+84|84|0)[\s.-]?(?:\d[\s.-]?){8,9}\d(?!\d)/g;
-const ID_9 = /(?<!\d)\d{9}(?!\d)/g;
+// \1/\2: nhóm phải dùng CÙNG một dấu phân cách (tránh gộp các số rời như ngày giờ).
+const ID_12 = new RegExp(
+  `${NUM_START}(?:\\d{12}|\\d{3}([ .\\-])\\d{3}\\1\\d{3}\\1\\d{3}|\\d{4}([ .\\-])\\d{4}\\2\\d{4})${NUM_END}`,
+  "gu",
+);
+// Di động: 0 + 9 số; cố định: 0 + 10 số. Dạng quốc tế bỏ số 0 (có thể ghi "(0)").
+const PHONE = new RegExp(
+  `(?<![\\p{L}\\d+(])(?:\\(\\s*\\+?84\\s*\\)|\\+?84)[ .\\-]*(?:\\(0\\)[ .\\-]*)?\\d(?:[ .\\-]?\\d){8,9}${NUM_END}` +
+    `|${NUM_START}0\\d(?:[ .\\-]?\\d){8,9}${NUM_END}`,
+  "gu",
+);
+const ID_9 = new RegExp(`${NUM_START}(?:\\d{9}|\\d{3}([ .\\-])\\d{3}\\1\\d{3})${NUM_END}`, "gu");
+
+// Ngữ cảnh tiền tệ cho dãy 9 số (nit review: không che nhầm giá tiền).
+const MONEY_BEFORE =
+  /(?:giá|phí|tổng|tiền|thanh\s+toán|hoàn|trả|số\s+dư|chi\s+phí|doanh\s+thu)(?:\s+vé)?\s*(?:là|:|=)?\s*$/iu;
+const MONEY_AFTER = /^\s*(?:đ|₫|đồng|vnđ|vnd|k(?![\p{L}])|nghìn|ngàn|triệu)/iu;
+
+function isMoneyContext(text: string, start: number, end: number): boolean {
+  return (
+    MONEY_BEFORE.test(text.slice(Math.max(0, start - 30), start)) ||
+    MONEY_AFTER.test(text.slice(end, end + 12))
+  );
+}
 
 /** Viết cụm từ thành regex không phân biệt hoa thường mà KHÔNG dùng cờ `i` (cờ `i` làm \p{Lu} khớp cả chữ thường). */
 function caseless(phrase: string): string {
@@ -85,32 +118,55 @@ const WEAK_NAME = new RegExp(
   "gu",
 );
 
+interface MatchInfo {
+  match: string;
+  /** Nhóm bắt đầu tiên (cụm dẫn của họ tên); "" nếu không có. */
+  first: string;
+  start: number;
+  whole: string;
+}
+
+/** Trả chuỗi thay thế, hoặc null để GIỮ NGUYÊN (không đếm). */
+type Replacer = (info: MatchInfo) => string | null;
+
 function replaceCounting(
   text: string,
   pattern: RegExp,
-  replacer: (match: string, ...groups: string[]) => string,
+  replacer: Replacer,
 ): { text: string; count: number } {
   let count = 0;
   const out = text.replace(pattern, (match: string, ...rest: unknown[]) => {
+    // Đối số của callback: các nhóm bắt, rồi offset (number), rồi toàn chuỗi.
+    const offsetIndex = rest.findIndex((value) => typeof value === "number");
+    const start = rest[offsetIndex] as number;
+    const whole = rest[offsetIndex + 1] as string;
+    const first = typeof rest[0] === "string" && offsetIndex > 0 ? rest[0] : "";
+    const replaced = replacer({ match, first, start, whole });
+    if (replaced === null) return match;
     count += 1;
-    const groups = rest.filter((value): value is string => typeof value === "string");
-    return replacer(match, ...groups);
+    return replaced;
   });
   return { text: out, count };
 }
 
 export function maskPii(input: string): MaskResult {
-  // NFC trước: chữ tiếng Việt dạng tổ hợp (NFD) sẽ làm lệch ranh giới từ.
-  let text = input.normalize("NFC");
+  // NFKC: gộp chữ tiếng Việt dạng tổ hợp (NFD) và đổi chữ số/ký tự full-width về ASCII.
+  let text = input.normalize("NFKC");
   const counts: Record<PiiKind, number> = { email: 0, phone: 0, id_number: 0, name: 0 };
 
-  const steps: ReadonlyArray<[PiiKind, RegExp, (m: string, ...g: string[]) => string]> = [
+  const steps: ReadonlyArray<[PiiKind, RegExp, Replacer]> = [
     ["email", EMAIL, () => PII_TOKENS.email],
+    ["id_number", PASSPORT, () => PII_TOKENS.id_number],
     ["id_number", ID_12, () => PII_TOKENS.id_number],
     ["phone", PHONE, () => PII_TOKENS.phone],
-    ["id_number", ID_9, () => PII_TOKENS.id_number],
-    ["name", EXPLICIT_NAME, (_m, cue = "") => `${cue}${PII_TOKENS.name}`],
-    ["name", WEAK_NAME, (_m, cue = "") => `${cue}${PII_TOKENS.name}`],
+    [
+      "id_number",
+      ID_9,
+      ({ match, start, whole }) =>
+        isMoneyContext(whole, start, start + match.length) ? null : PII_TOKENS.id_number,
+    ],
+    ["name", EXPLICIT_NAME, ({ first }) => `${first}${PII_TOKENS.name}`],
+    ["name", WEAK_NAME, ({ first }) => `${first}${PII_TOKENS.name}`],
   ];
   for (const [kind, pattern, replacer] of steps) {
     const result = replaceCounting(text, pattern, replacer);

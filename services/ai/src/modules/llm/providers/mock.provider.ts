@@ -17,6 +17,8 @@ export class MockLlmProvider implements LlmProvider {
   readonly model = "mock-llm";
   readonly calls: LlmRequest[] = [];
   private behavior: MockBehavior;
+  /** Hành vi dùng MỘT lần cho các lượt gọi kế tiếp (test retry), trước hành vi mặc định. */
+  private readonly queue: MockBehavior[] = [];
 
   constructor(behavior: MockBehavior = { kind: "reply" }) {
     this.behavior = behavior;
@@ -26,9 +28,13 @@ export class MockLlmProvider implements LlmProvider {
     this.behavior = behavior;
   }
 
+  enqueue(...behaviors: MockBehavior[]): void {
+    this.queue.push(...behaviors);
+  }
+
   async generate(request: LlmRequest, signal: AbortSignal): Promise<ProviderOutput> {
     this.calls.push(request);
-    const behavior = this.behavior;
+    const behavior = this.queue.shift() ?? this.behavior;
     if (behavior.kind === "http_error") throw new ProviderHttpError(behavior.status);
     if (behavior.kind === "hang") {
       await new Promise<never>((_, reject) => {
