@@ -1,0 +1,214 @@
+// ai_db (ADR-0026, AI_PLAN §2): chạy trên container `postgres-ai` riêng có pgvector.
+// Prisma chỉ dùng để mô tả schema + sinh migration; code runtime truy vấn bằng `pg` (như finance).
+// Cột vector/tsvector và CHECK/HNSW/GIN được thêm tay trong migration.sql (CONVENTIONS mục 5).
+// Số chiều 768 chốt ở ADR-0026 quyết định 6; đổi model/chiều cần migration mới.
+
+generator client {
+  provider        = "prisma-client-js"
+  binaryTargets   = ["native", "debian-openssl-3.0.x"]
+  output          = "../generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+/// Sự kiện hoặc sản phẩm merch được gợi ý / truy xuất. ref_id: ref:event_db | ref:merch_db.
+model items {
+  id              String                      @id @db.Uuid
+  item_type       String
+  ref_id          String                      @db.Uuid
+  title           String
+  content         String
+  category_slug   String?
+  status          String                      @default("ACTIVE")
+  starts_at       DateTime?                   @db.Timestamptz(6)
+  metadata        Json                        @default("{}")
+  /// Phiên bản nguồn (event_version) để bỏ qua sự kiện đến muộn (CONVENTIONS mục 6).
+  source_version  Int                         @default(0)
+  synthetic       Boolean                     @default(false)
+  source          String                      @default("catalog")
+  embedding       Unsupported("vector(768)")?
+  embedding_model String?
+  tsv             Unsupported("tsvector")?
+  created_at      DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime                    @default(now()) @db.Timestamptz(6)
+  version         Int                         @default(0)
+  category        categories?                 @relation(fields: [category_slug], references: [slug])
+  interactions    interactions[]
+  neighbors       item_neighbors[]            @relation("item")
+  neighbor_of     item_neighbors[]            @relation("neighbor")
+
+  @@unique([item_type, ref_id])
+  @@index([status, item_type])
+  @@index([category_slug])
+}
+
+/// Lượt xem/click (FE gửi) và mua (OrderConfirmed). user_id: ref:identity_db.
+model interactions {
+  id           BigInt   @id @default(autoincrement())
+  user_id      String?  @db.Uuid
+  anonymous_id String?
+  item_id      String   @db.Uuid
+  kind         String
+  /// Chỉ có với PURCHASE; ref:booking_db. Unique (order_id, item_id) chặn ghi trùng.
+  order_id     String?  @db.Uuid
+  synthetic    Boolean  @default(false)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  item         items    @relation(fields: [item_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at])
+  @@index([item_id, kind])
+}
+
+/// Hàng xóm tính sẵn cho gợi ý "tương tự" (không dùng Redis chung, ADR-0026 quyết định 4).
+model item_neighbors {
+  item_id       String   @db.Uuid
+  neighbor_id   String   @db.Uuid
+  score         Float    @db.Real
+  content_score Float    @default(0) @db.Real
+  cooccur_score Float    @default(0) @db.Real
+  algo_version  String
+  computed_at   DateTime @default(now()) @db.Timestamptz(6)
+  item          items    @relation("item", fields: [item_id], references: [id], onDelete: Cascade)
+  neighbor      items    @relation("neighbor", fields: [neighbor_id], references: [id], onDelete: Cascade)
+
+  @@id([item_id, neighbor_id])
+  @@index([item_id, score(sort: Desc)])
+}
+
+/// Khoảng 8 thể loại, ánh xạ từ Wikidata P136 (AI_PLAN §1).
+model categories {
+  id           String   @id @db.Uuid
+  slug         String   @unique
+  name         String
+  wikidata_ids String[] @default([])
+  keywords     String[] @default([])
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  items        items[]
+}
+
+/// Tài liệu kho tri thức. Đợt đầu chỉ tài liệu nội bộ đáng tin (ADR-0026 quyết định 7).
+model faq_documents {
+  id         String       @id @db.Uuid
+  /// null = FAQ chung; ref:event_db.
+  event_id   String?      @db.Uuid
+  title      String
+  source     String
+  source_url String?
+  content    String
+  trusted    Boolean      @default(true)
+  status     String       @default("ACTIVE")
+  version    Int          @default(1)
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at DateTime     @default(now()) @db.Timestamptz(6)
+  chunks     faq_chunks[]
+}
+
+model faq_chunks {
+  id              String                      @id @db.Uuid
+  document_id     String                      @db.Uuid
+  ord             Int
+  heading         String?
+  content         String
+  embedding       Unsupported("vector(768)")?
+  embedding_model String?
+  tsv             Unsupported("tsvector")?
+  created_at      DateTime                    @default(now()) @db.Timestamptz(6)
+  document        faq_documents               @relation(fields: [document_id], references: [id], onDelete: Cascade)
+
+  @@unique([document_id, ord])
+}
+
+/// Phiên chat; lịch sử chỉ lưu bản đã che PII, TTL 30 ngày (ADR-0026 quyết định 7).
+model chat_sessions {
+  id             String          @id @db.Uuid
+  /// null = khách vãng lai; ref:identity_db.
+  user_id        String?         @db.Uuid
+  created_at     DateTime        @default(now()) @db.Timestamptz(6)
+  last_active_at DateTime        @default(now()) @db.Timestamptz(6)
+  expires_at     DateTime        @default(dbgenerated("(now() + '30 days'::interval)")) @db.Timestamptz(6)
+  messages       chat_messages[]
+
+  @@index([user_id])
+  @@index([expires_at])
+}
+
+model chat_messages {
+  id                  String        @id @db.Uuid
+  session_id          String        @db.Uuid
+  role                String
+  /// Đã qua Guardrail.maskPii.
+  content             String
+  intent              String?
+  retrieved_chunk_ids String[]      @default([]) @db.Uuid
+  cited_chunk_ids     String[]      @default([]) @db.Uuid
+  confidence          Float?        @db.Real
+  answer_mode         String?
+  model               String?
+  prompt_version      String?
+  latency_ms          Int?
+  feedback            Int?          @db.SmallInt
+  created_at          DateTime      @default(now()) @db.Timestamptz(6)
+  expires_at          DateTime      @default(dbgenerated("(now() + '30 days'::interval)")) @db.Timestamptz(6)
+  session             chat_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade)
+
+  @@index([session_id, created_at])
+  @@index([expires_at])
+}
+
+/// Bộ câu đánh giá RAG (AI-07).
+model eval_cases {
+  id                String   @id @db.Uuid
+  suite             String
+  question          String
+  expected_answer   String?
+  expected_chunk_id String?  @db.Uuid
+  expected_source   String?
+  category          String
+  synthetic         Boolean  @default(true)
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([suite])
+}
+
+/// Mỗi lượt gọi LLM/embedding: token, độ trễ, model (AI_PLAN §10). Dùng để tính trần token/ngày.
+model llm_usage {
+  id               String   @id @db.Uuid
+  purpose          String
+  provider         String
+  model            String
+  status           String
+  input_tokens     Int      @default(0)
+  output_tokens    Int      @default(0)
+  /// true khi API không trả usage (embedding) và số token là ước lượng.
+  tokens_estimated Boolean  @default(false)
+  latency_ms       Int
+  error_code       String?
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([created_at])
+}
+
+model outbox_events {
+  id            String    @id @db.Uuid
+  topic         String
+  message_key   String
+  event_type    String
+  payload       Json
+  trace_context Json?
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  published_at  DateTime? @db.Timestamptz(6)
+}
+
+model processed_events {
+  message_id   String   @db.Uuid
+  consumer     String
+  processed_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([message_id, consumer])
+}

@@ -1,0 +1,63 @@
+import { authEnvShape, refineAuthEnv } from "@ticketing/auth-guard";
+import { z } from "zod";
+import { DEFAULT_PORT } from "../service.constants";
+
+/** Compose truyền biến chưa đặt dưới dạng chuỗi rỗng: coi như chưa cấu hình. */
+const blankAsUndefined = (value: unknown): unknown => (value === "" ? undefined : value);
+
+const bool = z.enum(["true", "false"]).transform((value) => value === "true");
+
+/** Số chiều embedding được chốt ở ADR-0026 (cột `vector(768)`); đổi số này cần migration mới. */
+export const EMBEDDING_DIM = 768;
+
+/** Biến được phép đọc từ file `<K>_FILE` (Docker secret); xem `loadEnv` trong `@ticketing/common`. */
+export const FILE_ENV_VARS = ["GEMINI_API_KEY"] as const;
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
+    DATABASE_URL: z.string().url(),
+    /** Công tắc suy giảm (ADR-0026 quyết định 9): `false` → mọi API /v1 trả 503 AI_DEGRADED. */
+    AI_ENABLED: bool.default("true"),
+    AI_RETRY_AFTER_S: z.coerce.number().int().min(1).max(3600).default(60),
+    /** Mặc định `mock`: test/CI/load test không bao giờ gọi API thật (AI_PLAN §10). */
+    LLM_PROVIDER: z.enum(["gemini", "mock"]).default("mock"),
+    GEMINI_API_KEY: z.preprocess(blankAsUndefined, z.string().min(1).optional()),
+    LLM_MODEL: z.string().min(1).default("gemini-2.5-flash-lite"),
+    EMBEDDING_MODEL: z.string().min(1).default("gemini-embedding-2"),
+    EMBEDDING_DIM: z.coerce.number().int().pipe(z.literal(EMBEDDING_DIM)).default(EMBEDDING_DIM),
+    /** Trần tổng token (vào + ra) mỗi ngày UTC cho mọi lượt gọi LLM và embedding. */
+    LLM_DAILY_TOKEN_BUDGET: z.coerce.number().int().positive().default(200_000),
+    LLM_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(16).max(8192).default(512),
+    LLM_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(8000),
+    LLM_CB_FAILURES: z.coerce.number().int().min(1).max(100).default(5),
+    LLM_CB_COOLDOWN_MS: z.coerce.number().int().min(100).max(600_000).default(30_000),
+    /** Gốc REST catalog công khai (event/merch qua Kong) để AI-02 lấy nội dung sự kiện. */
+    CATALOG_BASE_URL: z.string().url().default("http://localhost:8000"),
+    /** Đặt biến này mới bật OpenTelemetry. */
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+    ...authEnvShape,
+  })
+  .superRefine((env, ctx) => {
+    refineAuthEnv(env, ctx);
+    if (env.LLM_PROVIDER === "gemini" && !env.GEMINI_API_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["GEMINI_API_KEY"],
+        message: "GEMINI_API_KEY or GEMINI_API_KEY_FILE is required when LLM_PROVIDER=gemini",
+      });
+    }
+    if (env.NODE_ENV === "test" && env.LLM_PROVIDER !== "mock") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["LLM_PROVIDER"],
+        message: "tests must use LLM_PROVIDER=mock",
+      });
+    }
+  });
+
+export type Env = z.infer<typeof envSchema>;
