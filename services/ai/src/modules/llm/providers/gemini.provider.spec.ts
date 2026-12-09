@@ -74,11 +74,42 @@ describe("GeminiLlmProvider (fake SDK, no network)", () => {
     expect((error as Error).message).not.toContain("Hỏi gì đó");
   });
 
+  // SDK @google/genai đặt message = JSON.stringify(body lỗi) của Google API; các body dưới đây theo
+  // định dạng lỗi chuẩn (error.code/message/status/details[].reason), không chứa nội dung thật.
+  const body = (status: string, message: string, reason?: string): string =>
+    JSON.stringify({
+      error: {
+        code: 400,
+        message,
+        status,
+        ...(reason
+          ? {
+              details: [
+                {
+                  "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                  reason,
+                  domain: "googleapis.com",
+                },
+              ],
+            }
+          : {}),
+      },
+    });
+
   it.each([
-    ['API key not valid. Please pass a valid API key. [reason: "API_KEY_INVALID"]', 400, true],
-    ['{"status":"FAILED_PRECONDITION"} billing disabled', 400, true],
-    ["Invalid JSON payload received for prompt", 400, false],
-    ["API_KEY_INVALID", 500, false],
+    [
+      body(
+        "INVALID_ARGUMENT",
+        "API key not valid. Please pass a valid API key.",
+        "API_KEY_INVALID",
+      ),
+      400,
+      true,
+    ],
+    [body("FAILED_PRECONDITION", "User location is not supported for the API use."), 400, true],
+    [body("INVALID_ARGUMENT", 'Invalid JSON payload received. Unknown name "foo".'), 400, false],
+    [body("INVALID_ARGUMENT", "Request contains an invalid argument."), 400, false],
+    [body("INTERNAL", "An internal error has occurred.", "API_KEY_INVALID"), 500, false],
   ])("flags config faults hidden behind 400 (%p, %p → %p)", (message, status, fault) => {
     const error = toProviderError(new ApiError({ message, status }));
     expect(error).toBeInstanceOf(ProviderHttpError);

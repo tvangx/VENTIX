@@ -1,5 +1,11 @@
 import { tracing } from "@opentelemetry/sdk-node";
-import { queryRedactingProcessor, redactIfReadable, redactUrlQuery, stripQuery } from "./telemetry";
+import {
+  queryRedactingExporter,
+  queryRedactingProcessor,
+  redactIfReadable,
+  redactUrlQuery,
+  stripQuery,
+} from "./telemetry";
 
 function fakeSpan(attributes: Record<string, unknown>) {
   const attrs: Record<string, unknown> = { ...attributes };
@@ -67,5 +73,26 @@ describe("telemetry query redaction", () => {
 
   it("ignores spans without readable attributes (no-op spans)", () => {
     expect(() => redactIfReadable({ setAttribute: () => undefined })).not.toThrow();
+  });
+
+  it("redacting exporter covers spans whose URL is set late on an error path (no hook ran)", async () => {
+    const inner = new tracing.InMemorySpanExporter();
+    const provider = new tracing.BasicTracerProvider();
+    provider.addSpanProcessor(queryRedactingProcessor());
+    provider.addSpanProcessor(new tracing.SimpleSpanProcessor(queryRedactingExporter(inner)));
+    const span = provider.getTracer("t").startSpan("GET");
+    // Đường lỗi của instrumentation-http: không gọi applyCustomAttributesOnSpan.
+    span.setAttribute("url.full", "http://x/v1/search?q=0912345678");
+    span.setAttribute("url.query", "q=0912345678");
+    span.recordException(new Error("socket hang up"));
+    span.end();
+    await provider.forceFlush();
+    const exported = inner.getFinishedSpans()[0];
+    expect(exported?.attributes["url.full"]).toBe("http://x/v1/search");
+    expect(exported?.attributes["url.query"]).toBe("[REDACTED]");
+    // Các trường khác của span vẫn đọc được qua proxy (exporter OTLP cần spanContext, name…).
+    expect(exported?.name).toBe("GET");
+    expect(exported?.spanContext().traceId).toMatch(/^[0-9a-f]{32}$/);
+    expect(JSON.stringify(exported?.attributes)).not.toContain("0912345678");
   });
 });

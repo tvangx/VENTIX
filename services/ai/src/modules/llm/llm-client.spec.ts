@@ -494,6 +494,17 @@ describe("ResilientLlmClient (Mock)", () => {
       expect(provider.calls).toHaveLength(0);
     });
 
+    it("placeholders longer than the PII they replace do not push a valid input over the cap", async () => {
+      // Input đúng bằng trần; sau che mỗi CMND 9 số thành "[ID_NUMBER]" 11 ký tự (dài hơn số gốc).
+      const prompt = "cmnd 123456789, ".repeat(4) + "còn vé không?";
+      const { client, provider } = setup({ maxInputChars: 24 + prompt.length });
+      await expect(client.generate(ask(prompt))).resolves.toBeDefined();
+      expect(provider.calls[0].prompt).toContain("[ID_NUMBER]");
+      expect(provider.calls[0].system.length + provider.calls[0].prompt.length).toBeGreaterThan(
+        24 + prompt.length,
+      );
+    });
+
     it("rejects an over-long prompt with 422 AI_INPUT_TOO_LONG before any provider call", async () => {
       const { client, provider, usage } = setup({ maxInputChars: 200 });
       const error = await client.generate(ask("x".repeat(500))).catch((e: unknown) => e);

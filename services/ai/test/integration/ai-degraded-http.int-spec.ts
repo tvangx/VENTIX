@@ -198,6 +198,8 @@ describe("ai-service HTTP: LLM failures inside a handler → 503 AI_DEGRADED, ne
       () => current.provider.setBehavior({ kind: "hang" }),
       () => current.provider.setBehavior({ kind: "http_error", status: 500 }),
       () => current.provider.setBehavior({ kind: "http_error", status: 400 }),
+      // Khóa sai/bị thu hồi (provider_fault): đường lỗi riêng, cũng không được log prompt.
+      () => current.provider.setBehavior({ kind: "http_error", status: 401 }),
       () => {
         current = build({ provider: new ThrowingProvider() });
       },
@@ -213,5 +215,6 @@ describe("ai-service HTTP: LLM failures inside a handler → 503 AI_DEGRADED, ne
       expect(all).not.toContain(fragment);
     }
     expect(all).not.toMatch(/"status":500|"statusCode":500/);
+    expect(all).toContain('"failure_kind":"provider_fault"');
   });
 });

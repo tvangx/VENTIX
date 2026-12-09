@@ -31,12 +31,26 @@ export function redactIfReadable(span: object): void {
   if ("attributes" in span && "setAttribute" in span) redactUrlQuery(span as MutableSpanView);
 }
 
+/** Bản sao thuộc tính đã che query (không sửa đối tượng gốc). */
+export function redactedAttributes<T extends Record<string, unknown>>(attributes: T): T {
+  const copy: Record<string, unknown> = { ...attributes };
+  redactUrlQuery({
+    attributes: copy,
+    setAttribute: (key, value) => {
+      copy[key] = value;
+    },
+  });
+  return copy as T;
+}
+
 /**
- * Hai lớp che:
+ * Ba lớp che:
  * 1. Processor (onStart) che thuộc tính URL instrumentation đặt lúc tạo span.
- * 2. Hook `applyCustomAttributesOnSpan` của HttpInstrumentation chạy ngay TRƯỚC span.end(), che
- *    thuộc tính URL được đặt muộn hơn (hook khác/phiên bản instrumentation khác).
- * Processor chạy TRƯỚC exporter.
+ * 2. Hook `applyCustomAttributesOnSpan` của HttpInstrumentation chạy ngay TRƯỚC span.end(). Giới
+ *    hạn: trong instrumentation-http 0.54.2 hook này chỉ chạy ở đường THÀNH CÔNG (đường lỗi gọi
+ *    setSpanWithError rồi đóng span mà không gọi hook).
+ * 3. Exporter bọc (queryRedactingExporter): che trên MỌI span ngay trước khi rời tiến trình, kể cả
+ *    đường lỗi và thuộc tính đặt muộn. Đây là lớp bảo đảm cuối.
  */
 export function queryRedactingProcessor(): tracing.SpanProcessor {
   return {
@@ -44,6 +58,24 @@ export function queryRedactingProcessor(): tracing.SpanProcessor {
     onEnd: () => undefined,
     forceFlush: () => Promise.resolve(),
     shutdown: () => Promise.resolve(),
+  };
+}
+
+/** Bọc exporter: mỗi span được xuất với thuộc tính đã che query (span gốc không bị sửa). */
+export function queryRedactingExporter(inner: tracing.SpanExporter): tracing.SpanExporter {
+  return {
+    export: (spans, resultCallback) => {
+      const safe = spans.map((span) => {
+        const attributes = redactedAttributes(span.attributes);
+        return new Proxy(span, {
+          get: (target, key, receiver: unknown) =>
+            key === "attributes" ? attributes : Reflect.get(target, key, receiver),
+        });
+      });
+      inner.export(safe, resultCallback);
+    },
+    shutdown: () => inner.shutdown(),
+    forceFlush: () => inner.forceFlush?.() ?? Promise.resolve(),
   };
 }
 
@@ -73,7 +105,10 @@ export async function startTelemetry(
   const exporter = new OTLPTraceExporter({ url: `${endpoint.replace(/\/$/, "")}/v1/traces` });
   const sdk = new NodeSDK({
     serviceName,
-    spanProcessors: [queryRedactingProcessor(), new sdkTracing.BatchSpanProcessor(exporter)],
+    spanProcessors: [
+      queryRedactingProcessor(),
+      new sdkTracing.BatchSpanProcessor(queryRedactingExporter(exporter)),
+    ],
     instrumentations: [
       new HttpInstrumentation({ applyCustomAttributesOnSpan: (span) => redactIfReadable(span) }),
       new ExpressInstrumentation(),

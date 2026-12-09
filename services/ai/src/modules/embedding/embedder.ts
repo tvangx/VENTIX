@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { GoogleGenAI } from "@google/genai";
-import { maskPii } from "../guardrail/pii";
+import { maskPii, normalizeForMasking } from "../guardrail/pii";
 import type { ResilientExecutor } from "../llm/resilient-executor";
 import { AiInputTooLongError, ProviderContractError } from "../llm/llm.errors";
 import { AiPurpose, estimateTokens } from "../llm/llm.types";
@@ -114,10 +114,12 @@ export class ResilientEmbedder implements Embedder {
   async embed(texts: string[], purpose: AiPurpose): Promise<number[][]> {
     if (texts.length === 0) return [];
     const max = this.limits.maxInputChars;
-    // Kiểm chuỗi gốc (rẻ) rồi kiểm lại văn bản sau NFKC + che PII (NFKC có thể nở chuỗi).
+    // Kiểm chuỗi gốc (rẻ) rồi văn bản sau chuẩn hóa NFKC (có thể nở chuỗi), TRƯỚC khi thay PII bằng
+    // ký hiệu giữ chỗ (dài hơn số gốc, không được làm đoạn hợp lệ sát trần bị 422 oan).
     if (texts.some((t) => t.length > max)) throw new AiInputTooLongError(max);
-    const results = texts.map((t) => maskPii(t));
-    if (results.some((r) => r.text.length > max)) throw new AiInputTooLongError(max);
+    const normalized = texts.map(normalizeForMasking);
+    if (normalized.some((t) => t.length > max)) throw new AiInputTooLongError(max);
+    const results = normalized.map((t) => maskPii(t));
     const masked = results.map((result) => {
       if (Object.values(result.counts).some((n) => n > 0)) this.onMasked?.(result.counts);
       return result.text;

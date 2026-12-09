@@ -1,5 +1,5 @@
 import type { Logger } from "@ticketing/common";
-import { maskPii, totalMasked } from "../guardrail/pii";
+import { maskPii, normalizeForMasking, totalMasked } from "../guardrail/pii";
 import { AiInputTooLongError } from "./llm.errors";
 import type { LlmClient, LlmProvider, LlmRequest, LlmResult } from "./llm.types";
 import { estimateTokens } from "./llm.types";
@@ -31,13 +31,15 @@ export class ResilientLlmClient implements LlmClient {
 
   async generate(request: LlmRequest): Promise<LlmResult> {
     // Một prompt rất dài có thể ăn phần lớn ngân sách ngày (review AI-01 #7). Kiểm hai lần:
-    // chuỗi gốc (rẻ, trước khi chạy regex), rồi văn bản SAU NFKC + che PII đúng như sẽ gửi đi,
-    // vì NFKC có thể nở chuỗi (ví dụ "ﷺ" thành 18 ký tự).
+    // chuỗi gốc (rẻ, trước khi chuẩn hóa), rồi văn bản SAU chuẩn hóa NFKC (có thể nở chuỗi, ví dụ
+    // "ﷺ" thành 18 ký tự) nhưng TRƯỚC khi thay PII bằng ký hiệu giữ chỗ: "[ID_NUMBER]" dài hơn số
+    // gốc, không được làm input hợp lệ sát trần bị 422 oan.
     const max = this.options.maxInputChars;
     if (request.system.length + request.prompt.length > max) throw new AiInputTooLongError(max);
-    const system = maskPii(request.system);
-    const prompt = maskPii(request.prompt);
-    if (system.text.length + prompt.text.length > max) throw new AiInputTooLongError(max);
+    const normalized = [normalizeForMasking(request.system), normalizeForMasking(request.prompt)];
+    if (normalized[0].length + normalized[1].length > max) throw new AiInputTooLongError(max);
+    const system = maskPii(normalized[0]);
+    const prompt = maskPii(normalized[1]);
     const masked = {
       email: system.counts.email + prompt.counts.email,
       phone: system.counts.phone + prompt.counts.phone,
