@@ -40,7 +40,7 @@
    - **Không dùng Redis chung.** Kết quả gợi ý được tính sẵn vào bảng, cộng LRU trong tiến trình.
 5. **LLM:**
    - **Chính:** Gemini API bậc miễn phí, model `gemini-2.5-flash-lite`.
-   - **Dự phòng:** Amazon Bedrock với model của Amazon (Nova), **chỉ khi xác nhận được tín dụng AWS áp dụng cho Bedrock**. Nếu không thì dự phòng là chế độ "chỉ truy xuất": trả về đoạn tài liệu khớp nhất kèm nguồn.
+   - **Dự phòng:** chế độ "chỉ truy xuất": khi Gemini lỗi, hết quota hoặc circuit breaker mở thì trả về đoạn tài liệu khớp nhất kèm nguồn, không gọi LLM nào khác.
    - **Mock** cho test, CI và load test.
    - Tất cả đi qua một interface `LlmClient` có timeout, circuit breaker và trần token theo ngày.
 6. **Embedding:**
@@ -67,16 +67,17 @@
 
 ## Phương án đã cân nhắc
 
-| Phương án                                                             | Vì sao không chọn                                                                                                                               |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Python/FastAPI (theo `architecture-v2.md:120`)                        | Phải viết lại hợp đồng zod bằng tay, có nguy cơ lệch; phải viết lại inbox, auth và log; CI chưa có job Python. Ước lượng tốn thêm khoảng 1 ngày |
-| Đổi image Postgres dùng chung sang pgvector                           | Chạm cluster của 7 service đang chạy prod                                                                                                       |
-| Đổi hợp đồng `EventApproved` để mang mô tả và venue                   | CONTRACT CHANGE kéo theo 5 consumer; REST đã đủ                                                                                                 |
-| Fine-tune hoặc tự huấn luyện mô hình                                  | Không có dữ liệu gán nhãn, không có GPU, không đủ thời gian; kiến thức là chính sách hay đổi nên RAG phù hợp hơn                                |
-| LLM thuần, không truy xuất                                            | Ảo giác về chính sách, khó đo và khó bảo vệ                                                                                                     |
-| Credit $10/tháng của gói AI Pro (khóa trả phí)                        | Cần nạp trước $5. Giữ làm **phương án nâng cấp** nếu quota bậc miễn phí không đủ hoặc cần dữ liệu không bị dùng để cải thiện sản phẩm           |
-| Embedding chạy cục bộ trong Node (ONNX)                               | RAM trên VPS chưa đo; image nặng. Giữ làm phương án nếu cần không phụ thuộc mạng                                                                |
-| Cache ngữ nghĩa, phát hiện bất thường, buổi thử nghiệm với người dùng | Tuấn đã bỏ để tập trung vào hai trụ cột                                                                                                         |
+| Phương án                                                             | Vì sao không chọn                                                                                                                                  |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Python/FastAPI (theo `architecture-v2.md:120`)                        | Phải viết lại hợp đồng zod bằng tay, có nguy cơ lệch; phải viết lại inbox, auth và log; CI chưa có job Python. Ước lượng tốn thêm khoảng 1 ngày    |
+| Đổi image Postgres dùng chung sang pgvector                           | Chạm cluster của 7 service đang chạy prod                                                                                                          |
+| Đổi hợp đồng `EventApproved` để mang mô tả và venue                   | CONTRACT CHANGE kéo theo 5 consumer; REST đã đủ                                                                                                    |
+| Fine-tune hoặc tự huấn luyện mô hình                                  | Không có dữ liệu gán nhãn, không có GPU, không đủ thời gian; kiến thức là chính sách hay đổi nên RAG phù hợp hơn                                   |
+| LLM thuần, không truy xuất                                            | Ảo giác về chính sách, khó đo và khó bảo vệ                                                                                                        |
+| Credit $10/tháng của gói AI Pro (khóa trả phí)                        | Cần nạp trước $5. Giữ làm **phương án nâng cấp** nếu quota bậc miễn phí không đủ hoặc cần dữ liệu không bị dùng để cải thiện sản phẩm              |
+| Amazon Bedrock (Nova) làm LLM dự phòng                                | Tuấn bỏ ngày 2026-12-09: thêm một nhà cung cấp và adapter cần kiểm thử, phải xác nhận tín dụng AWS có áp dụng; chế độ chỉ truy xuất đã đủ cho demo |
+| Embedding chạy cục bộ trong Node (ONNX)                               | RAM trên VPS chưa đo; image nặng. Giữ làm phương án nếu cần không phụ thuộc mạng                                                                   |
+| Cache ngữ nghĩa, phát hiện bất thường, buổi thử nghiệm với người dùng | Tuấn đã bỏ để tập trung vào hai trụ cột                                                                                                            |
 
 ## Hệ quả (tốt / xấu / việc phải làm thêm)
 
@@ -97,5 +98,4 @@
 
 - `docker pull` thử image pgvector và ghim digest qua biến trong `.env`/`.env.example` (AGENTS §1).
 - Thêm biến môi trường mới vào `.env.example` và schema zod.
-- Tuấn kiểm tra tín dụng AWS cho Bedrock trước khi làm AI-11.
 - Ghi nguồn cho dữ liệu CC BY và CC BY-SA. Mô tả venue lấy từ vi.wikipedia theo `services/event/src/tools/real-venues.data.ts:1`.

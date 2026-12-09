@@ -13,7 +13,7 @@
 | Mốc thời gian             | Nộp báo cáo **2026-12-17** · dừng code **2026-12-20** · deploy hoàn chỉnh một lần trước buổi bảo vệ **2026-12-22**           |
 | Ngôn ngữ                  | `services/ai` viết bằng TypeScript/NestJS (ADR-0026, quyết định 2)                                                           |
 | LLM chính                 | Gemini API **bậc miễn phí**, `gemini-2.5-flash-lite`                                                                         |
-| LLM dự phòng              | Amazon Bedrock Nova (ap-southeast-2), **chỉ khi tín dụng AWS áp dụng được**. Nếu không thì chế độ "chỉ truy xuất"            |
+| LLM dự phòng              | Chế độ "chỉ truy xuất": trả đoạn tài liệu khớp nhất kèm nguồn. Bedrock đã bỏ (Tuấn, 2026-12-09)                              |
 | Test / CI / load test     | Mock, không gọi API thật                                                                                                     |
 | Embedding                 | `gemini-embedding-2`, 768 chiều. Lỗi thì chỉ dùng `tsvector`                                                                 |
 | Ràng buộc từ bậc miễn phí | Che PII trước khi gửi; kết quả công cụ cá nhân không vào LLM; người dùng từ 18 tuổi; UI thông báo gửi dữ liệu tới bên thứ ba |
@@ -22,14 +22,14 @@
 | Thể loại                  | ai-service suy ra, khoảng 8 thể loại ánh xạ từ Wikidata P136                                                                 |
 | FE                        | Agent được sửa `apps/web`; Vũ review                                                                                         |
 | Lịch sử chat              | Bản đã che PII, TTL 30 ngày                                                                                                  |
-| Đã bỏ                     | Cache ngữ nghĩa, phát hiện bất thường (AI-16), buổi thử nghiệm với người dùng (AI-17)                                        |
+| Đã bỏ                     | Cache ngữ nghĩa, dự phòng Bedrock (AI-11), phát hiện bất thường (AI-16), buổi thử nghiệm với người dùng (AI-17)              |
 
 ## 2. Kiến trúc
 
 ```mermaid
 flowchart TB
   subgraph Core[Nền tảng AI dùng chung - services/ai]
-    LLM[LlmClient: Gemini free → Bedrock Nova nếu có → chỉ truy xuất<br/>Mock cho test; timeout, circuit breaker, trần token/ngày]
+    LLM[LlmClient: Gemini free → lỗi thì chỉ truy xuất<br/>Mock cho test; timeout, circuit breaker, trần token/ngày]
     EMB[Embedder: gemini-embedding-2, 768d<br/>lỗi thì dùng tsvector]
     GR[Guardrail: che PII, chống injection,<br/>kiểm trích nguồn, công tắc AI_ENABLED]
     RET[Retrieval: pgvector + tsvector + RRF]
@@ -82,13 +82,12 @@ flowchart TB
 
 ### Đợt 2: SHOULD (làm trước 17/12 nếu kịp; nếu không thì làm 18–20/12, chỉ đưa vào demo)
 
-| #   | Tính năng                                                                    | UC    | Giá trị                | Phụ thuộc                  | Rủi ro                                   | Ngày | Cách đo                           | Task          |
-| --- | ---------------------------------------------------------------------------- | ----- | ---------------------- | -------------------------- | ---------------------------------------- | ---- | --------------------------------- | ------------- |
-| F12 | "Dành cho bạn" (A2) + giải thích lý do ("Vì bạn đã xem X")                   | 06    | Cá nhân hóa, minh bạch | F2, F3, JWT                | Lộ sở thích                              | 0,5  | HR@K theo người dùng              | AI-10         |
-| F13 | Chat streaming SSE + nhiều lượt (viết lại câu hỏi theo ngữ cảnh)             | 16    | Trải nghiệm            | F9                         | Ngữ cảnh dài gây injection               | 0,5  | p50/p95 đến token đầu tiên        | AI-09 / AI-06 |
-| F14 | Dự phòng LLM bằng Bedrock Nova                                               | 16    | Độ tin cậy             | Tuấn xác nhận tín dụng AWS | Tiếng Việt kém, phí ngoài tín dụng       | 0,5  | Test tiêm lỗi + 20 câu tiếng Việt | AI-11         |
-| F15 | Eval trong CI (truy xuất với embedding cố định, LLM Mock)                    | chung | Độ nghiêm túc          | F10                        | Ngưỡng bị nới để cho qua (AGENTS luật 7) | 0,5  | Gate CI                           | AI-12         |
-| F16 | Dashboard chất lượng AI (độ trễ, token, tỷ lệ từ chối, CTR) + feedback 👍/👎 | chung | Vận hành               | Metrics, Grafana sẵn có    | —                                        | 0,5  | Có panel                          | AI-12         |
+| #   | Tính năng                                                                    | UC    | Giá trị                | Phụ thuộc               | Rủi ro                                   | Ngày | Cách đo                    | Task          |
+| --- | ---------------------------------------------------------------------------- | ----- | ---------------------- | ----------------------- | ---------------------------------------- | ---- | -------------------------- | ------------- |
+| F12 | "Dành cho bạn" (A2) + giải thích lý do ("Vì bạn đã xem X")                   | 06    | Cá nhân hóa, minh bạch | F2, F3, JWT             | Lộ sở thích                              | 0,5  | HR@K theo người dùng       | AI-10         |
+| F13 | Chat streaming SSE + nhiều lượt (viết lại câu hỏi theo ngữ cảnh)             | 16    | Trải nghiệm            | F9                      | Ngữ cảnh dài gây injection               | 0,5  | p50/p95 đến token đầu tiên | AI-09 / AI-06 |
+| F15 | Eval trong CI (truy xuất với embedding cố định, LLM Mock)                    | chung | Độ nghiêm túc          | F10                     | Ngưỡng bị nới để cho qua (AGENTS luật 7) | 0,5  | Gate CI                    | AI-12         |
+| F16 | Dashboard chất lượng AI (độ trễ, token, tỷ lệ từ chối, CTR) + feedback 👍/👎 | chung | Vận hành               | Metrics, Grafana sẵn có | —                                        | 0,5  | Có panel                   | AI-12         |
 
 ### Đợt 3: COULD (đã chọn)
 
@@ -106,6 +105,7 @@ flowchart TB
 | Phát hiện bất thường / đầu cơ (AI-16)  | Tạo thành trụ cột thứ ba làm loãng hướng làm sâu; không có nhãn để đánh giá          |
 | Kiểm duyệt nội dung tin rao resale     | Tin rao không có trường văn bản tự do (`services/resale/prisma/schema.prisma:14-29`) |
 | Buổi thử nghiệm với người dùng (AI-17) | Tuấn bỏ. Báo cáo ghi rõ không có dữ liệu người dùng thật                             |
+| F14 Dự phòng LLM bằng Bedrock (AI-11)  | Tuấn bỏ ngày 2026-12-09. Dự phòng khi Gemini lỗi là chế độ "chỉ truy xuất" (F9)      |
 
 ## 4. Đặc tả task
 
@@ -132,7 +132,7 @@ Mỗi task: mục tiêu · phụ thuộc · ước lượng · phạm vi · tiê
 - **Ước lượng:** 1,0.
 - **Phạm vi:**
   - Sinh từ `scripts/new-service.sh`, port 3010.
-  - Schema env bằng zod, đồng thời cập nhật `.env.example`. Tên biến dự kiến: `AI_ENABLED`, `LLM_PROVIDER` (`gemini|bedrock|mock`), `GEMINI_API_KEY`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIM=768`, `LLM_DAILY_TOKEN_BUDGET`, `CATALOG_BASE_URL`.
+  - Schema env bằng zod, đồng thời cập nhật `.env.example`. Tên biến dự kiến: `AI_ENABLED`, `LLM_PROVIDER` (`gemini|mock`), `GEMINI_API_KEY`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIM=768`, `LLM_DAILY_TOKEN_BUDGET`, `CATALOG_BASE_URL`.
   - Container `postgres-ai` (image `pgvector/pgvector:pg16`, ghim digest qua biến `POSTGRES_AI_IMAGE`; phải `docker pull` thành công trước khi commit). Có trong compose dev và prod.
   - Prisma schema `ai_db` gồm cột `vector(768)`; migration dùng `--create-only` rồi sửa tay SQL: `CREATE EXTENSION vector`, chỉ mục HNSW, `tsvector`.
   - Kong route `/api/ai` trong `kong.yml` và `kong.demo.yml`, rate-limit riêng cho chat.
@@ -231,7 +231,7 @@ Mỗi task: mục tiêu · phụ thuộc · ước lượng · phạm vi · tiê
   - Trả kèm link liên quan.
   - Lưu `chat_messages` (đã che PII, TTL 30 ngày, có job xóa).
   - Trần token theo ngày; khi vượt hoặc LLM lỗi thì chuyển sang chế độ chỉ truy xuất.
-- **Tiêu chí xong:** test cho injection, PII, từ chối, trích nguồn sai và vượt ngân sách.
+- **Tiêu chí xong:** test cho injection, PII, từ chối, trích nguồn sai, vượt ngân sách và LLM lỗi (tiêm lỗi timeout/5xx/429 → chế độ chỉ truy xuất, vì không còn LLM dự phòng sau khi bỏ AI-11).
 - **Cần 2 người đọc.**
 - **Mục báo cáo:** 4.4, 5.3.
 
@@ -291,15 +291,11 @@ Mỗi task: mục tiêu · phụ thuộc · ước lượng · phạm vi · tiê
 - **Tiêu chí xong:** HR@K theo người dùng được bổ sung vào báo cáo của AI-04.
 - **Mục báo cáo:** 5.1.
 
-### AI-11: Dự phòng LLM bằng Bedrock Nova
+### AI-11: Dự phòng LLM bằng Bedrock Nova (ĐÃ BỎ)
 
-- **Mục tiêu:** làm F14.
-- **Phụ thuộc:** AI-06, và **Tuấn xác nhận tín dụng AWS áp dụng cho Bedrock** (Billing → Credits → _Applicable products_).
-- **Ước lượng:** 0,5.
-- **Phạm vi:** adapter Bedrock cho `LlmClient`, circuit breaker chuyển từ Gemini sang Nova rồi sang chế độ chỉ truy xuất, thử 20 câu tiếng Việt.
-- **Tiêu chí xong:** test tiêm lỗi đạt.
-- **Nếu không có tín dụng thì bỏ task.**
-- **Mục báo cáo:** 5.3 (nếu kịp trước ngày 17).
+- Tuấn bỏ ngày 2026-12-09. Không làm adapter Bedrock.
+- Khi Gemini lỗi, hết quota hoặc circuit breaker mở, `LlmClient` chuyển sang chế độ "chỉ truy xuất" (phần việc của AI-06). Test tiêm lỗi cho đường này nằm trong AI-06.
+- Giữ số AI-11 để không đánh lại số các task sau.
 
 ### AI-12: Đánh giá trong CI và dashboard
 
@@ -363,7 +359,7 @@ Mỗi task: mục tiêu · phụ thuộc · ước lượng · phạm vi · tiê
 | 15/12 (T3)     | AI-09, AI-10                                                                                                        |
 | 16/12 (T4)     | AI-13. Viết báo cáo (`ai-report-writer`) bằng số liệu thật. **Mốc kiểm tra 2:** chốt phạm vi được ghi trong báo cáo |
 | **17/12 (T5)** | **Hoàn thiện và nộp báo cáo**                                                                                       |
-| 18/12 (T6)     | AI-12, AI-11 (nếu có tín dụng)                                                                                      |
+| 18/12 (T6)     | AI-12                                                                                                               |
 | 19/12 (T7)     | AI-14, AI-15                                                                                                        |
 | **20/12 (CN)** | Sửa lỗi, **dừng code**                                                                                              |
 | 21/12 (T2)     | AI-08: deploy hoàn chỉnh, slide, tập trả lời                                                                        |
@@ -376,14 +372,13 @@ Mỗi task: mục tiêu · phụ thuộc · ước lượng · phạm vi · tiê
 ## 6. Thứ tự cắt giảm (cắt mục 1 trước tiên)
 
 1. AI-15 (tóm tắt bán vé trước, sau đó tới nháp mô tả).
-2. AI-11.
-3. Phần dashboard của AI-12 (giữ eval trong CI).
-4. AI-14.
-5. AI-13.
-6. Streaming (giữ chat thường).
-7. AI-10.
-8. Khung chat trên FE (giữ widget gợi ý; demo chat qua Swagger).
-9. Bước LLM sinh câu trả lời (chỉ còn truy xuất). Đây là lựa chọn cuối cùng.
+2. Phần dashboard của AI-12 (giữ eval trong CI).
+3. AI-14.
+4. AI-13.
+5. Streaming (giữ chat thường).
+6. AI-10.
+7. Khung chat trên FE (giữ widget gợi ý; demo chat qua Swagger).
+8. Bước LLM sinh câu trả lời (chỉ còn truy xuất). Đây là lựa chọn cuối cùng.
 
 ## 7. Dữ liệu, giấy phép, gắn nhãn
 
@@ -435,7 +430,6 @@ Số liệu chỉ lấy từ lần chạy thật và ghi vào `docs/test-reports
 
 ## 11. Việc của Tuấn
 
-- Tạo khóa Gemini API bậc miễn phí trong AI Studio và xem giới hạn tốc độ trong trang rate-limit. Ghi khóa vào `.env` khi tới AI-01.
-- Kiểm tra tín dụng AWS cho Bedrock trước ngày 18/12 (cho AI-11).
+- ~~Tạo khóa Gemini API bậc miễn phí~~: đã tạo (2026-12-09). Xem giới hạn tốc độ trong trang rate-limit của AI Studio, rồi tự ghi khóa vào `.env` khi tới AI-01 (agent không đọc khóa).
+- ~~Duyệt ADR-0026~~: đã duyệt (2026-12-09). Sơn và Vũ vẫn nên xem vì ADR chạm Kong và `apps/web`.
 - Quyết định có nâng EC2 lên 16 GB khi deploy ngày 21/12 hay không.
-- Duyệt ADR-0026 (Sơn và Vũ cũng xem).

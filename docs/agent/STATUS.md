@@ -64,7 +64,7 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | AI-08 | MUST   | Deploy hoàn chỉnh lên EC2                             | Tới 20/12               | Todo       |     | 21/12                                           |
 | AI-09 | MUST   | FE: widget, lọc thể loại, ghi xem/click, khung chat   | AI-03, AI-06            | Todo       |     | Vũ review                                       |
 | AI-10 | SHOULD | "Dành cho bạn" + giải thích                           | AI-03                   | Todo       |     |                                                 |
-| AI-11 | SHOULD | Dự phòng LLM bằng Bedrock Nova                        | AI-06, tín dụng AWS     | Todo       |     | Bỏ nếu tín dụng không áp dụng cho Bedrock       |
+| AI-11 | SHOULD | Dự phòng LLM bằng Bedrock Nova                        | AI-06                   | Bỏ         |     | Tuấn bỏ 2026-12-09; dự phòng là chỉ truy xuất   |
 | AI-12 | SHOULD | Đánh giá trong CI + dashboard                         | AI-07                   | Todo       |     |                                                 |
 | AI-13 | COULD  | Tìm kiếm ngôn ngữ tự nhiên                            | AI-01, AI-03            | Todo       |     |                                                 |
 | AI-14 | COULD  | Công cụ chỉ đọc cho chatbot                           | AI-06                   | Todo       |     | Cần 2 người đọc                                 |
