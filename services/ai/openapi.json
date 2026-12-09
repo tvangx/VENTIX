@@ -1,0 +1,123 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health/live": {
+      "get": {
+        "operationId": "HealthController_live",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Process is up",
+        "tags": ["health"]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "HealthController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unreachable (problem+json, code NOT_READY)"
+          }
+        },
+        "summary": "Ready to serve traffic (checks the database)",
+        "tags": ["health"]
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "operationId": "StatusController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI disabled (problem+json, code AI_DEGRADED, header Retry-After)"
+          }
+        },
+        "summary": "AI features are enabled; which models are configured",
+        "tags": ["status"]
+      }
+    }
+  },
+  "info": {
+    "title": "ai service",
+    "description": "",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          }
+        },
+        "required": ["status"]
+      },
+      "StatusResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "llm_model": {
+            "type": "string",
+            "example": "gemini-2.5-flash-lite",
+            "description": "LLM model in use"
+          },
+          "embedding_model": {
+            "type": "string",
+            "example": "gemini-embedding-2"
+          },
+          "embedding_dim": {
+            "type": "number",
+            "example": 768
+          }
+        },
+        "required": ["status", "llm_model", "embedding_model", "embedding_dim"]
+      }
+    }
+  }
+}

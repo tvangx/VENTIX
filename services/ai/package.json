@@ -2,7 +2,7 @@
   "name": "@ticketing/ai",
   "version": "0.1.0",
   "private": true,
-  "description": "ai service",
+  "description": "ai service (UC-06 recommendations, UC-16 RAG assistant)",
   "main": "dist/main.js",
   "files": [
     "dist",
@@ -19,7 +19,8 @@
     "test:int": "node scripts/prisma-generate.js && jest --config jest.int.config.js --runInBand",
     "test:conc": "node scripts/prisma-generate.js && jest --config jest.conc.config.js --runInBand --passWithNoTests",
     "openapi:export": "pnpm build && node dist/tools/export-openapi.js",
-    "prisma:migrate:create": "prisma migrate dev --create-only"
+    "prisma:migrate:create": "prisma migrate dev --create-only",
+    "smoke:llm": "pnpm build && node dist/tools/smoke-llm.js"
   },
   "dependencies": {
     "@google/genai": "2.32.0",
