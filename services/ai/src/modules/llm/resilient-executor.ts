@@ -1,4 +1,5 @@
 import type { Logger } from "@ticketing/common";
+import { BudgetLedger } from "./budget-ledger";
 import { CircuitBreaker } from "./circuit-breaker";
 import {
   AiDegradedError,
@@ -12,7 +13,7 @@ import {
   ProviderHttpError,
 } from "./llm.errors";
 import { AiPurpose, assertAiPurpose, ProviderOutput } from "./llm.types";
-import { startOfUtcDay, UsageStatus, UsageStore } from "./usage-store";
+import { UsageStatus, UsageStore } from "./usage-store";
 
 export interface RetryOptions {
   /** Số lần thử lại tối đa sau lần đầu (0 = không retry). */
@@ -28,6 +29,11 @@ export interface ExecutorOptions {
   model: string;
   timeoutMs: number;
   dailyTokenBudget: number;
+  /**
+   * Sổ ngân sách dùng chung giữa các executor (LLM + embedding cùng một trần). Không truyền thì
+   * executor tự tạo sổ riêng từ dailyTokenBudget + usage (dùng cho test đơn lẻ).
+   */
+  ledger?: BudgetLedger;
   breaker: CircuitBreaker;
   usage: UsageStore;
   logger: Logger;
@@ -94,8 +100,7 @@ export class ResilientExecutor {
   private readonly now: () => number;
   private readonly random: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
-  /** Token ước lượng của các lượt đang chạy, chưa có dòng llm_usage. */
-  private reservedTokens = 0;
+  private readonly ledger: BudgetLedger;
 
   constructor(
     private readonly options: ExecutorOptions,
@@ -104,6 +109,13 @@ export class ResilientExecutor {
     this.now = options.now ?? Date.now;
     this.random = options.random ?? Math.random;
     this.sleep = options.sleep ?? defaultSleep;
+    this.ledger =
+      options.ledger ??
+      new BudgetLedger({
+        dailyTokenBudget: options.dailyTokenBudget,
+        usage: options.usage,
+        now: this.now,
+      });
   }
 
   get circuitState(): CircuitBreaker["state"] {
@@ -130,7 +142,7 @@ export class ResilientExecutor {
       return await this.runReserved(spec);
     } finally {
       // Nhả chỗ SAU khi dòng llm_usage của lượt này đã được ghi (đếm trùng tạm thời = an toàn).
-      this.reservedTokens -= estimated;
+      this.ledger.release(estimated);
     }
   }
 
@@ -181,11 +193,10 @@ export class ResilientExecutor {
         breaker.release(permit);
         throw failure.error;
       }
-      // Lượt này đã giữ chỗ cho chính nó: chỉ cần mức dùng + mọi chỗ đang giữ còn trong trần.
       const canRetry =
         failure.kind === "transient" &&
         attempt < this.options.retry.maxRetries &&
-        (await this.withinBudget(spec.purpose));
+        (await this.retryWithinBudget(spec.purpose));
       if (!canRetry) {
         breaker.onFailure(permit);
         throw failure.error;
@@ -246,31 +257,29 @@ export class ResilientExecutor {
     return { kind: "transient", error: new LlmUnavailableError() };
   }
 
-  /**
-   * Kiểm-và-giữ-chỗ nguyên tử trong tiến trình: phép so sánh và cộng `reservedTokens` chạy liền nhau
-   * sau await (không xen kẽ), nên N lượt đồng thời không cùng thấy "còn ngân sách" (review N4).
-   * Giả định một instance ai-service (giống circuit breaker); nhiều instance cần giữ chỗ ở DB/Redis.
-   */
+  /** Giữ chỗ trong sổ ngân sách dùng chung; không đọc được mức dùng thì đóng an toàn. */
   private async tryReserve(purpose: AiPurpose, estimated: number): Promise<boolean> {
-    const used = await this.readUsage(purpose);
-    // So sánh và cộng trong CÙNG một đoạn đồng bộ (không có await ở giữa).
-    if (used + this.reservedTokens + estimated > this.options.dailyTokenBudget) return false;
-    this.reservedTokens += estimated;
-    return true;
-  }
-
-  /** Còn trần cho mức dùng + mọi chỗ đang giữ (lượt gọi hiện tại đã nằm trong chỗ giữ). */
-  private async withinBudget(purpose: AiPurpose): Promise<boolean> {
-    const used = await this.readUsage(purpose);
-    return used + this.reservedTokens <= this.options.dailyTokenBudget;
-  }
-
-  private async readUsage(purpose: AiPurpose): Promise<number> {
     try {
-      return await this.options.usage.tokensUsedSince(startOfUtcDay(this.now()));
+      return await this.ledger.tryReserve(estimated);
     } catch {
-      // Không đọc được mức dùng thì không biết còn ngân sách: đóng an toàn (fail closed).
       throw this.reject(purpose, new LlmUnavailableError("AI usage store unavailable"));
+    }
+  }
+
+  /**
+   * Lượt này đã giữ chỗ cho chính nó: chỉ cần mức dùng + mọi chỗ đang giữ còn trong trần.
+   * Không bao giờ ném: lỗi đọc mức dùng ở đây nghĩa là "không retry", để caller luôn trả vé
+   * breaker (review lần chạy 3, N-E: ném ở đây làm kẹt vé half-open tới khi restart).
+   */
+  private async retryWithinBudget(purpose: AiPurpose): Promise<boolean> {
+    try {
+      return await this.ledger.withinBudget();
+    } catch {
+      this.options.logger.warn(
+        { ai_provider: this.options.provider, purpose, reason: "AI_USAGE_UNAVAILABLE" },
+        "ai usage store unavailable, not retrying",
+      );
+      return false;
     }
   }
 

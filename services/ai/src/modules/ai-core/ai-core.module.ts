@@ -12,6 +12,7 @@ import {
   MockEmbeddingBackend,
   ResilientEmbedder,
 } from "../embedding/embedder";
+import { BudgetLedger } from "../llm/budget-ledger";
 import { CircuitBreaker } from "../llm/circuit-breaker";
 import { ResilientLlmClient } from "../llm/llm-client";
 import type { LlmProvider } from "../llm/llm.types";
@@ -31,6 +32,7 @@ function executor(
   logger: Logger,
   pool: Pool,
   metrics: MetricsService,
+  ledger: BudgetLedger,
   provider: string,
   model: string,
 ): ResilientExecutor {
@@ -40,6 +42,8 @@ function executor(
       model,
       timeoutMs: env.LLM_TIMEOUT_MS,
       dailyTokenBudget: env.LLM_DAILY_TOKEN_BUDGET,
+      // MỘT sổ giữ chỗ cho cả LLM và embedding: hai executor dùng chung một trần token/ngày.
+      ledger,
       // Breaker riêng cho LLM và embedding: embedding lỗi không được chặn chat và ngược lại.
       breaker: new CircuitBreaker({
         failureThreshold: env.LLM_CB_FAILURES,
@@ -66,16 +70,31 @@ function executor(
   providers: [
     AiSwitch,
     {
+      provide: BudgetLedger,
+      inject: [ENV, PG_POOL],
+      useFactory: (env: Env, pool: Pool) =>
+        new BudgetLedger({
+          dailyTokenBudget: env.LLM_DAILY_TOKEN_BUDGET,
+          usage: new PgUsageStore(pool),
+        }),
+    },
+    {
       provide: LLM_CLIENT,
-      inject: [ENV, LOGGER, PG_POOL, MetricsService],
-      useFactory: (env: Env, logger: Logger, pool: Pool, metrics: MetricsService) => {
+      inject: [ENV, LOGGER, PG_POOL, MetricsService, BudgetLedger],
+      useFactory: (
+        env: Env,
+        logger: Logger,
+        pool: Pool,
+        metrics: MetricsService,
+        ledger: BudgetLedger,
+      ) => {
         const provider: LlmProvider =
           env.LLM_PROVIDER === "gemini"
             ? new GeminiLlmProvider(geminiClient(env).models, env.LLM_MODEL)
             : new MockLlmProvider();
         return new ResilientLlmClient(
           provider,
-          executor(env, logger, pool, metrics, provider.name, provider.model),
+          executor(env, logger, pool, metrics, ledger, provider.name, provider.model),
           {
             defaultMaxOutputTokens: env.LLM_MAX_OUTPUT_TOKENS,
             maxInputChars: env.LLM_MAX_INPUT_CHARS,
@@ -87,8 +106,14 @@ function executor(
     },
     {
       provide: EMBEDDER,
-      inject: [ENV, LOGGER, PG_POOL, MetricsService],
-      useFactory: (env: Env, logger: Logger, pool: Pool, metrics: MetricsService) => {
+      inject: [ENV, LOGGER, PG_POOL, MetricsService, BudgetLedger],
+      useFactory: (
+        env: Env,
+        logger: Logger,
+        pool: Pool,
+        metrics: MetricsService,
+        ledger: BudgetLedger,
+      ) => {
         const backend: EmbeddingBackend =
           env.LLM_PROVIDER === "gemini"
             ? new GeminiEmbeddingBackend(
@@ -99,7 +124,7 @@ function executor(
             : new MockEmbeddingBackend(env.EMBEDDING_DIM);
         return new ResilientEmbedder(
           backend,
-          executor(env, logger, pool, metrics, backend.name, backend.model),
+          executor(env, logger, pool, metrics, ledger, backend.name, backend.model),
           env.EMBEDDING_DIM,
           { maxBatch: env.EMBED_MAX_BATCH, maxInputChars: env.EMBED_MAX_INPUT_CHARS },
           (counts) => metrics.ai.countMasked(counts),
