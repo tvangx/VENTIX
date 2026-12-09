@@ -14,7 +14,7 @@ help: ## Liệt kê lệnh
 env: ## Tạo .env từ .env.example nếu chưa có
 	@test -f .env || (cp .env.example .env && echo "đã tạo .env")
 
-up: env ## Bật toàn bộ hạ tầng + 9 service + 2 frontend app
+up: env ## Bật toàn bộ hạ tầng + 10 service + 2 frontend app
 	$(COMPOSE) up -d --build
 	@echo "Chờ vài chục giây rồi chạy: make verify"
 
@@ -55,8 +55,8 @@ verify: ## Kiểm tra toàn bộ hạ tầng đã sẵn sàng
 verify-resale: ## Kiểm tra luồng resale (mua, escrow, chuyển quyền, hoàn tiền) trên compose thật; cần make up-infra + pnpm build
 	@bash scripts/verify-resale-flow.sh
 
-psql: ## Vào psql của 1 service, ví dụ: make psql s=booking
-	$(COMPOSE) exec -e PGPASSWORD=$${DB_PASSWORD_$(shell echo $(s) | tr a-z A-Z):-$(s)_dev} postgres psql -U $(s)_user -d $(s)_db
+psql: ## Vào psql của 1 service, ví dụ: make psql s=booking (s=ai dùng container postgres-ai)
+	$(COMPOSE) exec -e PGPASSWORD=$${DB_PASSWORD_$(shell echo $(s) | tr a-z A-Z):-$(s)_dev} $(if $(filter ai,$(s)),postgres-ai,postgres) psql -U $(s)_user -d $(s)_db
 
 redis-cli: ## Vào redis-cli
 	$(COMPOSE) exec redis redis-cli

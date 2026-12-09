@@ -74,6 +74,23 @@ services:
       - pg-ticket:/var/lib/postgresql/data
       - ../postgres/prod-init:/docker-entrypoint-initdb.d:ro
 
+  # ai_db trên Postgres riêng có pgvector (ADR-0026 quyết định 4); không chạm cluster dùng chung.
+  # Container ứng dụng `ai` thuộc AI-08. Giới hạn tài nguyên để AI không lấn luồng mua vé.
+  postgres-ai:
+    <<: *postgres
+    image: ${POSTGRES_AI_IMAGE:?Set POSTGRES_AI_IMAGE to a verified digest}
+    command: ["postgres", "-c", "max_connections=50", "-c", "shared_buffers=128MB"]
+    mem_limit: ${POSTGRES_AI_MEM_LIMIT:-512m}
+    cpus: ${POSTGRES_AI_CPUS:-1.0}
+    environment:
+      <<: *postgres-env
+      SERVICE_DATABASES: ai
+      DB_PASSWORD_AI: ${DB_PASSWORD_AI:?Set DB_PASSWORD_AI}
+    volumes:
+      - pg-ai:/var/lib/postgresql/data
+      - ../postgres/prod-init/01-create-databases.sh:/docker-entrypoint-initdb.d/01-create-databases.sh:ro
+      - ../postgres/ai-init/02-enable-vector.sh:/docker-entrypoint-initdb.d/02-enable-vector.sh:ro
+
   redis:
     image: ${REDIS_IMAGE:?Set REDIS_IMAGE to a verified digest}
     restart: unless-stopped
@@ -210,6 +227,7 @@ volumes:
   pg-booking:
   pg-payment:
   pg-ticket:
+  pg-ai:
   redis-data:
   kafka-data:
   minio-data:

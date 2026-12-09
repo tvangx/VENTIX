@@ -1,7 +1,7 @@
 # Kong DB-less. Sửa file này rồi chạy: make kong-reload
 # Dev: các service chạy trên máy host (pnpm dev) nên upstream là host.docker.internal:<port>.
 # Quy ước cổng: identity 3001, event 3002, booking 3003, payment 3004, ticket 3005,
-#               resale 3006, merch 3007, notification 3008, finance 3009.
+#               resale 3006, merch 3007, notification 3008, finance 3009, ai 3010.
 #
 # LƯU Ý JWT: Kong OSS không tự lấy JWKS. Phase 0: Kong lo routing, CORS, rate limit, request-id;
 # việc VERIFY JWT do auth-guard dùng chung trong từng service (xem docs/adr/0004).
@@ -140,3 +140,18 @@ services:
     plugins: *public-plugins
     routes:
       - { name: finance, paths: ["/api/finance"], strip_path: true }
+
+  # ai-service (ADR-0026 quyết định 8): gợi ý công khai + chat. JWT kiểm tại service (auth-guard).
+  - name: ai-service
+    url: http://host.docker.internal:3010
+    plugins: *public-plugins
+    routes:
+      - { name: ai, paths: ["/api/ai"], strip_path: true }
+      # Chat gọi LLM (quota bậc miễn phí): giới hạn chặt hơn, cùng kiểu lookahead với booking.
+      - name: ai-chat
+        paths: ["~/api/ai(?=(?i:/v1/chat)(?:/|$))"]
+        regex_priority: 100
+        strip_path: true
+        plugins:
+          - name: rate-limiting
+            config: { minute: 20, policy: local, limit_by: ip }

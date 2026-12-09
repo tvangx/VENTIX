@@ -33,6 +33,32 @@ services:
       timeout: 5s
       retries: 10
 
+  # ---------- PostgreSQL riêng cho ai-service (pgvector), ADR-0026 quyết định 4 ----------
+  # Không đổi image cluster dùng chung; chỉ chứa ai_db + ai_user. Image ghim digest qua .env.
+  postgres-ai:
+    image: ${POSTGRES_AI_IMAGE:-pgvector/pgvector@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-postgres_admin_dev}
+      POSTGRES_DB: postgres
+      SERVICE_DATABASES: ai
+      DB_PASSWORD_AI: ${DB_PASSWORD_AI:-ai_dev}
+    command: ["postgres", "-c", "max_connections=50", "-c", "shared_buffers=128MB"]
+    mem_limit: ${POSTGRES_AI_MEM_LIMIT:-512m}
+    cpus: ${POSTGRES_AI_CPUS:-1.0}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgaidata:/var/lib/postgresql/data
+      - ../postgres/prod-init/01-create-databases.sh:/docker-entrypoint-initdb.d/01-create-databases.sh:ro
+      - ../postgres/ai-init/02-enable-vector.sh:/docker-entrypoint-initdb.d/02-enable-vector.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-postgres} -d ai_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   # ---------- Redis: seat hold, queue, cache. noeviction vì key giữ ghế là DỮ LIỆU ----------
   redis:
     image: redis:${REDIS_VERSION:-7.4}-alpine
@@ -203,6 +229,7 @@ services:
 
 volumes:
   pgdata:
+  pgaidata:
   redisdata:
   kafkadata:
   miniodata:

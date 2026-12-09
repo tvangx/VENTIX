@@ -23,6 +23,18 @@ else
   ok "identity_user bị từ chối khi vào booking_db"
 fi
 
+echo "== postgres-ai (pgvector, ADR-0026): ai_db + ai_user không phải superuser =="
+AI_ADMIN="${POSTGRES_ADMIN_USER:-postgres}"
+vec=$($C exec -T postgres-ai psql -U "$AI_ADMIN" -d ai_db -Atc "select extversion from pg_extension where extname='vector'" 2>/dev/null | tr -d '\r')
+[ -n "$vec" ] && ok "extension vector $vec trong ai_db" || bad "postgres-ai: thiếu ai_db hoặc extension vector (xem: make logs s=postgres-ai)"
+if $C exec -T -e PGPASSWORD="${DB_PASSWORD_AI:-ai_dev}" postgres-ai psql -h 127.0.0.1 -U ai_user -d ai_db -Atc "select 1" >/dev/null 2>&1; then
+  ok "ai_user đăng nhập được ai_db"
+else
+  bad "ai_user không vào được ai_db trên postgres-ai"
+fi
+su=$($C exec -T postgres-ai psql -U "$AI_ADMIN" -d ai_db -Atc "select rolsuper from pg_roles where rolname='ai_user'" 2>/dev/null | tr -d '\r')
+[ "$su" = "f" ] && ok "ai_user NOSUPERUSER" || bad "ai_user rolsuper=$su (phải là f)"
+
 echo "== Redis =="
 [ "$($C exec -T redis redis-cli ping 2>/dev/null | tr -d '\r')" = "PONG" ] && ok "PING" || bad "redis không phản hồi"
 pol=$($C exec -T redis redis-cli config get maxmemory-policy 2>/dev/null | tail -1 | tr -d '\r')

@@ -165,6 +165,21 @@ services:
     routes:
       - { name: notification, paths: ["/api/notification"], strip_path: true }
 
+  # ai-service (ADR-0026 quyết định 8; container `ai` có ở AI-08, trước đó route trả 502): gợi ý công khai + chat. JWT kiểm tại service (auth-guard).
+  - name: ai-service
+    url: http://ai:3010
+    plugins: *public-plugins
+    routes:
+      - { name: ai, paths: ["/api/ai"], strip_path: true }
+      # Chat gọi LLM (quota bậc miễn phí): giới hạn chặt hơn, cùng kiểu lookahead với booking.
+      - name: ai-chat
+        paths: ["~/api/ai(?=(?i:/v1/chat)(?:/|$))"]
+        regex_priority: 100
+        strip_path: true
+        plugins:
+          - name: rate-limiting
+            config: { minute: 20, policy: local, limit_by: ip }
+
   - name: web-service
     url: http://web:8080
     routes:

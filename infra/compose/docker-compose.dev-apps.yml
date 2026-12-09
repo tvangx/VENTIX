@@ -1,5 +1,5 @@
 # Layer chồng lên infra/compose/docker-compose.yml để chạy toàn bộ:
-# - 9 backend services (3001-3009)
+# - 10 backend services (3001-3010; ai 3010 dùng postgres-ai riêng)
 # - 2 frontend apps (5173-5174)
 # - Observability stack: Prometheus (9090), Grafana (3030), Loki (3100), Jaeger (16686), Alloy (4318), Exporters
 #
@@ -44,6 +44,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-ai:
+        condition: service_healthy
     command:
       - /bin/sh
       - -ec
@@ -58,6 +60,7 @@ services:
         DATABASE_URL="postgresql://finance_user:${DB_PASSWORD_FINANCE:-finance_dev}@postgres:5432/finance_db" pnpm --filter @ticketing/finance exec prisma migrate deploy
         DATABASE_URL="postgresql://merch_user:${DB_PASSWORD_MERCH:-merch_dev}@postgres:5432/merch_db" pnpm --filter @ticketing/merch exec prisma migrate deploy
         DATABASE_URL="postgresql://notification_user:${DB_PASSWORD_NOTIFICATION:-notification_dev}@postgres:5432/notification_db" pnpm --filter @ticketing/notification exec prisma migrate deploy
+        DATABASE_URL="postgresql://ai_user:${DB_PASSWORD_AI:-ai_dev}@postgres-ai:5432/ai_db" pnpm --filter @ticketing/ai exec prisma migrate deploy
 
   # ---- 9 Backend Services ----
   identity:
@@ -270,6 +273,25 @@ services:
       identity: { condition: service_started }
       event: { condition: service_started }
       kafka-init: { condition: service_completed_successfully }
+
+  ai:
+    <<: *dev-backend
+    ports: ["127.0.0.1:3010:3010"]
+    environment:
+      <<: *common-env
+      PORT: 3010
+      LOG_FILE_PATH: /var/log/ticketing/ai.log
+      DATABASE_URL: postgresql://ai_user:${DB_PASSWORD_AI:-ai_dev}@postgres-ai:5432/ai_db
+      AI_ENABLED: ${AI_ENABLED:-true}
+      # Mặc định mock: muốn gọi Gemini thật thì đặt LLM_PROVIDER=gemini + khóa trong .env (không commit).
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_DAILY_TOKEN_BUDGET: ${LLM_DAILY_TOKEN_BUDGET:-200000}
+      CATALOG_BASE_URL: http://kong:8000
+    command: ["pnpm", "--filter", "@ticketing/ai", "start"]
+    depends_on:
+      dev-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_started }
 
   # ---- 2 Frontend Apps (dùng chung network của kong để Vite proxy localhost:8000 hoạt động) ----
   web:
