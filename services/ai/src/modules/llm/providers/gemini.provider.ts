@@ -11,7 +11,14 @@ export type GeminiModels = Pick<GoogleGenAI["models"], "generateContent">;
  * chứa một phần yêu cầu, nên không được đi vào log hay response.
  */
 export function toProviderError(error: unknown): Error {
-  if (error instanceof ApiError) return new ProviderHttpError(error.status);
+  if (error instanceof ApiError) {
+    // Gemini trả 400 cho cả lỗi khóa/dự án (API_KEY_INVALID, FAILED_PRECONDITION: billing, vùng):
+    // đây là lỗi cấu hình phía nhà cung cấp, không phải yêu cầu sai. Chỉ đọc mã, không giữ thông điệp.
+    const configFault =
+      error.status === 400 &&
+      /API_KEY_INVALID|API key not valid|FAILED_PRECONDITION/i.test(error.message);
+    return new ProviderHttpError(error.status, configFault);
+  }
   if (error instanceof Error && error.name === "AbortError") return new Error("aborted");
   return new ProviderHttpError(0);
 }

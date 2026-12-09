@@ -39,6 +39,16 @@ export const envSchema = z
     LLM_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(8000),
     LLM_CB_FAILURES: z.coerce.number().int().min(1).max(100).default(5),
     LLM_CB_COOLDOWN_MS: z.coerce.number().int().min(100).max(600_000).default(30_000),
+    /** Retry có giới hạn cho lỗi tạm thời (5xx/429/mạng), backoff lũy thừa + full jitter (AI_PLAN §10). */
+    LLM_RETRY_MAX: z.coerce.number().int().min(0).max(3).default(1),
+    LLM_RETRY_BASE_MS: z.coerce.number().int().min(10).max(10_000).default(250),
+    LLM_RETRY_MAX_DELAY_MS: z.coerce.number().int().min(10).max(30_000).default(2000),
+    /** Trần tổng ký tự system + prompt mỗi lượt LLM; vượt thì 422 AI_INPUT_TOO_LONG. */
+    LLM_MAX_INPUT_CHARS: z.coerce.number().int().min(100).max(200_000).default(24_000),
+    /** Trần ký tự mỗi đoạn embedding (model cắt âm thầm khi quá 8.192 token). */
+    EMBED_MAX_INPUT_CHARS: z.coerce.number().int().min(100).max(30_000).default(8000),
+    /** Số đoạn tối đa mỗi lượt gọi embedding; danh sách dài hơn được chia lô. */
+    EMBED_MAX_BATCH: z.coerce.number().int().min(1).max(100).default(50),
     /** Gốc REST catalog công khai (event/merch qua Kong) để AI-02 lấy nội dung sự kiện. */
     CATALOG_BASE_URL: z.string().url().default("http://localhost:8000"),
     /** Đặt biến này mới bật OpenTelemetry. */

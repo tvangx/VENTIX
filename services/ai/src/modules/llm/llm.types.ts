@@ -1,6 +1,33 @@
+/**
+ * Danh sách TRẮNG nhãn mục đích (metric, llm_usage.purpose). Nhãn là hằng số do code đặt,
+ * không bao giờ chứa dữ liệu người dùng. Thêm tính năng mới thì thêm nhãn ở đây
+ * (DB chỉ kiểm định dạng/độ dài, xem migration ai_review_fixes).
+ */
+export const AI_PURPOSES = [
+  "chat",
+  "intent",
+  "search-parse",
+  "query-embed",
+  "kb-index",
+  "item-index",
+  "description-draft",
+  "sales-summary",
+  "eval",
+  "smoke",
+] as const;
+
+export type AiPurpose = (typeof AI_PURPOSES)[number];
+
+const PURPOSE_SET: ReadonlySet<string> = new Set(AI_PURPOSES);
+
+/** Chặn ở runtime cả khi caller ép kiểu: nhãn lạ không được vào metric hay DB. */
+export function assertAiPurpose(purpose: string): asserts purpose is AiPurpose {
+  if (!PURPOSE_SET.has(purpose)) throw new Error(`unknown AI purpose label`);
+}
+
 export interface LlmRequest {
-  /** Nhãn mục đích để đo (ví dụ "chat", "smoke"); không chứa dữ liệu người dùng. */
-  purpose: string;
+  /** Nhãn mục đích trong danh sách trắng AI_PURPOSES. */
+  purpose: AiPurpose;
   /** Chỉ thị hệ thống do service viết (file prompt có phiên bản ở AI-06). */
   system: string;
   /** Văn bản gửi đi; client luôn che PII lại trước khi gửi. */

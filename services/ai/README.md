@@ -13,8 +13,9 @@ Cổng dev **3010**. Qua Kong: `/api/ai`.
 | ------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `LlmClient`         | `src/modules/llm/llm-client.ts`         | Che PII ngay tại client → `ResilientExecutor` → adapter `GeminiLlmProvider` hoặc `MockLlmProvider`. Không bao giờ truyền `tools` |
 | `ResilientExecutor` | `src/modules/llm/resilient-executor.ts` | Kiểm trần token/ngày (UTC, đọc `llm_usage`) → circuit breaker → timeout → ghi `llm_usage`. Không log prompt hay câu trả lời      |
+| `BudgetLedger`      | `src/modules/llm/budget-ledger.ts`      | Sổ giữ chỗ ngân sách DÙNG CHUNG cho LLM và embedding (một trần `LLM_DAILY_TOKEN_BUDGET`); giả định một instance                  |
 | `Embedder`          | `src/modules/embedding/embedder.ts`     | `gemini-embedding-2`, 768 chiều, chuẩn hóa L2; Mock cho ra vector cố định theo nội dung. Sai số chiều được tính là lỗi           |
-| Guardrail           | `src/modules/guardrail/pii.ts`          | `maskPii`: email, SĐT Việt Nam, CCCD/CMND, họ tên đi sau cụm dẫn. Xem giới hạn ở đầu file                                        |
+| Guardrail           | `src/modules/guardrail/pii.ts`          | `maskPii`: email, hộ chiếu, SĐT Việt Nam, CCCD/CMND (che theo cụm chữ số), họ tên đi sau cụm dẫn. Xem giới hạn ở đầu file        |
 | `AI_ENABLED`        | `src/modules/ai-core/ai-switch.ts`      | Khi tắt: mọi `/v1/*` trả 503 `AI_DEGRADED` kèm `Retry-After`. `/health/*` và `/metrics` không bị ảnh hưởng                       |
 | Lỗi AI              | `src/modules/llm/llm.errors.ts`         | Mọi lỗi LLM/embedding là `AiDegradedError`, tức 503 `AI_DEGRADED` kèm `reason`; không bao giờ thành 500                          |
 

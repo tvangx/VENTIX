@@ -1,6 +1,6 @@
 import { createLogger } from "@ticketing/common";
 import { CircuitBreaker } from "../llm/circuit-breaker";
-import { LlmUnavailableError, ProviderHttpError } from "../llm/llm.errors";
+import { AiInputTooLongError, LlmUnavailableError, ProviderHttpError } from "../llm/llm.errors";
 import { ResilientExecutor } from "../llm/resilient-executor";
 import { InMemoryUsageStore } from "../llm/usage-store";
 import {
@@ -14,7 +14,11 @@ import {
 
 const DIM = 768;
 
-function embedderWith(backend: EmbeddingBackend) {
+function embedderWith(
+  backend: EmbeddingBackend,
+  limits: { maxBatch: number; maxInputChars: number } = { maxBatch: 50, maxInputChars: 8000 },
+  maxRetries = 0,
+) {
   const usage = new InMemoryUsageStore();
   const executor = new ResilientExecutor({
     provider: backend.name,
@@ -24,8 +28,9 @@ function embedderWith(backend: EmbeddingBackend) {
     breaker: new CircuitBreaker({ failureThreshold: 3, cooldownMs: 1000 }),
     usage,
     logger: createLogger("ai-test", { level: "silent" }),
+    retry: { maxRetries, baseDelayMs: 1, maxDelayMs: 1 },
   });
-  return { embedder: new ResilientEmbedder(backend, executor, DIM), usage };
+  return { embedder: new ResilientEmbedder(backend, executor, DIM, limits), usage };
 }
 
 const norm = (v: number[]) => Math.sqrt(v.reduce((s, x) => s + x * x, 0));
@@ -33,7 +38,7 @@ const norm = (v: number[]) => Math.sqrt(v.reduce((s, x) => s + x * x, 0));
 describe("ResilientEmbedder with MockEmbeddingBackend", () => {
   it("returns one unit-length 768-d vector per text", async () => {
     const { embedder } = embedderWith(new MockEmbeddingBackend(DIM));
-    const vectors = await embedder.embed(["vé concert", "hoàn tiền"], "test");
+    const vectors = await embedder.embed(["vé concert", "hoàn tiền"], "eval");
     expect(vectors).toHaveLength(2);
     for (const v of vectors) {
       expect(v).toHaveLength(DIM);
@@ -43,8 +48,8 @@ describe("ResilientEmbedder with MockEmbeddingBackend", () => {
 
   it("is deterministic per text and differs across texts", async () => {
     const { embedder } = embedderWith(new MockEmbeddingBackend(DIM));
-    const [a1, b] = await embedder.embed(["giữ ghế", "thanh toán"], "test");
-    const [a2] = await embedder.embed(["giữ ghế"], "test");
+    const [a1, b] = await embedder.embed(["giữ ghế", "thanh toán"], "eval");
+    const [a2] = await embedder.embed(["giữ ghế"], "eval");
     expect(a2).toEqual(a1);
     expect(b).not.toEqual(a1);
   });
@@ -52,7 +57,7 @@ describe("ResilientEmbedder with MockEmbeddingBackend", () => {
   it("masks PII before the backend sees the text", async () => {
     const backend = new MockEmbeddingBackend(DIM);
     const { embedder } = embedderWith(backend);
-    await embedder.embed(["liên hệ bob@example.com hoặc 0987654321"], "test");
+    await embedder.embed(["liên hệ bob@example.com hoặc 0987654321"], "eval");
     expect(backend.calls[0]).toEqual(["liên hệ [EMAIL] hoặc [PHONE]"]);
   });
 
@@ -72,7 +77,7 @@ describe("ResilientEmbedder with MockEmbeddingBackend", () => {
   it("returns [] for no input without calling the backend", async () => {
     const backend = new MockEmbeddingBackend(DIM);
     const { embedder } = embedderWith(backend);
-    await expect(embedder.embed([], "test")).resolves.toEqual([]);
+    await expect(embedder.embed([], "eval")).resolves.toEqual([]);
     expect(backend.calls).toHaveLength(0);
   });
 
@@ -83,8 +88,57 @@ describe("ResilientEmbedder with MockEmbeddingBackend", () => {
       embedBatch: (texts) => Promise.resolve(texts.map(() => [1, 0, 0])),
     };
     const { embedder, usage } = embedderWith(wrong);
-    await expect(embedder.embed(["x"], "test")).rejects.toBeInstanceOf(LlmUnavailableError);
+    await expect(embedder.embed(["x"], "eval")).rejects.toBeInstanceOf(LlmUnavailableError);
     expect(usage.records.at(-1)).toMatchObject({ status: "ERROR" });
+  });
+});
+
+describe("ResilientEmbedder limits (review #7)", () => {
+  it("splits a long list into batches of maxBatch, preserving order", async () => {
+    const backend = new MockEmbeddingBackend(DIM);
+    const { embedder, usage } = embedderWith(backend, { maxBatch: 2, maxInputChars: 100 });
+    const texts = ["a", "b", "c", "d", "e"];
+    const vectors = await embedder.embed(texts, "kb-index");
+    expect(backend.calls).toEqual([["a", "b"], ["c", "d"], ["e"]]);
+    const single = await embedderWith(new MockEmbeddingBackend(DIM)).embedder.embed(
+      ["c"],
+      "kb-index",
+    );
+    expect(vectors).toHaveLength(5);
+    expect(vectors[2]).toEqual(single[0]);
+    expect(usage.records).toHaveLength(3);
+  });
+
+  it("counts characters after NFKC (expanding characters cannot bypass the cap)", async () => {
+    const backend = new MockEmbeddingBackend(DIM);
+    const { embedder } = embedderWith(backend, { maxBatch: 10, maxInputChars: 100 });
+    const error = await embedder.embed(["ﷺ".repeat(10)], "kb-index").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AiInputTooLongError);
+    expect(backend.calls).toHaveLength(0);
+  });
+
+  it("a wrong-dimension response is not retried (deterministic provider fault)", async () => {
+    let calls = 0;
+    const wrong: EmbeddingBackend = {
+      name: "fake",
+      model: "fake",
+      embedBatch: (texts) => {
+        calls += 1;
+        return Promise.resolve(texts.map(() => [1, 0, 0]));
+      },
+    };
+    const { embedder } = embedderWith(wrong, undefined, 3);
+    await expect(embedder.embed(["x"], "kb-index")).rejects.toBeInstanceOf(LlmUnavailableError);
+    expect(calls).toBe(1);
+  });
+
+  it("rejects a text longer than maxInputChars with 422 before calling the backend", async () => {
+    const backend = new MockEmbeddingBackend(DIM);
+    const { embedder } = embedderWith(backend, { maxBatch: 10, maxInputChars: 10 });
+    const error = await embedder.embed(["ok", "x".repeat(11)], "kb-index").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AiInputTooLongError);
+    expect((error as AiInputTooLongError).getStatus()).toBe(422);
+    expect(backend.calls).toHaveLength(0);
   });
 });
 
