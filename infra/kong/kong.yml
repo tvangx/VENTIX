@@ -37,6 +37,20 @@ routes:
         config:
           preflight_continue: true
 
+  # Swagger UI/JSON của ai-service chỉ dùng nội bộ (dev gọi thẳng cổng 3010), không công khai qua Kong.
+  - name: block-ai-docs
+    paths: ["~/api/ai/+(?i:docs(?:-json)?)(?:/|$)"]
+    regex_priority: 1000
+    plugins:
+      - name: request-termination
+        config:
+          status_code: 404
+          content_type: application/json
+          body: '{"message":"Not found"}'
+      - name: cors
+        config:
+          preflight_continue: true
+
   # Không gắn service: không thể forward internal sang upstream.
   # Không giới hạn method/host để tránh route public thắng nhờ nhiều tiêu chí hơn.
   - name: block-internal

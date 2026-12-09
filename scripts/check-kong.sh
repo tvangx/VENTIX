@@ -97,6 +97,15 @@ for path in \
   internal_404 "$path"
   ok "internal path $path"
 done
+# Swagger của ai-service không công khai qua Kong (chặn ngay cả khi ai-service đang chạy).
+for path in \
+  /api/ai/docs /api/ai/docs/ /api/ai/docs-json /api/ai/DOCS /api/ai/Docs-Json \
+  /api/ai//docs /api/ai/%64ocs /api/ai/v1/../docs /api/ai/docs/swagger-ui-init.js \
+  /api/ai/docs?probe=1; do
+  request "$base$path"
+  internal_404 "$path"
+  ok "ai docs $path"
+done
 
 # Thiếu token và body {}: không tạo hold/order hay tham gia queue hợp lệ.
 # Đọc quota mỗi route trước, sau đó làm cạn từng bucket và thử lại các route còn lại.
