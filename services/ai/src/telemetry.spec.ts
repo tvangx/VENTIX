@@ -1,5 +1,5 @@
 import { tracing } from "@opentelemetry/sdk-node";
-import { queryRedactingProcessor, redactUrlQuery, stripQuery } from "./telemetry";
+import { queryRedactingProcessor, redactIfReadable, redactUrlQuery, stripQuery } from "./telemetry";
 
 function fakeSpan(attributes: Record<string, unknown>) {
   const attrs: Record<string, unknown> = { ...attributes };
@@ -50,5 +50,22 @@ describe("telemetry query redaction", () => {
     span.end();
     await provider.forceFlush();
     expect(exporter.getFinishedSpans()[0]?.attributes["http.target"]).toBe("/v1/search");
+  });
+
+  it("end-of-span hook redacts URL attributes set after the span started", async () => {
+    const exporter = new tracing.InMemorySpanExporter();
+    const provider = new tracing.BasicTracerProvider();
+    provider.addSpanProcessor(queryRedactingProcessor());
+    provider.addSpanProcessor(new tracing.SimpleSpanProcessor(exporter));
+    const span = provider.getTracer("t").startSpan("GET");
+    span.setAttribute("http.url", "http://ai:3010/v1/search?q=0912345678");
+    redactIfReadable(span);
+    span.end();
+    await provider.forceFlush();
+    expect(exporter.getFinishedSpans()[0]?.attributes["http.url"]).toBe("http://ai:3010/v1/search");
+  });
+
+  it("ignores spans without readable attributes (no-op spans)", () => {
+    expect(() => redactIfReadable({ setAttribute: () => undefined })).not.toThrow();
   });
 });

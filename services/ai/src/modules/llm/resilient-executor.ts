@@ -8,6 +8,7 @@ import {
   LlmRequestRejectedError,
   LlmTimeoutError,
   LlmUnavailableError,
+  ProviderContractError,
   ProviderHttpError,
 } from "./llm.errors";
 import { AiPurpose, assertAiPurpose, ProviderOutput } from "./llm.types";
@@ -66,8 +67,17 @@ type AttemptFailure =
   | { kind: "transient"; error: AiDegradedError; httpStatus?: number }
   /** Hết thời gian: phía nhà cung cấp, tính vào breaker, KHÔNG retry (đã tốn thời gian và quota). */
   | { kind: "timeout"; error: AiDegradedError }
+  /**
+   * Lỗi xác định phía nhà cung cấp: khóa sai/bị thu hồi (401, 400 API_KEY_INVALID), hết credit (402),
+   * dự án bị chặn (403), model bị gỡ (404), failed_precondition, kết quả sai hợp đồng.
+   * Tính vào breaker để ngừng dội nhà cung cấp, KHÔNG retry.
+   */
+  | { kind: "provider_fault"; error: AiDegradedError; httpStatus?: number }
   /** 4xx khác 429: yêu cầu sai, không phải nhà cung cấp lỗi → không tính vào breaker. */
   | { kind: "rejected"; error: AiDegradedError; httpStatus: number };
+
+/** 401 xác thực, 402 hết credit, 403 bị từ chối quyền, 404 model/tài nguyên không tồn tại. */
+const PROVIDER_FAULT_STATUSES = new Set([401, 402, 403, 404]);
 
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
@@ -84,6 +94,8 @@ export class ResilientExecutor {
   private readonly now: () => number;
   private readonly random: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
+  /** Token ước lượng của các lượt đang chạy, chưa có dòng llm_usage. */
+  private reservedTokens = 0;
 
   constructor(
     private readonly options: ExecutorOptions,
@@ -107,14 +119,23 @@ export class ResilientExecutor {
 
   async execute(spec: ExecuteSpec): Promise<ProviderOutput & { latencyMs: number }> {
     assertAiPurpose(spec.purpose);
-    const { breaker } = this.options;
     const estimated = spec.estimatedInputTokens + spec.maxOutputTokens;
 
     // Ngân sách kiểm TRƯỚC breaker để lượt bị từ chối vì ngân sách không giữ vé half-open.
-    if (!(await this.withinBudget(spec.purpose, estimated))) {
+    if (!(await this.tryReserve(spec.purpose, estimated))) {
       await this.recordSafe(spec.purpose, "REJECTED", 0, 0, 0, false, "LLM_BUDGET_EXCEEDED");
       throw this.reject(spec.purpose, new LlmBudgetExceededError());
     }
+    try {
+      return await this.runReserved(spec);
+    } finally {
+      // Nhả chỗ SAU khi dòng llm_usage của lượt này đã được ghi (đếm trùng tạm thời = an toàn).
+      this.reservedTokens -= estimated;
+    }
+  }
+
+  private async runReserved(spec: ExecuteSpec): Promise<ProviderOutput & { latencyMs: number }> {
+    const { breaker } = this.options;
     const permit = breaker.tryAcquire();
     if (!permit) {
       await this.recordSafe(spec.purpose, "REJECTED", 0, 0, 0, false, "LLM_CIRCUIT_OPEN");
@@ -160,10 +181,11 @@ export class ResilientExecutor {
         breaker.release(permit);
         throw failure.error;
       }
+      // Lượt này đã giữ chỗ cho chính nó: chỉ cần mức dùng + mọi chỗ đang giữ còn trong trần.
       const canRetry =
         failure.kind === "transient" &&
         attempt < this.options.retry.maxRetries &&
-        (await this.withinBudget(spec.purpose, estimated));
+        (await this.withinBudget(spec.purpose));
       if (!canRetry) {
         breaker.onFailure(permit);
         throw failure.error;
@@ -199,10 +221,20 @@ export class ResilientExecutor {
     if (error instanceof TimeoutSignal) {
       return { kind: "timeout", error: new LlmTimeoutError(this.options.timeoutMs) };
     }
+    if (error instanceof ProviderContractError) {
+      return { kind: "provider_fault", error: new LlmUnavailableError() };
+    }
     if (error instanceof ProviderHttpError) {
+      // Phân loại theo bảng lỗi chính thức của Gemini API (aistudio.google.com/docs/api-errors).
       const { status } = error;
       if (status === 429) {
         return { kind: "transient", error: new LlmRateLimitedError(), httpStatus: status };
+      }
+      if (error.configFault || PROVIDER_FAULT_STATUSES.has(status)) {
+        return { kind: "provider_fault", error: new LlmUnavailableError(), httpStatus: status };
+      }
+      if (status === 408) {
+        return { kind: "transient", error: new LlmUnavailableError(), httpStatus: status };
       }
       if (status >= 400 && status < 500) {
         return { kind: "rejected", error: new LlmRequestRejectedError(), httpStatus: status };
@@ -214,15 +246,32 @@ export class ResilientExecutor {
     return { kind: "transient", error: new LlmUnavailableError() };
   }
 
-  private async withinBudget(purpose: AiPurpose, estimated: number): Promise<boolean> {
-    let used: number;
+  /**
+   * Kiểm-và-giữ-chỗ nguyên tử trong tiến trình: phép so sánh và cộng `reservedTokens` chạy liền nhau
+   * sau await (không xen kẽ), nên N lượt đồng thời không cùng thấy "còn ngân sách" (review N4).
+   * Giả định một instance ai-service (giống circuit breaker); nhiều instance cần giữ chỗ ở DB/Redis.
+   */
+  private async tryReserve(purpose: AiPurpose, estimated: number): Promise<boolean> {
+    const used = await this.readUsage(purpose);
+    // So sánh và cộng trong CÙNG một đoạn đồng bộ (không có await ở giữa).
+    if (used + this.reservedTokens + estimated > this.options.dailyTokenBudget) return false;
+    this.reservedTokens += estimated;
+    return true;
+  }
+
+  /** Còn trần cho mức dùng + mọi chỗ đang giữ (lượt gọi hiện tại đã nằm trong chỗ giữ). */
+  private async withinBudget(purpose: AiPurpose): Promise<boolean> {
+    const used = await this.readUsage(purpose);
+    return used + this.reservedTokens <= this.options.dailyTokenBudget;
+  }
+
+  private async readUsage(purpose: AiPurpose): Promise<number> {
     try {
-      used = await this.options.usage.tokensUsedSince(startOfUtcDay(this.now()));
+      return await this.options.usage.tokensUsedSince(startOfUtcDay(this.now()));
     } catch {
       // Không đọc được mức dùng thì không biết còn ngân sách: đóng an toàn (fail closed).
       throw this.reject(purpose, new LlmUnavailableError("AI usage store unavailable"));
     }
-    return used + estimated <= this.options.dailyTokenBudget;
   }
 
   private logFailure(

@@ -39,6 +39,7 @@ export async function createApp(env: Env, logger: Logger): Promise<INestApplicat
   configureApp(app, logger);
   app.enableShutdownHooks(); // SIGTERM: ngừng nhận request → đóng Prisma qua onModuleDestroy
 
-  SwaggerModule.setup("docs", app, buildOpenApi(app));
+  // Swagger UI/JSON/YAML chỉ cho dev/test; production không phục vụ (Kong cũng chặn /api/ai/docs*).
+  if (env.NODE_ENV !== "production") SwaggerModule.setup("docs", app, buildOpenApi(app));
   return app;
 }

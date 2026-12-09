@@ -9,7 +9,10 @@
  *   (cách, chấm, gạch).
  * - Hộ chiếu Việt Nam: 1 chữ cái + 7 chữ số.
  * - Dãy 9 số có ngữ cảnh tiền tệ ("giá 150.000.000", "150000000 đồng") KHÔNG bị che.
- *   Đánh đổi: một CMND đứng ngay sau "giá"/trước "đồng" sẽ lọt.
+ *   Đơn vị sau số phải là từ trọn vẹn (đ, ₫, đồng, vnd, k, nghìn, triệu…), không phải đầu từ khác.
+ *   Đánh đổi: một CMND đứng ngay sau "giá/phí/tổng…" hoặc ngay trước đơn vị tiền sẽ lọt.
+ * - Số đứng cạnh số khác (cách bởi dấu cách/gạch) vẫn bị che; dãy dài hơn mẫu có thể bị che một
+ *   phần (thiên về che thừa).
  * - Họ tên chỉ được che khi đi sau cụm dẫn ("tên tôi là", "họ tên:", "tôi là" + chữ hoa…).
  *   Regex không thể nhận ra mọi họ tên; tên đứng một mình không có cụm dẫn sẽ lọt.
  * - Mã dạng 1 chữ + 7 số khác (nếu có) bị che nhầm thành [ID_NUMBER] (thiên về che thừa).
@@ -32,9 +35,11 @@ export const PII_TOKENS: Record<PiiKind, string> = {
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 
-// Ranh giới số: không dính chữ/số, và không phải một phần của dãy số dài hơn có dấu phân cách.
-const NUM_START = "(?<![\\p{L}\\d])(?<!\\d[ .\\-])";
-const NUM_END = "(?![\\p{L}\\d])(?![ .\\-]\\d)";
+// Ranh giới số: không dính liền chữ/số. Số khác đứng cạnh sau dấu cách/gạch (ví dụ hai SĐT liền nhau)
+// KHÔNG chặn việc che: thà che thừa còn hơn bỏ lọt cả cụm (review lần chạy 2, B2).
+// Riêng dấu chấm/phẩy nối chữ số ("1.500.000.000") là một số duy nhất → không cắt ra một phần.
+const NUM_START = "(?<![\\p{L}\\d])(?<!\\d[.,])";
+const NUM_END = "(?![\\p{L}\\d])(?![.,]\\d)";
 
 // Hộ chiếu chạy trước để "C1234567" không bị phần khác cắt.
 const PASSPORT = new RegExp(`${NUM_START}[A-Za-z]\\d{7}${NUM_END}`, "gu");
@@ -55,7 +60,8 @@ const ID_9 = new RegExp(`${NUM_START}(?:\\d{9}|\\d{3}([ .\\-])\\d{3}\\1\\d{3})${
 // Ngữ cảnh tiền tệ cho dãy 9 số (nit review: không che nhầm giá tiền).
 const MONEY_BEFORE =
   /(?:giá|phí|tổng|tiền|thanh\s+toán|hoàn|trả|số\s+dư|chi\s+phí|doanh\s+thu)(?:\s+vé)?\s*(?:là|:|=)?\s*$/iu;
-const MONEY_AFTER = /^\s*(?:đ|₫|đồng|vnđ|vnd|k(?![\p{L}])|nghìn|ngàn|triệu)/iu;
+// Đơn vị phải là một từ trọn vẹn: "đ" không được khớp đầu "đã", "đổi", "được" (review lần chạy 2, B1).
+const MONEY_AFTER = /^\s*(?:₫|(?:đồng|đ|vnđ|vnd|k|nghìn|ngàn|triệu)(?![\p{L}\p{M}\d]))/iu;
 
 function isMoneyContext(text: string, start: number, end: number): boolean {
   return (

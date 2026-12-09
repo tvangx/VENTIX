@@ -77,8 +77,26 @@ export class AiInputTooLongError extends ProblemException {
  * Adapter phải ném lớp này thay cho lỗi của SDK.
  */
 export class ProviderHttpError extends Error {
-  constructor(public readonly status: number) {
+  constructor(
+    public readonly status: number,
+    /**
+     * Lỗi do khóa/dự án/cấu hình phía nhà cung cấp dù mã là 400 (Gemini: khóa sai, failed_precondition).
+     * Adapter tự nhận diện; executor coi như 401/403 (tính vào breaker, không retry).
+     */
+    public readonly configFault = false,
+  ) {
     super(`provider http ${status}`);
     this.name = "ProviderHttpError";
+  }
+}
+
+/**
+ * Nhà cung cấp trả kết quả sai hợp đồng (ví dụ sai số chiều vector). Lỗi xác định: tính vào breaker
+ * nhưng KHÔNG retry (thử lại chỉ tốn quota).
+ */
+export class ProviderContractError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProviderContractError";
   }
 }

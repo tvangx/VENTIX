@@ -17,6 +17,7 @@ const DIM = 768;
 function embedderWith(
   backend: EmbeddingBackend,
   limits: { maxBatch: number; maxInputChars: number } = { maxBatch: 50, maxInputChars: 8000 },
+  maxRetries = 0,
 ) {
   const usage = new InMemoryUsageStore();
   const executor = new ResilientExecutor({
@@ -27,7 +28,7 @@ function embedderWith(
     breaker: new CircuitBreaker({ failureThreshold: 3, cooldownMs: 1000 }),
     usage,
     logger: createLogger("ai-test", { level: "silent" }),
-    retry: { maxRetries: 0, baseDelayMs: 10, maxDelayMs: 10 },
+    retry: { maxRetries, baseDelayMs: 1, maxDelayMs: 1 },
   });
   return { embedder: new ResilientEmbedder(backend, executor, DIM, limits), usage };
 }
@@ -106,6 +107,29 @@ describe("ResilientEmbedder limits (review #7)", () => {
     expect(vectors).toHaveLength(5);
     expect(vectors[2]).toEqual(single[0]);
     expect(usage.records).toHaveLength(3);
+  });
+
+  it("counts characters after NFKC (expanding characters cannot bypass the cap)", async () => {
+    const backend = new MockEmbeddingBackend(DIM);
+    const { embedder } = embedderWith(backend, { maxBatch: 10, maxInputChars: 100 });
+    const error = await embedder.embed(["ﷺ".repeat(10)], "kb-index").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AiInputTooLongError);
+    expect(backend.calls).toHaveLength(0);
+  });
+
+  it("a wrong-dimension response is not retried (deterministic provider fault)", async () => {
+    let calls = 0;
+    const wrong: EmbeddingBackend = {
+      name: "fake",
+      model: "fake",
+      embedBatch: (texts) => {
+        calls += 1;
+        return Promise.resolve(texts.map(() => [1, 0, 0]));
+      },
+    };
+    const { embedder } = embedderWith(wrong, undefined, 3);
+    await expect(embedder.embed(["x"], "kb-index")).rejects.toBeInstanceOf(LlmUnavailableError);
+    expect(calls).toBe(1);
   });
 
   it("rejects a text longer than maxInputChars with 422 before calling the backend", async () => {

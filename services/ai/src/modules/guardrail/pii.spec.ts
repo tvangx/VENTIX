@@ -66,6 +66,27 @@ describe("maskPii", () => {
     });
   });
 
+  describe('số đứng cạnh số khác / từ bắt đầu bằng "đ" (dương tính, review lần chạy 2)', () => {
+    it.each<Row>([
+      ["sđt 0912345678 0987654321", "sđt [PHONE] [PHONE]"],
+      ["0912345678-0987654321", "[PHONE]-[PHONE]"],
+      ["0912 345 678 0987 654 321", "[PHONE] [PHONE]"],
+      ["CCCD 001203012345 1 vé", "CCCD [ID_NUMBER] 1 vé"],
+      ["CCCD 001203012345 0912345678", "CCCD [ID_NUMBER] [PHONE]"],
+      ["CCCD 001 234 567 890 1 vé", "CCCD [ID_NUMBER] 1 vé"],
+      ["CMND 123456789 987654321", "CMND [ID_NUMBER] [ID_NUMBER]"],
+      ["CMND của tôi 123456789 đã xác minh", "CMND của tôi [ID_NUMBER] đã xác minh"],
+      ["CMND 123456789 đổi vé", "CMND [ID_NUMBER] đổi vé"],
+      ["CMND 123456789 được cấp 2015", "CMND [ID_NUMBER] được cấp 2015"],
+      ["cmnd 123 456 789 đi kèm", "cmnd [ID_NUMBER] đi kèm"],
+      ["cmnd 123456789 kèm vé", "cmnd [ID_NUMBER] kèm vé"],
+    ])("%p → %p", (input, expected) => {
+      const result = maskPii(input);
+      expect(result.text).toBe(expected);
+      expect(result.text).not.toMatch(/\d{9,}/);
+    });
+  });
+
   describe("hộ chiếu (dương tính)", () => {
     it.each<Row>([
       ["hộ chiếu C1234567", "hộ chiếu [ID_NUMBER]"],
@@ -102,8 +123,10 @@ describe("maskPii", () => {
       ["999999999k"],
       ["doanh thu 300.000.000 nghìn"],
       ["ref 1234567890123"],
-      ["dãy 13 số 001 234 567 890 1"],
       ["1.500.000.000 đồng"],
+      ["vốn 1.500.000.000"],
+      ["giá 150000000đ, đã gồm phí"],
+      ["150.000.000 VND đã thanh toán"],
       ["giá @ 500k, theo dõi @ventix"],
       ["ngày 12/12/2026 lúc 19:30"],
       ["mã đơn 3f2b9c1e-8a7d-4e6f-9b0a-1c2d3e4f5a6b"],

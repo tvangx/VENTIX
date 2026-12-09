@@ -30,12 +30,14 @@ export class ResilientLlmClient implements LlmClient {
   }
 
   async generate(request: LlmRequest): Promise<LlmResult> {
-    // Kiểm trước mọi thứ: một prompt rất dài có thể ăn phần lớn ngân sách ngày (review AI-01 #7).
-    if (request.system.length + request.prompt.length > this.options.maxInputChars) {
-      throw new AiInputTooLongError(this.options.maxInputChars);
-    }
+    // Một prompt rất dài có thể ăn phần lớn ngân sách ngày (review AI-01 #7). Kiểm hai lần:
+    // chuỗi gốc (rẻ, trước khi chạy regex), rồi văn bản SAU NFKC + che PII đúng như sẽ gửi đi,
+    // vì NFKC có thể nở chuỗi (ví dụ "ﷺ" thành 18 ký tự).
+    const max = this.options.maxInputChars;
+    if (request.system.length + request.prompt.length > max) throw new AiInputTooLongError(max);
     const system = maskPii(request.system);
     const prompt = maskPii(request.prompt);
+    if (system.text.length + prompt.text.length > max) throw new AiInputTooLongError(max);
     const masked = {
       email: system.counts.email + prompt.counts.email,
       phone: system.counts.phone + prompt.counts.phone,

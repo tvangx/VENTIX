@@ -11,6 +11,7 @@ import {
   LlmRequestRejectedError,
   LlmTimeoutError,
   LlmUnavailableError,
+  ProviderHttpError,
 } from "./llm.errors";
 import { MockLlmProvider } from "./providers/mock.provider";
 import { ResilientExecutor } from "./resilient-executor";
@@ -343,6 +344,60 @@ describe("ResilientLlmClient (Mock)", () => {
     });
   });
 
+  describe("provider/config faults (review lần chạy 2, N2)", () => {
+    it.each([401, 402, 403, 404])(
+      "status %p opens the breaker after the threshold and is never retried",
+      async (status) => {
+        const { client, provider, breaker, sleeps } = setup({ failures: 2, maxRetries: 3 });
+        provider.setBehavior({ kind: "http_error", status });
+        await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmUnavailableError);
+        await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmUnavailableError);
+        expect(provider.calls).toHaveLength(2);
+        expect(sleeps).toHaveLength(0);
+        expect(breaker.state).toBe("open");
+        await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmCircuitOpenError);
+        expect(provider.calls).toHaveLength(2);
+      },
+    );
+
+    it("400 flagged as a config fault (invalid key, failed_precondition) opens the breaker", async () => {
+      const { client, provider, breaker } = setup({ failures: 1 });
+      provider.generate = () => Promise.reject(new ProviderHttpError(400, true));
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmUnavailableError);
+      expect(breaker.state).toBe("open");
+    });
+
+    it("408 is transient and retried", async () => {
+      const { client, provider } = setup({ maxRetries: 1 });
+      provider.enqueue({ kind: "http_error", status: 408 });
+      await expect(client.generate(ask())).resolves.toMatchObject({ text: "[mock] eval" });
+      expect(provider.calls).toHaveLength(2);
+    });
+  });
+
+  describe("concurrent calls cannot overspend the daily budget (review lần chạy 2, N4)", () => {
+    it("two parallel calls near the cap: only one reaches the provider", async () => {
+      // mỗi lượt ước lượng ≈ 269; trần 400 → chỉ đủ một lượt dù cả hai cùng đọc mức dùng = 0
+      const { client, provider } = setup({ budget: 400 });
+      provider.setBehavior({ kind: "reply", delayMs: 20 });
+      const results = await Promise.allSettled([client.generate(ask()), client.generate(ask())]);
+      expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+      const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+      expect(rejected.reason).toBeInstanceOf(LlmBudgetExceededError);
+      expect(provider.calls).toHaveLength(1);
+    });
+
+    it("the reservation is released after the call, success or failure", async () => {
+      const { client, provider } = setup({ budget: 300 });
+      provider.setBehavior({ kind: "http_error", status: 500 });
+      await expect(client.generate(ask())).rejects.toBeInstanceOf(LlmUnavailableError);
+      provider.setBehavior({ kind: "reply" });
+      await expect(client.generate(ask())).resolves.toBeDefined();
+      // lượt OK đã ghi ~16 token thật; lượt tiếp vẫn còn chỗ (16 + 269 ≤ 300)
+      await expect(client.generate(ask())).resolves.toBeDefined();
+    });
+  });
+
   describe("timeout charges the budget (review #3)", () => {
     it("records estimated input + max output tokens on timeout", async () => {
       const { client, provider, usage } = setup({ timeoutMs: 20 });
@@ -431,6 +486,14 @@ describe("ResilientLlmClient (Mock)", () => {
   });
 
   describe("input length cap (review #7)", () => {
+    it("counts characters AFTER NFKC, so expanding characters cannot bypass the cap", async () => {
+      const { client, provider } = setup({ maxInputChars: 1000 });
+      // 100 ký tự gốc (dưới trần), NFKC nở thành 1800
+      const error = await client.generate(ask("ﷺ".repeat(100))).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AiInputTooLongError);
+      expect(provider.calls).toHaveLength(0);
+    });
+
     it("rejects an over-long prompt with 422 AI_INPUT_TOO_LONG before any provider call", async () => {
       const { client, provider, usage } = setup({ maxInputChars: 200 });
       const error = await client.generate(ask("x".repeat(500))).catch((e: unknown) => e);

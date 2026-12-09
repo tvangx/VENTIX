@@ -1,6 +1,6 @@
 import { ApiError } from "@google/genai";
 import { ProviderHttpError } from "../llm.errors";
-import { GeminiLlmProvider, GeminiModels } from "./gemini.provider";
+import { GeminiLlmProvider, GeminiModels, toProviderError } from "./gemini.provider";
 
 function fakeModels(impl: (params: unknown) => Promise<unknown>) {
   const calls: unknown[] = [];
@@ -72,5 +72,17 @@ describe("GeminiLlmProvider (fake SDK, no network)", () => {
     expect(error).toBeInstanceOf(ProviderHttpError);
     expect((error as ProviderHttpError).status).toBe(429);
     expect((error as Error).message).not.toContain("Hỏi gì đó");
+  });
+
+  it.each([
+    ['API key not valid. Please pass a valid API key. [reason: "API_KEY_INVALID"]', 400, true],
+    ['{"status":"FAILED_PRECONDITION"} billing disabled', 400, true],
+    ["Invalid JSON payload received for prompt", 400, false],
+    ["API_KEY_INVALID", 500, false],
+  ])("flags config faults hidden behind 400 (%p, %p → %p)", (message, status, fault) => {
+    const error = toProviderError(new ApiError({ message, status }));
+    expect(error).toBeInstanceOf(ProviderHttpError);
+    expect((error as ProviderHttpError).configFault).toBe(fault);
+    expect(error.message).toBe(`provider http ${status}`);
   });
 });

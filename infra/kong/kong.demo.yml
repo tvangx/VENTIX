@@ -33,7 +33,7 @@ routes:
 
   # Swagger UI/JSON của ai-service chỉ dùng nội bộ (dev gọi thẳng cổng 3010), không công khai qua Kong.
   - name: block-ai-docs
-    paths: ["~/api/ai/+(?i:docs(?:-json)?)(?:/|$)"]
+    paths: ["~/api/ai/+(?i:docs(?:-json|-yaml)?)(?:/|$)"]
     regex_priority: 1000
     plugins:
       - name: request-termination

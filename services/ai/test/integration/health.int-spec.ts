@@ -9,7 +9,7 @@ import { createApp } from "../../src/bootstrap";
 import { envSchema } from "../../src/config/env.schema";
 import { AiSwitch } from "../../src/modules/ai-core/ai-switch";
 import type { Embedder } from "../../src/modules/embedding/embedder";
-import { LlmBudgetExceededError } from "../../src/modules/llm/llm.errors";
+import { AiInputTooLongError, LlmBudgetExceededError } from "../../src/modules/llm/llm.errors";
 import type { LlmClient } from "../../src/modules/llm/llm.types";
 import { AiDb, startAiDb, toVectorLiteral } from "../support/ai-db";
 
@@ -31,6 +31,8 @@ describe("ai-service (integration, postgres-ai with pgvector via Testcontainers)
       LLM_PROVIDER: "mock",
       LLM_DAILY_TOKEN_BUDGET: "2000",
       AI_RETRY_AFTER_S: "42",
+      LLM_MAX_INPUT_CHARS: "500",
+      EMBED_MAX_INPUT_CHARS: "300",
     });
     app = await createApp(env, createLogger("ai-test", { level: "silent" }));
     await app.init();
@@ -260,6 +262,19 @@ describe("ai-service (integration, postgres-ai with pgvector via Testcontainers)
       await expect(
         llm.generate({ purpose: "eval", system: "s", prompt: "xin chào" }),
       ).rejects.toBeInstanceOf(LlmBudgetExceededError);
+    });
+  });
+
+  describe("real AiCoreModule wiring reads the caps from env", () => {
+    it("LLM_MAX_INPUT_CHARS and EMBED_MAX_INPUT_CHARS reach the DI-built clients", async () => {
+      const llm = app.get<LlmClient>(LLM_CLIENT);
+      await expect(
+        llm.generate({ purpose: "eval", system: "s", prompt: "x".repeat(600) }),
+      ).rejects.toBeInstanceOf(AiInputTooLongError);
+      const embedder = app.get<Embedder>(EMBEDDER);
+      await expect(embedder.embed(["y".repeat(301)], "kb-index")).rejects.toBeInstanceOf(
+        AiInputTooLongError,
+      );
     });
   });
 

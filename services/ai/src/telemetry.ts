@@ -26,7 +26,18 @@ export function redactUrlQuery(span: MutableSpanView): void {
   if (span.attributes["url.query"] !== undefined) span.setAttribute("url.query", "[REDACTED]");
 }
 
-/** Processor chạy TRƯỚC exporter: instrumentation đặt thuộc tính URL ngay lúc tạo span. */
+/** Che nếu span là span SDK đọc được thuộc tính (span no-op thì bỏ qua). */
+export function redactIfReadable(span: object): void {
+  if ("attributes" in span && "setAttribute" in span) redactUrlQuery(span as MutableSpanView);
+}
+
+/**
+ * Hai lớp che:
+ * 1. Processor (onStart) che thuộc tính URL instrumentation đặt lúc tạo span.
+ * 2. Hook `applyCustomAttributesOnSpan` của HttpInstrumentation chạy ngay TRƯỚC span.end(), che
+ *    thuộc tính URL được đặt muộn hơn (hook khác/phiên bản instrumentation khác).
+ * Processor chạy TRƯỚC exporter.
+ */
 export function queryRedactingProcessor(): tracing.SpanProcessor {
   return {
     onStart: (span) => redactUrlQuery(span),
@@ -63,7 +74,10 @@ export async function startTelemetry(
   const sdk = new NodeSDK({
     serviceName,
     spanProcessors: [queryRedactingProcessor(), new sdkTracing.BatchSpanProcessor(exporter)],
-    instrumentations: [new HttpInstrumentation(), new ExpressInstrumentation()],
+    instrumentations: [
+      new HttpInstrumentation({ applyCustomAttributesOnSpan: (span) => redactIfReadable(span) }),
+      new ExpressInstrumentation(),
+    ],
   });
   sdk.start();
   process.once("SIGTERM", () => void sdk.shutdown());

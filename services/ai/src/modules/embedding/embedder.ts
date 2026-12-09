@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { GoogleGenAI } from "@google/genai";
 import { maskPii } from "../guardrail/pii";
 import type { ResilientExecutor } from "../llm/resilient-executor";
-import { AiInputTooLongError } from "../llm/llm.errors";
+import { AiInputTooLongError, ProviderContractError } from "../llm/llm.errors";
 import { AiPurpose, estimateTokens } from "../llm/llm.types";
 import { toProviderError } from "../llm/providers/gemini.provider";
 
@@ -85,7 +85,7 @@ export class MockEmbeddingBackend implements EmbeddingBackend {
   }
 }
 
-export class EmbeddingShapeError extends Error {}
+export class EmbeddingShapeError extends ProviderContractError {}
 
 export interface EmbedderLimits {
   /** Số đoạn tối đa mỗi lượt gọi (EMBED_MAX_BATCH); danh sách dài hơn được tự chia lô. */
@@ -113,11 +113,12 @@ export class ResilientEmbedder implements Embedder {
 
   async embed(texts: string[], purpose: AiPurpose): Promise<number[][]> {
     if (texts.length === 0) return [];
-    if (texts.some((t) => t.length > this.limits.maxInputChars)) {
-      throw new AiInputTooLongError(this.limits.maxInputChars);
-    }
-    const masked = texts.map((t) => {
-      const result = maskPii(t);
+    const max = this.limits.maxInputChars;
+    // Kiểm chuỗi gốc (rẻ) rồi kiểm lại văn bản sau NFKC + che PII (NFKC có thể nở chuỗi).
+    if (texts.some((t) => t.length > max)) throw new AiInputTooLongError(max);
+    const results = texts.map((t) => maskPii(t));
+    if (results.some((r) => r.text.length > max)) throw new AiInputTooLongError(max);
+    const masked = results.map((result) => {
       if (Object.values(result.counts).some((n) => n > 0)) this.onMasked?.(result.counts);
       return result.text;
     });

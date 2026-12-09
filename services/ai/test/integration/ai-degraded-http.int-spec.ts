@@ -192,7 +192,21 @@ describe("ai-service HTTP: LLM failures inside a handler → 503 AI_DEGRADED, ne
     expect(res.body).toMatchObject({ status: 422, code: "AI_INPUT_TOO_LONG", max_chars: 1000 });
   });
 
-  it("no log line contains the prompt or PII from any of the failures above", () => {
+  it("no log line contains the prompt or PII, whatever the failure (self-contained)", async () => {
+    lines.length = 0;
+    const failures: Array<() => void> = [
+      () => current.provider.setBehavior({ kind: "hang" }),
+      () => current.provider.setBehavior({ kind: "http_error", status: 500 }),
+      () => current.provider.setBehavior({ kind: "http_error", status: 400 }),
+      () => {
+        current = build({ provider: new ThrowingProvider() });
+      },
+    ];
+    for (const arrange of failures) {
+      current = build();
+      arrange();
+      await request(app.getHttpServer()).get("/v1/fixture/ask").expect(503);
+    }
     const all = lines.join("\n");
     expect(lines.length).toBeGreaterThan(0);
     for (const fragment of ["Nguyễn Văn An", "an@example.com", "001203012345", "cannot read"]) {
