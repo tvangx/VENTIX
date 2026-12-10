@@ -13,7 +13,14 @@ import {
   type ArtistRecord,
   type PersonaRecord,
 } from "../modules/recommend/eval/synthetic";
-import { buildUciDataset, parseUciCsv, UCI_FILTER } from "../modules/recommend/eval/uci";
+import {
+  buildUciDataset,
+  parseUciCsv,
+  parseUciRows,
+  UCI_FILTER,
+  type UciPurchase,
+} from "../modules/recommend/eval/uci";
+import { readXlsxSheets } from "../modules/recommend/eval/xlsx";
 
 /**
  * Đánh giá recommender offline (AI-04). Thuần tính toán trong bộ nhớ: không DB, không gọi LLM.
@@ -138,10 +145,19 @@ function main(): void {
   } else if (dataset === "uci") {
     const dir = resolve(arg("uci-dir") ?? resolve(SERVICE_ROOT, "data/uci"));
     const files = readdirSync(dir)
-      .filter((f) => f.toLowerCase().endsWith(".csv"))
+      .filter((f) => /\.(csv|xlsx)$/i.test(f))
       .sort();
-    if (files.length === 0) throw new Error(`no .csv files in ${dir}`);
-    const purchases = files.flatMap((f) => parseUciCsv(readFileSync(resolve(dir, f), "utf8"), f));
+    if (files.length === 0) throw new Error(`no .xlsx or .csv files in ${dir}`);
+    const purchases: UciPurchase[] = [];
+    for (const f of files) {
+      if (/\.xlsx$/i.test(f)) {
+        for (const sheet of readXlsxSheets(readFileSync(resolve(dir, f)))) {
+          for (const p of parseUciRows(sheet.rows, `${f}:${sheet.name}`)) purchases.push(p);
+        }
+      } else {
+        for (const p of parseUciCsv(readFileSync(resolve(dir, f), "utf8"), f)) purchases.push(p);
+      }
+    }
     const report = runOfflineEval(buildUciDataset(purchases), RANDOM_SEED);
     markdown = [
       renderReport(report),

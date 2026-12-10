@@ -44,28 +44,22 @@ export interface UciPurchase {
 }
 
 /**
- * Đọc nội dung một file CSV đã đổi từ sheet Excel. Tự nhận dấu phân cách `,` hoặc `;` (Excel theo
- * locale). Bỏ hóa đơn hủy (`C…`), Quantity ≤ 0, thiếu Customer ID, mã không phải sản phẩm (mã sản
- * phẩm bắt đầu bằng 5 chữ số; bỏ POST, DOT, M, BANK CHARGES…). Sai header thì ném lỗi rõ ràng.
+ * Chuyển các hàng của bảng UCI (hàng đầu là header) thành lượt mua hợp lệ. Bỏ hóa đơn hủy (`C…`),
+ * Quantity ≤ 0, thiếu Customer ID, mã không phải sản phẩm (mã sản phẩm bắt đầu bằng 5 chữ số; bỏ
+ * POST, DOT, M, BANK CHARGES…). Sai header thì ném lỗi rõ ràng.
  */
-export function parseUciCsv(content: string, source: string): UciPurchase[] {
-  const lines = content.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const header = lines[0] ?? "";
-  const delimiter =
-    (header.match(/;/g) ?? []).length > (header.match(/,/g) ?? []).length ? ";" : ",";
-  const columns = parseCsvLine(header, delimiter).map((c) => c.trim());
+export function parseUciRows(rows: string[][], source: string): UciPurchase[] {
+  const columns = (rows[0] ?? []).map((c) => c.trim());
   const missing = UCI_REQUIRED_COLUMNS.filter((name) => !columns.includes(name));
   if (missing.length > 0) {
     throw new Error(
-      `${source}: not a UCI Online Retail II CSV, missing column(s): ${missing.join(", ")}`,
+      `${source}: not a UCI Online Retail II sheet, missing column(s): ${missing.join(", ")}`,
     );
   }
   const col = (name: (typeof UCI_REQUIRED_COLUMNS)[number]): number => columns.indexOf(name);
   const out: UciPurchase[] = [];
-  for (let n = 1; n < lines.length; n += 1) {
-    const line = lines[n];
-    if (!line) continue;
-    const f = parseCsvLine(line, delimiter);
+  for (let n = 1; n < rows.length; n += 1) {
+    const f = rows[n] ?? [];
     const invoiceRaw = (f[col("Invoice")] ?? "").trim();
     const stock = (f[col("StockCode")] ?? "").trim().toUpperCase();
     const quantity = Number((f[col("Quantity")] ?? "").trim());
@@ -82,6 +76,18 @@ export function parseUciCsv(content: string, source: string): UciPurchase[] {
     });
   }
   return out;
+}
+
+/** Đọc CSV đã đổi từ sheet Excel; tự nhận dấu phân cách `,` hoặc `;` (Excel theo locale). */
+export function parseUciCsv(content: string, source: string): UciPurchase[] {
+  const lines = content.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const header = lines[0] ?? "";
+  const delimiter =
+    (header.match(/;/g) ?? []).length > (header.match(/,/g) ?? []).length ? ";" : ",";
+  return parseUciRows(
+    lines.filter((line, i) => i === 0 || line).map((line) => parseCsvLine(line, delimiter)),
+    source,
+  );
 }
 
 /**

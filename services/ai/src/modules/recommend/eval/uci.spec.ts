@@ -5,7 +5,7 @@ const HEADER = "Invoice,StockCode,Description,Quantity,InvoiceDate,Price,Custome
 describe("UCI Online Retail II CSV", () => {
   it("rejects a file without the required columns", () => {
     expect(() => parseUciCsv("a,b,c\n1,2,3", "bad.csv")).toThrow(
-      /bad\.csv: not a UCI Online Retail II CSV, missing column\(s\): Invoice, StockCode/,
+      /bad\.csv: not a UCI Online Retail II sheet, missing column\(s\): Invoice, StockCode/,
     );
   });
 
