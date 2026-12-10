@@ -49,6 +49,14 @@ export const envSchema = z
     EMBED_MAX_INPUT_CHARS: z.coerce.number().int().min(100).max(30_000).default(8000),
     /** Số đoạn tối đa mỗi lượt gọi embedding; danh sách dài hơn được chia lô. */
     EMBED_MAX_BATCH: z.coerce.number().int().min(1).max(100).default(50),
+    /**
+     * Nghỉ tối thiểu giữa hai lượt gọi embedding khi index kho tri thức (AI-05), ms, để không vượt
+     * giới hạn tốc độ bậc miễn phí. Bỏ trống: 1000, trừ NODE_ENV=test (0).
+     */
+    KB_EMBED_PAUSE_MS: z.preprocess(
+      blankAsUndefined,
+      z.coerce.number().int().min(0).max(60_000).optional(),
+    ),
     /** Gốc REST catalog công khai (event/merch qua Kong) để AI-02 lấy nội dung sự kiện. */
     CATALOG_BASE_URL: z.string().url().default("http://localhost:8000"),
     /** Timeout mỗi lượt gọi REST catalog (chạy trong transaction Inbox nên phải ngắn). */
@@ -103,6 +111,7 @@ export const envSchema = z
     ...env,
     AI_INGEST_ENABLED: env.AI_INGEST_ENABLED ?? env.NODE_ENV !== "test",
     RECO_REFRESH_INTERVAL_S: env.RECO_REFRESH_INTERVAL_S ?? (env.NODE_ENV === "test" ? 0 : 600),
+    KB_EMBED_PAUSE_MS: env.KB_EMBED_PAUSE_MS ?? (env.NODE_ENV === "test" ? 0 : 1000),
   }));
 
 export type Env = z.infer<typeof envSchema>;

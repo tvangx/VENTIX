@@ -10,6 +10,7 @@ import { MetricsController, MetricsService } from "./metrics/metrics";
 import { AiCoreModule } from "./modules/ai-core/ai-core.module";
 import { AiEnabledMiddleware } from "./modules/ai-core/ai-switch";
 import { IngestModule } from "./modules/ingest/ingest.service";
+import { KbModule } from "./modules/kb/kb.module";
 import { RecommendModule } from "./modules/recommend/recommend.module";
 import { StatusController } from "./modules/status/status.controller";
 
@@ -23,6 +24,7 @@ export class AppModule implements NestModule {
         AiCoreModule,
         IngestModule,
         RecommendModule,
+        KbModule,
         AuthModule.register({
           issuer: env.AUTH_ISSUER,
           audience: env.AUTH_AUDIENCE,

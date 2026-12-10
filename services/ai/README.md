@@ -65,6 +65,26 @@ Module `src/modules/recommend/`. Mọi API là công khai (không cần JWT), kh
 - `--dataset uci`: đọc mọi `.xlsx`/`.csv` trong `data/uci/` (gitignore), xem `data/README.md`.
 - `--out <file.json>`: ghi thêm kết quả đầy đủ.
 
+## Kho tri thức và truy xuất lai (AI-05)
+
+Module `src/modules/kb/`. Dữ liệu nguồn và giấy phép: [data/kb/README.md](data/kb/README.md).
+
+- **Nguồn:** 5 tài liệu chính sách viết lại từ ADR (`data/kb/policies/*.md`) và FAQ `apps/web/src/mocks/seed/faq.json` (chỉ đọc). Nạp bằng `kb:seed`; id tài liệu tất định nên chạy lại an toàn, tài liệu không đổi thì không embed lại.
+- **Chunk theo mục:** mỗi tiêu đề `##` là một chunk (mục dài quá 1.200 ký tự thì tách theo đoạn văn); nguồn (`source`, `source_url`) nằm ở tài liệu.
+- **Index:** embed theo lô `EMBED_MAX_BATCH`, nghỉ ít nhất `KB_EMBED_PAUSE_MS` giữa hai lượt gọi. Embedder lỗi thì chunk vẫn được lưu với embedding rỗng và tìm được bằng `tsvector`; `POST /v1/admin/kb/reindex` bổ sung vector sau.
+- **Truy xuất** (`KbRetriever`, dùng cho chat ở AI-06): `tsvector` (`to_tsquery('simple')` nối OR, `ts_rank_cd`) và vector (cosine, chỉ so vector cùng model), mỗi nhánh 20 ứng viên, gộp bằng RRF (k = 60). Chỉ tìm tài liệu `ACTIVE` và `trusted`. Embedder lỗi (timeout, 429, breaker mở, hết ngân sách) thì tự quay về chỉ `tsvector` (`mode: "lexical"`). Câu hỏi không được ghi log.
+- **API admin (role ADMIN):**
+
+| API                                         | Việc                                                                        |
+| ------------------------------------------- | --------------------------------------------------------------------------- |
+| `GET /v1/admin/kb/documents?cursor=&limit=` | Danh sách tài liệu (phân trang cursor theo id)                              |
+| `GET /v1/admin/kb/documents/:id`            | Chi tiết tài liệu                                                           |
+| `PUT /v1/admin/kb/documents/:id`            | Tạo hoặc thay (id do client cấp, gửi lại cùng nội dung là no-op), rồi index |
+| `DELETE /v1/admin/kb/documents/:id`         | Lưu trữ (`ARCHIVED`) và xóa chunk                                           |
+| `POST /v1/admin/kb/reindex?document_id=`    | Chunk và embed lại một hoặc mọi tài liệu còn hiệu lực                       |
+
+- **Đánh giá nhanh:** `eval:kb` đo hit@1/3/5 và MRR@10 cho chỉ `tsvector`, chỉ vector và RRF trên `data/kb/eval-draft.jsonl` (20 câu nháp, tổng hợp). Cần chạy `kb:seed` trước. Với `LLM_PROVIDER=mock` thì chỉ cột `tsvector` có ý nghĩa. Số liệu chính thức thuộc AI-07.
+
 ## Chạy local
 
 ```bash
@@ -103,6 +123,8 @@ Lệnh này chỉ in model, số token, độ trễ và số chiều embedding. 
 | `smoke:llm`               | gọi Gemini thật một lần (cần khóa; không chạy trong CI)             |
 | `reco:rebuild`            | chạy một lượt job tính sẵn gợi ý (cần `DATABASE_URL`)               |
 | `eval:reco`               | đánh giá recommender offline (`--dataset synthetic\|uci`, AI-04)    |
+| `kb:seed`                 | nạp tài liệu chính sách + FAQ vào kho tri thức (cần `DATABASE_URL`) |
+| `eval:kb`                 | hit@k / MRR trên tập câu nháp (`--cases`, `--out`; AI-05)           |
 | `prisma:migrate:create`   | `prisma migrate dev --create-only --name <mô_tả>`, rồi sửa SQL      |
 
 ## Metric
@@ -113,6 +135,7 @@ Ngoài `http_server_request_duration_seconds`:
 - `ai_provider_tokens_total{provider,direction}`;
 - `ai_provider_latency_seconds{provider,purpose}`;
 - `ai_pii_masked_total{kind}`;
-- `ai_ingest_messages_total{consumer,result}`.
+- `ai_ingest_messages_total{consumer,result}`;
+- `ai_kb_search_total{mode}` (`lexical` tăng nghĩa là Embedder đang lỗi).
 
 Nhãn chỉ nhận giá trị hữu hạn. Không public `/metrics` (Kong đã chặn).

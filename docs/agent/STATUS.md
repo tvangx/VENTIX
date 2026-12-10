@@ -57,8 +57,8 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | AI-01 | MUST   | Nền tảng ai-service, postgres-ai, Kong, LlmClient     | AI-00                   | Done       | #216, #218 | Xem runs/AI-01.md; cần 2 người đọc (guardrail) |
 | AI-02 | MUST   | Ingest Inbox + catalog có nhãn (Wikidata, persona)    | AI-01                   | Done       | #220 | Đã merge #220; xem runs/AI-02.md               |
 | AI-03 | MUST   | Recommender: tương tự, thịnh hành, thể loại, merch    | AI-02                   | Done       | #223 | Xem runs/AI-03.md                              |
-| AI-04 | MUST   | Đánh giá recommender offline (tổng hợp + UCI)         | AI-03                   | In review  |     | Xem runs/AI-04.md                              |
-| AI-05 | MUST   | Kho tri thức + truy xuất lai RRF                      | AI-01                   | Todo       |     |                                                 |
+| AI-04 | MUST   | Đánh giá recommender offline (tổng hợp + UCI)         | AI-03                   | Done       | #224 | Đã merge #224; xem runs/AI-04.md              |
+| AI-05 | MUST   | Kho tri thức + truy xuất lai RRF                      | AI-01                   | In review  |     | Xem runs/AI-05.md                              |
 | AI-06 | MUST   | Chat RAG: ý định, từ chối, trích nguồn, che PII       | AI-05                   | Todo       |     | Cần 2 người đọc                                 |
 | AI-07 | MUST   | Đánh giá RAG ≥ 50 câu                                 | AI-06                   | Todo       |     |                                                 |
 | AI-08 | MUST   | Deploy hoàn chỉnh lên EC2                             | Tới 20/12               | Todo       |     | 21/12                                           |
