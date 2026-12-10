@@ -1,0 +1,4036 @@
+{
+  "source": "wikidata",
+  "license": "CC0-1.0",
+  "fetched_at": "2026-12-10",
+  "query": "P27=Q881 singers/musicians/composers/rappers + P495=Q881 groups, with P136 genre",
+  "artists": [
+    {
+      "qid": "Q7022454",
+      "name": "Ngô Thanh Vân",
+      "sitelinks": 26,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q17450386",
+      "name": "Sơn Tùng M-TP",
+      "sitelinks": 20,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q851213",
+          "label": "Nhạc dance điện tử"
+        }
+      ]
+    },
+    {
+      "qid": "Q1159527",
+      "name": "Đặng Thái Sơn",
+      "sitelinks": 16,
+      "genres": [
+        {
+          "qid": "Q9730",
+          "label": "nhạc cổ điển"
+        }
+      ]
+    },
+    {
+      "qid": "Q1993589",
+      "name": "Mỹ Tâm",
+      "sitelinks": 16,
+      "genres": [
+        {
+          "qid": "Q484641",
+          "label": "pop rock"
+        }
+      ]
+    },
+    {
+      "qid": "Q513108",
+      "name": "Trịnh Công Sơn",
+      "sitelinks": 16,
+      "genres": [
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        }
+      ]
+    },
+    {
+      "qid": "Q1934566",
+      "name": "Hoàng Thùy Linh",
+      "sitelinks": 15,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q475462",
+      "name": "Phạm Duy",
+      "sitelinks": 15,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q967468",
+      "name": "Văn Cao",
+      "sitelinks": 15,
+      "genres": [
+        {
+          "qid": "Q182357",
+          "label": "lyric poetry"
+        }
+      ]
+    },
+    {
+      "qid": "Q461166",
+      "name": "Thanh Lam",
+      "sitelinks": 13,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q527860",
+      "name": "Hồng Nhung",
+      "sitelinks": 13,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q6147802",
+      "name": "Tóc Tiên",
+      "sitelinks": 13,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q6945890",
+      "name": "Mỹ Linh",
+      "sitelinks": 13,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q113455973",
+      "name": "Hanni",
+      "sitelinks": 12,
+      "genres": [
+        {
+          "qid": "Q213665",
+          "label": "K-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q1144138",
+      "name": "Cường Vũ",
+      "sitelinks": 12,
+      "genres": [
+        {
+          "qid": "Q8341",
+          "label": "jazz"
+        }
+      ]
+    },
+    {
+      "qid": "Q2246954",
+      "name": "Hồ Ngọc Hà",
+      "sitelinks": 12,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q8079942",
+      "name": "Đông Nhi",
+      "sitelinks": 12,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q153576",
+      "name": "Nguyễn Linh Nga",
+      "sitelinks": 11,
+      "genres": [
+        {
+          "qid": "Q4164344",
+          "label": "documentary"
+        }
+      ]
+    },
+    {
+      "qid": "Q24958846",
+      "name": "Đức Phúc",
+      "sitelinks": 11,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q1923822",
+      "name": "Phương Thanh",
+      "sitelinks": 10,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q461099",
+      "name": "Minh Tuyết",
+      "sitelinks": 10,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q4919999",
+      "name": "Minh Hằng",
+      "sitelinks": 10,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q5005741",
+      "name": "Bảo Thy",
+      "sitelinks": 10,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q107636952",
+      "name": "Pháo",
+      "sitelinks": 9,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10794232",
+      "name": "Miu Lê",
+      "sitelinks": 9,
+      "genres": [
+        {
+          "qid": "Q116690343",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q4857429",
+      "name": "Yves Claude Vĩnh San",
+      "sitelinks": 9,
+      "genres": [
+        {
+          "qid": "Q1781796",
+          "label": "sega"
+        }
+      ]
+    },
+    {
+      "qid": "Q5211857",
+      "name": "Đàm Vĩnh Hưng",
+      "sitelinks": 9,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q104434346",
+      "name": "Hanbin",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q213665",
+          "label": "K-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10748727",
+      "name": "Chế Linh",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q1439665",
+      "name": "Hương Thanh",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q10801088",
+          "label": "nhạc cổ truyền Việt Nam"
+        },
+        {
+          "qid": "Q5202988",
+          "label": "cải lương"
+        }
+      ]
+    },
+    {
+      "qid": "Q16233605",
+      "name": "Suboi",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q1924248",
+      "name": "Khánh Ly",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q1945781",
+      "name": "Phương Vy",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q2269900",
+      "name": "Cẩm Vân",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q3503396",
+      "name": "Trần Thu Hà",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q4353037",
+      "name": "Khổng Tú Quỳnh",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q54914711",
+      "name": "Hương Giang",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q6480713",
+      "name": "Lam Trường",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q6856528",
+      "name": "Đan Trường",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q704833",
+      "name": "Cẩm Ly",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q7181551",
+      "name": "Phi Nhung",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q7189919",
+      "name": "Phạm Quỳnh Anh",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q97273318",
+      "name": "Jack – J97",
+      "sitelinks": 8,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q851213",
+          "label": "Nhạc dance điện tử"
+        }
+      ]
+    },
+    {
+      "qid": "Q10771464",
+      "name": "Hương Lan",
+      "sitelinks": 7,
+      "genres": [
+        {
+          "qid": "Q5202988",
+          "label": "cải lương"
+        }
+      ]
+    },
+    {
+      "qid": "Q10833395",
+      "name": "Văn Mai Hương",
+      "sitelinks": 7,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10834328",
+      "name": "Wanbi Tuấn Anh",
+      "sitelinks": 7,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q2791596",
+      "name": "Ngọc Lan",
+      "sitelinks": 7,
+      "genres": [
+        {
+          "qid": "Q10801090",
+          "label": "nhạc hải ngoại"
+        },
+        {
+          "qid": "Q1374731",
+          "label": "Eurodisco"
+        }
+      ]
+    },
+    {
+      "qid": "Q30920492",
+      "name": "Hòa Minzy",
+      "sitelinks": 7,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q5965439",
+      "name": "Hồ Quỳnh Hương",
+      "sitelinks": 7,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q5988033",
+      "name": "Lương Bích Hữu",
+      "sitelinks": 7,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q94204",
+      "name": "Trần Lập",
+      "sitelinks": 7,
+      "genres": [
+        {
+          "qid": "Q11399",
+          "label": "nhạc rock"
+        }
+      ]
+    },
+    {
+      "qid": "Q10749698",
+      "name": "Đoan Trang",
+      "sitelinks": 6,
+      "genres": [
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        }
+      ]
+    },
+    {
+      "qid": "Q1320128",
+      "name": "Đặng Hữu Phúc",
+      "sitelinks": 6,
+      "genres": [
+        {
+          "qid": "Q9730",
+          "label": "nhạc cổ điển"
+        }
+      ]
+    },
+    {
+      "qid": "Q19967427",
+      "name": "Vũ Cát Tường",
+      "sitelinks": 6,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        },
+        {
+          "qid": "Q9759",
+          "label": "Blues"
+        }
+      ]
+    },
+    {
+      "qid": "Q50110117",
+      "name": "Min",
+      "sitelinks": 6,
+      "genres": [
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q578066",
+      "name": "Như Loan",
+      "sitelinks": 6,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10788673",
+      "name": "Lệ Quyên",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q484641",
+          "label": "pop rock"
+        }
+      ]
+    },
+    {
+      "qid": "Q10800091",
+      "name": "Nguyễn Ánh 9",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        }
+      ]
+    },
+    {
+      "qid": "Q10800347",
+      "name": "Ngô Kiến Huy",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        },
+        {
+          "qid": "Q851213",
+          "label": "Nhạc dance điện tử"
+        }
+      ]
+    },
+    {
+      "qid": "Q10830163",
+      "name": "Tuấn Hưng",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10840116",
+      "name": "Đinh Nhu",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q1159515",
+      "name": "Đặng Ngọc Long",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q9730",
+          "label": "nhạc cổ điển"
+        }
+      ]
+    },
+    {
+      "qid": "Q21152421",
+      "name": "Trọng Hiếu",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q2208111",
+      "name": "Như Quỳnh",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q489913",
+          "label": "bolero"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921028",
+      "name": "Bảo Anh",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921037",
+      "name": "Bích Phương",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q434442",
+      "name": "Bằng Kiều",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        }
+      ]
+    },
+    {
+      "qid": "Q49079735",
+      "name": "Nguyễn Trần Trung Quân",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q5292816",
+      "name": "Don Hồ",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q53871474",
+      "name": "Hoàng Yến Chibi",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q65171522",
+      "name": "Đen Vâu",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q6010",
+          "label": "rap"
+        }
+      ]
+    },
+    {
+      "qid": "Q65172150",
+      "name": "Suni Hạ Linh",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q6711768",
+      "name": "Lệ Thu",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q7268867",
+      "name": "Quang Vinh",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q7798637",
+      "name": "Thu Minh",
+      "sitelinks": 5,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10748315",
+      "name": "Chí Tài",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q188473",
+          "label": "phim hành động"
+        }
+      ]
+    },
+    {
+      "qid": "Q10769074",
+      "name": "Hoàng Việt",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10770503",
+      "name": "Hà Anh Tuấn",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        }
+      ]
+    },
+    {
+      "qid": "Q10770596",
+      "name": "Hà Thị Cầu",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10836741",
+          "label": "Xẩm"
+        }
+      ]
+    },
+    {
+      "qid": "Q10771988",
+      "name": "Hồ Quang Hiếu",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10783835",
+      "name": "La Hối",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q10800026",
+      "name": "Nguyễn Văn Tý",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10809972",
+      "name": "Quang Dũng",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q3326349",
+          "label": "thơ trữ tình"
+        }
+      ]
+    },
+    {
+      "qid": "Q10824788",
+      "name": "Thanh Lan",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q10826771",
+      "name": "Thủy Tiên",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q121816277",
+      "name": "Quang Hùng MasterD",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q137669833",
+      "name": "Lamoon",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q1435509",
+          "label": "folktronica"
+        },
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q16158535",
+      "name": "Phương Mỹ Chi",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10757361",
+          "label": "Dân ca Việt Nam"
+        }
+      ]
+    },
+    {
+      "qid": "Q17496221",
+      "name": "Hoài Lâm",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q18415835",
+      "name": "Hồng Ngọc",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q25418221",
+      "name": "Nguyễn Văn Chung",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921026",
+      "name": "Trúc Nhân",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q27908042",
+      "name": "Isaac",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q3739528",
+      "name": "Thái Thanh",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q49054404",
+      "name": "Erik",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q4921041",
+      "name": "Black Infinity",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q483251",
+          "label": "death metal"
+        }
+      ]
+    },
+    {
+      "qid": "Q5398534",
+      "name": "Trọng Tấn",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q54086560",
+      "name": "Ngọt",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q842324",
+          "label": "indie pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q5636445",
+      "name": "Hà Okio",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q268253",
+          "label": "Neo soul"
+        },
+        {
+          "qid": "Q43343",
+          "label": "âm nhạc dân gian đương đại"
+        },
+        {
+          "qid": "Q438503",
+          "label": "alternative hip-hop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q5873093",
+      "name": "Hiền Thục",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q5874396",
+      "name": "Hoàng Hải",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q5923113",
+      "name": "Hoàng Vân",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q60673591",
+      "name": "Orange",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q6480679",
+      "name": "Lam Phương",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        }
+      ]
+    },
+    {
+      "qid": "Q65172216",
+      "name": "Bùi Lan Hương",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q592330",
+          "label": "Dream pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q7180386",
+      "name": "Phạm Tuyên",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q7710379",
+      "name": "Thanh Thảo",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q7798635",
+      "name": "Thu Hiền",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q7799930",
+      "name": "Thùy Chi",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q7849247",
+      "name": "Trần Hoàn",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q7857333",
+      "name": "Tuấn Ngọc",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q7904171",
+      "name": "Uyên Linh",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q8079982",
+      "name": "Đỗ Nhuận",
+      "sitelinks": 4,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q10764295",
+      "name": "H.A.T",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10768992",
+      "name": "Hoàng Oanh",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q10787464",
+      "name": "Lâm Chấn Huy",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10789969",
+      "name": "Mai Thiên Vân",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q10800069",
+      "name": "Nguyễn Xuân Khoát",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q10807016",
+      "name": "Hương Tràm",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10810902",
+      "name": "Quốc Trung",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10825374",
+      "name": "Thu Phương",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10831279",
+      "name": "Tùng Dương",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10833134",
+      "name": "Vân Khánh",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q10838317",
+      "name": "Yến Trang",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q108748445",
+      "name": "JustaTee",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q1435509",
+          "label": "folktronica"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        },
+        {
+          "qid": "Q851213",
+          "label": "Nhạc dance điện tử"
+        }
+      ]
+    },
+    {
+      "qid": "Q119665155",
+      "name": "Trang Pháp",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        },
+        {
+          "qid": "Q851213",
+          "label": "Nhạc dance điện tử"
+        }
+      ]
+    },
+    {
+      "qid": "Q15278595",
+      "name": "Khởi My",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q17563247",
+      "name": "Dương Hoàng Yến",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q20026135",
+      "name": "Rhyder",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921023",
+      "name": "Châu Đăng Khoa",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921025",
+      "name": "Tiên Cookie",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921035",
+      "name": "Trung Quân",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q30920769",
+      "name": "Soobin",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q1077388",
+          "label": "ballad trữ tình"
+        },
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q30921193",
+      "name": "Phương Trinh Jolie",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q4358512",
+      "name": "Nhật Kim Anh",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q5005760",
+      "name": "Bức Tường",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q11399",
+          "label": "nhạc rock"
+        }
+      ]
+    },
+    {
+      "qid": "Q5492714",
+      "name": "Ưng Hoàng Phúc",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q58888056",
+      "name": "Nam Em",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q489913",
+          "label": "bolero"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q5923060",
+      "name": "Hoàng Hiệp",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q32541556",
+          "label": "Thể loại:Nhạc trữ tình"
+        }
+      ]
+    },
+    {
+      "qid": "Q5951412",
+      "name": "Huy Du",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q64026957",
+      "name": "Giáng Son",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q43343",
+          "label": "âm nhạc dân gian đương đại"
+        },
+        {
+          "qid": "Q6821898",
+          "label": "semi-classical music"
+        },
+        {
+          "qid": "Q8341",
+          "label": "jazz"
+        },
+        {
+          "qid": "Q9730",
+          "label": "nhạc cổ điển"
+        },
+        {
+          "qid": "Q9759",
+          "label": "Blues"
+        }
+      ]
+    },
+    {
+      "qid": "Q6419291",
+      "name": "Kiều Hưng",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q7023137",
+      "name": "Nguyễn Văn Thương",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q7180399",
+      "name": "Phan Huỳnh Điểu",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q7944945",
+      "name": "Văn Chung",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q8045317",
+      "name": "Xuân Hồng",
+      "sitelinks": 3,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q106872732",
+      "name": "Chillies",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q484641",
+          "label": "pop rock"
+        }
+      ]
+    },
+    {
+      "qid": "Q10737757",
+      "name": "Ban hợp ca Thăng Long",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        },
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q10744261",
+      "name": "Cao Thái Sơn",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10748309",
+      "name": "Chí Thiện",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10756624",
+      "name": "Don Nguyễn",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10757154",
+      "name": "Duy Quang",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        }
+      ]
+    },
+    {
+      "qid": "Q10758365",
+      "name": "Elvis Phương",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10761477",
+      "name": "Giao Linh (ca sĩ)",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q10768896",
+      "name": "Hoàng Châu (ca sĩ)",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10769820",
+      "name": "Huy Tuấn",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10779609",
+      "name": "Khánh Linh",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10779634",
+      "name": "Khánh Phương",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10787739",
+      "name": "Lê Minh Sơn",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q10793959",
+      "name": "Minh Thuận",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10796783",
+      "name": "Mỹ Lệ",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10798943",
+      "name": "Nguyên Vũ",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10799137",
+      "name": "Nguyễn Hải Phong",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10800632",
+      "name": "Ngọc Linh (ca sĩ)",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        }
+      ]
+    },
+    {
+      "qid": "Q10824899",
+      "name": "Thanh Thúy (sinh 1943)",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q10825728",
+      "name": "Thái Hằng",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q10828145",
+      "name": "Triều Dâng",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10829911",
+      "name": "Trọng Đài",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q189201",
+          "label": "nhạc thính phòng"
+        },
+        {
+          "qid": "Q3328774",
+          "label": "nhạc giao hưởng"
+        },
+        {
+          "qid": "Q492264",
+          "label": "nhạc phim"
+        }
+      ]
+    },
+    {
+      "qid": "Q10831246",
+      "name": "Tôn Thất Lập",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10831359",
+      "name": "Tăng Nhật Tuệ",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10831442",
+      "name": "Tường Vi",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10831489",
+      "name": "Tạ Minh Tâm",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q1344",
+          "label": "opera"
+        }
+      ]
+    },
+    {
+      "qid": "Q10833068",
+      "name": "Vy Oanh",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10833675",
+      "name": "Vĩnh Thuyên Kim",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10835018",
+      "name": "Xuân Nghi",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q2389651",
+          "label": "Nhạc thiếu nhi"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q10838698",
+      "name": "Ánh Tuyết",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q10840940",
+      "name": "Đăng Khôi",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q109429593",
+      "name": "Hứa Kim Tuyền",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q131272",
+          "label": "soul"
+        },
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q48834745",
+          "label": "Orchestral pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q8341",
+          "label": "jazz"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        },
+        {
+          "qid": "Q851213",
+          "label": "Nhạc dance điện tử"
+        }
+      ]
+    },
+    {
+      "qid": "Q123999927",
+      "name": "SlimV",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q3328774",
+          "label": "nhạc giao hưởng"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        },
+        {
+          "qid": "Q851213",
+          "label": "Nhạc dance điện tử"
+        },
+        {
+          "qid": "Q9730",
+          "label": "nhạc cổ điển"
+        }
+      ]
+    },
+    {
+      "qid": "Q125872848",
+      "name": "Grey D",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q130325790",
+      "name": "Pháp Kiều",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q130549202",
+      "name": "Tim",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q131933112",
+      "name": "Hà Lê",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q134301802",
+      "name": "Thắng",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        },
+        {
+          "qid": "Q11399",
+          "label": "nhạc rock"
+        },
+        {
+          "qid": "Q42201",
+          "label": "Nhạc indie"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q137785855",
+      "name": "Mỹ Mỹ",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q547137",
+          "label": "Nhạc pop Latinh"
+        }
+      ]
+    },
+    {
+      "qid": "Q138047619",
+      "name": "Andree Right Hand",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q2913982",
+          "label": "nhạc trap"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q138341222",
+      "name": "Lyhan",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q1490170",
+          "label": "slowcore"
+        },
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q484641",
+          "label": "pop rock"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q138639344",
+      "name": "Cường Seven",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q16157371",
+      "name": "Lan Anh",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q1344",
+          "label": "opera"
+        }
+      ]
+    },
+    {
+      "qid": "Q17266878",
+      "name": "Đức Trí",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q17580482",
+      "name": "Minh Thùy Idol",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q18019958",
+      "name": "En Davy",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q18415887",
+      "name": "Thuận Yến",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q18415888",
+      "name": "Tia Hải Châu",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q20063543",
+      "name": "Đỗ Hồng Quân",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q24958193",
+      "name": "Phan Mạnh Quỳnh",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        }
+      ]
+    },
+    {
+      "qid": "Q24958945",
+      "name": "Ái Phương",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q24959139",
+      "name": "Hạ Vy",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q25417913",
+      "name": "Đinh Hương",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q131272",
+          "label": "soul"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q8341",
+          "label": "jazz"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921027",
+      "name": "Tiên Tiên",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921032",
+      "name": "Only C",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q28492268",
+      "name": "365daband",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q2929549",
+      "name": "Bébé Hong-Suong",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q8341",
+          "label": "jazz"
+        }
+      ]
+    },
+    {
+      "qid": "Q30919927",
+      "name": "Mew Amazing",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q30921217",
+      "name": "Hồ Văn Cường",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q83440",
+          "label": "nhạc đồng quê"
+        }
+      ]
+    },
+    {
+      "qid": "Q4981187",
+      "name": "Bằng Cường",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q5946129",
+      "name": "Hương Thủy",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q6444396",
+      "name": "Khánh Ngọc",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q66712611",
+      "name": "Gil Lê",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q7023302",
+      "name": "Ngũ Cung",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q49451",
+          "label": "rock cấp tiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q7268856",
+      "name": "Quang Lê",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q7272816",
+      "name": "Quốc Bảo",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q7799953",
+      "name": "Thế Sơn",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q7833308",
+      "name": "Trần Mạnh Tuấn",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q8341",
+          "label": "jazz"
+        }
+      ]
+    },
+    {
+      "qid": "Q7849244",
+      "name": "Trần Hiếu",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q1344",
+          "label": "opera"
+        }
+      ]
+    },
+    {
+      "qid": "Q8199738",
+      "name": "Anh Tú",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q10801090",
+          "label": "nhạc hải ngoại"
+        }
+      ]
+    },
+    {
+      "qid": "Q86012048",
+      "name": "Thu Thủy",
+      "sitelinks": 2,
+      "genres": [
+        {
+          "qid": "Q739138",
+          "label": "teen pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10742666",
+      "name": "Bích Liên",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10756034",
+      "name": "Diệu Hương",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10768870",
+      "name": "Giuse Lê Đức Triệu",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q4138449",
+          "label": "thánh ca Công giáo"
+        }
+      ]
+    },
+    {
+      "qid": "Q10768925",
+      "name": "Hoàng Hà",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10769886",
+      "name": "Huỳnh Anh (nhạc sĩ)",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q10771613",
+      "name": "Hải Băng",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10772229",
+      "name": "Hồng Vân (nhạc sĩ)",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q10779922",
+      "name": "Kim Long (nhạc sĩ)",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q484692",
+          "label": "thánh ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q10783858",
+      "name": "La Sương Sương",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10787965",
+      "name": "Lê Yên",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q10800589",
+      "name": "Ngọc Châu",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10806291",
+      "name": "Phương Anh",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10806887",
+      "name": "Phượng Vũ",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        }
+      ]
+    },
+    {
+      "qid": "Q10807043",
+      "name": "Phạm Trưởng",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10807098",
+      "name": "Phạm Đình Chương",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q10809981",
+      "name": "Quang Hà",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10809994",
+      "name": "Quang Linh",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10823208",
+      "name": "Sĩ Phú",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q10824744",
+      "name": "Thanh Huyền",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10826004",
+      "name": "Thương Huyền",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q10830697",
+      "name": "Tân Nhân",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q10832808",
+      "name": "Việt Anh (nhạc sĩ)",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10833895",
+      "name": "Vũ Thành An",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        }
+      ]
+    },
+    {
+      "qid": "Q10835011",
+      "name": "Xuân Mai",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10842108",
+      "name": "Đỗ Bảo",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q10842445",
+      "name": "Đức Tuấn",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q11144179",
+      "name": "Luu Quang Minh",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q111594700",
+      "name": "AC&M",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q185298",
+          "label": "A cappella"
+        }
+      ]
+    },
+    {
+      "qid": "Q114565771",
+      "name": "Nam Khánh",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q185298",
+          "label": "A cappella"
+        },
+        {
+          "qid": "Q6821898",
+          "label": "semi-classical music"
+        }
+      ]
+    },
+    {
+      "qid": "Q115179242",
+      "name": "Xuân Giao",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q2389651",
+          "label": "Nhạc thiếu nhi"
+        },
+        {
+          "qid": "Q265147",
+          "label": "Nhạc cách mạng"
+        },
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q115207218",
+      "name": "Jang Mi",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        },
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q117460251",
+      "name": "Thanh Hoài",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q4349839",
+          "label": "chèo"
+        }
+      ]
+    },
+    {
+      "qid": "Q117815245",
+      "name": "Vũ Mạnh Dũng",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q1344",
+          "label": "opera"
+        },
+        {
+          "qid": "Q9730",
+          "label": "nhạc cổ điển"
+        }
+      ]
+    },
+    {
+      "qid": "Q124801368",
+      "name": "Văn Dung",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q265147",
+          "label": "Nhạc cách mạng"
+        }
+      ]
+    },
+    {
+      "qid": "Q125016995",
+      "name": "Nguyễn Ngọc Anh",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        }
+      ]
+    },
+    {
+      "qid": "Q125298515",
+      "name": "Izaraa Hoang Tien Nga",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q11399",
+          "label": "nhạc rock"
+        },
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        },
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        },
+        {
+          "qid": "Q83270",
+          "label": "hard rock"
+        }
+      ]
+    },
+    {
+      "qid": "Q125699658",
+      "name": "Kim Chi",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q115218587",
+          "label": "Nhạc trữ tình"
+        },
+        {
+          "qid": "Q83440",
+          "label": "nhạc đồng quê"
+        }
+      ]
+    },
+    {
+      "qid": "Q126076954",
+      "name": "Khánh Ngọc",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        },
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        }
+      ]
+    },
+    {
+      "qid": "Q126689856",
+      "name": "Gia Huy",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801090",
+          "label": "nhạc hải ngoại"
+        },
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        },
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        },
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q126901960",
+      "name": "The Bells",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q126946655",
+      "name": "Nguyên Thảo",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q5202988",
+          "label": "cải lương"
+        }
+      ]
+    },
+    {
+      "qid": "Q129662607",
+      "name": "Thái Trinh",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q130395059",
+      "name": "Mộng Long",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q115218587",
+          "label": "Nhạc trữ tình"
+        },
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q130395195",
+      "name": "Phố Thu",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q130426810",
+      "name": "Mộc Lan",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        },
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        }
+      ]
+    },
+    {
+      "qid": "Q130459078",
+      "name": "Nguyễn Anh Toàn",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q115218587",
+          "label": "Nhạc trữ tình"
+        },
+        {
+          "qid": "Q43343",
+          "label": "âm nhạc dân gian đương đại"
+        },
+        {
+          "qid": "Q83440",
+          "label": "nhạc đồng quê"
+        }
+      ]
+    },
+    {
+      "qid": "Q130480285",
+      "name": "Bạch Mai",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q5202988",
+          "label": "cải lương"
+        }
+      ]
+    },
+    {
+      "qid": "Q130946600",
+      "name": "Lou Hoàng",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q131140229",
+      "name": "Ánh Dương",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q131324849",
+      "name": "Dân Huyền",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10757361",
+          "label": "Dân ca Việt Nam"
+        },
+        {
+          "qid": "Q265147",
+          "label": "Nhạc cách mạng"
+        },
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q131988420",
+      "name": "Carol Kim",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10831132",
+          "label": "Tình khúc 1954-1975"
+        },
+        {
+          "qid": "Q131272",
+          "label": "soul"
+        },
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        },
+        {
+          "qid": "Q8341",
+          "label": "jazz"
+        },
+        {
+          "qid": "Q9759",
+          "label": "Blues"
+        }
+      ]
+    },
+    {
+      "qid": "Q133282628",
+      "name": "Đăng Thuật",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q115218587",
+          "label": "Nhạc trữ tình"
+        },
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q133459014",
+      "name": "Quế Thương",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q189201",
+          "label": "nhạc thính phòng"
+        },
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q133521789",
+      "name": "Quang Huy",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        },
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q133832457",
+      "name": "Nguyễn Minh Tâm",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q133884703",
+      "name": "Diệu Hương",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10757361",
+          "label": "Dân ca Việt Nam"
+        },
+        {
+          "qid": "Q5015164",
+          "label": "Ca Huế"
+        }
+      ]
+    },
+    {
+      "qid": "Q133964077",
+      "name": "TDK",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q11401",
+          "label": "nhạc hip hop"
+        },
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        },
+        {
+          "qid": "Q851213",
+          "label": "Nhạc dance điện tử"
+        }
+      ]
+    },
+    {
+      "qid": "Q134208783",
+      "name": "Phạm Tiến Dũng",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q115218587",
+          "label": "Nhạc trữ tình"
+        },
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        },
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q134301737",
+      "name": "Thanh Phong",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q1499262",
+          "label": "nhạc vàng"
+        }
+      ]
+    },
+    {
+      "qid": "Q135417836",
+      "name": "Đức Minh",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q2743",
+          "label": "nhạc kịch"
+        },
+        {
+          "qid": "Q639197",
+          "label": "nhạc không lời"
+        },
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q135441184",
+      "name": "Phạm Tiến Dũng",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        }
+      ]
+    },
+    {
+      "qid": "Q135473829",
+      "name": "Phan Ngọc",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q639197",
+          "label": "nhạc không lời"
+        },
+        {
+          "qid": "Q7366",
+          "label": "bài hát"
+        },
+        {
+          "qid": "Q9734",
+          "label": "giao hưởng"
+        }
+      ]
+    },
+    {
+      "qid": "Q136214953",
+      "name": "Lê Quang",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        },
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q136804881",
+      "name": "Nguyễn Thanh Bình",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q136831462",
+      "name": "Du Thiên",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q1077388",
+          "label": "ballad trữ tình"
+        },
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        },
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q137606589",
+      "name": "Vương Bình",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q182659",
+          "label": "ballad"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        },
+        {
+          "qid": "Q95469495",
+          "label": "alternative pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q138007344",
+      "name": "Ánh Sáng Aza",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q12046406",
+          "label": "contemporary popular music"
+        },
+        {
+          "qid": "Q188450",
+          "label": "electropop"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        },
+        {
+          "qid": "Q850412",
+          "label": "R&B đương đại"
+        }
+      ]
+    },
+    {
+      "qid": "Q138504751",
+      "name": "Tố Nga",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q115218587",
+          "label": "Nhạc trữ tình"
+        },
+        {
+          "qid": "Q235858",
+          "label": "dân ca"
+        },
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q141668082",
+      "name": "Nguyễn Xuân Tuấn Dương",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q115218587",
+          "label": "Nhạc trữ tình"
+        },
+        {
+          "qid": "Q189201",
+          "label": "nhạc thính phòng"
+        },
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q142362275",
+      "name": "Harosé",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q1435509",
+          "label": "folktronica"
+        },
+        {
+          "qid": "Q211756",
+          "label": "dance-pop"
+        },
+        {
+          "qid": "Q45981",
+          "label": "rhythm and blues"
+        },
+        {
+          "qid": "Q5398894",
+          "label": "V-pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q16158760",
+      "name": "Thúy Hường",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q3525838",
+          "label": "Quan Họ"
+        }
+      ]
+    },
+    {
+      "qid": "Q16480595",
+      "name": "Nhật Lai",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q2743",
+          "label": "nhạc kịch"
+        }
+      ]
+    },
+    {
+      "qid": "Q16480619",
+      "name": "An Thuyên",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q7023411",
+          "label": "nhạc đỏ"
+        }
+      ]
+    },
+    {
+      "qid": "Q18415677",
+      "name": "Tâm Vấn",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801096",
+          "label": "nhạc tiền chiến"
+        }
+      ]
+    },
+    {
+      "qid": "Q18415809",
+      "name": "Bảo Chấn",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q24955972",
+      "name": "Lam Anh",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q24958369",
+      "name": "Nguyễn Xinh Xô",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q1326777",
+          "label": "electroacoustic music"
+        }
+      ]
+    },
+    {
+      "qid": "Q24958702",
+      "name": "Trần Thanh Phương",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q11399",
+          "label": "nhạc rock"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921024",
+      "name": "Đỗ Hiếu",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q26921034",
+      "name": "Phạm Toàn Thắng",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10801097",
+          "label": "nhạc trẻ"
+        }
+      ]
+    },
+    {
+      "qid": "Q28803855",
+      "name": "Chi Dân",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q851213",
+          "label": "Nhạc dance điện tử"
+        }
+      ]
+    },
+    {
+      "qid": "Q30920241",
+      "name": "Huy MC",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q30920802",
+      "name": "Lê Thiện Hiếu",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q37073",
+          "label": "nhạc pop"
+        }
+      ]
+    },
+    {
+      "qid": "Q30920882",
+      "name": "Cao Bá Hưng",
+      "sitelinks": 1,
+      "genres": [
+        {
+          "qid": "Q10757361",
+          "label": "Dân ca Việt Nam"
+        }
+      ]
+    }
+  ]
+}

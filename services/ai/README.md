@@ -26,6 +26,21 @@ Cổng dev **3010**. Qua Kong: `/api/ai`.
 - Code runtime truy vấn bằng `pg`. Prisma chỉ dùng cho schema và migration.
 - Extension `vector` không "trusted", nên phải do superuser tạo trong script init (`infra/postgres/ai-init`).
 
+## Ingest dữ liệu (AI-02)
+
+Hai consumer Inbox (`src/modules/ingest/ingest.service.ts`) giữ `items` và `interactions` đồng bộ. Ghi `processed_events` và handler nằm trong cùng một transaction. Message sai schema hoặc hết `AI_INGEST_MAX_ATTEMPTS` lượt thử thì vào `<topic>.dlq`.
+
+| Consumer (group)     | Topic             | Message                               | Việc                                                                                                                                                                                                             |
+| -------------------- | ----------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai-event-lifecycle` | `event.lifecycle` | `EventApproved` v1/v2, `EventUpdated` | Gọi `GET /api/event/v1/events/:id` và `GET /api/merch/v1/products?event_id=` qua Kong (`CATALOG_BASE_URL`), rồi upsert item EVENT và MERCH. Bản có `event_version` cũ hơn bị bỏ qua. Catalog trả 404 thì ẩn item |
+|                      |                   | `EventCancelled` v1/v2                | Ẩn sự kiện và merch của nó, đặt `metadata.cancelled=true`. Đây là trạng thái cuối: message đến sau không làm hiện lại                                                                                            |
+| `ai-booking-orders`  | `booking.orders`  | `OrderConfirmed`                      | Ghi tương tác `PURCHASE` cho item sự kiện và cho product merch (tra theo `metadata.sku_ids`). Unique `(order_id, item_id)` chặn ghi trùng                                                                        |
+
+- Nội dung đổi thì xóa `embedding` để AI-03 tính lại.
+- Consumer chỉ log id và loại message, không log nội dung hay số tiền.
+- Ingest chạy cả khi `AI_ENABLED=false`, để dữ liệu không bị lệch. Đặt `AI_INGEST_ENABLED=false` để tắt hẳn ingest. Khi `NODE_ENV=test`, ingest mặc định tắt.
+- Dữ liệu catalog có nhãn (nghệ sĩ Wikidata, persona, seed sự kiện): xem [`data/README.md`](data/README.md).
+
 ## Chạy local
 
 ```bash
@@ -71,6 +86,7 @@ Ngoài `http_server_request_duration_seconds`:
 - `ai_provider_calls_total{provider,purpose,status,reason}`;
 - `ai_provider_tokens_total{provider,direction}`;
 - `ai_provider_latency_seconds{provider,purpose}`;
-- `ai_pii_masked_total{kind}`.
+- `ai_pii_masked_total{kind}`;
+- `ai_ingest_messages_total{consumer,result}`.
 
 Nhãn chỉ nhận giá trị hữu hạn. Không public `/metrics` (Kong đã chặn).
