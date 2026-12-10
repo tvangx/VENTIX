@@ -85,6 +85,33 @@ Module `src/modules/kb/`. Dữ liệu nguồn và giấy phép: [data/kb/README.
 
 - **Đánh giá nhanh:** `eval:kb` đo hit@1/3/5 và MRR@10 cho chỉ `tsvector`, chỉ vector và RRF trên `data/kb/eval-draft.jsonl` (20 câu nháp, tổng hợp). Cần chạy `kb:seed` trước. Với `LLM_PROVIDER=mock` thì chỉ cột `tsvector` có ý nghĩa. Số liệu chính thức thuộc AI-07.
 
+## Chat RAG (AI-06)
+
+Module `src/modules/chat/`, guardrail ở `src/modules/guardrail/{pii,injection,citations}.ts`, prompt có phiên bản ở `src/prompts/chat-answer.v1.md` (nest-cli copy sang `dist/prompts`).
+
+`POST /v1/chat` với body `{ question, session_id? }`. Khách vãng lai gọi được; nếu có header `Authorization: Bearer` thì JWT phải hợp lệ (sai → 401). Luồng xử lý:
+
+1. **Bỏ ký tự điều khiển** (NUL…; câu chỉ gồm khoảng trắng hoặc ký tự điều khiển trả 400), rồi **che PII một lần ở cửa vào.** Truy xuất, prompt, DB và log chỉ thấy bản đã che; `LlmClient` che thêm một lớp.
+2. **Chặn prompt injection bằng heuristic** (tiếng Việt, tiếng Anh, có dấu và không dấu). Khớp thì trả `REFUSED`/`INJECTION_SUSPECTED`, không truy xuất và không gọi LLM.
+3. **Ý định `PERSONAL_ORDER`** (A3), kiểm trên câu gốc vì che PII làm hỏng UUID. Nhận ra khi câu có UUID, hoặc "tôi + kiểm tra/tra cứu + đơn/vé", hoặc đủ từ sở hữu + đơn/vé + từ tra cứu. Trả `TEMPLATE`: khách thì `requires_login` kèm link `/login`, đã đăng nhập thì link `/tickets`. Dữ liệu cá nhân không bao giờ vào LLM.
+4. **Truy xuất `CHAT_TOP_K` đoạn và kiểm ngưỡng.** Đạt khi cosine của nhánh vector ≥ `CHAT_MIN_VECTOR_SCORE` **hoặc** độ phủ từ khóa (bỏ hư từ) ≥ `CHAT_MIN_LEXICAL_COVERAGE`. Câu có ít hơn 2 từ nội dung chỉ qua được bằng cosine. Không đạt thì trả `REFUSED`/`LOW_CONFIDENCE` kèm link `CHAT_SUPPORT_URL` (mặc định `/about#lien-he`). `confidence` = max(vector/τv, lexical/τl); đạt khi ≥ 1. Ngưỡng mặc định chưa được hiệu chỉnh (AI-07).
+5. **Gọi LLM.**
+   - Ngữ cảnh bọc trong `<context>`/`<source id="Sx">`, câu hỏi bọc trong `<question>`.
+   - `<` và `>` trong dữ liệu được đổi thành `‹` và `›`, nên dữ liệu không đóng được thẻ.
+   - LLM không được dùng tool. `temperature` = 0,1.
+6. **Hậu kiểm.**
+   - Câu trả lời trích nhãn ngoài tập đã truy xuất → `RETRIEVAL_ONLY`/`CITATION_INVALID`.
+   - Câu trả lời không có trích nguồn → `CITATION_MISSING`.
+   - Model trả `KHONG_CO_THONG_TIN` → `REFUSED`/`NO_ANSWER_IN_CONTEXT`.
+   - Có con số trong câu trả lời mà không có trong các đoạn được trích → `RETRIEVAL_ONLY`/`UNGROUNDED_NUMBER`.
+   - `links`: trang sự kiện (tài liệu có `event_id`), trang theo nguồn (`adr-0017` → `/resale`, `adr-0007` → `/tickets`) và luôn có `/about#faq`. `citations[].source_url` chỉ trả link công khai (`/…` hoặc http(s)); đường dẫn ADR nội bộ thành `null`.
+7. **LLM lỗi** (timeout, 5xx, 429, breaker mở, hết ngân sách, input quá dài) → 200 `RETRIEVAL_ONLY`, `reason` = mã lỗi, trả 2 đoạn khớp nhất kèm nguồn. AI tắt thì middleware trả 503 `AI_DEGRADED` như các API khác.
+8. **Lưu** `chat_sessions` và `chat_messages` trong một transaction. Nội dung đã che PII; lưu kèm `model` và `prompt_version` (`chat-answer.v1+<sha8>`).
+   - Session chỉ được dùng lại khi còn hạn và đúng chủ; nếu không thì tạo session mới.
+   - TTL 30 ngày tính từ lượt cuối. Job `ChatPurgeScheduler` xóa bản ghi hết hạn mỗi `CHAT_PURGE_INTERVAL_S` giây (mặc định 3600; 0 = tắt).
+
+Log và metric chỉ chứa mã (intent, mode, reason), không chứa văn bản hỏi hay đáp.
+
 ## Chạy local
 
 ```bash
@@ -136,6 +163,7 @@ Ngoài `http_server_request_duration_seconds`:
 - `ai_provider_latency_seconds{provider,purpose}`;
 - `ai_pii_masked_total{kind}`;
 - `ai_ingest_messages_total{consumer,result}`;
-- `ai_kb_search_total{mode}` (`lexical` tăng nghĩa là Embedder đang lỗi).
+- `ai_kb_search_total{mode}` (`lexical` tăng nghĩa là Embedder đang lỗi);
+- `ai_chat_answers_total{intent,mode,reason}`, `ai_chat_latency_seconds{mode}` (AI-06).
 
 Nhãn chỉ nhận giá trị hữu hạn. Không public `/metrics` (Kong đã chặn).

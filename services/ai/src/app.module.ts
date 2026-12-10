@@ -9,6 +9,7 @@ import { HealthController } from "./health/health.controller";
 import { MetricsController, MetricsService } from "./metrics/metrics";
 import { AiCoreModule } from "./modules/ai-core/ai-core.module";
 import { AiEnabledMiddleware } from "./modules/ai-core/ai-switch";
+import { ChatModule } from "./modules/chat/chat.module";
 import { IngestModule } from "./modules/ingest/ingest.service";
 import { KbModule } from "./modules/kb/kb.module";
 import { RecommendModule } from "./modules/recommend/recommend.module";
@@ -25,6 +26,7 @@ export class AppModule implements NestModule {
         IngestModule,
         RecommendModule,
         KbModule,
+        ChatModule,
         AuthModule.register({
           issuer: env.AUTH_ISSUER,
           audience: env.AUTH_AUDIENCE,
@@ -39,7 +41,8 @@ export class AppModule implements NestModule {
         MetricsService,
       ],
       // global + exports: để các module con (DbModule, AiCoreModule…) inject được ENV/LOGGER/metrics.
-      exports: [ENV, LOGGER, MetricsService],
+      // AuthModule re-export để ChatController kiểm JWT tùy chọn bằng JwtVerifier (AI-06).
+      exports: [ENV, LOGGER, MetricsService, AuthModule],
       global: true,
     };
   }
