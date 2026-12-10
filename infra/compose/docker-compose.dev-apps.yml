@@ -291,7 +291,12 @@ services:
     command: ["pnpm", "--filter", "@ticketing/ai", "start"]
     depends_on:
       dev-migrate: { condition: service_completed_successfully }
+      kafka-init: { condition: service_completed_successfully }
       identity: { condition: service_started }
+      # Ingest gọi REST catalog qua Kong (AI-02); thiếu thì lần đọc lại đầu tiên dễ vào DLQ.
+      kong: { condition: service_started }
+      event: { condition: service_started }
+      merch: { condition: service_started }
 
   # ---- 2 Frontend Apps (dùng chung network của kong để Vite proxy localhost:8000 hoạt động) ----
   web:
