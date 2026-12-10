@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { INestApplication } from "@nestjs/common";
 import { createLogger, loadEnv } from "@ticketing/common";
-import { exportSPKI, generateKeyPair } from "jose";
+import { exportSPKI, generateKeyPair, KeyLike, SignJWT } from "jose";
 import request from "supertest";
 import { createApp } from "../../src/bootstrap";
 import { envSchema } from "../../src/config/env.schema";
@@ -27,6 +27,16 @@ describe("recommendations HTTP (integration)", () => {
   let app: INestApplication;
   const ev: Record<string, Fixture> = {};
   const merch: Record<string, Fixture> = {};
+  let privateKey: KeyLike;
+
+  const sign = (userId: string): Promise<string> =>
+    new SignJWT({ roles: ["USER"] })
+      .setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setSubject(userId)
+      .setIssuer("https://identity.test")
+      .setAudience("ticketing-api")
+      .setExpirationTime("5m")
+      .sign(privateKey);
 
   async function insertItem(
     type: "EVENT" | "MERCH",
@@ -62,6 +72,7 @@ describe("recommendations HTTP (integration)", () => {
   beforeAll(async () => {
     db = await startAiDb();
     const pair = await generateKeyPair("RS256");
+    privateKey = pair.privateKey;
     const env = loadEnv(envSchema, {
       NODE_ENV: "test",
       PORT: "3999",
@@ -205,5 +216,34 @@ describe("recommendations HTTP (integration)", () => {
       .expect(404);
     expect(res.headers["content-type"]).toContain("application/problem+json");
     expect(res.body.code).toBe("CATEGORY_NOT_FOUND");
+  });
+
+  it("for-you requires a JWT (problem+json 401)", async () => {
+    const res = await request(app.getHttpServer()).get("/v1/recommendations/me").expect(401);
+    expect(res.headers["content-type"]).toContain("application/problem+json");
+  });
+
+  it("for-you explains picks from the caller's own history and never returns seen/excluded events", async () => {
+    const userId = randomUUID();
+    // VIEW (trọng số 1) để không đổi thứ hạng của test thịnh hành ở trên.
+    await db.admin.query(
+      `INSERT INTO interactions (user_id, item_id, kind, synthetic) VALUES ($1, $2, 'VIEW', true)`,
+      [userId, ev.bolero1!.id],
+    );
+    const res = await request(app.getHttpServer())
+      .get("/v1/recommendations/me?k=5")
+      .set("Authorization", `Bearer ${await sign(userId)}`)
+      .expect(200);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    const items = res.body.items as Array<{ ref_id: string; reason: Record<string, string> }>;
+    expect(items[0]).toMatchObject({
+      ref_id: ev.bolero2!.ref,
+      source: "neighbors",
+      reason: { code: "SIMILAR_TO", anchor_event_id: ev.bolero1!.ref },
+    });
+    expect(items[0]!.reason.text).toContain("Vì bạn đã xem");
+    const refs = items.map((i) => i.ref_id);
+    expect(refs).not.toContain(ev.bolero1!.ref);
+    for (const ref of excluded()) expect(refs).not.toContain(ref);
   });
 });

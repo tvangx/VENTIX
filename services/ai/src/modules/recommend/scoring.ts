@@ -190,13 +190,13 @@ export interface Ranked {
  * Cold start (UC-06 A1/A3): lấy lần lượt từ danh sách chính rồi các danh sách dự phòng, bỏ trùng và
  * bỏ id bị loại (ví dụ chính sự kiện đang xem), dừng khi đủ k.
  */
-export function pickWithFallback(
-  lists: Ranked[][],
+export function pickWithFallback<T extends Ranked = Ranked>(
+  lists: T[][],
   k: number,
   exclude: Set<string> = new Set(),
-): Ranked[] {
+): T[] {
   const seen = new Set(exclude);
-  const out: Ranked[] = [];
+  const out: T[] = [];
   for (const list of lists) {
     for (const entry of list) {
       if (out.length >= k) return out;

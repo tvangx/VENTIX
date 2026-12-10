@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { ProblemException } from "@ticketing/common";
 import type { Pool } from "pg";
 import { PG_POOL } from "../../app.tokens";
+import { FOR_YOU_HISTORY_LIMIT, rankForYou, type ReasonCode, reasonText } from "./for-you";
 import { ItemRow, RecommendReader } from "./recommend.repository";
 import {
   isRecommendable,
@@ -24,6 +25,18 @@ export interface RecommendedItem {
   /** Chỉ MERCH. */
   event_id?: string | null;
   available?: number;
+}
+
+export interface RecommendationReason {
+  code: ReasonCode;
+  text: string;
+  /** Sự kiện trong lịch sử người dùng làm mốc (`SIMILAR_TO`, `ALSO_BOUGHT`). */
+  anchor_event_id?: string;
+  category_slug?: string;
+}
+
+export interface PersonalRecommendedItem extends RecommendedItem {
+  reason: RecommendationReason;
 }
 
 export interface CategorySummary {
@@ -123,6 +136,49 @@ export class RecommendService {
     const events = await this.eligibleEvents(now);
     const lists = trendingLists([...events.values()], await this.trendingMap(now), category);
     return this.toItems(pickWithFallback([lists.trending, lists.upcoming], k), events);
+  }
+
+  /**
+   * "Dành cho bạn" (AI-10, UC-06 A2): chỉ dữ liệu của chính `userId` (lấy từ JWT ở controller).
+   * Người dùng chưa có lịch sử vẫn nhận danh sách thịnh hành/sắp diễn ra kèm lý do chung.
+   */
+  async forUser(userId: string, k: number, now = new Date()): Promise<PersonalRecommendedItem[]> {
+    const events = await this.eligibleEvents(now);
+    const history = await this.reader.userEventHistory(userId);
+    const seeds = history.slice(0, FOR_YOU_HISTORY_LIMIT).map((h) => h.id);
+    const neighbors = (await this.reader.neighborsOfMany(seeds)).filter((edge) =>
+      events.has(edge.neighborId),
+    );
+    const lists = trendingLists([...events.values()], await this.trendingMap(now));
+    const ranked = rankForYou(
+      {
+        history: history.map((h) => ({
+          id: h.id,
+          categorySlug: h.category_slug,
+          purchased: h.purchased,
+        })),
+        neighbors,
+        trending: lists.trending,
+        upcoming: lists.upcoming,
+        categoryOf: (id) => events.get(id)?.category_slug ?? null,
+      },
+      k,
+    );
+    const historyById = new Map(history.map((h) => [h.id, h]));
+    const categoryNames = new Map((await this.reader.categories()).map((c) => [c.slug, c.name]));
+    return ranked.flatMap((r) => {
+      const item = events.get(r.id);
+      if (!item) return [];
+      const anchor = r.reason.anchorId ? historyById.get(r.reason.anchorId) : undefined;
+      const slug = r.reason.categorySlug;
+      const reason: RecommendationReason = {
+        code: r.reason.code,
+        text: reasonText(r.reason, anchor, slug ? categoryNames.get(slug) : undefined),
+      };
+      if (anchor) reason.anchor_event_id = anchor.ref_id;
+      if (slug) reason.category_slug = slug;
+      return [{ ...toRecommended(item, r.score, r.source), reason }];
+    });
   }
 
   async merch(eventId: string, k: number, now = new Date()): Promise<RecommendedItem[]> {

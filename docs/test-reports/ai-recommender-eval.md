@@ -2,6 +2,7 @@
 
 - **Ngày chạy:** 2026-12-10 · **Code:** nhánh `feat/ai-ai04-reco-offline-eval`, chạy lại sau review ở commit `d8a4d24` (số liệu không đổi so với lần chạy đầu ở `78b0468`) · **Máy:** Windows 11, Node 20, chạy local
 - **Đối tượng:** gợi ý "tương tự" của AI-03 (`services/ai/src/modules/recommend/scoring.ts`, điểm lai `α·content + β·cooccurrence + γ·popularity`) và bộ suy luận thể loại (`category.ts`).
+- **Bổ sung AI-10 (2026-12-11):** mục 3.4 "Dành cho bạn", HR@K theo người dùng. Chạy trên nhánh `feat/ai-ai10-for-you-reco` bằng cùng lệnh ở mục 1. Hai file JSON có thêm khóa `forYou`; mọi số liệu của AI-04 trong JSON được giữ nguyên (đã so khớp với bản trên `main`).
 - **Kết quả thô (JSON):** [ai-recommender-eval.synthetic.json](ai-recommender-eval.synthetic.json), [ai-recommender-eval.uci.json](ai-recommender-eval.uci.json).
 
 ## 1. Cách chạy lại
@@ -102,6 +103,62 @@ Bộ suy luận là `inferCategories` chỉ dùng luật từ khóa; chạy offl
 | Mô tả như seed (có dòng "Thể loại: …") | 100,00       | 95,67        | 99,64                              | 0,8862   | 53,07 (`pop`)          |
 | Chỉ tên nghệ sĩ                        | 0,00         | 0,00         | 0,00                               | 0,0000   | 53,07 (`pop`)          |
 
+### 3.4 "Dành cho bạn" (AI-10): HR@K theo người dùng
+
+**Cách đo:**
+
+- Đối tượng là hàm production `rankForYou` (`services/ai/src/modules/recommend/for-you.ts`), cũng là hàm mà `GET /v1/recommendations/me` gọi.
+- Split leave-last-out giống mục 2, chỉ đo trên tập test.
+- **Hàng xóm:** mô phỏng `item_neighbors`. Mỗi item giữ top 20 (`NEIGHBORS_PER_ITEM`) theo điểm lai, chỉ lấy cặp có content hoặc đồng mua lớn hơn 0.
+- **Hạt giống:** 20 item gần nhất trong lịch sử.
+- **Dự phòng:** lần lượt là thịnh hành trong thể loại ưa thích, thịnh hành chung, rồi item chưa ai tương tác.
+  - Thể loại: tập tổng hợp dùng luật từ khóa; UCI không có thể loại.
+  - Thịnh hành tính theo số lượt trong train.
+- **Lý do** lấy từ thành phần trội của điểm lai: α·content cho ra `SIMILAR_TO`, β·đồng mua cho ra `ALSO_BOUGHT`.
+
+**Test, dữ liệu TỔNG HỢP** (`synthetic=true`, seed 20261212, 500 người dùng):
+
+| Cấu hình                        | HR@5 (%) | HR@10 (%) | P@5 (%) | P@10 (%) | R@5 (%) | R@10 (%) | MRR@10 | Coverage@10 (%) |
+| ------------------------------- | -------- | --------- | ------- | -------- | ------- | -------- | ------ | --------------- |
+| Trọng số mặc định (0,6/0,3/0,1) | 10,60    | 17,60     | 2,12    | 1,76     | 10,60   | 17,60    | 0,0741 | 66,33           |
+| Trọng số grid (0,1/0,7/0,2)     | 16,40    | 22,80     | 3,28    | 2,28     | 16,40   | 22,80    | 0,1098 | 42,00           |
+
+**Test, UCI Online Retail II** (giao dịch THẬT, `domain=retail`, 4.987 người dùng):
+
+| Cấu hình                        | HR@5 (%) | HR@10 (%) | P@5 (%) | P@10 (%) | R@5 (%) | R@10 (%) | MRR@10 | Coverage@10 (%) |
+| ------------------------------- | -------- | --------- | ------- | -------- | ------- | -------- | ------ | --------------- |
+| Trọng số mặc định (0,6/0,3/0,1) | 11,69    | 17,47     | 2,34    | 1,75     | 11,69   | 17,47    | 0,0742 | 72,46           |
+| Trọng số grid (0,2/0,8/0,0)     | 14,64    | 20,83     | 2,93    | 2,08     | 14,64   | 20,83    | 0,0972 | 70,48           |
+
+**HR@10 (%) theo độ dài lịch sử trong train:**
+
+| Tập, cấu hình        | 1–2 item | 3–5 item      | 6–10 item     | > 10 item       |
+| -------------------- | -------- | ------------- | ------------- | --------------- |
+| Tổng hợp, mặc định   | — (n=0)  | 16,00 (n=100) | 20,27 (n=222) | 15,17 (n=178)   |
+| Tổng hợp, grid       | — (n=0)  | 29,00 (n=100) | 22,97 (n=222) | 19,10 (n=178)   |
+| UCI (thật), mặc định | — (n=0)  | 30,25 (n=162) | 25,80 (n=438) | 16,16 (n=4.387) |
+| UCI (thật), grid     | — (n=0)  | 33,95 (n=162) | 32,19 (n=438) | 19,22 (n=4.387) |
+
+**Phân bố lý do trong các vị trí top-10:**
+
+| Tập, cấu hình        | Lý do cá nhân (%) | `SIMILAR_TO` (%) | `ALSO_BOUGHT` (%) | `CATEGORY` / `TRENDING` / `UPCOMING` (%) |
+| -------------------- | ----------------- | ---------------- | ----------------- | ---------------------------------------- |
+| Tổng hợp, mặc định   | 100,00            | 91,92            | 8,08              | 0 / 0 / 0                                |
+| Tổng hợp, grid       | 100,00            | 0,00             | 100,00            | 0 / 0 / 0                                |
+| UCI (thật), mặc định | 100,00            | 99,32            | 0,68              | 0 / 0 / 0                                |
+| UCI (thật), grid     | 100,00            | 0,09             | 99,91             | 0 / 0 / 0                                |
+
+**Nhận xét:**
+
+- **Số liệu trùng với dòng "Hybrid" ở mục 3.1 và 3.2 tới chữ số cuối.** Trên tập tổng hợp, chúng tôi đã so từng danh sách top-10: cả 500/500 người dùng đều cho danh sách giống hệt, với cả hai bộ trọng số. Trên UCI chưa so từng danh sách, chỉ thấy các chỉ số tổng hợp trùng nhau. Đây là điều có thể suy ra từ cách tính:
+  - Giả sử ứng viên c nằm trong top-10 và có mốc là s.
+  - Mọi hàng xóm của s có điểm cao hơn c đều đứng trên c trong danh sách cuối.
+  - Do đó c luôn nằm trong top 20 hàng xóm của s. Ngoại lệ duy nhất là khi ít nhất 10 hàng xóm đứng trên c của s đã có trong lịch sử người dùng.
+  - Hệ quả: việc production chỉ lưu 20 hàng xóm không làm giảm HR@10, và số đo của AI-04 cũng áp dụng được cho API `/me`.
+- **Người dùng có lịch sử ngắn (3–5 item) có HR@10 cao hơn người có lịch sử dài (> 10 item)** trên cả hai tập. Chúng tôi chưa xác minh nguyên nhân. Một giả thuyết: với lịch sử dài, sở thích phân tán hơn, và gợi ý chỉ dựa trên 20 item gần nhất.
+- **Loại lý do phụ thuộc vào trọng số.** Với bộ mặc định, phần lớn lý do là "Vì bạn đã xem/mua X" (nội dung). Với bộ grid (β lớn), gần như mọi lý do chuyển thành "Người mua X cũng mua". Nếu đổi `DEFAULT_WEIGHTS` theo gợi ý ở mục 4, giao diện sẽ hiển thị lý do khác hẳn. Thành phần popularity (γ) không bao giờ được chọn làm lý do.
+- Mọi người dùng được test đều có ít nhất 3 item trong train, nên dự phòng (`CATEGORY`, `TRENDING`, `UPCOMING`) chưa được dùng lần nào. Xem mục Giới hạn.
+
 ## 4. Nhận xét
 
 - Trên cả hai tập, Hybrid đều hơn ba baseline. Trên UCI (giao dịch thật), Hybrid mặc định đạt HR@10 17,47% so với Content 13,01% và Popularity 3,87%.
@@ -124,3 +181,8 @@ Bộ suy luận là `inferCategories` chỉ dùng luật từ khóa; chạy offl
 - **Mỗi người dùng chỉ có 1 item test**, nên P@K và R@K suy trực tiếp từ HR@K. Các item mua trong cùng một hóa đơn có cùng thời điểm; thứ tự giữa chúng lấy theo thứ tự dòng trong file.
 - Chỉ có một lần chạy với một seed, không có khoảng tin cậy.
 - Trên UCI, Content và Hybrid mặc định có cùng coverage@10 (72,46%). Đây là số đo thật, chưa xác minh nguyên nhân.
+- **"Dành cho bạn" (mục 3.4) chưa đo được trường hợp cold start.** Người dùng ít nhất có 3 item trong train:
+  - tập tổng hợp sinh 5–15 lượt cho mỗi persona rồi bỏ lượt trùng; lịch sử train ngắn nhất đo được là 3 item;
+  - UCI lọc khách có 5–200 sản phẩm.
+    Vì vậy chuỗi dự phòng `CATEGORY` → `TRENDING` → `UPCOMING` chỉ được kiểm bằng unit test và integration test, chưa có số đo HR@K.
+- Lịch sử offline chỉ có lượt mua. Ở production, lịch sử gồm cả lượt xem và click, và lượt mua được tính nặng hơn khi chọn thể loại ưa thích.

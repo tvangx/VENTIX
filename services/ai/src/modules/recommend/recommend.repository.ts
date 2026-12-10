@@ -1,5 +1,6 @@
 import type { Pool, PoolClient, QueryResultRow } from "pg";
 import type { CategoryDef } from "./category";
+import type { NeighborEdge } from "./for-you";
 import type { InteractionKind, NeighborRow } from "./scoring";
 
 /** Pool hoặc client đang giữ kết nối. */
@@ -37,6 +38,18 @@ const VISIBLE = `status = 'ACTIVE' AND NOT (metadata ? 'cancelled')`;
 
 /** Tối đa số tương tác đọc khi tính thịnh hành (chặn truy vấn phình khi dữ liệu lớn). */
 const MAX_TRENDING_ROWS = 50_000;
+
+/** Tối đa số sự kiện khác nhau đọc từ lịch sử một người dùng ("Dành cho bạn"). */
+const MAX_HISTORY_ROWS = 200;
+
+export interface UserHistoryRow {
+  id: string;
+  ref_id: string;
+  title: string;
+  category_slug: string | null;
+  purchased: boolean;
+  last_at: Date;
+}
 
 /** pgvector trả vector dạng văn bản "[0.1,0.2,...]". */
 function parseVector(text: string | null): number[] | null {
@@ -78,6 +91,47 @@ export class RecommendReader {
       [itemId],
     );
     return rows;
+  }
+
+  /**
+   * Sự kiện người dùng đã tương tác (xem/click/mua), gần nhất trước, kể cả sự kiện đã ẩn (vẫn là
+   * mốc giải thích và vẫn bị loại khỏi gợi ý). Chỉ đọc theo `user_id` lấy từ JWT (AI-10).
+   */
+  async userEventHistory(userId: string, limit = MAX_HISTORY_ROWS): Promise<UserHistoryRow[]> {
+    const { rows } = await this.db.query<UserHistoryRow>(
+      `SELECT it.id, it.ref_id, it.title, it.category_slug,
+              bool_or(x.kind = 'PURCHASE') AS purchased, max(x.created_at) AS last_at
+         FROM interactions x
+         JOIN items it ON it.id = x.item_id AND it.item_type = 'EVENT'
+        WHERE x.user_id = $1::uuid
+        GROUP BY it.id
+        ORDER BY last_at DESC, it.id
+        LIMIT $2`,
+      [userId, limit],
+    );
+    return rows;
+  }
+
+  async neighborsOfMany(itemIds: string[]): Promise<NeighborEdge[]> {
+    if (itemIds.length === 0) return [];
+    const { rows } = await this.db.query<{
+      item_id: string;
+      neighbor_id: string;
+      score: number;
+      content_score: number;
+      cooccur_score: number;
+    }>(
+      `SELECT item_id, neighbor_id, score, content_score, cooccur_score
+         FROM item_neighbors WHERE item_id = ANY($1::uuid[])`,
+      [itemIds],
+    );
+    return rows.map((row) => ({
+      itemId: row.item_id,
+      neighborId: row.neighbor_id,
+      score: row.score,
+      contentScore: row.content_score,
+      cooccurScore: row.cooccur_score,
+    }));
   }
 
   async interactionsSince(since: Date): Promise<InteractionRow[]> {

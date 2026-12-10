@@ -1,15 +1,19 @@
-import { Controller, Get, Inject, Param, Query } from "@nestjs/common";
+import { Controller, Get, Header, Inject, Param, Query } from "@nestjs/common";
 import {
+  ApiBearerAuth,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiProperty,
   ApiPropertyOptional,
+  ApiServiceUnavailableResponse,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import { Public } from "@ticketing/auth-guard";
+import { type AuthUser, CurrentUser, Public } from "@ticketing/auth-guard";
 import { Type } from "class-transformer";
 import { IsIn, IsInt, IsOptional, IsUUID, Matches, Max, Min } from "class-validator";
+import { REASON_CODES } from "./for-you";
 import { RecommendService } from "./recommend.service";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -88,6 +92,38 @@ class RecommendationList {
   items!: RecommendationItem[];
 }
 
+class RecommendationReason {
+  @ApiProperty({
+    enum: REASON_CODES,
+    description:
+      "SIMILAR_TO / ALSO_BOUGHT = dominant score component (content / co-purchase) vs an event in your " +
+      "history; CATEGORY / TRENDING / UPCOMING = cold-start fallback",
+  })
+  code!: string;
+  @ApiProperty({
+    example: "Vì bạn đã xem “Đêm nhạc bolero”",
+    description: "Vietnamese explanation",
+  })
+  text!: string;
+  @ApiPropertyOptional({
+    format: "uuid",
+    description: "Event from your history (SIMILAR_TO, ALSO_BOUGHT)",
+  })
+  anchor_event_id?: string;
+  @ApiPropertyOptional({ example: "pop", description: "Preferred category (CATEGORY)" })
+  category_slug?: string;
+}
+
+class PersonalRecommendationItem extends RecommendationItem {
+  @ApiProperty({ type: RecommendationReason })
+  reason!: RecommendationReason;
+}
+
+class PersonalRecommendationList {
+  @ApiProperty({ type: [PersonalRecommendationItem] })
+  items!: PersonalRecommendationItem[];
+}
+
 class CategoryItem {
   @ApiProperty({ example: "pop" })
   slug!: string;
@@ -161,5 +197,36 @@ export class RecommendController {
         query.scope ?? "recommendable",
       ),
     };
+  }
+}
+
+/**
+ * "Dành cho bạn" (AI-10, F12). Không có `@Public`: guard JWT toàn cục bắt buộc token (ADR-0026 quyết
+ * định 8). Chỉ đọc lịch sử của người gọi (`sub` trong JWT), không nhận id người dùng từ request; phản
+ * hồi `no-store` để proxy/trình duyệt dùng chung không lưu sở thích của người này.
+ */
+@ApiTags("recommendations")
+@ApiBearerAuth()
+@Controller()
+export class PersonalRecommendController {
+  constructor(@Inject(RecommendService) private readonly service: RecommendService) {}
+
+  @Get("recommendations/me")
+  @Header("Cache-Control", "private, no-store")
+  @ApiOperation({
+    summary: "Personalized events for the signed-in user, each with an explanation",
+    description:
+      "Max hybrid score over your 20 most recent events (views, clicks, purchases); reason from the " +
+      "dominant score component. Falls back to trending in your categories, trending, then upcoming. " +
+      "Events you already interacted with are excluded.",
+  })
+  @ApiOkResponse({ type: PersonalRecommendationList })
+  @ApiUnauthorizedResponse({ description: "Missing or invalid Bearer token (problem+json)" })
+  @ApiServiceUnavailableResponse({ description: "AI_DEGRADED when AI_ENABLED=false" })
+  async me(
+    @CurrentUser() user: AuthUser,
+    @Query() query: LimitQuery,
+  ): Promise<PersonalRecommendationList> {
+    return { items: await this.service.forUser(user.userId, query.k ?? DEFAULT_K) };
   }
 }

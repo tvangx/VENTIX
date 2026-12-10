@@ -268,6 +268,50 @@
         "tags": ["recommendations", "categories"]
       }
     },
+    "/v1/recommendations/me": {
+      "get": {
+        "description": "Max hybrid score over your 20 most recent events (views, clicks, purchases); reason from the dominant score component. Falls back to trending in your categories, trending, then upcoming. Events you already interacted with are excluded.",
+        "operationId": "PersonalRecommendController_me",
+        "parameters": [
+          {
+            "name": "k",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalRecommendationList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token (problem+json)"
+          },
+          "503": {
+            "description": "AI_DEGRADED when AI_ENABLED=false"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Personalized events for the signed-in user, each with an explanation",
+        "tags": ["recommendations"]
+      }
+    },
     "/v1/admin/kb/documents": {
       "get": {
         "operationId": "KbAdminController_list",
@@ -695,6 +739,102 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CategoryItem"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "RecommendationReason": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": ["SIMILAR_TO", "ALSO_BOUGHT", "CATEGORY", "TRENDING", "UPCOMING"],
+            "description": "SIMILAR_TO / ALSO_BOUGHT = dominant score component (content / co-purchase) vs an event in your history; CATEGORY / TRENDING / UPCOMING = cold-start fallback"
+          },
+          "text": {
+            "type": "string",
+            "example": "Vì bạn đã xem “Đêm nhạc bolero”",
+            "description": "Vietnamese explanation"
+          },
+          "anchor_event_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event from your history (SIMILAR_TO, ALSO_BOUGHT)"
+          },
+          "category_slug": {
+            "type": "string",
+            "example": "pop",
+            "description": "Preferred category (CATEGORY)"
+          }
+        },
+        "required": ["code", "text"]
+      },
+      "PersonalRecommendationItem": {
+        "type": "object",
+        "properties": {
+          "ref_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id or merch product id"
+          },
+          "item_type": {
+            "type": "string",
+            "enum": ["EVENT", "MERCH"]
+          },
+          "title": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "category_slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "score": {
+            "type": "number",
+            "description": "Ranking score (higher is better); 0 for upcoming fallback"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["neighbors", "trending", "upcoming"],
+            "description": "neighbors = precomputed similarity; trending/upcoming = cold-start fallback"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "MERCH only"
+          },
+          "available": {
+            "type": "number",
+            "description": "MERCH only: units available across SKUs at last ingest"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/RecommendationReason"
+          }
+        },
+        "required": [
+          "ref_id",
+          "item_type",
+          "title",
+          "starts_at",
+          "category_slug",
+          "score",
+          "source",
+          "reason"
+        ]
+      },
+      "PersonalRecommendationList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonalRecommendationItem"
             }
           }
         },

@@ -3,6 +3,7 @@ import {
   hybridScore,
   normalizeByMax,
   pickWithFallback,
+  type Ranked,
   type HybridWeights,
 } from "../scoring";
 import { buildTfIdf } from "../text";
@@ -194,7 +195,7 @@ export function recommendHybrid(
     score: 0,
     source: "trending" as const,
   }));
-  return pickWithFallback([ranked, popular], k, seen).map((entry) => entry.id);
+  return pickWithFallback<Ranked>([ranked, popular], k, seen).map((entry) => entry.id);
 }
 
 export type MethodName = "Random" | "Popularity" | "Content" | "Hybrid";
