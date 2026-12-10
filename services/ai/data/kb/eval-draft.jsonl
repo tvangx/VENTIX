@@ -1,0 +1,20 @@
+{"id":"d01","question":"Tôi chọn ghế xong thì có bao nhiêu phút để trả tiền?","expected":[{"doc":"policy:giu-ghe","ord":1},{"doc":"faq:giu-ghe-bao-lau","ord":0}],"synthetic":true}
+{"id":"d02","question":"Vì sao tôi phải xếp hàng chờ trước khi vào chọn chỗ ngồi?","expected":[{"doc":"policy:giu-ghe","ord":0},{"doc":"faq:phong-cho-la-gi","ord":0}],"synthetic":true}
+{"id":"d03","question":"Nếu một trong mấy ghế tôi chọn đã có người giữ thì sao?","expected":[{"doc":"policy:giu-ghe","ord":2}],"synthetic":true}
+{"id":"d04","question":"Có khi nào hai người cùng mua trúng một ghế không?","expected":[{"doc":"policy:giu-ghe","ord":3}],"synthetic":true}
+{"id":"d05","question":"Một tài khoản được mua tối đa mấy vé?","expected":[{"doc":"policy:giu-ghe","ord":4},{"doc":"faq:gioi-han-so-ve","ord":0}],"synthetic":true}
+{"id":"d06","question":"Nền tảng hỗ trợ trả tiền qua cổng nào?","expected":[{"doc":"policy:thanh-toan","ord":0},{"doc":"faq:phuong-thuc-thanh-toan","ord":0}],"synthetic":true}
+{"id":"d07","question":"Nhập sai OTP thì đơn hàng có mất không?","expected":[{"doc":"policy:thanh-toan","ord":1},{"doc":"faq:thanh-toan-that-bai","ord":0}],"synthetic":true}
+{"id":"d08","question":"Ngân hàng đã trừ tiền nhưng đơn lại báo hết hạn","expected":[{"doc":"policy:thanh-toan","ord":3},{"doc":"faq:thanh-toan-sau-khi-het-han","ord":0}],"synthetic":true}
+{"id":"d09","question":"Thanh toán xong thì vé xuất hiện ở đâu?","expected":[{"doc":"policy:thanh-toan","ord":4},{"doc":"policy:check-in","ord":0},{"doc":"faq:ma-qr-dong","ord":0}],"synthetic":true}
+{"id":"d10","question":"Ban tổ chức hủy show thì tiền vé xử lý thế nào?","expected":[{"doc":"policy:hoan-tien","ord":1},{"doc":"faq:su-kien-bi-huy","ord":0}],"synthetic":true}
+{"id":"d11","question":"Tôi muốn hoàn một nửa số vé trong đơn có được không?","expected":[{"doc":"policy:hoan-tien","ord":2}],"synthetic":true}
+{"id":"d12","question":"Bao lâu thì tiền hoàn về tài khoản ngân hàng của tôi?","expected":[{"doc":"policy:hoan-tien","ord":3}],"synthetic":true}
+{"id":"d13","question":"Tôi bận không đi được, bán lại vé cho người khác thế nào?","expected":[{"doc":"policy:resale","ord":0},{"doc":"faq:ban-lai-ve","ord":0}],"synthetic":true}
+{"id":"d14","question":"Bán lại vé được đặt giá cao nhất bao nhiêu?","expected":[{"doc":"policy:resale","ord":1},{"doc":"faq:ban-lai-ve","ord":0}],"synthetic":true}
+{"id":"d15","question":"Khi nào người bán lại vé nhận được tiền?","expected":[{"doc":"policy:resale","ord":4}],"synthetic":true}
+{"id":"d16","question":"Mua vé bán lại bị lỗi thì khiếu nại ra sao?","expected":[{"doc":"policy:resale","ord":5}],"synthetic":true}
+{"id":"d17","question":"Sàn thu phí bao nhiêu phần trăm khi tôi bán lại vé?","expected":[{"doc":"policy:resale","ord":6}],"synthetic":true}
+{"id":"d18","question":"Chụp ảnh mã QR gửi bạn để vào cửa có được không?","expected":[{"doc":"policy:check-in","ord":0},{"doc":"faq:ma-qr-dong","ord":0}],"synthetic":true}
+{"id":"d19","question":"Sân vận động không có sóng điện thoại thì soát vé kiểu gì?","expected":[{"doc":"policy:check-in","ord":1},{"doc":"faq:check-in-khi-mat-mang","ord":0}],"synthetic":true}
+{"id":"d20","question":"Một vé bị quét ở hai cổng cùng lúc thì xử lý thế nào?","expected":[{"doc":"policy:check-in","ord":2}],"synthetic":true}

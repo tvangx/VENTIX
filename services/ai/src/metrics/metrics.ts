@@ -71,6 +71,8 @@ export class MetricsService {
   readonly ai: AiMetrics;
   /** Kết quả xử lý message ingest (AI-02); trùng lặp được Inbox chặn trước handler nên không đếm ở đây. */
   readonly ingest: Counter<"consumer" | "result">;
+  /** Số lượt truy xuất kho tri thức theo chế độ (AI-05); `lexical` tăng nghĩa là Embedder đang lỗi. */
+  readonly kbSearch: Counter<"mode">;
 
   constructor() {
     collectDefaultMetrics({ register: this.registry });
@@ -80,6 +82,12 @@ export class MetricsService {
       name: "ai_ingest_messages_total",
       help: "Kafka messages applied by the AI ingest consumers, by handler result",
       labelNames: ["consumer", "result"],
+      registers: [this.registry],
+    });
+    this.kbSearch = new Counter({
+      name: "ai_kb_search_total",
+      help: "Knowledge base retrievals by mode (hybrid = tsvector + vector RRF, lexical = fallback)",
+      labelNames: ["mode"],
       registers: [this.registry],
     });
   }
