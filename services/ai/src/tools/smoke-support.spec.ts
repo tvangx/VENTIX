@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { loadEnv } from "@ticketing/common";
 import { FILE_ENV_VARS, envSchema } from "../config/env.schema";
-import { describeSmokeFailure, resolveDotenvPath } from "./smoke-support";
+import { describeSmokeFailure, resolveDotenvPath, withSmokeDefaults } from "./smoke-support";
 
 describe("resolveDotenvPath", () => {
   const serviceRoot = resolve("/repo/services/ai");
@@ -79,5 +79,42 @@ describe("describeSmokeFailure", () => {
   it("falls back to UNEXPECTED for other errors", () => {
     expect(describeSmokeFailure(new Error("boom with config"))).toBe("UNEXPECTED");
     expect(describeSmokeFailure("x")).toBe("UNEXPECTED");
+  });
+});
+
+describe("withSmokeDefaults", () => {
+  it("lets smoke:llm run with only the Gemini settings (DB/auth are unused)", () => {
+    const env = loadEnv(
+      envSchema,
+      withSmokeDefaults({ LLM_PROVIDER: "gemini", GEMINI_API_KEY: "fake-key-for-test" }),
+      { fileVars: FILE_ENV_VARS },
+    );
+    expect(env.LLM_PROVIDER).toBe("gemini");
+    expect(env.DATABASE_URL).toContain("unused.invalid");
+  });
+
+  it("never overrides values that are already set", () => {
+    const out = withSmokeDefaults({
+      DATABASE_URL: "postgresql://real@localhost:5433/ai_db",
+      AUTH_ISSUER: "https://identity.test",
+      AUTH_AUDIENCE: "ticketing-api",
+      AUTH_PUBLIC_KEY_PEM: "pem",
+    });
+    expect(out.DATABASE_URL).toBe("postgresql://real@localhost:5433/ai_db");
+    expect(out.AUTH_ISSUER).toBe("https://identity.test");
+    expect(out.AUTH_AUDIENCE).toBe("ticketing-api");
+    expect(out.AUTH_JWKS_URI).toBeUndefined();
+  });
+
+  it("still reports a missing Gemini key", () => {
+    let error: unknown;
+    try {
+      loadEnv(envSchema, withSmokeDefaults({ LLM_PROVIDER: "gemini" }), {
+        fileVars: FILE_ENV_VARS,
+      });
+    } catch (e: unknown) {
+      error = e;
+    }
+    expect(describeSmokeFailure(error)).toMatch(/^INVALID_ENV: .*GEMINI_API_KEY/);
   });
 });

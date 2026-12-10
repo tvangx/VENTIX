@@ -52,3 +52,27 @@ export function describeSmokeFailure(err: unknown): string {
   }
   return "UNEXPECTED";
 }
+
+/**
+ * Giá trị giữ chỗ cho biến smoke:llm KHÔNG dùng tới: script không kết nối DB (usage trong bộ nhớ)
+ * và không kiểm JWT. Chỉ điền khi biến chưa đặt, để chạy được với `.env` chỉ có khóa Gemini.
+ * Host `.invalid` (RFC 2606) và cổng 1 bảo đảm nếu lỡ bị dùng thì thất bại ngay, không gọi đi đâu.
+ */
+const SMOKE_UNUSED_DEFAULTS: Record<string, string> = {
+  DATABASE_URL: "postgresql://unused:unused@unused.invalid:1/unused",
+  AUTH_ISSUER: "https://unused.invalid",
+  AUTH_AUDIENCE: "unused",
+};
+
+export function withSmokeDefaults(
+  env: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  const out = { ...env };
+  for (const [key, value] of Object.entries(SMOKE_UNUSED_DEFAULTS)) {
+    if (!out[key]) out[key] = value;
+  }
+  if (!out.AUTH_JWKS_URI && !out.AUTH_PUBLIC_KEY_PEM) {
+    out.AUTH_JWKS_URI = "https://unused.invalid/.well-known/jwks.json";
+  }
+  return out;
+}

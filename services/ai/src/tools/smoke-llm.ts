@@ -10,7 +10,7 @@ import { ResilientLlmClient } from "../modules/llm/llm-client";
 import { GeminiLlmProvider } from "../modules/llm/providers/gemini.provider";
 import { ResilientExecutor } from "../modules/llm/resilient-executor";
 import { InMemoryUsageStore } from "../modules/llm/usage-store";
-import { describeSmokeFailure, resolveDotenvPath } from "./smoke-support";
+import { describeSmokeFailure, resolveDotenvPath, withSmokeDefaults } from "./smoke-support";
 
 /**
  * Kiểm tra khóa Gemini THẬT bằng một lượt LLM + một lượt embedding (Tuấn tự chạy; agent không chạy).
@@ -24,7 +24,8 @@ async function main(): Promise<void> {
   // dist/tools/smoke-llm.js → services/ai
   const dotenvPath = resolveDotenvPath(resolve(__dirname, "..", ".."), process.env);
   if (dotenvPath) loadDotenv({ path: dotenvPath });
-  const env = loadEnv(envSchema, process.env, { fileVars: FILE_ENV_VARS });
+  // DB và xác thực không dùng trong smoke: điền giá trị giữ chỗ nếu chưa đặt (withSmokeDefaults).
+  const env = loadEnv(envSchema, withSmokeDefaults(process.env), { fileVars: FILE_ENV_VARS });
   if (env.LLM_PROVIDER !== "gemini") throw new Error("smoke:llm requires LLM_PROVIDER=gemini");
   const logger = createLogger("ai-smoke", { level: "warn" });
   const sdk = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
