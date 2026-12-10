@@ -11,6 +11,7 @@ import { AiCoreModule } from "./modules/ai-core/ai-core.module";
 import { AiEnabledMiddleware } from "./modules/ai-core/ai-switch";
 import { ChatModule } from "./modules/chat/chat.module";
 import { IngestModule } from "./modules/ingest/ingest.service";
+import { InteractionsModule } from "./modules/interactions/interactions.module";
 import { KbModule } from "./modules/kb/kb.module";
 import { RecommendModule } from "./modules/recommend/recommend.module";
 import { StatusController } from "./modules/status/status.controller";
@@ -27,6 +28,7 @@ export class AppModule implements NestModule {
         RecommendModule,
         KbModule,
         ChatModule,
+        InteractionsModule,
         AuthModule.register({
           issuer: env.AUTH_ISSUER,
           audience: env.AUTH_AUDIENCE,
