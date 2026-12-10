@@ -28,7 +28,7 @@ describe("GeminiLlmProvider (fake SDK, no network)", () => {
         usageMetadata: { promptTokenCount: 11, candidatesTokenCount: 4, thoughtsTokenCount: 2 },
       }),
     );
-    const provider = new GeminiLlmProvider(models, "gemini-2.5-flash-lite");
+    const provider = new GeminiLlmProvider(models, "gemini-3.5-flash-lite");
     const signal = new AbortController().signal;
     const out = await provider.generate(request, signal);
 
@@ -39,7 +39,7 @@ describe("GeminiLlmProvider (fake SDK, no network)", () => {
       tokensEstimated: false,
     });
     const params = calls[0] as { model: string; contents: string; config: Record<string, unknown> };
-    expect(params.model).toBe("gemini-2.5-flash-lite");
+    expect(params.model).toBe("gemini-3.5-flash-lite");
     expect(params.contents).toBe("Hỏi gì đó");
     expect(params.config).toMatchObject({
       systemInstruction: "SYS",

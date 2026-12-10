@@ -30,7 +30,7 @@ export const envSchema = z
     /** Mặc định `mock`: test/CI/load test không bao giờ gọi API thật (AI_PLAN §10). */
     LLM_PROVIDER: z.enum(["gemini", "mock"]).default("mock"),
     GEMINI_API_KEY: z.preprocess(blankAsUndefined, z.string().min(1).optional()),
-    LLM_MODEL: z.string().min(1).default("gemini-2.5-flash-lite"),
+    LLM_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
     EMBEDDING_MODEL: z.string().min(1).default("gemini-embedding-2"),
     EMBEDDING_DIM: z.coerce.number().int().pipe(z.literal(EMBEDDING_DIM)).default(EMBEDDING_DIM),
     /** Trần tổng token (vào + ra) mỗi ngày UTC cho mọi lượt gọi LLM và embedding. */

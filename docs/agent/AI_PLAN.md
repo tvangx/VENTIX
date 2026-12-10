@@ -12,7 +12,7 @@
 | Hướng làm sâu             | **Truy xuất thông tin và xếp hạng cho nền tảng bán vé.** Hai trụ cột: gợi ý (UC-06) và trợ lý RAG (UC-16). Không fine-tune   |
 | Mốc thời gian             | Nộp báo cáo **2026-12-17** · dừng code **2026-12-20** · deploy hoàn chỉnh một lần trước buổi bảo vệ **2026-12-22**           |
 | Ngôn ngữ                  | `services/ai` viết bằng TypeScript/NestJS (ADR-0026, quyết định 2)                                                           |
-| LLM chính                 | Gemini API **bậc miễn phí**, `gemini-2.5-flash-lite`                                                                         |
+| LLM chính                 | Gemini API **bậc miễn phí**, `gemini-3.5-flash-lite` (đổi từ `2.5-flash-lite` ngày 2026-12-10: dự án mới bị 404)             |
 | LLM dự phòng              | Chế độ "chỉ truy xuất": trả đoạn tài liệu khớp nhất kèm nguồn. Bedrock đã bỏ (Tuấn, 2026-12-09)                              |
 | Test / CI / load test     | Mock, không gọi API thật                                                                                                     |
 | Embedding                 | `gemini-embedding-2`, 768 chiều. Lỗi thì chỉ dùng `tsvector`                                                                 |
