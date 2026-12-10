@@ -41,6 +41,22 @@ Hai consumer Inbox (`src/modules/ingest/ingest.service.ts`) giữ `items` và `i
 - Ingest chạy cả khi `AI_ENABLED=false`, để dữ liệu không bị lệch. Đặt `AI_INGEST_ENABLED=false` để tắt hẳn ingest. Khi `NODE_ENV=test`, ingest mặc định tắt.
 - Dữ liệu catalog có nhãn (nghệ sĩ Wikidata, persona, seed sự kiện): xem [`data/README.md`](data/README.md).
 
+## Gợi ý (AI-03)
+
+Module `src/modules/recommend/`. Mọi API là công khai (không cần JWT), không trả dữ liệu cá nhân, và trả 503 `AI_DEGRADED` khi `AI_ENABLED=false`.
+
+| API                                                     | Việc                                                                                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `GET /v1/recommendations/similar?event_id=&k=`          | Sự kiện tương tự theo `item_neighbors`. Thiếu hàng xóm thì dự phòng: thịnh hành cùng thể loại → thịnh hành → sắp diễn ra |
+| `GET /v1/recommendations/trending?k=&category=`         | Thịnh hành: Σ w·2^(−tuổi/72 h), w = PURCHASE 3, CLICK 2, VIEW 1, cửa sổ 30 ngày                                          |
+| `GET /v1/recommendations/merch?event_id=&k=`            | Merch của sự kiện và của sự kiện tương tự; còn hàng (`available > 0`) đứng trước                                         |
+| `GET /v1/categories`, `GET /v1/categories/:slug/events` | 8 thể loại (seed ở migration `ai_categories_seed`, ánh xạ Wikidata P136) và sự kiện theo thể loại                        |
+
+- **Điểm lai** (`algo_version=hybrid-v1`): `0,6·content + 0,3·cooccurrence + 0,1·popularity`. `content` là trung bình cosine TF-IDF (âm tiết + bigram, NFC, chữ thường) và cosine embedding; thiếu embedding thì chỉ TF-IDF. `cooccurrence = n_ab / √(n_a·n_b)` theo người dùng đã mua cả hai.
+- **Loại trừ:** sự kiện ẩn, đã hủy, đã bắt đầu, hoặc đã hết đợt bán cuối (`metadata.sale_ends_at`, ingest ghi từ `sale_phases`).
+- **Thể loại:** luật từ khóa (khớp dài nhất, không chồng lấn); không khớp thì lấy tâm cụm embedding gần nhất.
+- **Job tính sẵn** (`recommend.job.ts`): embed item còn thiếu (tối đa 200/lượt; Embedder lỗi thì chỉ dùng TF-IDF), gán thể loại, thay toàn bộ `item_neighbors` trong một transaction. Khóa advisory để hai instance không chạy chồng. Chạy mỗi `RECO_REFRESH_INTERVAL_S` giây (mặc định 600; 0 = tắt) hoặc chạy tay bằng `reco:rebuild`.
+
 ## Chạy local
 
 ```bash
@@ -77,6 +93,7 @@ Lệnh này chỉ in model, số token, độ trễ và số chiều embedding. 
 | `test:conc`               | concurrency (`test/concurrency/*.conc-spec.ts`)                     |
 | `openapi:export`          | ghi `openapi.json` (commit file này)                                |
 | `smoke:llm`               | gọi Gemini thật một lần (cần khóa; không chạy trong CI)             |
+| `reco:rebuild`            | chạy một lượt job tính sẵn gợi ý (cần `DATABASE_URL`)               |
 | `prisma:migrate:create`   | `prisma migrate dev --create-only --name <mô_tả>`, rồi sửa SQL      |
 
 ## Metric

@@ -12,6 +12,8 @@ const catalogEventSchema = z.object({
   end_at: z.string(),
   venue: z.object({ name: z.string(), address: z.string() }),
   ticket_classes: z.array(z.object({ name: z.string(), price_vnd: z.number().int() })),
+  /** Chỉ cần `ends_at` để AI-03 loại sự kiện đã đóng bán; không bắt buộc để catalog cũ không vỡ. */
+  sale_phases: z.array(z.object({ ends_at: z.string() })).optional(),
 });
 
 const catalogProductSchema = z.object({

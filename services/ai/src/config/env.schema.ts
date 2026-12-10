@@ -70,6 +70,14 @@ export const envSchema = z
      * (Kong 429, event/merch đang khởi động), nên phải chờ đủ lâu trước khi đưa vào DLQ.
      */
     AI_INGEST_MAX_BACKOFF_MS: z.coerce.number().int().min(10).max(300_000).default(30_000),
+    /**
+     * Chu kỳ job tính sẵn gợi ý (AI-03), giây. 0 = tắt hẹn giờ (vẫn chạy được bằng `pnpm reco:rebuild`).
+     * Bỏ trống: 600, trừ NODE_ENV=test (0, để test tự gọi job).
+     */
+    RECO_REFRESH_INTERVAL_S: z.preprocess(
+      blankAsUndefined,
+      z.coerce.number().int().min(0).max(86_400).optional(),
+    ),
     /** Đặt biến này mới bật OpenTelemetry. */
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
     ...authEnvShape,
@@ -94,6 +102,7 @@ export const envSchema = z
   .transform((env) => ({
     ...env,
     AI_INGEST_ENABLED: env.AI_INGEST_ENABLED ?? env.NODE_ENV !== "test",
+    RECO_REFRESH_INTERVAL_S: env.RECO_REFRESH_INTERVAL_S ?? (env.NODE_ENV === "test" ? 0 : 600),
   }));
 
 export type Env = z.infer<typeof envSchema>;

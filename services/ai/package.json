@@ -20,7 +20,8 @@
     "test:conc": "node scripts/prisma-generate.js && jest --config jest.conc.config.js --runInBand --passWithNoTests",
     "openapi:export": "pnpm build && node dist/tools/export-openapi.js",
     "prisma:migrate:create": "prisma migrate dev --create-only",
-    "smoke:llm": "pnpm build && node dist/tools/smoke-llm.js"
+    "smoke:llm": "pnpm build && node dist/tools/smoke-llm.js",
+    "reco:rebuild": "pnpm build && node dist/tools/rebuild-reco.js"
   },
   "dependencies": {
     "@google/genai": "2.32.0",
