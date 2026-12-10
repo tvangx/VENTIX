@@ -58,7 +58,7 @@ export function useCatalogList(filters: ExploreFilters) {
         // Event-service chưa lọc theo tỉnh/thể loại và chưa sắp giá giảm dần: lấy hết kết quả của các
         // bộ lọc khác rồi lọc, sắp tại chỗ. Thể loại do ai-service suy ra; AI lỗi hoặc chậm thì bỏ
         // qua bộ lọc này (báo cho người dùng) thay vì làm hỏng trang Khám phá.
-        const [all, categoryIds] = await Promise.all([
+        const [all, category] = await Promise.all([
           allCatalogPages(query, signal),
           filters.category
             ? categoryEventIds(filters.category, signal).catch(() => null)
@@ -68,15 +68,21 @@ export function useCatalogList(filters: ExploreFilters) {
         if (filters.province) {
           items = items.filter((card) => provinceOf(card)?.slug === filters.province);
         }
-        if (categoryIds) items = items.filter((card) => categoryIds.has(card.id));
+        if (category) items = items.filter((card) => category.ids.has(card.id));
         if (filters.sort === "price_desc") items = byPriceDesc(items);
-        return { items, next_cursor: null, now, categoryUnavailable: categoryIds === null };
+        return {
+          items,
+          next_cursor: null,
+          now,
+          categoryUnavailable: category === null,
+          categoryTruncated: category?.truncated ?? false,
+        };
       }
       const page = await eventApi.get("/v1/events", {
         query: pageParam ? { ...query, cursor: pageParam.cursor } : query,
         signal,
       });
-      return { ...page, now, categoryUnavailable: false };
+      return { ...page, now, categoryUnavailable: false, categoryTruncated: false };
     },
     initialPageParam: null as { cursor: string; now: number } | null,
     getNextPageParam: (lastPage) =>

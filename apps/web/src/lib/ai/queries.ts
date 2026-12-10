@@ -92,14 +92,24 @@ export function useCategories() {
   });
 }
 
-/** Id các sự kiện thuộc một thể loại (lọc trang Khám phá ở trình duyệt). */
-export function categoryEventIds(slug: string, outer?: AbortSignal): Promise<Set<string>> {
+/**
+ * Id mọi sự kiện đang hiện của một thể loại, kể cả đã đóng bán/đã diễn ra (`scope=all`), để lọc
+ * danh sách catalog ở trình duyệt mà không làm mất sự kiện (review AI-09 C1). `truncated` = chạm
+ * trần `k`, có thể còn sự kiện thuộc thể loại mà không có trong tập.
+ */
+export function categoryEventIds(
+  slug: string,
+  outer?: AbortSignal,
+): Promise<{ ids: Set<string>; truncated: boolean }> {
   return withTimeout(outer, async (signal) => {
     const { items } = await aiApi.get("/v1/categories/{slug}/events", {
       path: { slug },
-      query: { k: CATEGORY_EVENTS_K },
+      query: { k: CATEGORY_EVENTS_K, scope: "all" },
       signal,
     });
-    return new Set(items.map((item) => item.ref_id));
+    return {
+      ids: new Set(items.map((item) => item.ref_id)),
+      truncated: items.length >= CATEGORY_EVENTS_K,
+    };
   });
 }

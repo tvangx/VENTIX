@@ -96,10 +96,12 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
   const action = primaryAction(event, sale, now);
   const prices = event.ticket_classes.map((tc) => tc.price_vnd);
   const minPrice = prices.length ? Math.min(...prices) : null;
-  // Tín hiệu "thịnh hành" cho ai-service; bắn rồi quên, lỗi không ảnh hưởng trang.
+  // Tín hiệu "thịnh hành" cho ai-service; bắn rồi quên, lỗi không ảnh hưởng trang. Đợt bán có hàng
+  // chờ đang mở (flash sale) thì không gửi: không thêm request qua Kong đúng lúc tải cao nhất.
+  const queueOpen = sale.status === "ON_SALE" && Boolean(sale.phase?.queue_enabled);
   useEffect(() => {
-    trackInteraction({ item_type: "EVENT", ref_id: event.id, kind: "VIEW" });
-  }, [event.id]);
+    if (!queueOpen) trackInteraction({ item_type: "EVENT", ref_id: event.id, kind: "VIEW" });
+  }, [event.id, queueOpen]);
 
   return (
     <article className="pb-6">

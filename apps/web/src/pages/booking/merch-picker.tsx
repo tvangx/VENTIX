@@ -13,6 +13,7 @@ import {
 } from "@/lib/booking/merch";
 import type { RecommendationItem } from "@/lib/ai/client";
 import { useRelatedMerch } from "@/lib/ai/queries";
+import { trackInteraction } from "@/lib/ai/track";
 import { TONE_CLASS } from "@/lib/booking/ticket-lines";
 import { formatVnd } from "@/lib/catalog/format";
 import { cn } from "@/lib/utils";
@@ -26,15 +27,18 @@ const LOW_STOCK = 20;
 const MAX_QUANTITY = 1000;
 /** Số món còn hàng được gắn nhãn "Gợi ý" theo thứ tự của ai-service. */
 const SUGGESTED = 2;
+/** ai-service: merch cùng sự kiện có điểm 1 + độ quan tâm; > 1 nghĩa là có lượt xem/click/mua thật. */
+const NO_SIGNAL_SCORE = 1;
 
 /**
- * Món của chính sự kiện mà ai-service xếp đầu và còn hàng (UC-06 merch liên quan). Chỉ gắn nhãn,
- * không xếp lại danh sách: gợi ý về sau (tối đa 1 giây) không làm xô lệch bước giỏ hàng.
+ * Món của chính sự kiện được quan tâm nhiều nhất theo ai-service (UC-06 merch liên quan): chỉ món
+ * còn hàng và có tín hiệu thật (điểm > 1), không gắn nhãn chỉ vì còn hàng. Chỉ gắn nhãn, không xếp
+ * lại danh sách: gợi ý về sau (tối đa 1 giây) không làm xô lệch bước giỏ hàng.
  */
 function suggestedIds(items: readonly RecommendationItem[] | undefined, eventId: string) {
   const ids = (items ?? [])
     .filter((item) => item.item_type === "MERCH" && item.event_id === eventId)
-    .filter((item) => (item.available ?? 0) > 0)
+    .filter((item) => (item.available ?? 0) > 0 && item.score > NO_SIGNAL_SCORE)
     .map((item) => item.ref_id);
   return new Set(ids.slice(0, SUGGESTED));
 }
@@ -211,7 +215,13 @@ function ProductCard({
           label={skuName(product, sku)}
           quantity={quantities[sku.id] ?? 0}
           max={Math.min(sku.available, MAX_QUANTITY)}
-          onChange={(by) => onChange(sku.id, by)}
+          onChange={(by) => {
+            // Thêm món đang được gợi ý: tín hiệu CLICK cho ai-service (bắn rồi quên).
+            if (suggested && by > 0 && (quantities[sku.id] ?? 0) === 0) {
+              trackInteraction({ item_type: "MERCH", ref_id: product.id, kind: "CLICK" });
+            }
+            onChange(sku.id, by);
+          }}
         />
       </div>
     </li>

@@ -130,7 +130,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Recommendable events in a category (trending first) */
+        /** Events in a category (trending first); scope=all includes closed/past */
         get: operations["RecommendController_categoryEvents"];
         put?: never;
         post?: never;
@@ -644,6 +644,8 @@ export interface operations {
         parameters: {
             query?: {
                 k?: number;
+                /** @description recommendable = only events still recommendable (not started, sale not closed); all = every visible (not cancelled/hidden) event of the category, e.g. to filter a catalog list */
+                scope?: "recommendable" | "all";
             };
             header?: never;
             path: {

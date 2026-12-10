@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { AI_PREFIX } from "@/lib/ai/client";
+import { useAuthStore } from "@/lib/http/auth-store";
 import { API_BASE_URL } from "@/lib/http/client";
+import { DEMO_USERS, issueAccessToken } from "@/mocks/db";
 import { problem } from "@/mocks/handlers/typed";
 import { mockServer } from "@/mocks/node";
 import { renderApp, setupAppHarness } from "@/test/app-harness";
@@ -62,4 +64,49 @@ it("ai-service tắt (503): hiện FAQ dự phòng khớp câu hỏi ngay trong 
       .getByRole("link", { name: "Xem tất cả câu hỏi thường gặp" })
       .getAttribute("href"),
   ).toBe("/about#faq");
+});
+
+it("token hết hạn (401): hỏi lại đúng một lần như khách, không refresh, không chuyển trang", async () => {
+  useAuthStore.getState().setAccessToken(issueAccessToken(DEMO_USERS.user.id));
+  window.localStorage.setItem("ventix.ai.chat_notice.v1", "1");
+  const auth: Array<string | null> = [];
+  let refreshCalls = 0;
+  mockServer.use(
+    http.post(`*${API_BASE_URL}${AI_PREFIX}/v1/chat`, ({ request }) => {
+      auth.push(request.headers.get("Authorization"));
+      if (request.headers.has("Authorization")) {
+        return problem(401, "UNAUTHORIZED", "Token expired");
+      }
+      return HttpResponse.json({
+        session_id: crypto.randomUUID(),
+        message_id: crypto.randomUUID(),
+        intent: "PERSONAL_ORDER",
+        answer_mode: "TEMPLATE",
+        answer: "Để xem thông tin đơn hàng hoặc vé của bạn, vui lòng đăng nhập trước.",
+        citations: [],
+        links: [{ label: "Đăng nhập", url: "/login" }],
+        requires_login: true,
+        confidence: null,
+        reason: "LOGIN_REQUIRED",
+        retrieval_mode: null,
+        model: null,
+        prompt_version: null,
+      });
+    }),
+    http.post("*/api/identity/v1/auth/refresh", () => {
+      refreshCalls += 1;
+      return HttpResponse.json({ access_token: "never-used" });
+    }),
+  );
+  const user = userEvent.setup();
+  const dialog = await openChat(user);
+  await ask(user, "Vé của tôi đâu?");
+
+  const login = await within(dialog).findByRole("link", { name: "Đăng nhập" });
+  expect(login.getAttribute("href")).toBe("/login?next=%2Fabout");
+  expect(auth).toHaveLength(2);
+  expect(auth[0]).toMatch(/^Bearer /);
+  expect(auth[1]).toBeNull();
+  expect(refreshCalls).toBe(0);
+  expect(window.location.pathname).not.toBe("/login");
 });

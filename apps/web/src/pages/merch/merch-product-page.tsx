@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, MapPin, Package, Store } from "lucide-react";
@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
 import { EmptyState } from "@/components/ui/panel";
+import { trackInteraction } from "@/lib/ai/track";
 import { bookingApi, toProblem } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
 import { loginPathFor } from "@/lib/auth/redirect";
@@ -35,6 +36,11 @@ export function MerchProductPage() {
   const detail = useEventDetail(eventId);
   const merch = useMerch(eventId);
   const product = merch.data?.find((item) => item.id === productId);
+  const productFound = product !== undefined;
+  // Lượt xem merch cho ai-service (độ quan tâm khi gợi ý merch); bắn rồi quên.
+  useEffect(() => {
+    if (productFound) trackInteraction({ item_type: "MERCH", ref_id: productId, kind: "VIEW" });
+  }, [productFound, productId]);
 
   if (detail.isPending || merch.isPending) {
     return (

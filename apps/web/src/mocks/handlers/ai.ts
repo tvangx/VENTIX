@@ -2,7 +2,7 @@ import { HttpResponse } from "msw";
 import type { paths as AiPaths } from "@/lib/api/generated/ai";
 import { AI_PREFIX, type ChatResponse, type RecommendationItem } from "@/lib/ai/client";
 import { matchFaq } from "@/lib/ai/faq-fallback";
-import { seedEvents } from "../seed";
+import { seedEvents, type SeedEvent } from "../seed";
 import { state } from "../db";
 import { mockService, noContent, problem } from "./typed";
 
@@ -31,9 +31,18 @@ const CATEGORIES = [
   { slug: "co-dien-jazz", name: "Cổ điển / Jazz" },
 ] as const;
 
-function eventItems(): RecommendationItem[] {
+/** Như `isRecommendable` của ai-service: chưa diễn ra và đợt bán cuối chưa đóng. */
+function recommendable(event: SeedEvent, now: number): boolean {
+  const lastSaleEnd = Math.max(...event.sale_phases.map((phase) => Date.parse(phase.ends_at)));
+  return Date.parse(event.start_at) > now && lastSaleEnd > now;
+}
+
+/** `all`: mọi sự kiện đang hiện (như `scope=all`); mặc định chỉ sự kiện còn gợi ý được. */
+function eventItems(scope: "recommendable" | "all" = "recommendable"): RecommendationItem[] {
+  const now = Date.now();
   return seedEvents
     .filter((event) => event.status === "PUBLISHED")
+    .filter((event) => scope === "all" || recommendable(event, now))
     .sort((a, b) => a.start_at.localeCompare(b.start_at))
     .map((event, i) => ({
       ref_id: event.id,
@@ -161,7 +170,9 @@ export const aiHandlers = [
     if (!CATEGORIES.some((category) => category.slug === params.slug)) {
       return problem(404, "CATEGORY_NOT_FOUND", "Unknown category");
     }
-    const items = eventItems().filter((event) => event.category_slug === params.slug);
+    const scope =
+      new URL(request.url).searchParams.get("scope") === "all" ? "all" : "recommendable";
+    const items = eventItems(scope).filter((event) => event.category_slug === params.slug);
     return HttpResponse.json({ items: items.slice(0, limit(request)) });
   }),
 

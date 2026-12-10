@@ -19,6 +19,7 @@ setupAppHarness();
 
 const NOW = new Date("2026-11-18T05:00:00Z");
 const SONG_AM = "30000000-0000-4000-8000-000000000001"; // pop, có hàng chờ
+const GIO_MUA = "30000000-0000-4000-8000-000000000002"; // pop, không hàng chờ
 const KICH = "30000000-0000-4000-8000-000000000004"; // ghế ngồi, không hàng chờ, có merch
 const AI_URL = `*${API_BASE_URL}${AI_PREFIX}`;
 
@@ -52,7 +53,7 @@ function disableAi() {
 }
 
 describe("widget gợi ý (AI bật)", () => {
-  it("trang sự kiện gửi VIEW, hiện sự kiện tương tự và gửi CLICK khi bấm gợi ý", async () => {
+  it("hiện sự kiện tương tự, gửi CLICK khi bấm gợi ý và VIEW ở trang không có hàng chờ", async () => {
     const sent = recordInteractions();
     const { router } = renderApp(`/events/${SONG_AM}`);
 
@@ -61,18 +62,22 @@ describe("widget gợi ý (AI bật)", () => {
     // Cùng thể loại (pop) đứng đầu; không gợi ý lại chính sự kiện đang xem.
     expect(links[0]?.textContent).toContain("Lễ hội Âm nhạc Gió Mùa 2027");
     expect(links.some((link) => link.textContent?.includes("Sóng Âm Live Concert"))).toBe(false);
-    await waitFor(() =>
-      expect(sent).toContainEqual(
-        expect.objectContaining({ item_type: "EVENT", ref_id: SONG_AM, kind: "VIEW" }),
-      ),
-    );
-    expect((sent[0] as { anonymous_id: string }).anonymous_id).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
 
     await userEvent.click(links[0] as HTMLElement);
-    await waitFor(() => expect(router.state.location.pathname).not.toBe(`/events/${SONG_AM}`));
-    expect(sent).toContainEqual(
-      expect.objectContaining({ item_type: "EVENT", kind: "CLICK", ref_id: expect.any(String) }),
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/events/${GIO_MUA}`));
+    await waitFor(() =>
+      expect(sent).toContainEqual(
+        expect.objectContaining({ item_type: "EVENT", ref_id: GIO_MUA, kind: "VIEW" }),
+      ),
     );
+    expect(sent).toContainEqual(
+      expect.objectContaining({ item_type: "EVENT", ref_id: GIO_MUA, kind: "CLICK" }),
+    );
+    for (const body of sent) {
+      expect((body as { anonymous_id: string }).anonymous_id).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    }
+    // Sóng Âm đang mở bán có hàng chờ (flash sale): không gửi VIEW.
+    expect(sent).not.toContainEqual(expect.objectContaining({ ref_id: SONG_AM, kind: "VIEW" }));
   });
 
   it("trang Khám phá lọc theo chip thể loại do AI suy ra", async () => {
@@ -88,6 +93,20 @@ describe("widget gợi ý (AI bật)", () => {
         .map((heading) => heading.textContent);
       expect(titles).toEqual(["Sóng Âm Live Concert 2026", "Lễ hội Âm nhạc Gió Mùa 2027"]);
     });
+  });
+
+  it("lọc thể loại giữ cả sự kiện đã đóng bán (scope=all), không chỉ sự kiện còn gợi ý được", async () => {
+    // 19/12 18:00 giờ VN: Sóng Âm (pop) đã đóng bán nhưng chưa diễn ra; ai-service không còn gợi ý nó.
+    vi.setSystemTime(new Date("2026-12-19T11:00:00Z"));
+    renderApp("/explore?category=pop&status=CLOSED");
+    await waitFor(() => {
+      const list = screen.getByTestId("catalog-results");
+      const titles = within(list)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent);
+      expect(titles).toEqual(["Sóng Âm Live Concert 2026"]);
+    });
+    expect(screen.queryByText(/Lọc theo thể loại tạm thời không dùng được/)).toBeNull();
   });
 });
 

@@ -203,7 +203,7 @@ function ChatWidgetInner() {
         type="button"
         aria-expanded={false}
         onClick={() => setOpen(true)}
-        className="fixed bottom-20 left-4 z-40 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-secondary px-5 font-bold text-secondary-foreground shadow-[0_14px_30px_-12px_rgb(0_0_0/0.55)] outline-none transition-transform hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-ring md:bottom-8 md:left-8"
+        className="fixed bottom-24 left-4 z-40 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-secondary px-5 font-bold text-secondary-foreground shadow-[0_14px_30px_-12px_rgb(0_0_0/0.55)] outline-none transition-transform hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-ring md:left-8"
       >
         <MessageCircle aria-hidden="true" className="size-5" />
         Hỏi trợ lý
