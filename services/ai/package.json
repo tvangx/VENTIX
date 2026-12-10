@@ -21,7 +21,8 @@
     "openapi:export": "pnpm build && node dist/tools/export-openapi.js",
     "prisma:migrate:create": "prisma migrate dev --create-only",
     "smoke:llm": "pnpm build && node dist/tools/smoke-llm.js",
-    "reco:rebuild": "pnpm build && node dist/tools/rebuild-reco.js"
+    "reco:rebuild": "pnpm build && node dist/tools/rebuild-reco.js",
+    "eval:reco": "pnpm build && node dist/tools/eval-reco.js"
   },
   "dependencies": {
     "@google/genai": "2.32.0",
