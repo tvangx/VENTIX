@@ -1,6 +1,6 @@
 import { Alert } from "@/components/ui/alert";
 import { useState } from "react";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
 import {
@@ -11,6 +11,9 @@ import {
   type Combo,
   type MerchProduct,
 } from "@/lib/booking/merch";
+import type { RecommendationItem } from "@/lib/ai/client";
+import { useRelatedMerch } from "@/lib/ai/queries";
+import { trackInteraction } from "@/lib/ai/track";
 import { TONE_CLASS } from "@/lib/booking/ticket-lines";
 import { formatVnd } from "@/lib/catalog/format";
 import { cn } from "@/lib/utils";
@@ -22,6 +25,23 @@ type Change = (id: string, by: number) => void;
 const LOW_STOCK = 20;
 /** Booking nhận tối đa 1000 món mỗi dòng. */
 const MAX_QUANTITY = 1000;
+/** Số món còn hàng được gắn nhãn "Gợi ý" theo thứ tự của ai-service. */
+const SUGGESTED = 2;
+/** ai-service: merch cùng sự kiện có điểm 1 + độ quan tâm; > 1 nghĩa là có lượt xem/click/mua thật. */
+const NO_SIGNAL_SCORE = 1;
+
+/**
+ * Món của chính sự kiện được quan tâm nhiều nhất theo ai-service (UC-06 merch liên quan): chỉ món
+ * còn hàng và có tín hiệu thật (điểm > 1), không gắn nhãn chỉ vì còn hàng. Chỉ gắn nhãn, không xếp
+ * lại danh sách: gợi ý về sau (tối đa 1 giây) không làm xô lệch bước giỏ hàng.
+ */
+function suggestedIds(items: readonly RecommendationItem[] | undefined, eventId: string) {
+  const ids = (items ?? [])
+    .filter((item) => item.item_type === "MERCH" && item.event_id === eventId)
+    .filter((item) => (item.available ?? 0) > 0 && item.score > NO_SIGNAL_SCORE)
+    .map((item) => item.ref_id);
+  return new Set(ids.slice(0, SUGGESTED));
+}
 
 /** Mua thêm merch cùng vé (V-105 `Checkout-D`, "Thêm kỷ niệm"). */
 export function MerchPicker({
@@ -37,6 +57,7 @@ export function MerchPicker({
   onChange: Change;
 }) {
   const merch = useMerch(eventId);
+  const suggested = suggestedIds(useRelatedMerch(eventId).data, eventId);
   if (merch.isPending || merch.data?.length === 0) return null;
   return (
     <section className="flex w-full flex-col items-start gap-6">
@@ -60,6 +81,7 @@ export function MerchPicker({
             <ProductCard
               key={product.id}
               product={product}
+              suggested={suggested.has(product.id)}
               className={cn(
                 TONE_CLASS[((i % 3) + 1) as 1 | 2 | 3],
                 i % 2 ? "rotate-1" : "-rotate-1",
@@ -130,11 +152,13 @@ function ComboOffer({
 
 function ProductCard({
   product,
+  suggested,
   className,
   quantities,
   onChange,
 }: {
   product: MerchProduct;
+  suggested: boolean;
   className: string;
   quantities: Quantities;
   onChange: Change;
@@ -157,6 +181,12 @@ function ProductCard({
         }
       />
       <div className="flex flex-col gap-3 px-5 pb-5">
+        {suggested ? (
+          <span className="inline-flex items-center gap-1 self-start rounded-full bg-background px-2.5 py-0.5 text-xs font-bold text-foreground">
+            <Sparkles aria-hidden="true" className="size-3.5" />
+            Gợi ý
+          </span>
+        ) : null}
         <b className="text-[1.1875rem]">{product.name}</b>
         {product.skus.length > 1 ? (
           <div role="group" aria-label={`Loại ${product.name}`} className="flex flex-wrap gap-2">
@@ -185,7 +215,13 @@ function ProductCard({
           label={skuName(product, sku)}
           quantity={quantities[sku.id] ?? 0}
           max={Math.min(sku.available, MAX_QUANTITY)}
-          onChange={(by) => onChange(sku.id, by)}
+          onChange={(by) => {
+            // Thêm món đang được gợi ý: tín hiệu CLICK cho ai-service (bắn rồi quên).
+            if (suggested && by > 0 && (quantities[sku.id] ?? 0) === 0) {
+              trackInteraction({ item_type: "MERCH", ref_id: product.id, kind: "CLICK" });
+            }
+            onChange(sku.id, by);
+          }}
         />
       </div>
     </li>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, MapPin, ShoppingBag } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { TrendingEvents } from "@/components/ai/recommendation-strip";
 import { StageBeams } from "@/components/brand/stage-beams";
 import { SearchBox } from "@/components/search/search-box";
 import { Alert } from "@/components/ui/alert";
@@ -59,6 +60,7 @@ export function HomePage() {
       <Hero spotlights={spotlights} />
       <Provinces events={events} loading={upcoming.isPending} />
       <Upcoming query={upcoming} />
+      <TrendingEvents />
       <Merch events={events} />
     </>
   );

@@ -16,6 +16,7 @@ const SERVICES = [
   "merch",
   "notification",
   "resale",
+  "ai",
 ];
 
 const repoRoot = new URL("../../../", import.meta.url);

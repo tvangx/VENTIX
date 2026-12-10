@@ -2,6 +2,8 @@ import { Alert } from "@/components/ui/alert";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { LayoutGrid, List } from "lucide-react";
+import { CategoryChips } from "@/components/ai/category-chips";
+import { CATEGORY_EVENTS_K } from "@/lib/ai/queries";
 import { SearchBox } from "@/components/search/search-box";
 import { Dropdown } from "@/components/ui/dropdown";
 import { StageBeams } from "@/components/brand/stage-beams";
@@ -41,6 +43,8 @@ export function ExplorePage() {
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   const loading = list.isPending;
   const failed = list.isError && items.length === 0;
+  const categoryUnavailable = list.data?.pages[0]?.categoryUnavailable ?? false;
+  const categoryTruncated = list.data?.pages[0]?.categoryTruncated ?? false;
 
   return (
     <>
@@ -66,6 +70,7 @@ export function ExplorePage() {
       </section>
 
       <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+        <CategoryChips value={filters.category} onChange={(category) => update({ category })} />
         <FilterBar
           filters={filters}
           onChange={update}
@@ -120,6 +125,18 @@ export function ExplorePage() {
             </div>
           </div>
         </div>
+
+        {categoryUnavailable ? (
+          <Alert tone="warning">
+            Lọc theo thể loại tạm thời không dùng được; đang hiện sự kiện của mọi thể loại.
+          </Alert>
+        ) : null}
+        {categoryTruncated ? (
+          <Alert tone="info">
+            Thể loại này có nhiều sự kiện; đang hiện tối đa {CATEGORY_EVENTS_K} sự kiện, hãy thêm bộ
+            lọc để thu hẹp.
+          </Alert>
+        ) : null}
 
         {failed ? (
           <Alert

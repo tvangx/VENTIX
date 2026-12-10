@@ -45,17 +45,26 @@ Hai consumer Inbox (`src/modules/ingest/ingest.service.ts`) giữ `items` và `i
 
 Module `src/modules/recommend/`. Mọi API là công khai (không cần JWT), không trả dữ liệu cá nhân, và trả 503 `AI_DEGRADED` khi `AI_ENABLED=false`.
 
-| API                                                     | Việc                                                                                                                     |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `GET /v1/recommendations/similar?event_id=&k=`          | Sự kiện tương tự theo `item_neighbors`. Thiếu hàng xóm thì dự phòng: thịnh hành cùng thể loại → thịnh hành → sắp diễn ra |
-| `GET /v1/recommendations/trending?k=&category=`         | Thịnh hành: Σ w·2^(−tuổi/72 h), w = PURCHASE 3, CLICK 2, VIEW 1, cửa sổ 30 ngày                                          |
-| `GET /v1/recommendations/merch?event_id=&k=`            | Merch của sự kiện và của sự kiện tương tự; còn hàng (`available > 0`) đứng trước                                         |
-| `GET /v1/categories`, `GET /v1/categories/:slug/events` | 8 thể loại (seed ở migration `ai_categories_seed`, ánh xạ Wikidata P136) và sự kiện theo thể loại                        |
+| API                                                     | Việc                                                                                                                                                                  |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/recommendations/similar?event_id=&k=`          | Sự kiện tương tự theo `item_neighbors`. Thiếu hàng xóm thì dự phòng: thịnh hành cùng thể loại → thịnh hành → sắp diễn ra                                              |
+| `GET /v1/recommendations/trending?k=&category=`         | Thịnh hành: Σ w·2^(−tuổi/72 h), w = PURCHASE 3, CLICK 2, VIEW 1, cửa sổ 30 ngày                                                                                       |
+| `GET /v1/recommendations/merch?event_id=&k=`            | Merch của sự kiện (điểm 1 + độ quan tâm chuẩn hóa từ xem/click/mua) và của sự kiện tương tự; còn hàng đứng trước                                                      |
+| `GET /v1/categories`, `GET /v1/categories/:slug/events` | 8 thể loại (seed ở migration `ai_categories_seed`, ánh xạ Wikidata P136) và sự kiện theo thể loại; `scope=all` trả cả sự kiện đã đóng bán/đã diễn ra (FE lọc catalog) |
 
 - **Điểm lai** (`algo_version=hybrid-v1`): `0,6·content + 0,3·cooccurrence + 0,1·popularity`. `content` là trung bình cosine TF-IDF (âm tiết + bigram, NFC, chữ thường) và cosine embedding; thiếu embedding thì chỉ TF-IDF. `cooccurrence = n_ab / √(n_a·n_b)` theo người dùng đã mua cả hai.
 - **Loại trừ:** sự kiện ẩn, đã hủy, đã bắt đầu, hoặc đã hết đợt bán cuối (`metadata.sale_ends_at`, ingest ghi từ `sale_phases`).
 - **Thể loại:** luật từ khóa (khớp dài nhất, không chồng lấn); không khớp thì lấy tâm cụm embedding gần nhất.
 - **Job tính sẵn** (`recommend.job.ts`): embed item còn thiếu (tối đa 200/lượt; Embedder lỗi thì chỉ dùng TF-IDF), gán thể loại, thay toàn bộ `item_neighbors` trong một transaction. Khóa advisory để hai instance không chạy chồng. Chạy mỗi `RECO_REFRESH_INTERVAL_S` giây (mặc định 600; 0 = tắt) hoặc chạy tay bằng `reco:rebuild`.
+
+## Tín hiệu xem/click (AI-09)
+
+`POST /v1/interactions` với body `{ item_type: EVENT|MERCH, ref_id, kind: VIEW|CLICK, anonymous_id? }`, trả 204. FE gửi VIEW khi mở trang sự kiện và CLICK khi bấm một gợi ý; các lượt này là trọng số VIEW/CLICK của "thịnh hành".
+
+- Khách gửi `anonymous_id` (chuỗi ngẫu nhiên do trình duyệt sinh, kiểm bằng `ANONYMOUS_ID_PATTERN`). Có `Authorization: Bearer` thì JWT phải hợp lệ và chỉ ghi `user_id` (không nối `anonymous_id` với tài khoản). Không có cả hai thì 400 `ACTOR_REQUIRED`.
+- Item không tồn tại hoặc đã ẩn thì bỏ qua (vẫn 204). Cùng người + item + kind trong 30 phút chỉ ghi một lượt (khóa advisory trong transaction, nên cả request trùng chạy song song), gửi lại an toàn và không cần `Idempotency-Key`.
+- Kong giới hạn riêng route này 60 request/phút/IP (`ai-interactions` trong `infra/kong/kong.yml`) để hạn chế bơm điểm "thịnh hành".
+- Không nhận văn bản tự do, nên không có PII.
 
 ## Đánh giá offline (AI-04)
 

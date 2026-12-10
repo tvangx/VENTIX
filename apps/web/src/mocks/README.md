@@ -35,6 +35,7 @@ Phiên đăng nhập và tài khoản đăng ký mới được lưu trong `loca
 | payment  | `services/payment/openapi.json`  | `MOCK` thành công ngay; `VNPAY` redirect về `/payments/return`, gọi return → đơn CONFIRMED                                                                                                                           |
 | ticket   | `services/ticket/openapi.json`   | Vé phát hành khi đơn CONFIRMED; mã QR đổi mỗi 30 giây                                                                                                                                                                |
 | finance  | `services/finance/openapi.json`  | Thống kê organizer (VAT 10% theo ADR-0012), audit, DLQ replay/discard                                                                                                                                                |
+| ai       | `services/ai/openapi.json`       | Gợi ý tương tự/thịnh hành/merch, thể loại gán tay cho sự kiện seed, `POST /v1/interactions` trả 204, chat trả nguyên văn FAQ seed khớp nhất (không có LLM). Dữ liệu giả                                              |
 
 Chưa mock: resale (chưa có OpenAPI). Khi chủ service bàn giao OpenAPI: thêm tên vào `SERVICES` trong `scripts/gen-api.mjs`, chạy `gen:api`, thêm client vào `src/lib/api/index.ts` và handler vào `handlers/`.
 

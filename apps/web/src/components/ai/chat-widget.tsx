@@ -1,0 +1,302 @@
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { MessageCircle, X } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { toProblem } from "@/lib/api";
+import { askAssistant, type ChatLink, type ChatResponse } from "@/lib/ai/client";
+import { matchFaq } from "@/lib/ai/faq-fallback";
+import { loginPathFor } from "@/lib/auth/redirect";
+import { cn } from "@/lib/utils";
+import type { SeedFaqItem } from "@/mocks/seed";
+import { AiBoundary } from "./ai-boundary";
+
+// Khung chat trợ lý RAG (UC-16, AI-09). Ràng buộc từ điều khoản Gemini bậc miễn phí (ADR-0026
+// quyết định 7): báo rõ nội dung được gửi tới bên thứ ba, nhắc không nhập thông tin cá nhân, chỉ
+// dành cho người từ 18 tuổi; người dùng phải xác nhận một lần trước khi hỏi. Lỗi thì hiện FAQ
+// dự phòng ngay trong trình duyệt (A4). Chưa có streaming vì POST /v1/chat chưa hỗ trợ SSE.
+
+const NOTICE_KEY = "ventix.ai.chat_notice.v1";
+/** Khớp CHAT_MAX_QUESTION_CHARS của ai-service. */
+const MAX_QUESTION_CHARS = 1000;
+
+const THIRD_PARTY_NOTICE =
+  "Câu hỏi của bạn được gửi tới dịch vụ AI bên thứ ba (Google Gemini) để tạo câu trả lời; " +
+  "nhà cung cấp có thể lưu và dùng nội dung này để cải thiện dịch vụ. Đừng nhập CCCD, số điện " +
+  "thoại, email hay thông tin cá nhân khác. Trợ lý dành cho người từ 18 tuổi, chỉ trả lời theo " +
+  "tài liệu của VENTIX và có thể sai: hãy kiểm tra nguồn được trích.";
+
+type Entry =
+  | { id: number; role: "user"; text: string }
+  | { id: number; role: "assistant"; reply: ChatResponse }
+  | { id: number; role: "fallback"; reason: string; faqs: SeedFaqItem[] };
+
+function readAccepted(): boolean {
+  try {
+    return window.localStorage.getItem(NOTICE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Chỉ nhận đường dẫn nội bộ "/…" hoặc URL http(s); còn lại (javascript:, //host…) bị bỏ. */
+function safeHref(url: string | null | undefined): { internal: boolean; href: string } | null {
+  if (!url) return null;
+  if (url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\")) {
+    return { internal: true, href: url };
+  }
+  return /^https?:\/\//i.test(url) ? { internal: false, href: url } : null;
+}
+
+function fallbackReason(error: unknown): string {
+  const status = toProblem(error)?.status;
+  if (status === 503) return "Trợ lý AI đang tạm tắt.";
+  if (status === 429) return "Bạn đang hỏi hơi nhanh, thử lại sau ít phút nhé.";
+  return "Trợ lý chưa trả lời được lúc này.";
+}
+
+function SmartLink({ href, children }: { href: string; children: ReactNode }) {
+  const safe = safeHref(href);
+  if (!safe) return <>{children}</>;
+  const className = "font-semibold text-link underline underline-offset-2";
+  return safe.internal ? (
+    <Link to={safe.href} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <a href={safe.href} target="_blank" rel="noreferrer noopener" className={className}>
+      {children}
+    </a>
+  );
+}
+
+function AssistantReply({ reply, here }: { reply: ChatResponse; here: string }) {
+  // Đăng nhập xong thì quay lại trang đang xem.
+  const linkUrl = (link: ChatLink) => (link.url === "/login" ? loginPathFor(here) : link.url);
+  return (
+    <div className="flex flex-col gap-2 rounded-[1rem] bg-field px-3.5 py-2.5">
+      <p className="m-0 text-[0.9375rem] leading-relaxed whitespace-pre-line">{reply.answer}</p>
+      {reply.citations.length > 0 ? (
+        <div className="text-[0.8125rem]">
+          <span className="font-bold">Nguồn:</span>
+          <ul aria-label="Nguồn trích dẫn" className="m-0 flex list-none flex-col gap-0.5 p-0">
+            {reply.citations.map((citation) => {
+              const name = citation.heading
+                ? `${citation.title}: ${citation.heading}`
+                : citation.title;
+              return (
+                <li key={citation.chunk_id}>
+                  [{citation.label}]{" "}
+                  {citation.source_url ? (
+                    <SmartLink href={citation.source_url}>{name}</SmartLink>
+                  ) : (
+                    name
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+      {reply.links.length > 0 ? (
+        <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-[0.875rem]">
+          {reply.links.map((link) => (
+            <li key={`${link.label}:${link.url}`}>
+              <SmartLink href={linkUrl(link)}>{link.label}</SmartLink>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function FaqFallback({ reason, faqs }: { reason: string; faqs: SeedFaqItem[] }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-[1rem] border-l-[5px] border-warning bg-warning-soft px-3.5 py-2.5 text-[0.9375rem]">
+      <p className="m-0">
+        {reason}{" "}
+        {faqs.length > 0
+          ? "Các câu hỏi thường gặp sau có thể giúp bạn:"
+          : "Bạn có thể xem các câu hỏi thường gặp."}
+      </p>
+      {faqs.length > 0 ? (
+        <ul
+          aria-label="Câu hỏi thường gặp gợi ý"
+          className="m-0 flex list-none flex-col gap-1.5 p-0"
+        >
+          {faqs.map((faq) => (
+            <li key={faq.id}>
+              <details>
+                <summary className="cursor-pointer font-semibold">{faq.question}</summary>
+                <p className="m-0 mt-1 text-[0.875rem]">{faq.answer}</p>
+              </details>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <SmartLink href="/about#faq">Xem tất cả câu hỏi thường gặp</SmartLink>
+    </div>
+  );
+}
+
+function ChatWidgetInner() {
+  const [open, setOpen] = useState(false);
+  const [accepted, setAccepted] = useState(readAccepted);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [question, setQuestion] = useState("");
+  const [pending, setPending] = useState(false);
+  const sessionId = useRef<string | null>(null);
+  const nextId = useRef(0);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const inputId = useId();
+  const { pathname, search } = useLocation();
+
+  useEffect(() => {
+    if (!open) return;
+    // Mở khung thì đưa focus vào trong khung (bàn phím, trình đọc màn hình).
+    closeButton.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const append = (entry: Entry) => setEntries((list) => [...list, entry]);
+
+  const accept = () => {
+    setAccepted(true);
+    try {
+      window.localStorage.setItem(NOTICE_KEY, "1");
+    } catch {
+      // Không lưu được thì lần sau hỏi lại; không chặn việc dùng trợ lý.
+    }
+  };
+
+  const ask = async (event: FormEvent) => {
+    event.preventDefault();
+    const text = question.trim();
+    if (text === "" || pending) return;
+    setQuestion("");
+    setPending(true);
+    append({ id: nextId.current++, role: "user", text });
+    try {
+      const reply = await askAssistant(text, sessionId.current);
+      sessionId.current = reply.session_id;
+      append({ id: nextId.current++, role: "assistant", reply });
+    } catch (error) {
+      append({
+        id: nextId.current++,
+        role: "fallback",
+        reason: fallbackReason(error),
+        faqs: matchFaq(text),
+      });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        aria-expanded={false}
+        onClick={() => setOpen(true)}
+        className="fixed bottom-24 left-4 z-40 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-secondary px-5 font-bold text-secondary-foreground shadow-[0_14px_30px_-12px_rgb(0_0_0/0.55)] outline-none transition-transform hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-ring md:left-8"
+      >
+        <MessageCircle aria-hidden="true" className="size-5" />
+        Hỏi trợ lý
+      </button>
+    );
+  }
+
+  return (
+    <section
+      role="dialog"
+      aria-labelledby={titleId}
+      className="fixed bottom-4 left-4 z-50 flex max-h-[min(36rem,calc(100vh-2rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.25rem] border border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)] md:bottom-8 md:left-8"
+    >
+      <header className="flex items-center justify-between gap-3 bg-secondary px-4 py-3 text-secondary-foreground">
+        <h2 id={titleId} className="m-0 text-lg font-extrabold">
+          Trợ lý VENTIX
+        </h2>
+        <button
+          ref={closeButton}
+          type="button"
+          aria-label="Đóng trợ lý"
+          onClick={() => setOpen(false)}
+          className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full outline-none hover:bg-secondary-foreground/15 focus-visible:ring-4 focus-visible:ring-ring"
+        >
+          <X aria-hidden="true" className="size-5" />
+        </button>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
+        <p className="m-0 text-[0.8125rem] leading-snug text-muted-foreground">
+          {THIRD_PARTY_NOTICE}
+        </p>
+        {accepted ? (
+          <ol
+            aria-label="Hội thoại"
+            aria-live="polite"
+            className="m-0 flex list-none flex-col gap-3 p-0"
+          >
+            {entries.map((entry) => (
+              <li key={entry.id} className={cn(entry.role === "user" && "self-end")}>
+                {entry.role === "user" ? (
+                  <p className="m-0 rounded-[1rem] bg-primary px-3.5 py-2 text-[0.9375rem] text-primary-foreground">
+                    {entry.text}
+                  </p>
+                ) : entry.role === "assistant" ? (
+                  <AssistantReply reply={entry.reply} here={`${pathname}${search}`} />
+                ) : (
+                  <FaqFallback reason={entry.reason} faqs={entry.faqs} />
+                )}
+              </li>
+            ))}
+            {pending ? (
+              <li role="status" className="text-[0.875rem] text-muted-foreground">
+                Đang trả lời…
+              </li>
+            ) : null}
+          </ol>
+        ) : (
+          <Button type="button" size="sm" className="self-start" onClick={accept}>
+            Tôi từ 18 tuổi, đã hiểu và đồng ý
+          </Button>
+        )}
+      </div>
+      {accepted ? (
+        <form
+          onSubmit={(event) => void ask(event)}
+          className="flex items-center gap-2 border-t border-foreground/10 p-3"
+        >
+          <label htmlFor={inputId} className="sr-only">
+            Câu hỏi cho trợ lý
+          </label>
+          <input
+            id={inputId}
+            value={question}
+            maxLength={MAX_QUESTION_CHARS}
+            autoComplete="off"
+            placeholder="Ví dụ: Giữ ghế được bao lâu?"
+            onChange={(event) => setQuestion(event.target.value)}
+            className="h-11 min-w-0 flex-1 rounded-full border-2 border-foreground/15 bg-field px-4 text-[0.9375rem] outline-none focus-visible:border-ring"
+          />
+          <Button type="submit" size="sm" disabled={pending || question.trim() === ""}>
+            Gửi
+          </Button>
+        </form>
+      ) : null}
+    </section>
+  );
+}
+
+/** Nút mở trợ lý + khung chat, gắn ở layout chung. */
+export function ChatWidget() {
+  return (
+    <AiBoundary>
+      <ChatWidgetInner />
+    </AiBoundary>
+  );
+}

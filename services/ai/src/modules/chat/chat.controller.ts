@@ -11,9 +11,9 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { JwtVerifier, Public } from "@ticketing/auth-guard";
-import { ProblemException } from "@ticketing/common";
 import { IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
 import type { Request } from "express";
+import { optionalUserId } from "../../common/optional-user";
 import { ChatService } from "./chat.service";
 
 /** Trần độ dài câu hỏi: đủ cho câu hỏi tự nhiên, chặn prompt phình ăn ngân sách token. */
@@ -145,21 +145,11 @@ export class ChatController {
   @ApiUnauthorizedResponse({ description: "Authorization header present but invalid" })
   @ApiServiceUnavailableResponse({ description: "AI_DEGRADED when AI_ENABLED=false" })
   async ask(@Body() body: ChatBody, @Req() req: Request): Promise<ChatResponse> {
-    const userId = await this.optionalUserId(req.headers.authorization);
+    const userId = await optionalUserId(this.verifier, req.headers.authorization);
     return this.chat.ask({
       question: body.question,
       sessionId: body.session_id ?? null,
       userId,
     });
-  }
-
-  /** Không có header → khách; có header thì phải là Bearer hợp lệ (không âm thầm hạ thành khách). */
-  private async optionalUserId(header: string | undefined): Promise<string | null> {
-    if (header === undefined) return null;
-    const [scheme, token] = header.split(" ");
-    if (scheme?.toLowerCase() !== "bearer" || !token) {
-      throw new ProblemException("UNAUTHORIZED", 401, "Thiếu access token");
-    }
-    return (await this.verifier.verify(token)).userId;
   }
 }

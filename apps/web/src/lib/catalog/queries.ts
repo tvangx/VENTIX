@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { categoryEventIds } from "@/lib/ai/queries";
 import { eventApi } from "@/lib/api";
 import { toCatalogQuery, type CatalogQuery, type ExploreFilters } from "./filters";
 import { provinceOf } from "./provinces";
@@ -53,21 +54,35 @@ export function useCatalogList(filters: ExploreFilters) {
       // Trang đầu chốt mốc thời gian; trang sau dùng lại mốc này.
       const now = pageParam?.now ?? Date.now();
       const query = toCatalogQuery(filters, now);
-      if (filters.province || filters.sort === "price_desc") {
-        // Event-service chưa lọc theo tỉnh và chưa sắp giá giảm dần: lấy hết kết quả của các bộ lọc
-        // khác rồi lọc, sắp tại chỗ.
-        let items = await allCatalogPages(query, signal);
+      if (filters.province || filters.category || filters.sort === "price_desc") {
+        // Event-service chưa lọc theo tỉnh/thể loại và chưa sắp giá giảm dần: lấy hết kết quả của các
+        // bộ lọc khác rồi lọc, sắp tại chỗ. Thể loại do ai-service suy ra; AI lỗi hoặc chậm thì bỏ
+        // qua bộ lọc này (báo cho người dùng) thay vì làm hỏng trang Khám phá.
+        const [all, category] = await Promise.all([
+          allCatalogPages(query, signal),
+          filters.category
+            ? categoryEventIds(filters.category, signal).catch(() => null)
+            : Promise.resolve(undefined),
+        ]);
+        let items = all;
         if (filters.province) {
           items = items.filter((card) => provinceOf(card)?.slug === filters.province);
         }
+        if (category) items = items.filter((card) => category.ids.has(card.id));
         if (filters.sort === "price_desc") items = byPriceDesc(items);
-        return { items, next_cursor: null, now };
+        return {
+          items,
+          next_cursor: null,
+          now,
+          categoryUnavailable: category === null,
+          categoryTruncated: category?.truncated ?? false,
+        };
       }
       const page = await eventApi.get("/v1/events", {
         query: pageParam ? { ...query, cursor: pageParam.cursor } : query,
         signal,
       });
-      return { ...page, now };
+      return { ...page, now, categoryUnavailable: false, categoryTruncated: false };
     },
     initialPageParam: null as { cursor: string; now: number } | null,
     getNextPageParam: (lastPage) =>

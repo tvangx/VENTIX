@@ -167,6 +167,38 @@ describe("recommendations HTTP (integration)", () => {
     ]);
   });
 
+  it("same-event merch with real interest gets score > 1 and ranks first among in-stock", async () => {
+    const extra = await insertItem("MERCH", "Quạt cầm tay Hoa Sứ", {
+      metadata: { event_id: ev.bolero1!.ref, available: 3 },
+    });
+    await db.admin.query(
+      `INSERT INTO interactions (anonymous_id, item_id, kind, synthetic) VALUES ($1, $2, 'CLICK', true)`,
+      [randomUUID(), extra.id],
+    );
+    const res = await request(app.getHttpServer())
+      .get(`/v1/recommendations/merch?event_id=${ev.bolero1!.ref}`)
+      .expect(200);
+    const items = res.body.items as Array<{ ref_id: string; score: number }>;
+    expect(items[0]).toMatchObject({ ref_id: extra.ref });
+    expect(items[0]!.score).toBeGreaterThan(1);
+    expect(items.find((i) => i.ref_id === merch.inStock!.ref)?.score).toBe(1);
+  });
+
+  it("category scope=all keeps closed/past events (catalog filter) but never cancelled ones", async () => {
+    const refsOf = async (query: string): Promise<string[]> =>
+      (
+        (await request(app.getHttpServer()).get(`/v1/categories/bolero-tru-tinh/events${query}`))
+          .body.items as Array<{ ref_id: string }>
+      ).map((i) => i.ref_id);
+    const recommendable = await refsOf("?k=50");
+    const all = await refsOf("?k=50&scope=all");
+    expect(recommendable).not.toContain(ev.saleClosed!.ref);
+    expect(all).toEqual(
+      expect.arrayContaining([ev.saleClosed!.ref, ev.past!.ref, ...recommendable]),
+    );
+    expect(all).not.toContain(ev.cancelled!.ref);
+  });
+
   it("unknown category is a 404 problem+json", async () => {
     const res = await request(app.getHttpServer())
       .get("/v1/categories/khong-co/events")

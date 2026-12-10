@@ -193,6 +193,14 @@ services:
         plugins:
           - name: rate-limiting
             config: { minute: 20, policy: local, limit_by: ip }
+      # Lượt xem/click (AI-09): chặn bơm điểm "thịnh hành" bằng cách đổi anonymous_id liên tục.
+      - name: ai-interactions
+        paths: ["~/api/ai(?=(?i:/v1/interactions)(?:/|$))"]
+        regex_priority: 100
+        strip_path: true
+        plugins:
+          - name: rate-limiting
+            config: { minute: 60, policy: local, limit_by: ip }
 
   - name: web-service
     url: http://web:8080

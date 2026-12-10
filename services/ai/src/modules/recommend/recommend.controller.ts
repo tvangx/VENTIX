@@ -9,7 +9,7 @@ import {
 } from "@nestjs/swagger";
 import { Public } from "@ticketing/auth-guard";
 import { Type } from "class-transformer";
-import { IsInt, IsOptional, IsUUID, Matches, Max, Min } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsUUID, Matches, Max, Min } from "class-validator";
 import { RecommendService } from "./recommend.service";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -35,6 +35,22 @@ class TrendingQuery extends LimitQuery {
   @IsOptional()
   @Matches(SLUG)
   category?: string;
+}
+
+export const CATEGORY_SCOPES = ["recommendable", "all"] as const;
+export type CategoryScope = (typeof CATEGORY_SCOPES)[number];
+
+class CategoryEventsQuery extends LimitQuery {
+  @ApiPropertyOptional({
+    enum: CATEGORY_SCOPES,
+    default: "recommendable",
+    description:
+      "recommendable = only events still recommendable (not started, sale not closed); " +
+      "all = every visible (not cancelled/hidden) event of the category, e.g. to filter a catalog list",
+  })
+  @IsOptional()
+  @IsIn(CATEGORY_SCOPES)
+  scope?: CategoryScope;
 }
 
 class SlugParam {
@@ -129,13 +145,21 @@ export class RecommendController {
 
   @Get("categories/:slug/events")
   @ApiTags("categories")
-  @ApiOperation({ summary: "Recommendable events in a category (trending first)" })
+  @ApiOperation({
+    summary: "Events in a category (trending first); scope=all includes closed/past",
+  })
   @ApiOkResponse({ type: RecommendationList })
   @ApiNotFoundResponse({ description: "Unknown category (problem+json, CATEGORY_NOT_FOUND)" })
   async categoryEvents(
     @Param() params: SlugParam,
-    @Query() query: LimitQuery,
+    @Query() query: CategoryEventsQuery,
   ): Promise<RecommendationList> {
-    return { items: await this.service.categoryEvents(params.slug, query.k ?? DEFAULT_K) };
+    return {
+      items: await this.service.categoryEvents(
+        params.slug,
+        query.k ?? DEFAULT_K,
+        query.scope ?? "recommendable",
+      ),
+    };
   }
 }

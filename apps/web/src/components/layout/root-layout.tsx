@@ -1,4 +1,5 @@
 import { Outlet, useLocation } from "react-router-dom";
+import { ChatWidget } from "@/components/ai/chat-widget";
 import { BackToTop } from "./back-to-top";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
@@ -22,6 +23,7 @@ export function RootLayout() {
       </main>
       <SiteFooter />
       <BackToTop />
+      <ChatWidget />
     </div>
   );
 }
