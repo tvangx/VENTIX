@@ -55,7 +55,7 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | ----- | ------ | ----------------------------------------------------- | ----------------------- | ---------- | --- | ----------------------------------------------- |
 | AI-00 | —      | Kế hoạch AI, ADR-0026, đặc tả UC-06/UC-16             | —                       | In review  |     | Xem runs/AI-00.md                               |
 | AI-01 | MUST   | Nền tảng ai-service, postgres-ai, Kong, LlmClient     | AI-00                   | Done       | #216, #218 | Xem runs/AI-01.md; cần 2 người đọc (guardrail) |
-| AI-02 | MUST   | Ingest Inbox + catalog có nhãn (Wikidata, persona)    | AI-01                   | Todo       |     |                                                 |
+| AI-02 | MUST   | Ingest Inbox + catalog có nhãn (Wikidata, persona)    | AI-01                   | In review  |     | Xem runs/AI-02.md                               |
 | AI-03 | MUST   | Recommender: tương tự, thịnh hành, thể loại, merch    | AI-02                   | Todo       |     |                                                 |
 | AI-04 | MUST   | Đánh giá recommender offline (tổng hợp + UCI)         | AI-03                   | Todo       |     |                                                 |
 | AI-05 | MUST   | Kho tri thức + truy xuất lai RRF                      | AI-01                   | Todo       |     |                                                 |
