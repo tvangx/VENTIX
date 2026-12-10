@@ -57,6 +57,24 @@ export const envSchema = z
       blankAsUndefined,
       z.coerce.number().int().min(0).max(60_000).optional(),
     ),
+    /** Số đoạn tài liệu truy xuất cho mỗi câu hỏi chat (AI-06). */
+    CHAT_TOP_K: z.coerce.number().int().min(1).max(20).default(5),
+    /**
+     * Ngưỡng từ chối (AI-06): đạt khi cosine nhánh vector ≥ CHAT_MIN_VECTOR_SCORE HOẶC độ phủ từ khóa
+     * ≥ CHAT_MIN_LEXICAL_COVERAGE. Giá trị khởi đầu, CHƯA hiệu chỉnh (AI-07 hiệu chỉnh trên tập riêng).
+     */
+    CHAT_MIN_VECTOR_SCORE: z.coerce.number().gt(0).max(1).default(0.6),
+    CHAT_MIN_LEXICAL_COVERAGE: z.coerce.number().gt(0).max(1).default(0.5),
+    /** Link "liên hệ hỗ trợ" khi chatbot từ chối: route của web app (`/...`) hoặc URL http(s). */
+    CHAT_SUPPORT_URL: z
+      .string()
+      .regex(/^(?:\/[^\s]*|https?:\/\/\S+)$/, "CHAT_SUPPORT_URL must be a /path or http(s) URL")
+      .default("/about"),
+    /** Chu kỳ job xóa lịch sử chat hết hạn, giây. 0 = tắt. Bỏ trống: 3600, trừ NODE_ENV=test (0). */
+    CHAT_PURGE_INTERVAL_S: z.preprocess(
+      blankAsUndefined,
+      z.coerce.number().int().min(0).max(86_400).optional(),
+    ),
     /** Gốc REST catalog công khai (event/merch qua Kong) để AI-02 lấy nội dung sự kiện. */
     CATALOG_BASE_URL: z.string().url().default("http://localhost:8000"),
     /** Timeout mỗi lượt gọi REST catalog (chạy trong transaction Inbox nên phải ngắn). */
@@ -112,6 +130,7 @@ export const envSchema = z
     AI_INGEST_ENABLED: env.AI_INGEST_ENABLED ?? env.NODE_ENV !== "test",
     RECO_REFRESH_INTERVAL_S: env.RECO_REFRESH_INTERVAL_S ?? (env.NODE_ENV === "test" ? 0 : 600),
     KB_EMBED_PAUSE_MS: env.KB_EMBED_PAUSE_MS ?? (env.NODE_ENV === "test" ? 0 : 1000),
+    CHAT_PURGE_INTERVAL_S: env.CHAT_PURGE_INTERVAL_S ?? (env.NODE_ENV === "test" ? 0 : 3600),
   }));
 
 export type Env = z.infer<typeof envSchema>;

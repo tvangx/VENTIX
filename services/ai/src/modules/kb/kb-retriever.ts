@@ -13,6 +13,7 @@ export type RetrievalMode = "hybrid" | "lexical";
 export interface RetrievedChunk {
   chunk_id: string;
   document_id: string;
+  event_id: string | null;
   ord: number;
   title: string;
   heading: string | null;
@@ -23,6 +24,10 @@ export interface RetrievedChunk {
   score: number;
   lexical_rank: number | null;
   vector_rank: number | null;
+  /** ts_rank_cd thô của nhánh tsvector; null nếu chunk không có trong nhánh đó. */
+  lexical_score: number | null;
+  /** Cosine thô (1 − khoảng cách) của nhánh vector; null nếu không có. Dùng cho ngưỡng từ chối (AI-06). */
+  vector_score: number | null;
 }
 
 export interface RetrievalResult {
@@ -44,15 +49,23 @@ export interface KbRetrieverOptions {
   onSearch?: (mode: RetrievalMode) => void;
 }
 
+interface BranchHit {
+  rank: number | null;
+  score: number | null;
+}
+
+const MISS: BranchHit = { rank: null, score: null };
+
 function toChunk(
   c: KbCandidate,
   score: number,
-  lexicalRank: number | null,
-  vectorRank: number | null,
+  lexical: BranchHit,
+  vector: BranchHit,
 ): RetrievedChunk {
   return {
     chunk_id: c.chunk_id,
     document_id: c.document_id,
+    event_id: c.event_id,
     ord: c.ord,
     title: c.title,
     heading: c.heading,
@@ -60,8 +73,10 @@ function toChunk(
     source: c.source,
     source_url: c.source_url,
     score,
-    lexical_rank: lexicalRank,
-    vector_rank: vectorRank,
+    lexical_rank: lexical.rank,
+    vector_rank: vector.rank,
+    lexical_score: lexical.score,
+    vector_score: vector.score,
   };
 }
 
@@ -121,12 +136,16 @@ export class KbRetriever {
       return {
         mode: "lexical",
         degraded_reason: lists.degradedReason,
-        chunks: lists.lexical.slice(0, k).map((c, i) => toChunk(c, c.score, i + 1, null)),
+        chunks: lists.lexical
+          .slice(0, k)
+          .map((c, i) => toChunk(c, c.score, { rank: i + 1, score: c.score }, MISS)),
       };
     }
     const byId = new Map<string, KbCandidate>();
     for (const c of [...lists.lexical, ...lists.vector])
       if (!byId.has(c.chunk_id)) byId.set(c.chunk_id, c);
+    const lexicalScore = new Map(lists.lexical.map((c) => [c.chunk_id, c.score]));
+    const vectorScore = new Map(lists.vector.map((c) => [c.chunk_id, c.score]));
     const fused = fuseRrf([
       lists.lexical.map((c) => c.chunk_id),
       lists.vector.map((c) => c.chunk_id),
@@ -134,8 +153,15 @@ export class KbRetriever {
     const chunks: RetrievedChunk[] = [];
     for (const item of fused.slice(0, k)) {
       const candidate = byId.get(item.id);
-      if (candidate)
-        chunks.push(toChunk(candidate, item.score, item.ranks[0] ?? null, item.ranks[1] ?? null));
+      if (!candidate) continue;
+      chunks.push(
+        toChunk(
+          candidate,
+          item.score,
+          { rank: item.ranks[0] ?? null, score: lexicalScore.get(item.id) ?? null },
+          { rank: item.ranks[1] ?? null, score: vectorScore.get(item.id) ?? null },
+        ),
+      );
     }
     return { mode: "hybrid", degraded_reason: null, chunks };
   }

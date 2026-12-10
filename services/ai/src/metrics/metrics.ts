@@ -5,6 +5,7 @@ import { SERVICE_NAME } from "../service.constants";
 import { Public } from "@ticketing/auth-guard";
 import type { NextFunction, Request, Response } from "express";
 import { Counter, Histogram, Registry, collectDefaultMetrics } from "prom-client";
+import type { ChatMetricsSink } from "../modules/chat/chat.service";
 import type { PiiKind } from "../modules/guardrail/pii";
 import type { ExecutionMetricsSink } from "../modules/llm/resilient-executor";
 
@@ -64,6 +65,33 @@ export class AiMetrics implements ExecutionMetricsSink {
   }
 }
 
+/** Kết quả chat RAG (AI-06): tỷ lệ từ chối/chỉ truy xuất cho dashboard AI-12. Nhãn là mã hữu hạn. */
+export class ChatMetrics implements ChatMetricsSink {
+  private readonly answers: Counter<"intent" | "mode" | "reason">;
+  private readonly latency: Histogram<"mode">;
+
+  constructor(registry: Registry) {
+    this.answers = new Counter({
+      name: "ai_chat_answers_total",
+      help: "Chat answers by intent, answer mode and reason code",
+      labelNames: ["intent", "mode", "reason"],
+      registers: [registry],
+    });
+    this.latency = new Histogram({
+      name: "ai_chat_latency_seconds",
+      help: "End-to-end chat answer latency (retrieval + LLM), excluding storage",
+      labelNames: ["mode"],
+      buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16],
+      registers: [registry],
+    });
+  }
+
+  observe(entry: Parameters<ChatMetricsSink["observe"]>[0]): void {
+    this.answers.inc({ intent: entry.intent, mode: entry.mode, reason: entry.reason ?? "" });
+    this.latency.observe({ mode: entry.mode }, entry.latencyMs / 1000);
+  }
+}
+
 @Injectable()
 export class MetricsService {
   readonly registry = new Registry();
@@ -73,11 +101,13 @@ export class MetricsService {
   readonly ingest: Counter<"consumer" | "result">;
   /** Số lượt truy xuất kho tri thức theo chế độ (AI-05); `lexical` tăng nghĩa là Embedder đang lỗi. */
   readonly kbSearch: Counter<"mode">;
+  readonly chat: ChatMetrics;
 
   constructor() {
     collectDefaultMetrics({ register: this.registry });
     this.http = new HttpMetrics(this.registry, SERVICE_NAME);
     this.ai = new AiMetrics(this.registry);
+    this.chat = new ChatMetrics(this.registry);
     this.ingest = new Counter({
       name: "ai_ingest_messages_total",
       help: "Kafka messages applied by the AI ingest consumers, by handler result",

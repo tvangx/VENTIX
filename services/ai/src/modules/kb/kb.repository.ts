@@ -37,6 +37,8 @@ export interface ChunkToStore extends ChunkDraft {
 export interface KbCandidate {
   chunk_id: string;
   document_id: string;
+  /** Sự kiện của tài liệu (null = FAQ chung); ref:event_db. Dùng để trả link sự kiện ở chat. */
+  event_id: string | null;
   ord: number;
   title: string;
   heading: string | null;
@@ -55,7 +57,8 @@ const DOC_COLUMNS = `
     AS embedded_chunk_count`;
 
 const CANDIDATE_COLUMNS = `
-  c.id AS chunk_id, c.document_id, c.ord, d.title, c.heading, c.content, d.source, d.source_url`;
+  c.id AS chunk_id, c.document_id, d.event_id, c.ord, d.title, c.heading, c.content, d.source,
+  d.source_url`;
 
 /**
  * Chỉ tài liệu nội bộ đáng tin và còn hiệu lực mới được truy xuất (ADR-0026 quyết định 7):
