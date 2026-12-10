@@ -66,6 +66,196 @@
         "summary": "AI features are enabled; which models are configured",
         "tags": ["status"]
       }
+    },
+    "/v1/recommendations/similar": {
+      "get": {
+        "operationId": "RecommendController_similar",
+        "parameters": [
+          {
+            "name": "k",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "event_id",
+            "required": true,
+            "in": "query",
+            "description": "Event id (event-service)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationList"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Events similar to an event (hybrid score, cold-start fallback)",
+        "tags": ["recommendations"]
+      }
+    },
+    "/v1/recommendations/trending": {
+      "get": {
+        "operationId": "RecommendController_trending",
+        "parameters": [
+          {
+            "name": "k",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "description": "Category slug filter",
+            "schema": {
+              "example": "pop",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationList"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Trending events (time-decayed interactions), optional category",
+        "tags": ["recommendations"]
+      }
+    },
+    "/v1/recommendations/merch": {
+      "get": {
+        "operationId": "RecommendController_merch",
+        "parameters": [
+          {
+            "name": "k",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "event_id",
+            "required": true,
+            "in": "query",
+            "description": "Event id (event-service)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationList"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Merch related to an event, in-stock first",
+        "tags": ["recommendations"]
+      }
+    },
+    "/v1/categories": {
+      "get": {
+        "operationId": "RecommendController_categories",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryList"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Inferred categories with recommendable event counts",
+        "tags": ["recommendations", "categories"]
+      }
+    },
+    "/v1/categories/{slug}/events": {
+      "get": {
+        "operationId": "RecommendController_categoryEvents",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "pop",
+              "type": "string"
+            }
+          },
+          {
+            "name": "k",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown category (problem+json, CATEGORY_NOT_FOUND)"
+          }
+        },
+        "summary": "Recommendable events in a category (trending first)",
+        "tags": ["recommendations", "categories"]
+      }
     }
   },
   "info": {
@@ -117,6 +307,102 @@
           }
         },
         "required": ["status", "llm_model", "embedding_model", "embedding_dim"]
+      },
+      "RecommendationItem": {
+        "type": "object",
+        "properties": {
+          "ref_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id or merch product id"
+          },
+          "item_type": {
+            "type": "string",
+            "enum": ["EVENT", "MERCH"]
+          },
+          "title": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "category_slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "score": {
+            "type": "number",
+            "description": "Ranking score (higher is better); 0 for upcoming fallback"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["neighbors", "trending", "upcoming"],
+            "description": "neighbors = precomputed similarity; trending/upcoming = cold-start fallback"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "MERCH only"
+          },
+          "available": {
+            "type": "number",
+            "description": "MERCH only: units available across SKUs at last ingest"
+          }
+        },
+        "required": [
+          "ref_id",
+          "item_type",
+          "title",
+          "starts_at",
+          "category_slug",
+          "score",
+          "source"
+        ]
+      },
+      "RecommendationList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecommendationItem"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "CategoryItem": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "pop"
+          },
+          "name": {
+            "type": "string",
+            "example": "Pop / V-pop"
+          },
+          "event_count": {
+            "type": "number",
+            "description": "Recommendable events (not cancelled, sale not closed)"
+          }
+        },
+        "required": ["slug", "name", "event_count"]
+      },
+      "CategoryList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryItem"
+            }
+          }
+        },
+        "required": ["items"]
       }
     }
   }
