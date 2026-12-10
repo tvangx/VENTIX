@@ -5,6 +5,14 @@ import { eventContent, isSynthetic, maskText, productContent } from "./item-cont
 
 export type IngestResult = "upserted" | "stale" | "hidden" | "ignored";
 
+/** Thời điểm đợt bán cuối cùng kết thúc (ISO), `null` khi catalog không trả đợt bán nào. */
+export function lastSaleEnd(event: CatalogEvent): string | null {
+  const ends = (event.sale_phases ?? [])
+    .map((phase) => Date.parse(phase.ends_at))
+    .filter((ms) => Number.isFinite(ms));
+  return ends.length ? new Date(Math.max(...ends)).toISOString() : null;
+}
+
 /**
  * Upsert item EVENT. Chặn ghi đè bởi bản cũ (`source_version`, CONVENTIONS mục 6) và không bao giờ
  * bỏ ẩn sự kiện đã hủy (`metadata.cancelled`). Nội dung đổi thì xóa embedding để AI-03 tính lại.
@@ -21,6 +29,7 @@ async function upsertEventItem(
     venue_name: event.venue.name,
     end_at: event.end_at,
     min_price_vnd: prices.length ? Math.min(...prices) : null,
+    sale_ends_at: lastSaleEnd(event),
   };
   const rows = await exec.query<{ id: string }>(
     `INSERT INTO items (id, item_type, ref_id, title, content, status, starts_at, metadata,
