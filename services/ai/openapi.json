@@ -256,6 +256,208 @@
         "summary": "Recommendable events in a category (trending first)",
         "tags": ["recommendations", "categories"]
       }
+    },
+    "/v1/admin/kb/documents": {
+      "get": {
+        "operationId": "KbAdminController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Return documents after this id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbDocumentPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT (problem+json)"
+          },
+          "403": {
+            "description": "Requires role ADMIN (problem+json)"
+          }
+        },
+        "summary": "List knowledge base documents (cursor pagination by id)",
+        "tags": ["admin-kb"]
+      }
+    },
+    "/v1/admin/kb/documents/{id}": {
+      "get": {
+        "operationId": "KbAdminController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbDocumentDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT (problem+json)"
+          },
+          "403": {
+            "description": "Requires role ADMIN (problem+json)"
+          },
+          "404": {
+            "description": "KB_DOCUMENT_NOT_FOUND (problem+json)"
+          }
+        },
+        "summary": "Get one knowledge base document",
+        "tags": ["admin-kb"]
+      },
+      "put": {
+        "description": "Replaying the same body is a no-op. Embedding failures do not fail the request: chunks are stored for tsvector search and `index.embedding_error` is set.",
+        "operationId": "KbAdminController_put",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KbDocumentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbPutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (problem+json)"
+          },
+          "401": {
+            "description": "Missing or invalid JWT (problem+json)"
+          },
+          "403": {
+            "description": "Requires role ADMIN (problem+json)"
+          }
+        },
+        "summary": "Create or replace a document (client-chosen id, idempotent) and reindex it",
+        "tags": ["admin-kb"]
+      },
+      "delete": {
+        "operationId": "KbAdminController_archive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived"
+          },
+          "401": {
+            "description": "Missing or invalid JWT (problem+json)"
+          },
+          "403": {
+            "description": "Requires role ADMIN (problem+json)"
+          },
+          "404": {
+            "description": "KB_DOCUMENT_NOT_FOUND (problem+json)"
+          }
+        },
+        "summary": "Archive a document and drop its chunks (idempotent)",
+        "tags": ["admin-kb"]
+      }
+    },
+    "/v1/admin/kb/reindex": {
+      "post": {
+        "operationId": "KbAdminController_reindex",
+        "parameters": [
+          {
+            "name": "document_id",
+            "required": false,
+            "in": "query",
+            "description": "Reindex one document; omit for all active",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbIndexResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT (problem+json)"
+          },
+          "403": {
+            "description": "Requires role ADMIN (problem+json)"
+          },
+          "404": {
+            "description": "KB_DOCUMENT_NOT_FOUND (problem+json)"
+          }
+        },
+        "summary": "Re-chunk and re-embed active documents (one or all)",
+        "tags": ["admin-kb"]
+      }
     }
   },
   "info": {
@@ -403,6 +605,238 @@
           }
         },
         "required": ["items"]
+      },
+      "KbDocumentSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "trusted": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "ARCHIVED"]
+          },
+          "version": {
+            "type": "number"
+          },
+          "chunk_count": {
+            "type": "number"
+          },
+          "embedded_chunk_count": {
+            "type": "number",
+            "description": "Chunks with an embedding; the rest are searchable by tsvector only"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "title",
+          "source",
+          "source_url",
+          "trusted",
+          "status",
+          "version",
+          "chunk_count",
+          "embedded_chunk_count",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "KbDocumentPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbDocumentSummary"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": ["items", "next_cursor"]
+      },
+      "KbDocumentDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "trusted": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "ARCHIVED"]
+          },
+          "version": {
+            "type": "number"
+          },
+          "chunk_count": {
+            "type": "number"
+          },
+          "embedded_chunk_count": {
+            "type": "number",
+            "description": "Chunks with an embedding; the rest are searchable by tsvector only"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "title",
+          "source",
+          "source_url",
+          "trusted",
+          "status",
+          "version",
+          "chunk_count",
+          "embedded_chunk_count",
+          "created_at",
+          "updated_at",
+          "content"
+        ]
+      },
+      "KbDocumentBody": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Chính sách giữ ghế"
+          },
+          "source": {
+            "type": "string",
+            "example": "adr-0002",
+            "description": "Source label (AI_PLAN §7): adr-xxxx, faq, ..."
+          },
+          "source_url": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 50000,
+            "description": "Markdown; every `## heading` starts a new chunk"
+          },
+          "trusted": {
+            "type": "boolean",
+            "default": false,
+            "description": "Only trusted documents are retrieved for the assistant (ADR-0026 decision 7)"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "null = general FAQ"
+          }
+        },
+        "required": ["title", "source", "content"]
+      },
+      "KbIndexResultDto": {
+        "type": "object",
+        "properties": {
+          "documents": {
+            "type": "number"
+          },
+          "chunks": {
+            "type": "number"
+          },
+          "embedded_chunks": {
+            "type": "number"
+          },
+          "stale_documents": {
+            "type": "number",
+            "description": "Documents changed concurrently and skipped (newer write indexes itself)"
+          },
+          "embedding_error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Embedding failure reason; chunks are stored for tsvector search only"
+          }
+        },
+        "required": ["documents", "chunks", "embedded_chunks", "stale_documents", "embedding_error"]
+      },
+      "KbPutResponse": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/KbDocumentDetail"
+          },
+          "created": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "false when the body equals the stored document (no reindex)"
+          },
+          "index": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KbIndexResultDto"
+              }
+            ]
+          }
+        },
+        "required": ["document", "created", "changed", "index"]
       }
     }
   }
