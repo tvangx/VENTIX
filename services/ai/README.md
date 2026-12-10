@@ -112,6 +112,27 @@ Module `src/modules/chat/`, guardrail ở `src/modules/guardrail/{pii,injection,
 
 Log và metric chỉ chứa mã (intent, mode, reason), không chứa văn bản hỏi hay đáp.
 
+## Đánh giá RAG (AI-07)
+
+`eval:rag` chạy bộ `data/kb/eval-rag.jsonl` (tổng hợp, gồm câu trong phạm vi, ngoài phạm vi và injection) tuần tự, nghỉ `--pause-ms` (mặc định 4000) giữa các câu:
+
+1. **Truy xuất** (câu trong phạm vi): hit@1/3/5 và MRR@10 cho chỉ `tsvector`, chỉ vector và RRF. Mỗi câu chỉ embed một lần cho cả hai lượt.
+2. **Trả lời** (mọi câu): đi đúng luồng `ChatService` của production (che PII, chặn injection, ý định, ngưỡng, prompt có phiên bản, hậu kiểm). Khác production ở hai điểm:
+   - không ghi `chat_messages`;
+   - LLM được gọi với `purpose=eval`.
+   - Đo: tỷ lệ từ chối đúng, trích nguồn hợp lệ, trích đúng đoạn gold, p50/p95 và token lấy từ usage.
+
+```bash
+pnpm --filter @ticketing/ai kb:seed -- --reindex     # KB phải được embed bằng đúng Embedder đang dùng
+pnpm --filter @ticketing/ai eval:rag -- --out ../../docs/test-reports/ai-rag-eval.json --sheet-dir ../../docs/test-reports
+# chấm cột điểm trong ai-rag-eval.grades.csv (0/1/2), rồi tổng hợp lại mà không gọi API:
+pnpm --filter @ticketing/ai eval:rag -- --from ../../docs/test-reports/ai-rag-eval.json --grades ../../docs/test-reports/ai-rag-eval.grades.csv
+```
+
+- Nếu KB không có vector nào cùng model với Embedder hiện tại, tool dừng với `KB_NOT_EMBEDDED`.
+- Với `gemini-embedding-2`, phải đặt `EMBED_MAX_BATCH=1` khi seed. Lý do: SDK gộp mảng chuỗi thành một Content nên chỉ trả về một vector; xem `docs/agent/runs/AI-07.md`.
+- Kết quả và cách đọc: `docs/test-reports/ai-rag-eval.md`.
+
 ## Chạy local
 
 ```bash
@@ -139,20 +160,21 @@ Lệnh này chỉ in model, số token, độ trễ và số chiều embedding. 
 
 ## Lệnh
 
-| Lệnh                      | Việc                                                                |
-| ------------------------- | ------------------------------------------------------------------- |
-| `dev` / `build` / `start` | chạy watch / biên dịch / chạy bản build                             |
-| `lint` / `typecheck`      | ESLint / tsc                                                        |
-| `test`                    | unit (`src/**/*.spec.ts`), chỉ dùng Mock                            |
-| `test:int`                | integration, Testcontainers với image pgvector đã ghim (cần Docker) |
-| `test:conc`               | concurrency (`test/concurrency/*.conc-spec.ts`)                     |
-| `openapi:export`          | ghi `openapi.json` (commit file này)                                |
-| `smoke:llm`               | gọi Gemini thật một lần (cần khóa; không chạy trong CI)             |
-| `reco:rebuild`            | chạy một lượt job tính sẵn gợi ý (cần `DATABASE_URL`)               |
-| `eval:reco`               | đánh giá recommender offline (`--dataset synthetic\|uci`, AI-04)    |
-| `kb:seed`                 | nạp tài liệu chính sách + FAQ vào kho tri thức (cần `DATABASE_URL`) |
-| `eval:kb`                 | hit@k / MRR trên tập câu nháp (`--cases`, `--out`; AI-05)           |
-| `prisma:migrate:create`   | `prisma migrate dev --create-only --name <mô_tả>`, rồi sửa SQL      |
+| Lệnh                      | Việc                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `dev` / `build` / `start` | chạy watch / biên dịch / chạy bản build                                                           |
+| `lint` / `typecheck`      | ESLint / tsc                                                                                      |
+| `test`                    | unit (`src/**/*.spec.ts`), chỉ dùng Mock                                                          |
+| `test:int`                | integration, Testcontainers với image pgvector đã ghim (cần Docker)                               |
+| `test:conc`               | concurrency (`test/concurrency/*.conc-spec.ts`)                                                   |
+| `openapi:export`          | ghi `openapi.json` (commit file này)                                                              |
+| `smoke:llm`               | gọi Gemini thật một lần (cần khóa; không chạy trong CI)                                           |
+| `reco:rebuild`            | chạy một lượt job tính sẵn gợi ý (cần `DATABASE_URL`)                                             |
+| `eval:reco`               | đánh giá recommender offline (`--dataset synthetic\|uci`, AI-04)                                  |
+| `kb:seed`                 | nạp tài liệu chính sách + FAQ vào kho tri thức (cần `DATABASE_URL`; `--reindex` embed lại tất cả) |
+| `eval:kb`                 | hit@k / MRR trên tập câu nháp (`--cases`, `--out`; AI-05)                                         |
+| `eval:rag`                | đánh giá RAG đầy đủ trên bộ câu AI-07 (`--out`, `--sheet-dir`, `--from --grades`)                 |
+| `prisma:migrate:create`   | `prisma migrate dev --create-only --name <mô_tả>`, rồi sửa SQL                                    |
 
 ## Metric
 
