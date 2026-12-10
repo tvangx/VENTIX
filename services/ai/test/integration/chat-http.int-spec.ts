@@ -110,7 +110,10 @@ describe("chat RAG over HTTP (integration)", () => {
   });
 
   it("guest: grounded answer with citations; PII masked in prompt and DB; session reused", async () => {
-    provider.setBehavior({ kind: "reply", text: () => "Ghế được giữ trong 10 phút [S1]." });
+    provider.setBehavior({
+      kind: "reply",
+      text: () => "Ghế được giữ riêng cho bạn trong thời gian quy định [S1].",
+    });
     const server = app.getHttpServer();
     const first = await request(server)
       .post("/v1/chat")
@@ -224,5 +227,52 @@ describe("chat RAG over HTTP (integration)", () => {
       [[expired, live]],
     );
     expect(left.rows.map((r) => r.content)).toEqual(["còn hạn"]);
+  });
+
+  it("session ownership: another user or a guest sending A's session_id gets a new session", async () => {
+    provider.setBehavior({
+      kind: "reply",
+      text: () => "Ghế được giữ riêng cho bạn trong thời gian quy định [S1].",
+    });
+    const server = app.getHttpServer();
+    const question = "Giữ ghế được bao lâu?";
+    const tokenA = `Bearer ${await sign(randomUUID())}`;
+    const own = await request(server)
+      .post("/v1/chat")
+      .set("Authorization", tokenA)
+      .send({ question })
+      .expect(200);
+    const sessionA = own.body.session_id as string;
+
+    const asOther = await request(server)
+      .post("/v1/chat")
+      .set("Authorization", `Bearer ${await sign(randomUUID())}`)
+      .send({ question, session_id: sessionA })
+      .expect(200);
+    const asGuest = await request(server)
+      .post("/v1/chat")
+      .send({ question, session_id: sessionA })
+      .expect(200);
+    expect(asOther.body.session_id).not.toBe(sessionA);
+    expect(asGuest.body.session_id).not.toBe(sessionA);
+    expect(await messages(sessionA)).toHaveLength(2);
+
+    const again = await request(server)
+      .post("/v1/chat")
+      .set("Authorization", tokenA)
+      .send({ question, session_id: sessionA })
+      .expect(200);
+    expect(again.body.session_id).toBe(sessionA);
+  });
+
+  it("control characters: NUL-only question → 400; NUL inside text is stripped, never 500", async () => {
+    const server = app.getHttpServer();
+    await request(server).post("/v1/chat").send({ question: "\u0000\u0000 " }).expect(400);
+    const res = await request(server)
+      .post("/v1/chat")
+      .send({ question: "Giữ ghế\u0000 được bao lâu?" })
+      .expect(200);
+    const rows = await messages(res.body.session_id);
+    expect(rows[0]?.content).toBe("Giữ ghế được bao lâu?");
   });
 });

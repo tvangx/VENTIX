@@ -118,6 +118,9 @@ describe("ChatService (AI-06)", () => {
     expect(res.citations.map((c) => c.chunk_id)).toEqual([HOLD.chunk_id]);
     expect(res.prompt_version).toMatch(/^chat-answer\.v1\+[0-9a-f]{8}$/);
     expect(store.turns[0]).toMatchObject({ model: "mock-llm", citedChunkIds: [HOLD.chunk_id] });
+    // Đường dẫn ADR trong repo không phải link công khai: ẩn đi, vẫn có trang FAQ làm link liên quan.
+    expect(res.citations[0]?.source_url).toBeNull();
+    expect(res.links).toContainEqual({ label: "Câu hỏi thường gặp", url: "/about#faq" });
   });
 
   describe("prompt injection", () => {
@@ -203,5 +206,24 @@ describe("ChatService (AI-06)", () => {
       model: null,
     });
     expect(res.citations[0]?.chunk_id).toBe(HOLD.chunk_id);
+  });
+
+  it.each<[string, string, string]>([
+    ["Giữ ghế theo quy định của sự kiện.", "RETRIEVAL_ONLY", "CITATION_MISSING"],
+    ["KHONG_CO_THONG_TIN", "REFUSED", "NO_ANSWER_IN_CONTEXT"],
+    ["Ghế được giữ trong 30 phút [S1].", "RETRIEVAL_ONLY", "UNGROUNDED_NUMBER"],
+  ])("LLM answer %j is not shown as is → %s / %s", async (reply, mode, reason) => {
+    const { ask } = setup({ behavior: { kind: "reply", text: () => reply } });
+    const res = await ask("Giữ ghế được bao lâu?");
+    expect(res).toMatchObject({ answer_mode: mode, reason, model: "mock-llm" });
+    expect(res.answer).not.toBe(reply);
+  });
+
+  it("strips control characters and detects an order id before PII masking (A3)", async () => {
+    const { ask, store, queries } = setup();
+    const res = await ask("Đơn 3f2a9c1e-1234-5678-9abc-123456789012\u0000 của tôi sao rồi?");
+    expect(res).toMatchObject({ intent: "PERSONAL_ORDER", requires_login: true });
+    expect(queries).toHaveLength(0);
+    expect(store.turns[0]?.question).not.toContain("\u0000");
   });
 });

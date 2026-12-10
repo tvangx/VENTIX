@@ -28,7 +28,8 @@ class ChatBody {
   })
   @IsString()
   @MaxLength(CHAT_MAX_QUESTION_CHARS)
-  @Matches(/\S/, { message: "question must not be blank" })
+  // Phải có ít nhất một ký tự hiển thị: chuỗi chỉ gồm khoảng trắng/ký tự điều khiển (NUL…) bị 400.
+  @Matches(/[^\s\p{Cc}]/u, { message: "question must not be blank" })
   question!: string;
 
   @ApiPropertyOptional({
@@ -54,7 +55,11 @@ class ChatCitationDto {
   heading!: string | null;
   @ApiProperty({ example: "adr-0002", description: "Source label (adr-xxxx, faq, ...)" })
   source!: string;
-  @ApiProperty({ type: String, nullable: true, description: "Source document reference" })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Public link of the source (web route or http URL); null for internal documents",
+  })
   source_url!: string | null;
 }
 
@@ -99,7 +104,8 @@ class ChatResponse {
     example: "LOW_CONFIDENCE",
     description:
       "Why the answer is not a normal LLM answer: INJECTION_SUSPECTED, LOW_CONFIDENCE, " +
-      "NO_ANSWER_IN_CONTEXT, CITATION_INVALID, CITATION_MISSING, LLM_* , AI_INPUT_TOO_LONG, " +
+      "NO_ANSWER_IN_CONTEXT, CITATION_INVALID, CITATION_MISSING, UNGROUNDED_NUMBER, LLM_*, " +
+      "AI_INPUT_TOO_LONG, " +
       "LOGIN_REQUIRED, PERSONAL_LOOKUP_UNAVAILABLE",
   })
   reason!: string | null;

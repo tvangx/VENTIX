@@ -13,15 +13,24 @@ const RECORD = /\b(?:don(?: hang)?|ve|order|ticket|booking|ma don)\b/;
 /** Từ chỉ việc tra cứu một bản ghi cụ thể (trạng thái, ở đâu, chưa…), khác câu hỏi chính sách. */
 const LOOKUP =
   /\b(?:dau|trang thai|tinh trang|chua|kiem tra|tra cuu|xem|bao gio|khi nao|status|where)\b/;
+/** Người hỏi tự tra cứu bản ghi dù không dùng đại từ sở hữu: "tôi muốn kiểm tra đơn hàng". */
+// "xem" chỉ đi với "đơn hàng": "em muốn xem vé sự kiện X còn không" là câu hỏi còn vé, không phải A3.
+const FIRST_PERSON_LOOKUP =
+  /\b(?:toi|minh|em|tui)\b.{0,20}\b(?:(?:kiem tra|tra cuu)\b.{0,20}\b(?:don(?: hang)?|ve|order|ticket)|xem\b.{0,20}\b(?:don hang|order))\b/;
 
 /**
- * Luật từ khóa nhận ra câu hỏi về đơn/vé CỦA người hỏi (A3), trên văn bản đã che PII. Cần đủ ba
- * dấu hiệu (sở hữu + bản ghi + tra cứu) hoặc có mã UUID, để câu hỏi chính sách như "vé của tôi có
- * được hoàn tiền không" vẫn đi đường FAQ. Các ý định còn lại do độ tin cậy truy xuất quyết định.
+ * Luật từ khóa nhận ra câu hỏi về đơn/vé CỦA người hỏi (A3). Đúng khi có mã UUID, hoặc "tôi + tra
+ * cứu + đơn/vé", hoặc đủ ba dấu hiệu sở hữu + bản ghi + tra cứu; nhờ vậy câu hỏi chính sách như
+ * "vé của tôi có được hoàn tiền không" vẫn đi đường FAQ. Các ý định còn lại do độ tin cậy truy xuất
+ * quyết định.
+ *
+ * Gọi trên câu GỐC (chưa che PII): maskPii biến các cụm số của UUID thành `[ID_NUMBER]` nên mã đơn
+ * sẽ không còn nhận ra được (review AI-06). Hàm chỉ trả boolean, không giữ hay ghi văn bản gốc.
  */
 export function isPersonalOrderQuestion(text: string): boolean {
   const folded = foldVietnamese(text);
   if (UUID.test(folded)) return true;
+  if (FIRST_PERSON_LOOKUP.test(folded)) return true;
   return POSSESSIVE.test(folded) && RECORD.test(folded) && LOOKUP.test(folded);
 }
 
@@ -62,9 +71,15 @@ export function contentTerms(question: string): string[] {
   );
 }
 
-/** Tỷ lệ từ nội dung của câu hỏi có mặt trong đoạn tài liệu (0..1); 0 nếu câu hỏi không có từ nội dung. */
+/**
+ * Số từ nội dung tối thiểu để tín hiệu từ khóa được tính: câu một từ ("vé?") khớp 100% với gần như
+ * mọi đoạn nên không nói lên mức liên quan (review AI-06). Câu ngắn như vậy chỉ qua được bằng cosine.
+ */
+export const MIN_LEXICAL_TERMS = 2;
+
+/** Tỷ lệ từ nội dung của câu hỏi có mặt trong đoạn tài liệu (0..1); 0 nếu câu hỏi quá ít từ nội dung. */
 export function lexicalCoverage(questionTerms: readonly string[], chunkText: string): number {
-  if (questionTerms.length === 0) return 0;
+  if (questionTerms.length < MIN_LEXICAL_TERMS) return 0;
   const chunkTerms = new Set(terms(chunkText));
   const hit = questionTerms.filter((term) => chunkTerms.has(term)).length;
   return hit / questionTerms.length;

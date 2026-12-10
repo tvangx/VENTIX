@@ -932,7 +932,7 @@
           "source_url": {
             "type": "string",
             "nullable": true,
-            "description": "Source document reference"
+            "description": "Public link of the source (web route or http URL); null for internal documents"
           }
         },
         "required": ["label", "chunk_id", "document_id", "title", "heading", "source", "source_url"]
@@ -1001,7 +1001,7 @@
             "type": "string",
             "nullable": true,
             "example": "LOW_CONFIDENCE",
-            "description": "Why the answer is not a normal LLM answer: INJECTION_SUSPECTED, LOW_CONFIDENCE, NO_ANSWER_IN_CONTEXT, CITATION_INVALID, CITATION_MISSING, LLM_* , AI_INPUT_TOO_LONG, LOGIN_REQUIRED, PERSONAL_LOOKUP_UNAVAILABLE"
+            "description": "Why the answer is not a normal LLM answer: INJECTION_SUSPECTED, LOW_CONFIDENCE, NO_ANSWER_IN_CONTEXT, CITATION_INVALID, CITATION_MISSING, UNGROUNDED_NUMBER, LLM_*, AI_INPUT_TOO_LONG, LOGIN_REQUIRED, PERSONAL_LOOKUP_UNAVAILABLE"
           },
           "retrieval_mode": {
             "type": "string",

@@ -69,7 +69,7 @@ export const envSchema = z
     CHAT_SUPPORT_URL: z
       .string()
       .regex(/^(?:\/[^\s]*|https?:\/\/\S+)$/, "CHAT_SUPPORT_URL must be a /path or http(s) URL")
-      .default("/about"),
+      .default("/about#lien-he"),
     /** Chu kỳ job xóa lịch sử chat hết hạn, giây. 0 = tắt. Bỏ trống: 3600, trừ NODE_ENV=test (0). */
     CHAT_PURGE_INTERVAL_S: z.preprocess(
       blankAsUndefined,

@@ -1,4 +1,4 @@
-import type { Logger } from "@ticketing/common";
+import { type Logger, ProblemException } from "@ticketing/common";
 import { extractCitations } from "../guardrail/citations";
 import { looksLikeInjection } from "../guardrail/injection";
 import { maskPii, type PiiKind, totalMasked } from "../guardrail/pii";
@@ -106,6 +106,32 @@ const TEXT = {
     "Trợ lý AI tạm thời không tạo được câu trả lời. Dưới đây là nội dung liên quan nhất trong tài liệu:",
 } as const;
 
+/**
+ * Ký tự điều khiển C0/C1 (trừ tab, xuống dòng): không có nghĩa trong câu hỏi, và NUL làm Postgres từ
+ * chối INSERT cột TEXT (thành 500 sau khi đã tốn token LLM; review AI-06).
+ */
+const CONTROL_CHARS = /[^\P{Cc}\t\n\r]/gu;
+
+export function stripControlChars(text: string): string {
+  return text.replace(CONTROL_CHARS, "");
+}
+
+/**
+ * Chỉ trả cho người dùng link công khai (route web `/…` hoặc URL http(s)). `source_url` của tài liệu
+ * chính sách hiện là đường dẫn ADR trong repo nội bộ, không mở được từ web nên trả null; nguồn vẫn
+ * thể hiện qua `source` (adr-xxxx, faq).
+ */
+export function publicUrl(url: string | null): string | null {
+  return url && /^(?:\/(?!\/)|https?:\/\/)/.test(url) ? url : null;
+}
+
+/** Trang web liên quan theo nhãn nguồn của tài liệu (route của apps/web). */
+const SOURCE_LINKS: Readonly<Record<string, ChatLink>> = {
+  "adr-0017": { label: "Sàn bán lại vé", url: "/resale" },
+  "adr-0007": { label: "Vé của tôi", url: "/tickets" },
+};
+const FAQ_LINK: ChatLink = { label: "Câu hỏi thường gặp", url: "/about#faq" };
+
 function citationOf(label: string, chunk: RetrievedChunk): ChatCitation {
   return {
     label,
@@ -114,14 +140,45 @@ function citationOf(label: string, chunk: RetrievedChunk): ChatCitation {
     title: chunk.title,
     heading: chunk.heading,
     source: chunk.source,
-    source_url: chunk.source_url,
+    source_url: publicUrl(chunk.source_url),
   };
 }
 
-/** Link sự kiện cho các đoạn thuộc tài liệu của một sự kiện (không trùng). */
-function eventLinks(chunks: readonly RetrievedChunk[]): ChatLink[] {
-  const ids = [...new Set(chunks.map((c) => c.event_id).filter((id): id is string => !!id))];
-  return ids.map((id) => ({ label: "Xem sự kiện", url: `/events/${id}` }));
+/**
+ * Link liên quan («extend» của UC-16): trang sự kiện nếu tài liệu thuộc một sự kiện, trang theo
+ * nguồn (resale, vé của tôi), link nguồn công khai nếu có, và luôn có trang FAQ. Không trùng.
+ */
+function relatedLinks(chunks: readonly RetrievedChunk[]): ChatLink[] {
+  const links: ChatLink[] = [];
+  const add = (link: ChatLink): void => {
+    if (!links.some((l) => l.url === link.url)) links.push(link);
+  };
+  for (const chunk of chunks) {
+    if (chunk.event_id) add({ label: "Xem sự kiện", url: `/events/${chunk.event_id}` });
+    const bySource = SOURCE_LINKS[chunk.source];
+    if (bySource) add(bySource);
+    const url = publicUrl(chunk.source_url);
+    if (url) add({ label: chunk.title, url });
+  }
+  add(FAQ_LINK);
+  return links;
+}
+
+/** Nhãn trích nguồn `[S1]`, `[S1, S3]`: bỏ trước khi so số để "1" trong "S1" không bị tính. */
+const CITATION_MARK = /\[\s*S\d+(?:\s*[,;]\s*S\d+)*\s*\]/gi;
+const NUMBER = /\d+(?:[.,]\d+)*/g;
+
+/**
+ * Kiểm tra trung thực rẻ: mọi con số trong câu trả lời (thời hạn, phần trăm, số tiền…) phải có trong
+ * các đoạn được trích. Nhãn hợp lệ chưa đủ: model có thể trích [S1] nhưng đổi "10 phút" thành
+ * "30 phút" (review AI-06). Không bắt được sai lệch không có số; phần đó đo bằng rubric ở AI-07.
+ */
+export function ungroundedNumbers(answer: string, cited: readonly RetrievedChunk[]): string[] {
+  const sourceNumbers = new Set(
+    cited.flatMap((c) => `${c.title} ${c.heading ?? ""} ${c.content}`.match(NUMBER) ?? []),
+  );
+  const answerNumbers = answer.replace(CITATION_MARK, " ").match(NUMBER) ?? [];
+  return [...new Set(answerNumbers)].filter((n) => !sourceNumbers.has(n));
 }
 
 function degradedReason(error: unknown): string | null {
@@ -131,8 +188,8 @@ function degradedReason(error: unknown): string | null {
 }
 
 /**
- * Trợ lý RAG (UC-16, AI-06). Thứ tự: che PII → chặn injection → ý định → truy xuất → ngưỡng →
- * LLM → kiểm trích nguồn → lưu. LLM lỗi hoặc trích nguồn không hợp lệ thì trả "chỉ truy xuất"
+ * Trợ lý RAG (UC-16, AI-06). Thứ tự: bỏ ký tự điều khiển → che PII → chặn injection → ý định →
+ * truy xuất → ngưỡng → LLM → kiểm trích nguồn và số liệu → lưu. LLM lỗi hoặc trích nguồn không hợp lệ thì trả "chỉ truy xuất"
  * (ADR-0026 quyết định 5), không bao giờ ném lỗi AI ra ngoài. Không log văn bản hỏi/đáp.
  */
 export class ChatService {
@@ -149,10 +206,16 @@ export class ChatService {
 
   async ask(request: ChatRequest): Promise<ChatAnswer> {
     const startedAt = this.now();
+    const question = stripControlChars(request.question);
+    if (!/\S/.test(question)) {
+      throw new ProblemException("VALIDATION_ERROR", 400, "question must not be blank");
+    }
     // Che MỘT lần ở cửa vào: truy xuất, prompt, DB và log chỉ thấy bản đã che.
-    const masked = maskPii(request.question);
+    const masked = maskPii(question);
     if (totalMasked(masked.counts) > 0) this.options.onMasked?.(masked.counts);
-    const draft = await this.answer(masked.text, request.userId);
+    // Ý định A3 kiểm trên câu gốc (chỉ lấy boolean), vì che PII làm hỏng mã đơn dạng UUID.
+    const personal = isPersonalOrderQuestion(question);
+    const draft = await this.answer(masked.text, personal, request.userId);
     const latencyMs = Math.max(0, Math.round(this.now() - startedAt));
 
     // Có model nghĩa là LLM đã được gọi với prompt này (kể cả khi câu trả lời bị bỏ sau hậu kiểm).
@@ -211,11 +274,11 @@ export class ChatService {
     };
   }
 
-  private async answer(question: string, userId: string | null): Promise<Draft> {
+  private async answer(question: string, personal: boolean, userId: string | null): Promise<Draft> {
     if (looksLikeInjection(question)) {
       return this.refused("OUT_OF_SCOPE", TEXT.injection, "INJECTION_SUSPECTED", null, null);
     }
-    if (isPersonalOrderQuestion(question)) return this.personal(userId);
+    if (personal) return this.personal(userId);
 
     const retrieval = await this.retriever.search(question, this.options.topK);
     const assessment = assessConfidence(question, retrieval.chunks, this.options);
@@ -268,12 +331,19 @@ export class ChatService {
       const chunk = sources.get(label);
       return chunk ? [{ label, chunk }] : [];
     });
+    const citedChunks = cited.map(({ chunk }) => chunk);
+    if (ungroundedNumbers(text, citedChunks).length > 0) {
+      return {
+        ...this.retrievalOnly(retrieval, assessment.confidence, "UNGROUNDED_NUMBER"),
+        model,
+      };
+    }
     return {
       intent: "PUBLIC_FAQ",
       mode: "LLM",
       answer: text,
       citations: cited.map(({ label, chunk }) => citationOf(label, chunk)),
-      links: eventLinks(cited.map(({ chunk }) => chunk)),
+      links: relatedLinks(citedChunks),
       requiresLogin: false,
       confidence: assessment.confidence,
       reason: null,
@@ -344,7 +414,7 @@ export class ChatService {
       mode: "RETRIEVAL_ONLY",
       answer: [TEXT.retrievalOnly, ...parts].join("\n\n"),
       citations,
-      links: eventLinks(top),
+      links: relatedLinks(top),
       requiresLogin: false,
       confidence,
       reason,
