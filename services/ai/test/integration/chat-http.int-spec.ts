@@ -1,0 +1,228 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { createLogger, loadEnv } from "@ticketing/common";
+import { exportSPKI, generateKeyPair, KeyLike, SignJWT } from "jose";
+import { Pool } from "pg";
+import request from "supertest";
+import { AppModule } from "../../src/app.module";
+import { LLM_CLIENT } from "../../src/app.tokens";
+import { configureApp } from "../../src/bootstrap";
+import { envSchema } from "../../src/config/env.schema";
+import { ChatPurgeScheduler } from "../../src/modules/chat/chat.module";
+import { loadKbSources } from "../../src/modules/kb/kb-sources";
+import { KbService } from "../../src/modules/kb/kb.service";
+import { CircuitBreaker } from "../../src/modules/llm/circuit-breaker";
+import { ResilientLlmClient } from "../../src/modules/llm/llm-client";
+import { MockLlmProvider } from "../../src/modules/llm/providers/mock.provider";
+import { ResilientExecutor } from "../../src/modules/llm/resilient-executor";
+import { InMemoryUsageStore } from "../../src/modules/llm/usage-store";
+import { AiDb, startAiDb } from "../support/ai-db";
+
+/**
+ * AI-06 qua HTTP trên pgvector thật (Testcontainers), kho tri thức seed thật, Embedder Mock (vector
+ * không mang ngữ nghĩa, nên ngưỡng đạt nhờ độ phủ từ khóa) và LLM Mock điều khiển được.
+ */
+const silent = createLogger("ai-test", { level: "silent" });
+const EMAIL = "an.nguyen@example.com";
+
+interface MessageRow {
+  role: string;
+  content: string;
+  answer_mode: string | null;
+  retrieved_chunk_ids: string[];
+  cited_chunk_ids: string[];
+  model: string | null;
+  prompt_version: string | null;
+}
+
+describe("chat RAG over HTTP (integration)", () => {
+  let db: AiDb;
+  let app: INestApplication;
+  let pool: Pool;
+  let privateKey: KeyLike;
+  const provider = new MockLlmProvider();
+
+  const sign = (userId: string): Promise<string> =>
+    new SignJWT({ roles: ["USER"] })
+      .setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setSubject(userId)
+      .setIssuer("https://identity.test")
+      .setAudience("ticketing-api")
+      .setExpirationTime("5m")
+      .sign(privateKey);
+
+  const messages = async (sessionId: string): Promise<MessageRow[]> =>
+    (
+      await pool.query<MessageRow>(
+        `SELECT role, content, answer_mode, retrieved_chunk_ids, cited_chunk_ids, model, prompt_version
+         FROM chat_messages WHERE session_id = $1 ORDER BY created_at, role DESC`,
+        [sessionId],
+      )
+    ).rows;
+
+  beforeAll(async () => {
+    db = await startAiDb();
+    pool = new Pool({ connectionString: db.appUrl });
+    const pair = await generateKeyPair("RS256");
+    privateKey = pair.privateKey;
+    const env = loadEnv(envSchema, {
+      NODE_ENV: "test",
+      PORT: "3997",
+      DATABASE_URL: db.appUrl,
+      AUTH_ISSUER: "https://identity.test",
+      AUTH_AUDIENCE: "ticketing-api",
+      AUTH_PUBLIC_KEY_PEM: await exportSPKI(pair.publicKey),
+      LLM_PROVIDER: "mock",
+    });
+    const llm = new ResilientLlmClient(
+      provider,
+      new ResilientExecutor({
+        provider: provider.name,
+        model: provider.model,
+        timeoutMs: 500,
+        dailyTokenBudget: 1_000_000,
+        breaker: new CircuitBreaker({ failureThreshold: 50, cooldownMs: 60_000 }),
+        usage: new InMemoryUsageStore(),
+        logger: silent,
+        retry: { maxRetries: 0, baseDelayMs: 1, maxDelayMs: 1 },
+      }),
+      { defaultMaxOutputTokens: 256, maxInputChars: env.LLM_MAX_INPUT_CHARS, logger: silent },
+    );
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule.register(env, silent)],
+    })
+      .overrideProvider(LLM_CLIENT)
+      .useValue(llm)
+      .compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    configureApp(app, silent);
+    await app.init();
+    await app.get(KbService).seed(loadKbSources());
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await pool?.end();
+    await db?.admin.end();
+    await db?.container.stop();
+  });
+
+  it("guest: grounded answer with citations; PII masked in prompt and DB; session reused", async () => {
+    provider.setBehavior({ kind: "reply", text: () => "Ghế được giữ trong 10 phút [S1]." });
+    const server = app.getHttpServer();
+    const first = await request(server)
+      .post("/v1/chat")
+      .send({ question: `Giữ ghế được bao lâu? Email tôi là ${EMAIL}` })
+      .expect(200);
+    expect(first.body).toMatchObject({
+      intent: "PUBLIC_FAQ",
+      answer_mode: "LLM",
+      requires_login: false,
+      reason: null,
+      model: "mock-llm",
+    });
+    expect(first.body.citations).toEqual([
+      expect.objectContaining({
+        label: "S1",
+        chunk_id: expect.any(String),
+        source: expect.any(String),
+      }),
+    ]);
+    expect(provider.calls.at(-1)?.prompt).not.toContain(EMAIL);
+
+    const rows = await messages(first.body.session_id);
+    expect(rows.map((r) => r.role)).toEqual(["USER", "ASSISTANT"]);
+    expect(rows[0]?.content).not.toContain(EMAIL);
+    expect(rows[0]?.content).toContain("[EMAIL]");
+    const answer = rows[1];
+    expect(answer).toMatchObject({ answer_mode: "LLM", model: "mock-llm" });
+    expect(answer?.prompt_version).toMatch(/^chat-answer\.v1\+[0-9a-f]{8}$/);
+    expect(answer?.cited_chunk_ids).toEqual([first.body.citations[0].chunk_id]);
+    expect(answer?.retrieved_chunk_ids).toEqual(
+      expect.arrayContaining(answer?.cited_chunk_ids ?? []),
+    );
+
+    const second = await request(server)
+      .post("/v1/chat")
+      .send({ question: "Giữ nhiều ghế cùng lúc thì sao?", session_id: first.body.session_id })
+      .expect(200);
+    expect(second.body.session_id).toBe(first.body.session_id);
+    expect(await messages(first.body.session_id)).toHaveLength(4);
+  });
+
+  it("LLM 5xx: 200 RETRIEVAL_ONLY with sources (never 500), stored as RETRIEVAL_ONLY", async () => {
+    provider.setBehavior({ kind: "http_error", status: 503 });
+    const res = await request(app.getHttpServer())
+      .post("/v1/chat")
+      .send({ question: "Giữ ghế được bao lâu?" })
+      .expect(200);
+    expect(res.body).toMatchObject({ answer_mode: "RETRIEVAL_ONLY", reason: "LLM_UNAVAILABLE" });
+    expect(res.body.citations.length).toBeGreaterThan(0);
+    const rows = await messages(res.body.session_id);
+    expect(rows[1]).toMatchObject({ answer_mode: "RETRIEVAL_ONLY", model: null });
+  });
+
+  it("A3: personal order question asks guests to log in; JWT user gets links; bad token → 401", async () => {
+    provider.setBehavior({ kind: "reply" });
+    const server = app.getHttpServer();
+    const callsBefore = provider.calls.length;
+    const question = { question: "Đơn hàng của tôi đã thanh toán chưa?" };
+
+    const guest = await request(server).post("/v1/chat").send(question).expect(200);
+    expect(guest.body).toMatchObject({
+      intent: "PERSONAL_ORDER",
+      answer_mode: "TEMPLATE",
+      requires_login: true,
+      reason: "LOGIN_REQUIRED",
+      links: [{ label: "Đăng nhập", url: "/login" }],
+    });
+
+    const userId = randomUUID();
+    const member = await request(server)
+      .post("/v1/chat")
+      .set("Authorization", `Bearer ${await sign(userId)}`)
+      .send(question)
+      .expect(200);
+    expect(member.body).toMatchObject({ requires_login: false, links: [{ url: "/tickets" }] });
+    const owner = await pool.query<{ user_id: string }>(
+      `SELECT user_id FROM chat_sessions WHERE id = $1`,
+      [member.body.session_id],
+    );
+    expect(owner.rows[0]?.user_id).toBe(userId);
+    expect(provider.calls.length).toBe(callsBefore);
+
+    await request(server)
+      .post("/v1/chat")
+      .set("Authorization", "Bearer not-a-jwt")
+      .send(question)
+      .expect(401);
+  });
+
+  it("purge job deletes expired chat history and keeps the rest", async () => {
+    const expired = randomUUID();
+    const live = randomUUID();
+    await pool.query(
+      `INSERT INTO chat_sessions (id, expires_at) VALUES ($1, now() - interval '1 day'), ($2, DEFAULT)`,
+      [expired, live],
+    );
+    await pool.query(
+      `INSERT INTO chat_messages (id, session_id, role, content, expires_at) VALUES
+         ($1, $3, 'USER', 'cũ', DEFAULT),
+         ($2, $4, 'USER', 'quá hạn', now() - interval '1 second'),
+         ($5, $4, 'USER', 'còn hạn', DEFAULT)`,
+      [randomUUID(), randomUUID(), expired, live, randomUUID()],
+    );
+    await app.get(ChatPurgeScheduler).purge();
+    const sessions = await pool.query(`SELECT id FROM chat_sessions WHERE id = ANY($1::uuid[])`, [
+      [expired, live],
+    ]);
+    expect(sessions.rows).toEqual([{ id: live }]);
+    const left = await pool.query<{ content: string }>(
+      `SELECT content FROM chat_messages WHERE session_id = ANY($1::uuid[])`,
+      [[expired, live]],
+    );
+    expect(left.rows.map((r) => r.content)).toEqual(["còn hạn"]);
+  });
+});

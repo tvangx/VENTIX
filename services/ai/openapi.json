@@ -458,6 +458,51 @@
         "summary": "Re-chunk and re-embed active documents (one or all)",
         "tags": ["admin-kb"]
       }
+    },
+    "/v1/chat": {
+      "post": {
+        "description": "Answers only from the trusted knowledge base with citations. No Idempotency-Key: a question is a query, not a business resource.",
+        "operationId": "ChatController_ask",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (problem+json)"
+          },
+          "401": {
+            "description": "Authorization header present but invalid"
+          },
+          "503": {
+            "description": "AI_DEGRADED when AI_ENABLED=false"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask the RAG assistant (guests allowed; JWT optional)",
+        "tags": ["chat"]
+      }
     }
   },
   "info": {
@@ -837,6 +882,157 @@
           }
         },
         "required": ["document", "created", "changed", "index"]
+      },
+      "ChatBody": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "example": "Giữ ghế được bao lâu?",
+            "description": "Free-text question; PII is masked before retrieval, LLM, logs and storage"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Session from a previous answer. Unknown, expired or someone else's session starts a new one"
+          }
+        },
+        "required": ["question"]
+      },
+      "ChatCitationDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "S1",
+            "description": "Label used inside the answer text, e.g. [S1]"
+          },
+          "chunk_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "heading": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "example": "adr-0002",
+            "description": "Source label (adr-xxxx, faq, ...)"
+          },
+          "source_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Source document reference"
+          }
+        },
+        "required": ["label", "chunk_id", "document_id", "title", "heading", "source", "source_url"]
+      },
+      "ChatLinkDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Đăng nhập"
+          },
+          "url": {
+            "type": "string",
+            "example": "/login",
+            "description": "Web app route or absolute URL"
+          }
+        },
+        "required": ["label", "url"]
+      },
+      "ChatResponse": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stored assistant message id"
+          },
+          "intent": {
+            "type": "string",
+            "enum": ["PUBLIC_FAQ", "PERSONAL_ORDER", "OUT_OF_SCOPE"]
+          },
+          "answer_mode": {
+            "type": "string",
+            "enum": ["LLM", "RETRIEVAL_ONLY", "REFUSED", "TEMPLATE"],
+            "description": "LLM = grounded answer with valid citations; RETRIEVAL_ONLY = LLM unavailable or answer rejected, best passages returned; REFUSED = out of scope / low confidence; TEMPLATE = fixed text"
+          },
+          "answer": {
+            "type": "string"
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatCitationDto"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatLinkDto"
+            }
+          },
+          "requires_login": {
+            "type": "boolean",
+            "description": "true when the question needs a signed-in user (UC-16 A3)"
+          },
+          "confidence": {
+            "type": "number",
+            "nullable": true,
+            "description": "max(vector/min_vector, lexical/min_lexical); >= 1 means retrieval passed"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "example": "LOW_CONFIDENCE",
+            "description": "Why the answer is not a normal LLM answer: INJECTION_SUSPECTED, LOW_CONFIDENCE, NO_ANSWER_IN_CONTEXT, CITATION_INVALID, CITATION_MISSING, LLM_* , AI_INPUT_TOO_LONG, LOGIN_REQUIRED, PERSONAL_LOOKUP_UNAVAILABLE"
+          },
+          "retrieval_mode": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["hybrid", "lexical"]
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "prompt_version": {
+            "type": "string",
+            "nullable": true,
+            "example": "chat-answer.v1+1a2b3c4d"
+          }
+        },
+        "required": [
+          "session_id",
+          "message_id",
+          "intent",
+          "answer_mode",
+          "answer",
+          "citations",
+          "links",
+          "requires_login",
+          "confidence",
+          "reason",
+          "retrieval_mode",
+          "model",
+          "prompt_version"
+        ]
       }
     }
   }
