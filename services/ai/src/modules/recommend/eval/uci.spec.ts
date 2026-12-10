@@ -39,4 +39,25 @@ describe("UCI Online Retail II CSV", () => {
       { userId: "c1", itemId: "10001", ts: 2 },
     ]);
   });
+
+  it("keeps the lowest invoice for a (customer, product) repeated across sheets and counts buyers once", () => {
+    const purchases = [
+      { userId: "c1", itemId: "10001", description: "A", invoice: 5 }, // sheet 2010–2011
+      { userId: "c1", itemId: "10002", description: "B", invoice: 4 },
+      { userId: "c1", itemId: "10001", description: "A", invoice: 3 }, // lặp ở sheet 2009–2010
+      { userId: "c2", itemId: "10002", description: "B", invoice: 6 },
+    ];
+    const all = buildUciDataset(purchases, { minItemBuyers: 1, minUserItems: 2, maxUserItems: 5 });
+    expect(all.interactions).toEqual([
+      { userId: "c1", itemId: "10001", ts: 3 },
+      { userId: "c1", itemId: "10002", ts: 4 },
+    ]);
+    // 10001 chỉ có 1 khách khác nhau (c1 mua 2 lần) nên bị lọc khi cần ≥ 2 khách.
+    const strict = buildUciDataset(purchases, {
+      minItemBuyers: 2,
+      minUserItems: 1,
+      maxUserItems: 5,
+    });
+    expect(strict.items.map((x) => x.id)).toEqual(["10002"]);
+  });
 });

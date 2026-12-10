@@ -186,7 +186,8 @@ export function recommendHybrid(
   }
   const ranked = [...best]
     .map(([i, score]) => ({ id: components.ids[i] as string, score, source: "neighbors" as const }))
-    .filter((entry) => !seen.has(entry.id))
+    // Điểm 0 (ví dụ chỉ có đồng mua khi β = 0) không phải tín hiệu: để phần bù Popularity lo.
+    .filter((entry) => entry.score > 0 && !seen.has(entry.id))
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
   const popular = recommendPopular(components, history, k).map((id) => ({
     id,
