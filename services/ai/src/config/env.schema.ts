@@ -64,7 +64,12 @@ export const envSchema = z
     /** Bật consumer ingest (AI-02). Bỏ trống: bật, trừ NODE_ENV=test (test HTTP không cần Kafka). */
     AI_INGEST_ENABLED: z.preprocess(blankAsUndefined, bool.optional()),
     /** Tổng số lần thử handler Inbox trước khi đưa message vào DLQ. */
-    AI_INGEST_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+    AI_INGEST_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(8),
+    /**
+     * Trần backoff giữa hai lượt thử (full jitter, bắt đầu từ 1 s). Lỗi catalog thường là tạm thời
+     * (Kong 429, event/merch đang khởi động), nên phải chờ đủ lâu trước khi đưa vào DLQ.
+     */
+    AI_INGEST_MAX_BACKOFF_MS: z.coerce.number().int().min(10).max(300_000).default(30_000),
     /** Đặt biến này mới bật OpenTelemetry. */
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
     ...authEnvShape,

@@ -58,7 +58,14 @@ export class IngestService implements OnApplicationBootstrap, OnModuleDestroy {
       logLevel: logLevel.NOTHING,
     });
     const db = pgDatabase(this.pool);
-    const common = { kafka, db, logger: this.logger, maxAttempts: this.env.AI_INGEST_MAX_ATTEMPTS };
+    const common = {
+      kafka,
+      db,
+      logger: this.logger,
+      maxAttempts: this.env.AI_INGEST_MAX_ATTEMPTS,
+      baseBackoffMs: Math.min(1000, this.env.AI_INGEST_MAX_BACKOFF_MS),
+      maxBackoffMs: this.env.AI_INGEST_MAX_BACKOFF_MS,
+    };
     this.consumers = [
       createInboxConsumer({
         ...common,

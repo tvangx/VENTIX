@@ -127,6 +127,7 @@ describe("AI ingest consumers (real Kafka + pgvector PostgreSQL)", () => {
       CATALOG_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
       CATALOG_TIMEOUT_MS: "1000",
       AI_INGEST_MAX_ATTEMPTS: "2",
+      AI_INGEST_MAX_BACKOFF_MS: "50",
     });
     ingest = new IngestService(
       env,

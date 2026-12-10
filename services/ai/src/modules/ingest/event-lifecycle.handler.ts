@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ParsedMessage, SqlExecutor } from "@ticketing/outbox-inbox";
 import type { CatalogClient, CatalogEvent, CatalogProduct } from "./catalog-client";
-import { eventContent, isSynthetic, productContent } from "./item-content";
+import { eventContent, isSynthetic, maskText, productContent } from "./item-content";
 
 export type IngestResult = "upserted" | "stale" | "hidden" | "ignored";
 
@@ -46,7 +46,7 @@ async function upsertEventItem(
     [
       randomUUID(),
       event.id,
-      event.title,
+      maskText(event.title),
       eventContent(event, products),
       event.start_at,
       JSON.stringify(metadata),
@@ -93,7 +93,7 @@ async function syncProducts(
       [
         randomUUID(),
         product.id,
-        product.name,
+        maskText(product.name),
         productContent(product, event),
         JSON.stringify(metadata),
         sourceVersion,
@@ -110,29 +110,50 @@ async function syncProducts(
   );
 }
 
+/**
+ * Khóa theo sự kiện, giữ tới hết transaction. Mọi đường ghi item của một sự kiện (ingest, tự nạp khi có
+ * đơn, hủy) đều lấy khóa này trước, nên chạy nối tiếp nhau: lệnh ẩn luôn thấy dòng mà transaction
+ * ingest song song vừa commit (READ COMMITTED không thấy dòng chưa commit).
+ */
+async function lockEvent(exec: SqlExecutor, eventId: string): Promise<void> {
+  await exec.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0)) AS locked", [
+    `ai-ingest:${eventId}`,
+  ]);
+}
+
 /** Ẩn sự kiện và merch của nó. `cancelled=true` là trạng thái cuối: upsert về sau không bỏ ẩn. */
 export async function hideEvent(
   exec: SqlExecutor,
   eventId: string,
   options: { cancelled: boolean },
 ): Promise<void> {
-  const flag = options.cancelled ? { cancelled: true } : {};
+  await lockEvent(exec, eventId);
+  const flag = JSON.stringify(options.cancelled ? { cancelled: true } : {});
   await exec.query(
     `UPDATE items SET status = 'HIDDEN', metadata = metadata || $2::jsonb,
             updated_at = now(), version = version + 1
-     WHERE (item_type = 'EVENT' AND ref_id = $1::uuid)
-        OR (item_type = 'MERCH' AND metadata->>'event_id' = $1::text)
+     WHERE item_type = 'MERCH' AND metadata->>'event_id' = $1::text
      RETURNING id`,
-    [eventId, JSON.stringify(flag)],
+    [eventId, flag],
   );
   if (options.cancelled) {
-    // Hủy đến trước khi item tồn tại: tạo dòng ẩn làm "bia mộ" để Approved đến muộn không hiện lại.
+    // Một upsert: hủy đến trước khi item tồn tại thì tạo dòng ẩn làm "bia mộ",
+    // để EventApproved/đơn đến muộn không làm hiện lại.
     await exec.query(
       `INSERT INTO items (id, item_type, ref_id, title, content, status, metadata, source)
-       VALUES ($1::uuid, 'EVENT', $2::uuid, '', '', 'HIDDEN', '{"cancelled": true}'::jsonb, 'catalog')
-       ON CONFLICT (item_type, ref_id) DO NOTHING
+       VALUES ($1::uuid, 'EVENT', $2::uuid, '', '', 'HIDDEN', $3::jsonb, 'catalog')
+       ON CONFLICT (item_type, ref_id) DO UPDATE SET
+         status = 'HIDDEN', metadata = items.metadata || EXCLUDED.metadata,
+         updated_at = now(), version = items.version + 1
        RETURNING id`,
-      [randomUUID(), eventId],
+      [randomUUID(), eventId, flag],
+    );
+  } else {
+    await exec.query(
+      `UPDATE items SET status = 'HIDDEN', updated_at = now(), version = version + 1
+       WHERE item_type = 'EVENT' AND ref_id = $1::uuid
+       RETURNING id`,
+      [eventId],
     );
   }
 }
@@ -147,6 +168,7 @@ export async function ingestEvent(
   eventId: string,
   sourceVersion: number,
 ): Promise<IngestResult> {
+  await lockEvent(exec, eventId);
   const event = await catalog.getEvent(eventId);
   if (!event) {
     await hideEvent(exec, eventId, { cancelled: false });

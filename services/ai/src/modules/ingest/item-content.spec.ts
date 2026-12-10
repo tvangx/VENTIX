@@ -34,4 +34,13 @@ describe("item-content", () => {
     expect(isSynthetic("Mô tả thật")).toBe(false);
     expect(productContent(product, event)).toBe("Áo thun tour\nĐêm nhạc Indie");
   });
+
+  it("che PII trong mô tả của organizer trước khi lưu", () => {
+    const content = eventContent(
+      { ...event, description: "Liên hệ BTC: 0912 345 678 hoặc btc.demo@example.com" },
+      [],
+    );
+    expect(content).not.toMatch(/0912|345 678|btc\.demo@example\.com/);
+    expect(content).toContain("Nhà hát Lớn Hà Nội");
+  });
 });
