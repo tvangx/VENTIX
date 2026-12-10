@@ -1,0 +1,257 @@
+{
+  "report": {
+    "dataset": "synthetic-personas",
+    "synthetic": true,
+    "seed": 20261212,
+    "stats": {
+      "items": 300,
+      "users": 500,
+      "interactions": 4943
+    },
+    "grid": {
+      "validationUsers": 500,
+      "combos": 66,
+      "best": {
+        "weights": {
+          "alpha": 0.1,
+          "beta": 0.7,
+          "gamma": 0.2
+        },
+        "metrics": {
+          "users": 500,
+          "hr5": 0.192,
+          "hr10": 0.262,
+          "p5": 0.038400000000000004,
+          "p10": 0.0262,
+          "r5": 0.192,
+          "r10": 0.262,
+          "mrr10": 0.13061269841269849,
+          "coverage10": 0.5033333333333333
+        }
+      },
+      "defaultWeights": {
+        "weights": {
+          "alpha": 0.6,
+          "beta": 0.3,
+          "gamma": 0.1
+        },
+        "metrics": {
+          "users": 500,
+          "hr5": 0.12,
+          "hr10": 0.176,
+          "p5": 0.024,
+          "p10": 0.017599999999999998,
+          "r5": 0.12,
+          "r10": 0.176,
+          "mrr10": 0.07627857142857139,
+          "coverage10": 0.7166666666666667
+        }
+      },
+      "top": [
+        {
+          "weights": {
+            "alpha": 0.1,
+            "beta": 0.7,
+            "gamma": 0.2
+          },
+          "metrics": {
+            "users": 500,
+            "hr5": 0.192,
+            "hr10": 0.262,
+            "p5": 0.038400000000000004,
+            "p10": 0.0262,
+            "r5": 0.192,
+            "r10": 0.262,
+            "mrr10": 0.13061269841269849,
+            "coverage10": 0.5033333333333333
+          }
+        },
+        {
+          "weights": {
+            "alpha": 0.3,
+            "beta": 0.6,
+            "gamma": 0.1
+          },
+          "metrics": {
+            "users": 500,
+            "hr5": 0.182,
+            "hr10": 0.258,
+            "p5": 0.0364,
+            "p10": 0.0258,
+            "r5": 0.182,
+            "r10": 0.258,
+            "mrr10": 0.12267777777777784,
+            "coverage10": 0.7033333333333334
+          }
+        },
+        {
+          "weights": {
+            "alpha": 0.2,
+            "beta": 0.7,
+            "gamma": 0.1
+          },
+          "metrics": {
+            "users": 500,
+            "hr5": 0.18,
+            "hr10": 0.256,
+            "p5": 0.036,
+            "p10": 0.0256,
+            "r5": 0.18,
+            "r10": 0.256,
+            "mrr10": 0.12665476190476196,
+            "coverage10": 0.7633333333333333
+          }
+        },
+        {
+          "weights": {
+            "alpha": 0,
+            "beta": 0.8,
+            "gamma": 0.2
+          },
+          "metrics": {
+            "users": 500,
+            "hr5": 0.192,
+            "hr10": 0.256,
+            "p5": 0.038400000000000004,
+            "p10": 0.0256,
+            "r5": 0.192,
+            "r10": 0.256,
+            "mrr10": 0.12448412698412704,
+            "coverage10": 0.57
+          }
+        },
+        {
+          "weights": {
+            "alpha": 0,
+            "beta": 0.7,
+            "gamma": 0.3
+          },
+          "metrics": {
+            "users": 500,
+            "hr5": 0.172,
+            "hr10": 0.256,
+            "p5": 0.0344,
+            "p10": 0.0256,
+            "r5": 0.172,
+            "r10": 0.256,
+            "mrr10": 0.11845476190476198,
+            "coverage10": 0.30333333333333334
+          }
+        }
+      ]
+    },
+    "test": [
+      {
+        "method": "Random",
+        "label": "Random",
+        "weights": null,
+        "metrics": {
+          "users": 500,
+          "hr5": 0.016,
+          "hr10": 0.034,
+          "p5": 0.0032,
+          "p10": 0.0034000000000000002,
+          "r5": 0.016,
+          "r10": 0.034,
+          "mrr10": 0.012215079365079365,
+          "coverage10": 1
+        }
+      },
+      {
+        "method": "Popularity",
+        "label": "Popularity",
+        "weights": null,
+        "metrics": {
+          "users": 500,
+          "hr5": 0.07,
+          "hr10": 0.126,
+          "p5": 0.014000000000000002,
+          "p10": 0.0126,
+          "r5": 0.07,
+          "r10": 0.126,
+          "mrr10": 0.03803809523809523,
+          "coverage10": 0.056666666666666664
+        }
+      },
+      {
+        "method": "Content",
+        "label": "Content (TF-IDF)",
+        "weights": null,
+        "metrics": {
+          "users": 500,
+          "hr5": 0.028,
+          "hr10": 0.084,
+          "p5": 0.0056,
+          "p10": 0.008400000000000001,
+          "r5": 0.028,
+          "r10": 0.084,
+          "mrr10": 0.02068809523809524,
+          "coverage10": 0.75
+        }
+      },
+      {
+        "method": "Hybrid",
+        "label": "Hybrid mặc định",
+        "weights": {
+          "alpha": 0.6,
+          "beta": 0.3,
+          "gamma": 0.1
+        },
+        "metrics": {
+          "users": 500,
+          "hr5": 0.106,
+          "hr10": 0.176,
+          "p5": 0.0212,
+          "p10": 0.017599999999999998,
+          "r5": 0.106,
+          "r10": 0.176,
+          "mrr10": 0.07407936507936509,
+          "coverage10": 0.6633333333333333
+        }
+      },
+      {
+        "method": "Hybrid",
+        "label": "Hybrid theo grid",
+        "weights": {
+          "alpha": 0.1,
+          "beta": 0.7,
+          "gamma": 0.2
+        },
+        "metrics": {
+          "users": 500,
+          "hr5": 0.164,
+          "hr10": 0.228,
+          "p5": 0.0328,
+          "p10": 0.0228,
+          "r5": 0.164,
+          "r10": 0.228,
+          "mrr10": 0.10975714285714293,
+          "coverage10": 0.42
+        }
+      }
+    ]
+  },
+  "categories": [
+    {
+      "variant": "Mô tả như seed (có dòng \"Thể loại: …\")",
+      "items": 277,
+      "assigned": 1,
+      "accuracy": 0.9566787003610109,
+      "accuracyAny": 0.9963898916967509,
+      "macroF1": 0.8861740375720488,
+      "majorityAccuracy": 0.5306859205776173,
+      "majoritySlug": "pop"
+    },
+    {
+      "variant": "Chỉ tên nghệ sĩ",
+      "items": 277,
+      "assigned": 0,
+      "accuracy": 0,
+      "accuracyAny": 0,
+      "macroF1": 0,
+      "majorityAccuracy": 0.5306859205776173,
+      "majoritySlug": "pop"
+    }
+  ],
+  "personasWithTextPreference": 349
+}
