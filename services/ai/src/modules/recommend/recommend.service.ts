@@ -135,8 +135,17 @@ export class RecommendService {
         if (ref) neighborScore.set(ref, n.score);
       }
     }
-    const candidates = (await this.reader.visibleItems("MERCH")).flatMap((m) => {
-      if (m.event_ref_id === eventId) return [{ ...m, score: 1, source: "neighbors" as const }];
+    // Merch cùng sự kiện: 1 + độ quan tâm chuẩn hóa (xem/click/mua, cùng công thức thịnh hành) để
+    // món được quan tâm nhiều lên trước; > 1 nghĩa là có tín hiệu thật (FE gắn nhãn "Gợi ý", AI-09).
+    const popularity = await this.trendingMap(now);
+    const allMerch = await this.reader.visibleItems("MERCH");
+    const ownMerch = allMerch.filter((m) => m.event_ref_id === eventId);
+    const maxOwn = Math.max(0, ...ownMerch.map((m) => popularity.get(m.id) ?? 0));
+    const candidates = allMerch.flatMap((m) => {
+      if (m.event_ref_id === eventId) {
+        const share = maxOwn > 0 ? (popularity.get(m.id) ?? 0) / maxOwn : 0;
+        return [{ ...m, score: 1 + share, source: "neighbors" as const }];
+      }
       const score = m.event_ref_id ? neighborScore.get(m.event_ref_id) : undefined;
       return score === undefined ? [] : [{ ...m, score, source: "neighbors" as const }];
     });
@@ -154,12 +163,24 @@ export class RecommendService {
     }));
   }
 
-  async categoryEvents(slug: string, k: number, now = new Date()): Promise<RecommendedItem[]> {
+  /**
+   * `scope=recommendable` (mặc định): chỉ sự kiện còn gợi ý được. `scope=all`: mọi sự kiện đang hiện
+   * (chưa hủy/ẩn) của thể loại, kể cả đã đóng bán/đã diễn ra, để FE lọc danh sách catalog đúng (AI-09).
+   */
+  async categoryEvents(
+    slug: string,
+    k: number,
+    scope: "recommendable" | "all" = "recommendable",
+    now = new Date(),
+  ): Promise<RecommendedItem[]> {
     const categories = await this.reader.categories();
     if (!categories.some((c) => c.slug === slug)) {
       throw new ProblemException("CATEGORY_NOT_FOUND", 404, "Unknown category");
     }
-    const events = await this.eligibleEvents(now);
+    const events =
+      scope === "all"
+        ? new Map((await this.reader.visibleItems("EVENT")).map((e) => [e.id, e]))
+        : await this.eligibleEvents(now);
     const lists = trendingLists([...events.values()], await this.trendingMap(now), slug);
     return this.toItems(pickWithFallback([lists.trending, lists.upcoming], k), events);
   }

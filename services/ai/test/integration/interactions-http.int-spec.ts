@@ -89,6 +89,58 @@ describe("interactions HTTP (integration)", () => {
     ]);
   });
 
+  it("invalid Bearer is 401 (never downgraded to guest) and hidden items are not recorded", async () => {
+    const hiddenRef = randomUUID();
+    await db.admin.query(
+      `INSERT INTO items (id, item_type, ref_id, title, content, status, synthetic)
+       VALUES ($1, 'EVENT', $2, 'Sự kiện đã ẩn', 'Sự kiện tổng hợp cho test.', 'HIDDEN', true)`,
+      [randomUUID(), hiddenRef],
+    );
+    const before = (await rows()).length;
+    await request(app.getHttpServer())
+      .post("/v1/interactions")
+      .set("Authorization", "Bearer not-a-jwt")
+      .send({ item_type: "EVENT", ref_id: eventRef, kind: "CLICK", anonymous_id: anonymousId })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post("/v1/interactions")
+      .send({ item_type: "EVENT", ref_id: hiddenRef, kind: "VIEW", anonymous_id: anonymousId })
+      .expect(204);
+    expect(await rows()).toHaveLength(before);
+    const hidden = await db.admin.query(
+      `SELECT 1 FROM interactions x JOIN items i ON i.id = x.item_id WHERE i.ref_id = $1`,
+      [hiddenRef],
+    );
+    expect(hidden.rowCount).toBe(0);
+  });
+
+  it("counts once under 20 parallel duplicates, and again after the 30-minute window", async () => {
+    const guest = randomUUID();
+    const click = { item_type: "EVENT", ref_id: eventRef, kind: "CLICK", anonymous_id: guest };
+    const statuses = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        request(app.getHttpServer()).post("/v1/interactions").send(click),
+      ),
+    );
+    expect(statuses.every((res) => res.status === 204)).toBe(true);
+    const clicks = async (): Promise<number> =>
+      (
+        await db.admin.query(
+          `SELECT 1 FROM interactions WHERE anonymous_id = $1 AND kind = 'CLICK'`,
+          [guest],
+        )
+      ).rowCount ?? 0;
+    expect(await clicks()).toBe(1);
+
+    // Đẩy lượt cũ ra ngoài cửa sổ 30 phút: lượt mới được tính.
+    await db.admin.query(
+      `UPDATE interactions SET created_at = now() - interval '31 minutes' WHERE anonymous_id = $1`,
+      [guest],
+    );
+    await request(app.getHttpServer()).post("/v1/interactions").send(click).expect(204);
+    expect(await clicks()).toBe(2);
+  });
+
   it("rejects a request with neither token nor anonymous_id (400 ACTOR_REQUIRED)", async () => {
     const res = await request(app.getHttpServer())
       .post("/v1/interactions")

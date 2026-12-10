@@ -236,6 +236,17 @@
               "default": 10,
               "type": "number"
             }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "recommendable = only events still recommendable (not started, sale not closed); all = every visible (not cancelled/hidden) event of the category, e.g. to filter a catalog list",
+            "schema": {
+              "default": "recommendable",
+              "enum": ["recommendable", "all"],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -253,7 +264,7 @@
             "description": "Unknown category (problem+json, CATEGORY_NOT_FOUND)"
           }
         },
-        "summary": "Recommendable events in a category (trending first)",
+        "summary": "Events in a category (trending first); scope=all includes closed/past",
         "tags": ["recommendations", "categories"]
       }
     },
