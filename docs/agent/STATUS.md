@@ -62,7 +62,7 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | AI-06 | MUST   | Chat RAG: ý định, từ chối, trích nguồn, che PII       | AI-05                   | Done       | #226 | Đã merge #226; xem runs/AI-06.md              |
 | AI-07 | MUST   | Đánh giá RAG ≥ 50 câu                                 | AI-06                   | Done       | #227 | Đã merge #227; xem runs/AI-07.md; báo cáo docs/test-reports/ai-rag-eval.md |
 | AI-08 | MUST   | Deploy hoàn chỉnh lên EC2                             | Tới 20/12               | Todo       |     | 21/12                                           |
-| AI-09 | MUST   | FE: widget, lọc thể loại, ghi xem/click, khung chat   | AI-03, AI-06            | Doing      |     | Vũ review; xem runs/AI-09.md                   |
+| AI-09 | MUST   | FE: widget, lọc thể loại, ghi xem/click, khung chat   | AI-03, AI-06            | In review  |     | Vũ review; xem runs/AI-09.md; cần 2 người đọc  |
 | AI-10 | SHOULD | "Dành cho bạn" + giải thích                           | AI-03                   | Todo       |     |                                                 |
 | AI-11 | SHOULD | Dự phòng LLM bằng Bedrock Nova                        | AI-06                   | Bỏ         |     | Tuấn bỏ 2026-12-09; dự phòng là chỉ truy xuất   |
 | AI-12 | SHOULD | Đánh giá trong CI + dashboard                         | AI-07                   | Todo       |     |                                                 |

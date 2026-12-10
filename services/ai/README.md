@@ -57,6 +57,14 @@ Module `src/modules/recommend/`. Mọi API là công khai (không cần JWT), kh
 - **Thể loại:** luật từ khóa (khớp dài nhất, không chồng lấn); không khớp thì lấy tâm cụm embedding gần nhất.
 - **Job tính sẵn** (`recommend.job.ts`): embed item còn thiếu (tối đa 200/lượt; Embedder lỗi thì chỉ dùng TF-IDF), gán thể loại, thay toàn bộ `item_neighbors` trong một transaction. Khóa advisory để hai instance không chạy chồng. Chạy mỗi `RECO_REFRESH_INTERVAL_S` giây (mặc định 600; 0 = tắt) hoặc chạy tay bằng `reco:rebuild`.
 
+## Tín hiệu xem/click (AI-09)
+
+`POST /v1/interactions` với body `{ item_type: EVENT|MERCH, ref_id, kind: VIEW|CLICK, anonymous_id? }`, trả 204. FE gửi VIEW khi mở trang sự kiện và CLICK khi bấm một gợi ý; các lượt này là trọng số VIEW/CLICK của "thịnh hành".
+
+- Khách gửi `anonymous_id` (chuỗi ngẫu nhiên do trình duyệt sinh, kiểm bằng `ANONYMOUS_ID_PATTERN`). Có `Authorization: Bearer` thì JWT phải hợp lệ và chỉ ghi `user_id` (không nối `anonymous_id` với tài khoản). Không có cả hai thì 400 `ACTOR_REQUIRED`.
+- Item không tồn tại hoặc đã ẩn thì bỏ qua (vẫn 204). Cùng người + item + kind trong 30 phút chỉ ghi một lượt, nên gửi lại an toàn và không cần `Idempotency-Key`.
+- Không nhận văn bản tự do, nên không có PII.
+
 ## Đánh giá offline (AI-04)
 
 `eval:reco` chạy leave-last-out cho Random, Popularity, Content và Hybrid, grid α/β/γ trên tập validation tách riêng, và đo accuracy thể loại. Công cụ tính trong bộ nhớ: không đọc DB, không gọi LLM, không cần khóa. Mã nằm trong `src/modules/recommend/eval/`. Kết quả và giới hạn: [docs/test-reports/ai-recommender-eval.md](../../docs/test-reports/ai-recommender-eval.md).
