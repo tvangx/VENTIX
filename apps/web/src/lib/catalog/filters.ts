@@ -51,6 +51,8 @@ export interface ExploreFilters {
   status: SaleStatus | null;
   /** Slug tỉnh/thành (34 đơn vị mới); lọc ở trình duyệt, xem `provinces.ts`. */
   province: string | null;
+  /** Slug thể loại do ai-service suy ra (AI-09); lọc ở trình duyệt, xem `useCatalogList`. */
+  category: string | null;
   sort: ExploreSort;
 }
 
@@ -62,12 +64,16 @@ export const DEFAULT_FILTERS: ExploreFilters = {
   price: null,
   status: null,
   province: null,
+  category: null,
   sort: "start_at",
 };
 
 /** Giới hạn của event-service cho `q`. */
 export const MAX_QUERY_LENGTH = 100;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Cùng mẫu slug thể loại ở ai-service; danh sách thật lấy từ GET /v1/categories. */
+const CATEGORY_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const MAX_CATEGORY_LENGTH = 40;
 
 function pick<T extends string>(value: string | null, allowed: readonly T[]): T | null {
   return allowed.find((item) => item === value) ?? null;
@@ -77,6 +83,10 @@ function validDay(value: string | null): string | null {
   if (!value || !DAY_RE.test(value)) return null;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : null;
+}
+
+function validCategory(value: string | null): string | null {
+  return value && value.length <= MAX_CATEGORY_LENGTH && CATEGORY_RE.test(value) ? value : null;
 }
 
 export function parseFilters(params: URLSearchParams): ExploreFilters {
@@ -92,6 +102,7 @@ export function parseFilters(params: URLSearchParams): ExploreFilters {
     price: pick(params.get("price"), Object.keys(PRICE_BANDS) as PriceBand[]),
     status: pick(params.get("status"), Object.keys(SALE_STATUS_OPTIONS) as SaleStatus[]),
     province: PROVINCE_BY_SLUG.has(params.get("province") ?? "") ? params.get("province") : null,
+    category: validCategory(params.get("category")),
     sort: pick(params.get("sort"), Object.keys(SORTS) as ExploreSort[]) ?? DEFAULT_FILTERS.sort,
   };
 }
@@ -108,12 +119,20 @@ export function filtersToSearch(filters: ExploreFilters): URLSearchParams {
   if (filters.price) params.set("price", filters.price);
   if (filters.status) params.set("status", filters.status);
   if (filters.province) params.set("province", filters.province);
+  if (filters.category) params.set("category", filters.category);
   if (filters.sort !== DEFAULT_FILTERS.sort) params.set("sort", filters.sort);
   return params;
 }
 
 export function hasActiveFilters(filters: ExploreFilters): boolean {
-  return Boolean(filters.q || filters.date || filters.price || filters.status || filters.province);
+  return Boolean(
+    filters.q ||
+    filters.date ||
+    filters.price ||
+    filters.status ||
+    filters.province ||
+    filters.category,
+  );
 }
 
 /** Ngày (theo giờ Việt Nam) của thời điểm `now`, dạng YYYY-MM-DD. */

@@ -1,4 +1,5 @@
 import { Alert } from "@/components/ui/alert";
+import { SimilarEvents } from "@/components/ai/recommendation-strip";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMerch } from "@/lib/booking/merch";
@@ -8,6 +9,7 @@ import { StageBeams } from "@/components/brand/stage-beams";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
 import { toProblem } from "@/lib/api";
+import { trackInteraction } from "@/lib/ai/track";
 import { cn } from "@/lib/utils";
 import {
   countdownTo,
@@ -94,6 +96,10 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
   const action = primaryAction(event, sale, now);
   const prices = event.ticket_classes.map((tc) => tc.price_vnd);
   const minPrice = prices.length ? Math.min(...prices) : null;
+  // Tín hiệu "thịnh hành" cho ai-service; bắn rồi quên, lỗi không ảnh hưởng trang.
+  useEffect(() => {
+    trackInteraction({ item_type: "EVENT", ref_id: event.id, kind: "VIEW" });
+  }, [event.id]);
 
   return (
     <article className="pb-6">
@@ -168,6 +174,8 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
           </a>
         </div>
       </section>
+
+      <SimilarEvents eventId={event.id} />
 
       <div className="sticky bottom-4 z-30 mx-3 flex max-w-[45rem] md:mx-auto items-center gap-3 rounded-full bg-secondary py-2 pr-2 pl-6 text-secondary-foreground shadow-lg">
         <span className="flex-1 text-[0.8125rem] leading-tight">

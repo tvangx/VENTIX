@@ -1,4 +1,5 @@
 import { adminUserHandlers } from "./admin-users";
+import { aiHandlers } from "./ai";
 import { bookingHandlers } from "./booking";
 import { eventHandlers } from "./event";
 import { financeHandlers } from "./finance";
@@ -24,4 +25,5 @@ export const handlers = [
   ...merchHandlers,
   ...notificationHandlers,
   ...resaleHandlers,
+  ...aiHandlers,
 ];

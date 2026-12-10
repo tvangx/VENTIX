@@ -31,7 +31,7 @@ function filters(patch: Partial<ExploreFilters>): ExploreFilters {
 describe("bộ lọc trên URL", () => {
   it("đọc và ghi lại đúng các giá trị hợp lệ", () => {
     const params = new URLSearchParams(
-      "q=%C3%A1nh+sao&date=range&from=2026-12-01&to=2026-12-31&price=300k-1m&status=ON_SALE&province=da-nang&sort=price_asc",
+      "q=%C3%A1nh+sao&date=range&from=2026-12-01&to=2026-12-31&price=300k-1m&status=ON_SALE&province=da-nang&category=co-dien-jazz&sort=price_asc",
     );
     const parsed = parseFilters(params);
     expect(parsed).toEqual({
@@ -42,6 +42,7 @@ describe("bộ lọc trên URL", () => {
       price: "300k-1m",
       status: "ON_SALE",
       province: "da-nang",
+      category: "co-dien-jazz",
       sort: "price_asc",
     });
     expect(parseFilters(filtersToSearch(parsed))).toEqual(parsed);
@@ -50,7 +51,7 @@ describe("bộ lọc trên URL", () => {
   it("bỏ qua giá trị lạ thay vì làm hỏng trang", () => {
     const parsed = parseFilters(
       new URLSearchParams(
-        "date=yesterday&price=free&status=SOLD_OUT&sort=popular&from=2026-13-40&province=sai-gon",
+        "date=yesterday&price=free&status=SOLD_OUT&sort=popular&from=2026-13-40&province=sai-gon&category=Pop%20Rock",
       ),
     );
     expect(parsed).toEqual(DEFAULT_FILTERS);
