@@ -34,7 +34,27 @@ export interface KbEvalReport {
   hybrid: RetrievalMetrics;
 }
 
-const keyOf = (c: { document_id: string; ord: number }): string => `${c.document_id}#${c.ord}`;
+/** Khóa so khớp đáp án: `document_id#ord`. */
+export const chunkKeyOf = (c: { document_id: string; ord: number }): string =>
+  `${c.document_id}#${c.ord}`;
+
+/** Khóa của các chunk đáp án đúng (`{doc, ord}` trong tập câu → `document_id#ord`). */
+export function targetKeys(expected: readonly { doc: string; ord: number }[]): string[] {
+  return expected.map((e) => `${documentIdFor(e.doc)}#${e.ord}`);
+}
+
+/** Thứ hạng của ba cách truy xuất trên cùng hai danh sách ứng viên (RRF lấy top 10). */
+export function rankingsOf(lists: CandidateLists): {
+  lexical: string[];
+  vector: string[];
+  hybrid: string[];
+} {
+  return {
+    lexical: lists.lexical.map(chunkKeyOf),
+    vector: (lists.vector ?? []).map(chunkKeyOf),
+    hybrid: KbRetriever.fuse(lists, 10).chunks.map(chunkKeyOf),
+  };
+}
 
 /**
  * So sánh ba cách truy xuất trên cùng tập câu: chỉ tsvector, chỉ vector, RRF. Mỗi câu chỉ embed một
@@ -59,11 +79,12 @@ export async function evaluateRetrieval(
   for (const [i, testCase] of cases.entries()) {
     if (i > 0 && options.pauseMs > 0) await sleep(options.pauseMs);
     const lists = await candidates(testCase.question);
-    targets.push(testCase.expected.map((e) => `${documentIdFor(e.doc)}#${e.ord}`));
-    lexical.push(lists.lexical.map(keyOf));
+    targets.push(targetKeys(testCase.expected));
     if (lists.vector === null) unavailable += 1;
-    vector.push((lists.vector ?? []).map(keyOf));
-    hybrid.push(KbRetriever.fuse(lists, 10).chunks.map(keyOf));
+    const ranked = rankingsOf(lists);
+    lexical.push(ranked.lexical);
+    vector.push(ranked.vector);
+    hybrid.push(ranked.hybrid);
   }
   return {
     cases: cases.length,

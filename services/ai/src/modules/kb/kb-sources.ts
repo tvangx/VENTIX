@@ -76,6 +76,8 @@ export const DEFAULT_POLICIES_DIR = resolve(SERVICE_ROOT, "data/kb/policies");
 /** Chỉ đọc; file thuộc apps/web (Vũ), không sửa từ service này. */
 export const DEFAULT_FAQ_PATH = resolve(SERVICE_ROOT, "../../apps/web/src/mocks/seed/faq.json");
 export const DEFAULT_EVAL_DRAFT_PATH = resolve(SERVICE_ROOT, "data/kb/eval-draft.jsonl");
+/** Bộ câu đánh giá RAG chính thức (AI-07); tách khỏi bộ nháp đã dùng khi phát triển AI-05/06. */
+export const DEFAULT_RAG_EVAL_PATH = resolve(SERVICE_ROOT, "data/kb/eval-rag.jsonl");
 
 /** Đọc toàn bộ tài liệu nguồn nội bộ: chính sách (`*.md`, theo tên file) rồi FAQ. */
 export function loadKbSources(

@@ -12,8 +12,10 @@ import { describeSmokeFailure, resolveDotenvPath } from "./smoke-support";
 
 /**
  * Nạp kho tri thức nội bộ (AI-05) rồi thoát:
- *   pnpm --filter @ticketing/ai kb:seed [--policies <dir>] [--faq <faq.json>]
+ *   pnpm --filter @ticketing/ai kb:seed [--policies <dir>] [--faq <faq.json>] [--reindex]
  * Id tài liệu tất định theo khóa nguồn nên chạy lại an toàn; tài liệu không đổi thì không embed lại.
+ * `--reindex`: embed lại MỌI chunk bằng Embedder hiện tại, ví dụ KB đã seed bằng Mock nay chuyển
+ * sang Gemini (nội dung không đổi nên seed thường không embed lại; vector khác model không so được).
  * Với LLM_PROVIDER=gemini, chunk mới được embed theo lô (tốn quota, qua trần token/ngày).
  */
 function arg(name: string): string | undefined {
@@ -39,8 +41,12 @@ async function main(): Promise<void> {
     logger: false,
   });
   try {
-    const result = await app.get(KbService).seed(sources);
+    const kb = app.get(KbService);
+    const result = await kb.seed(sources);
     process.stdout.write(`${JSON.stringify(result)}\n`);
+    if (process.argv.includes("--reindex")) {
+      process.stdout.write(`${JSON.stringify({ reindex: await kb.reindex() })}\n`);
+    }
   } finally {
     await app.close();
   }

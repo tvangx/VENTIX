@@ -59,8 +59,8 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | AI-03 | MUST   | Recommender: tương tự, thịnh hành, thể loại, merch    | AI-02                   | Done       | #223 | Xem runs/AI-03.md                              |
 | AI-04 | MUST   | Đánh giá recommender offline (tổng hợp + UCI)         | AI-03                   | Done       | #224 | Đã merge #224; xem runs/AI-04.md              |
 | AI-05 | MUST   | Kho tri thức + truy xuất lai RRF                      | AI-01                   | Done       | #225 | Đã merge #225; xem runs/AI-05.md              |
-| AI-06 | MUST   | Chat RAG: ý định, từ chối, trích nguồn, che PII       | AI-05                   | In review  |     | Cần 2 người đọc; xem runs/AI-06.md              |
-| AI-07 | MUST   | Đánh giá RAG ≥ 50 câu                                 | AI-06                   | Todo       |     |                                                 |
+| AI-06 | MUST   | Chat RAG: ý định, từ chối, trích nguồn, che PII       | AI-05                   | Done       | #226 | Đã merge #226; xem runs/AI-06.md              |
+| AI-07 | MUST   | Đánh giá RAG ≥ 50 câu                                 | AI-06                   | In review  |     | Xem runs/AI-07.md; báo cáo docs/test-reports/ai-rag-eval.md; Tuấn duyệt điểm chấm |
 | AI-08 | MUST   | Deploy hoàn chỉnh lên EC2                             | Tới 20/12               | Todo       |     | 21/12                                           |
 | AI-09 | MUST   | FE: widget, lọc thể loại, ghi xem/click, khung chat   | AI-03, AI-06            | Todo       |     | Vũ review                                       |
 | AI-10 | SHOULD | "Dành cho bạn" + giải thích                           | AI-03                   | Todo       |     |                                                 |
