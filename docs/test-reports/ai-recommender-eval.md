@@ -1,6 +1,6 @@
 # Đánh giá offline recommender (AI-04)
 
-- **Ngày chạy:** 2026-12-10 · **Code:** nhánh `feat/ai-ai04-reco-offline-eval`, commit `78b0468` (logic đánh giá không đổi từ `db178b2`) · **Máy:** Windows 11, Node 20, chạy local
+- **Ngày chạy:** 2026-12-10 · **Code:** nhánh `feat/ai-ai04-reco-offline-eval`, chạy lại sau review ở commit `d8a4d24` (số liệu không đổi so với lần chạy đầu ở `78b0468`) · **Máy:** Windows 11, Node 20, chạy local
 - **Đối tượng:** gợi ý "tương tự" của AI-03 (`services/ai/src/modules/recommend/scoring.ts`, điểm lai `α·content + β·cooccurrence + γ·popularity`) và bộ suy luận thể loại (`category.ts`).
 - **Kết quả thô (JSON):** [ai-recommender-eval.synthetic.json](ai-recommender-eval.synthetic.json), [ai-recommender-eval.uci.json](ai-recommender-eval.uci.json).
 
@@ -35,7 +35,7 @@ Công cụ chỉ tính trong bộ nhớ: không đọc DB, không gọi Gemini, 
   - Popularity: số lượt trong train.
   - Content: chỉ cosine TF-IDF, tức α/β/γ = 1/0/0.
   - Hybrid: công thức của AI-03, chạy với bộ mặc định 0,6/0,3/0,1 và với bộ do grid chọn.
-- **Cách tính điểm cho Content và Hybrid:** điểm của một ứng viên là điểm lai lớn nhất của nó so với các item trong lịch sử người dùng. Nếu thiếu ứng viên thì bù bằng Popularity, giống chuỗi cold start ở production (`pickWithFallback`). Các thành phần content, đồng mua và popularity dùng đúng công thức của production; unit test `grid.spec.ts` so khớp với `cosineSparse` và `cooccurrenceScores`.
+- **Cách tính điểm cho Content và Hybrid:** điểm của một ứng viên là điểm lai lớn nhất của nó so với các item trong lịch sử người dùng. Ứng viên có điểm 0 bị bỏ, nên baseline Content không lấy hàng xóm chỉ có đồng mua. Nếu thiếu ứng viên thì bù bằng Popularity, giống chuỗi cold start ở production (`pickWithFallback`). Từng thành phần điểm (content, đồng mua, popularity) dùng đúng công thức của production; unit test `grid.spec.ts` so khớp với `cosineSparse` và `cooccurrenceScores`.
 - **Chỉ số:**
   - Mỗi người dùng chỉ giữ lại 1 item, nên **R@K = HR@K** và **P@K = HR@K / K**. Hai chỉ số này vẫn được ghi ra theo đúng tiêu chí xong.
   - MRR tính đến hạng 10.
@@ -108,7 +108,7 @@ Bộ suy luận là `inferCategories` chỉ dùng luật từ khóa; chạy offl
 - Grid trên cả hai tập đều chọn **β lớn** (0,7–0,8): đồng mua là tín hiệu mạnh nhất. Bộ được chọn trên validation cũng cho kết quả tốt hơn trên test: tập tổng hợp từ 17,60% lên 22,80%, UCI từ 17,47% lên 20,83%. Như vậy chênh lệch không phải do quá khớp với tập validation.
 - Đổi lại, β lớn làm coverage giảm. Trên tập tổng hợp, coverage@10 giảm từ 66% xuống 42%. Popularity có coverage rất thấp (UCI 0,82%), đúng với rủi ro thiên lệch phổ biến nêu ở AI_PLAN §9.
 - Trên tập tổng hợp, Content thua Popularity. Mô tả sự kiện gần như giống nhau ("Đêm nhạc của … Thể loại: …"), nên TF-IDF chủ yếu phân biệt theo tên nghệ sĩ.
-- Đề xuất đổi `DEFAULT_WEIGHTS` sang khoảng 0,2/0,7/0,1 được ghi vào "Việc theo sau" và chưa áp dụng trong task này. Lý do: catalog thật mới có ít lượt mua, nên khi dùng thật thì đồng mua còn thưa hơn trong hai tập đánh giá.
+- Kết quả này **chưa đủ** để đổi `DEFAULT_WEIGHTS`. Grid chỉ chạy một lần với một seed, nhiều bộ trọng số gần như hòa nhau (validation tổng hợp: HR@10 26,2% so với 25,8% và 25,6%), và catalog thật mới có ít lượt mua nên đồng mua còn thưa hơn hai tập đánh giá. Việc này ghi ở "Việc theo sau".
 
 ## 5. Giới hạn (bắt buộc đọc trước khi trích số)
 
@@ -116,9 +116,11 @@ Bộ suy luận là `inferCategories` chỉ dùng luật từ khóa; chạy offl
   - Sở thích của persona được suy ra bằng chính bộ từ khóa thể loại mà hệ thống dùng.
   - Tương tác được sinh theo thể loại, độ phổ biến (`sitelinks` của Wikidata) và khoảng 30% nhiễu.
   - Vì vậy số liệu trên tập tổng hợp chỉ cho thấy thuật toán chạy đúng như thiết kế. Chúng **không** đo hành vi người dùng thật và không được trình bày như dữ liệu thật.
-- **Accuracy thể loại 95,67% là cao giả tạo.** Mô tả sự kiện seed có sẵn nhãn thể loại Wikidata dưới dạng văn bản, nên luật từ khóa gần như chỉ đọc lại nhãn. Khi chỉ có tên nghệ sĩ, luật không gán được item nào. Bước tâm cụm embedding (có ở production) không được đánh giá ở đây.
+- **Accuracy thể loại 95,67% là cao giả tạo.** Mô tả sự kiện seed có sẵn nhãn thể loại Wikidata dưới dạng văn bản, nên luật từ khóa gần như chỉ đọc lại nhãn. Khi chỉ có tên nghệ sĩ, luật không gán được item nào. Bước tâm cụm embedding (có ở production) không được đánh giá ở đây, nên bảng 3.3 chỉ đo **luật từ khóa**, chưa đo toàn bộ bộ suy luận thể loại.
+- **Hàng xóm khác production.** Eval giữ tối đa 50 hàng xóm theo content và 50 theo đồng mua cho mỗi item; tập đồng mua được cắt theo số lượt mua chung trước khi chuẩn hóa. Production chỉ lưu 20 hàng xóm (`NEIGHBORS_PER_ITEM`) xếp theo điểm lai. Vì vậy câu "đúng công thức production" chỉ áp dụng cho từng thành phần điểm, không áp dụng cho danh sách hàng xóm cuối cùng.
 - **Không có embedding.** Đánh giá offline không gọi Gemini, nên content chỉ là TF-IDF. Ở production, content là trung bình TF-IDF và embedding khi có embedding.
 - **Popularity không suy giảm theo thời gian.** Offline dùng số lượt trong train, vì UCI kéo dài 2 năm nên half-life 72 giờ của production không có ý nghĩa ở đây.
-- **UCI là bán lẻ quà tặng ở Anh, không phải bán vé.** Tập này chỉ kiểm chứng thuật toán đồng mua trên giao dịch thật. Ngưỡng lọc (≥ 20 khách mỗi sản phẩm, 5–200 sản phẩm mỗi khách) làm dữ liệu dày hơn catalog sự kiện thật.
+- **UCI là bán lẻ quà tặng ở Anh, không phải bán vé.** Tập này chỉ kiểm chứng thuật toán đồng mua trên giao dịch thật. Ngưỡng lọc (≥ 20 khách mỗi sản phẩm, 5–200 sản phẩm mỗi khách) làm dữ liệu dày hơn catalog sự kiện thật. Ngưỡng lọc được tính trên toàn bộ dữ liệu trước khi tách test, nên lượt mua test cũng góp vào việc chọn sản phẩm và khách được giữ (cách làm phổ biến, nhưng có ảnh hưởng nhẹ tới phân bố).
 - **Mỗi người dùng chỉ có 1 item test**, nên P@K và R@K suy trực tiếp từ HR@K. Các item mua trong cùng một hóa đơn có cùng thời điểm; thứ tự giữa chúng lấy theo thứ tự dòng trong file.
 - Chỉ có một lần chạy với một seed, không có khoảng tin cậy.
+- Trên UCI, Content và Hybrid mặc định có cùng coverage@10 (72,46%). Đây là số đo thật, chưa xác minh nguyên nhân.
