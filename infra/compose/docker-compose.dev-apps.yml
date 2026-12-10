@@ -291,6 +291,7 @@ services:
     command: ["pnpm", "--filter", "@ticketing/ai", "start"]
     depends_on:
       dev-migrate: { condition: service_completed_successfully }
+      kafka-init: { condition: service_completed_successfully }
       identity: { condition: service_started }
 
   # ---- 2 Frontend Apps (dùng chung network của kong để Vite proxy localhost:8000 hoạt động) ----

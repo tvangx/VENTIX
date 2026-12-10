@@ -69,11 +69,19 @@ export class MetricsService {
   readonly registry = new Registry();
   readonly http: HttpMetrics;
   readonly ai: AiMetrics;
+  /** Kết quả xử lý message ingest (AI-02); trùng lặp được Inbox chặn trước handler nên không đếm ở đây. */
+  readonly ingest: Counter<"consumer" | "result">;
 
   constructor() {
     collectDefaultMetrics({ register: this.registry });
     this.http = new HttpMetrics(this.registry, SERVICE_NAME);
     this.ai = new AiMetrics(this.registry);
+    this.ingest = new Counter({
+      name: "ai_ingest_messages_total",
+      help: "Kafka messages applied by the AI ingest consumers, by handler result",
+      labelNames: ["consumer", "result"],
+      registers: [this.registry],
+    });
   }
 }
 

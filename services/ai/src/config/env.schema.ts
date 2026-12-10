@@ -51,6 +51,20 @@ export const envSchema = z
     EMBED_MAX_BATCH: z.coerce.number().int().min(1).max(100).default(50),
     /** Gốc REST catalog công khai (event/merch qua Kong) để AI-02 lấy nội dung sự kiện. */
     CATALOG_BASE_URL: z.string().url().default("http://localhost:8000"),
+    /** Timeout mỗi lượt gọi REST catalog (chạy trong transaction Inbox nên phải ngắn). */
+    CATALOG_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(3000),
+    KAFKA_BROKERS: z
+      .string()
+      .default("localhost:9092")
+      .transform((value) => value.split(",").map((broker) => broker.trim()))
+      .refine(
+        (brokers) => brokers.length > 0 && brokers.every((broker) => /^[^\s:,]+:\d+$/.test(broker)),
+        "KAFKA_BROKERS must contain host:port entries",
+      ),
+    /** Bật consumer ingest (AI-02). Bỏ trống: bật, trừ NODE_ENV=test (test HTTP không cần Kafka). */
+    AI_INGEST_ENABLED: z.preprocess(blankAsUndefined, bool.optional()),
+    /** Tổng số lần thử handler Inbox trước khi đưa message vào DLQ. */
+    AI_INGEST_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
     /** Đặt biến này mới bật OpenTelemetry. */
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
     ...authEnvShape,
@@ -71,6 +85,10 @@ export const envSchema = z
         message: "tests must use LLM_PROVIDER=mock",
       });
     }
-  });
+  })
+  .transform((env) => ({
+    ...env,
+    AI_INGEST_ENABLED: env.AI_INGEST_ENABLED ?? env.NODE_ENV !== "test",
+  }));
 
 export type Env = z.infer<typeof envSchema>;

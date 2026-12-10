@@ -9,6 +9,7 @@ import { HealthController } from "./health/health.controller";
 import { MetricsController, MetricsService } from "./metrics/metrics";
 import { AiCoreModule } from "./modules/ai-core/ai-core.module";
 import { AiEnabledMiddleware } from "./modules/ai-core/ai-switch";
+import { IngestModule } from "./modules/ingest/ingest.service";
 import { StatusController } from "./modules/status/status.controller";
 
 @Module({})
@@ -19,6 +20,7 @@ export class AppModule implements NestModule {
       imports: [
         DbModule,
         AiCoreModule,
+        IngestModule,
         AuthModule.register({
           issuer: env.AUTH_ISSUER,
           audience: env.AUTH_AUDIENCE,
