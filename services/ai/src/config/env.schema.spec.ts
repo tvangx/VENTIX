@@ -18,7 +18,7 @@ describe("envSchema (ai)", () => {
     expect(env.LLM_PROVIDER).toBe("mock");
     expect(env.AI_ENABLED).toBe(true);
     expect(env.EMBEDDING_DIM).toBe(768);
-    expect(env.LLM_MODEL).toBe("gemini-2.5-flash-lite");
+    expect(env.LLM_MODEL).toBe("gemini-3.5-flash-lite");
     expect(env.EMBEDDING_MODEL).toBe("gemini-embedding-2");
     expect(env.GEMINI_API_KEY).toBeUndefined();
   });

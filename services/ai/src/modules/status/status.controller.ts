@@ -15,7 +15,7 @@ class StatusResponse {
   @ApiProperty({ example: "ok" })
   status!: string;
 
-  @ApiProperty({ example: "gemini-2.5-flash-lite", description: "LLM model in use" })
+  @ApiProperty({ example: "gemini-3.5-flash-lite", description: "LLM model in use" })
   llm_model!: string;
 
   @ApiProperty({ example: "gemini-embedding-2" })

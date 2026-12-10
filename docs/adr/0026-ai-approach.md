@@ -40,6 +40,7 @@
    - **Không dùng Redis chung.** Kết quả gợi ý được tính sẵn vào bảng, cộng LRU trong tiến trình.
 5. **LLM:**
    - **Chính:** Gemini API bậc miễn phí, model `gemini-2.5-flash-lite`.
+     - _Cập nhật 2026-12-10:_ đổi model mặc định sang `gemini-3.5-flash-lite`. Smoke test với khóa thật bị 404 ở `gemini-2.5-flash-lite`; tài liệu chính thức (aistudio.google.com/docs/models, đọc 2026-12-10) ghi các model 2.5 chỉ mở cho người đã từng dùng và khuyên dự án mới dùng `gemini-3.5-flash-lite` (Stable). Không đổi quyết định, chỉ đổi tên model (cấu hình qua `LLM_MODEL`).
    - **Dự phòng:** chế độ "chỉ truy xuất": khi Gemini lỗi, hết quota hoặc circuit breaker mở thì trả về đoạn tài liệu khớp nhất kèm nguồn, không gọi LLM nào khác.
    - **Mock** cho test, CI và load test.
    - Tất cả đi qua một interface `LlmClient` có timeout, circuit breaker và trần token theo ngày.
