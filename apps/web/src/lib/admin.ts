@@ -63,15 +63,22 @@ export const useDecideEvent = () =>
 
 export type RefundStatus = "PENDING" | "PROCESSING" | "SUCCEEDED" | "NEEDS_MANUAL";
 
-/** Các khoản hoàn tiền theo trạng thái (rỗng = mọi trạng thái), phân trang cursor. */
-export function useRefunds(status: RefundStatus | "") {
+/**
+ * Các khoản hoàn tiền theo trạng thái (rỗng = mọi trạng thái) và mã đơn (rỗng = mọi đơn), phân trang
+ * cursor. Server đã sắp mới nhất trước nên không sắp lại ở đây.
+ */
+export function useRefunds(status: RefundStatus | "", orderId = "") {
   const account = useAccount();
   return useInfiniteQuery({
-    queryKey: ["admin", account, "refunds", status],
+    queryKey: ["admin", account, "refunds", status, orderId],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const page = await paymentApi.get("/v1/admin/refunds", {
-        query: { status: status || undefined, cursor: pageParam },
+        query: {
+          status: status || undefined,
+          order_id: orderId || undefined,
+          cursor: pageParam,
+        },
       });
       return { items: page.items ?? [], next_cursor: page.next_cursor ?? null };
     },
@@ -153,3 +160,55 @@ export const useDiscard = () =>
 
 export const useReplay = () =>
   useAdminAction((id: string) => financeApi.post("/v1/admin/dlq/{id}/replay", { path: { id } }));
+
+// ---------- Đối soát payment với cổng thanh toán (payment-service, ADR-0031) ----------
+
+export type ReconciliationRun = NonNullable<
+  Awaited<ReturnType<typeof paymentApi.get<"/v1/admin/payment-reconciliation/runs">>>["items"]
+>[number];
+
+/** Các đợt đối soát, mới nhất trước. Còn đợt đang chạy thì tự tải lại để thấy kết quả. */
+export function useReconciliationRuns() {
+  const account = useAccount();
+  return useInfiniteQuery({
+    queryKey: ["admin", account, "gateway-reconciliation", "runs"],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const page = await paymentApi.get("/v1/admin/payment-reconciliation/runs", {
+        query: { cursor: pageParam },
+      });
+      return { items: page.items ?? [], next_cursor: page.next_cursor ?? null };
+    },
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
+    refetchInterval: (query) =>
+      query.state.data?.pages.some((page) => page.items.some((run) => run.status === "RUNNING"))
+        ? 3000
+        : false,
+  });
+}
+
+/** Chênh lệch do một đợt phát hiện lần đầu. */
+export function useReconciliationDiscrepancies(runId: string) {
+  const account = useAccount();
+  return useInfiniteQuery({
+    queryKey: ["admin", account, "gateway-reconciliation", "discrepancies", runId],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const page = await paymentApi.get(
+        "/v1/admin/payment-reconciliation/runs/{id}/discrepancies",
+        {
+          path: { id: runId },
+          query: { cursor: pageParam },
+        },
+      );
+      return { items: page.items ?? [], next_cursor: page.next_cursor ?? null };
+    },
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
+  });
+}
+
+/** Chạy đối soát ngay (bất đồng bộ, 202). Mỗi lần bấm một Idempotency-Key mới. */
+export const useRunReconciliation = () =>
+  useAdminAction(() =>
+    paymentApi.post("/v1/admin/payment-reconciliation/run", { headers: newKey() }),
+  );

@@ -19,6 +19,29 @@ function paid(paymentId: string): void {
   issueTickets(order);
 }
 
+const RECONCILE_COOLDOWN_MS = 60_000;
+
+/** ADMIN toàn sàn: token không gắn organizer (như server, admin có tenant bị 403). */
+function platformAdmin(request: Request) {
+  const auth = authenticate(request);
+  if (!auth.ok) return { error: auth.response };
+  if (!auth.roles.includes("ADMIN")) {
+    return { error: problem(403, "FORBIDDEN", "Cần quyền Admin") };
+  }
+  if (auth.grant.organizerId !== null) {
+    return { error: problem(403, "FORBIDDEN", "Cần Admin toàn sàn, không gắn ban tổ chức") };
+  }
+  return { userId: auth.grant.userId };
+}
+
+/** Phân trang cursor theo `id` của dòng cuối trang trước. */
+function cursorPage<T extends { id: string }>(rows: T[], cursor: string | null, limit: number) {
+  const start = cursor ? rows.findIndex((row) => row.id === cursor) + 1 : 0;
+  const items = rows.slice(start, start + limit);
+  const last = items[items.length - 1];
+  return { items, next_cursor: start + limit < rows.length && last ? last.id : null };
+}
+
 export const paymentHandlers = [
   api.get("/v1/whoami", ({ request }) => {
     const auth = authenticate(request);
@@ -99,13 +122,19 @@ export const paymentHandlers = [
     const auth = authenticate(request);
     if (!auth.ok) return auth.response;
     if (!auth.roles.includes("ADMIN")) return problem(403, "FORBIDDEN", "Cần quyền Admin");
-    const status = new URL(request.url).searchParams.get("status");
+    const query = new URL(request.url).searchParams;
+    const status = query.get("status");
+    const orderId = query.get("order_id");
+    if (orderId && !UUID_RE.test(orderId)) {
+      return problem(400, "VALIDATION_FAILED", "order_id phải là UUID");
+    }
+    // Như server: mới nhất trước.
     const items = state.refunds
-      .filter((refund) => !status || refund.status === status)
-      .map(({ order_id: _order, ...rest }) => {
-        void _order;
-        return rest;
-      });
+      .filter(
+        (refund) =>
+          (!status || refund.status === status) && (!orderId || refund.order_id === orderId),
+      )
+      .reverse();
     return HttpResponse.json({ items, next_cursor: null });
   }),
 
@@ -126,7 +155,9 @@ export const paymentHandlers = [
     const refund = {
       id: mockId("52000000"),
       payment_id: mockId("50000000"),
+      purpose: "ORDER" as const,
       order_id: order.id,
+      resale_order_id: null,
       batch_id: null,
       amount_vnd: String(order.total_amount_vnd),
       reason: String(body?.reason ?? ""),
@@ -139,9 +170,87 @@ export const paymentHandlers = [
       updated_at: now,
     };
     state.refunds.push(refund);
-    const { order_id: _order, ...view } = refund;
-    void _order;
-    return HttpResponse.json(view, { status: 201 });
+    return HttpResponse.json(refund, { status: 201 });
+  }),
+
+  // ---------- Đối soát với cổng (ADR-0031): chỉ Admin toàn sàn (token không gắn tenant) ----------
+  api.get("/v1/admin/payment-reconciliation/runs", ({ request }) => {
+    const admin = platformAdmin(request);
+    if (admin.error) return admin.error;
+    // Đợt đang chạy tự hoàn tất ở lần hỏi kế tiếp (server thật chạy nền).
+    for (const run of state.reconciliation.runs) {
+      if (run.status !== "RUNNING") continue;
+      run.status = "COMPLETED";
+      run.finished_at = new Date().toISOString();
+      run.scanned = [...state.orders.values()].filter(
+        (o) => o.status === "AWAITING_PAYMENT",
+      ).length;
+      run.matched = run.scanned;
+    }
+    const query = new URL(request.url).searchParams;
+    return HttpResponse.json(
+      cursorPage(
+        [...state.reconciliation.runs].reverse(),
+        query.get("cursor"),
+        Number(query.get("limit")) || 20,
+      ),
+    );
+  }),
+
+  api.get("/v1/admin/payment-reconciliation/runs/{id}/discrepancies", ({ request, params }) => {
+    const admin = platformAdmin(request);
+    if (admin.error) return admin.error;
+    if (!state.reconciliation.runs.some((run) => run.id === params.id)) {
+      return problem(404, "RECONCILIATION_RUN_NOT_FOUND", "Không tìm thấy đợt đối soát");
+    }
+    const query = new URL(request.url).searchParams;
+    const rows = state.reconciliation.discrepancies.filter((row) => row.run_id === params.id);
+    return HttpResponse.json(
+      cursorPage(rows, query.get("cursor"), Number(query.get("limit")) || 20),
+    );
+  }),
+
+  api.post("/v1/admin/payment-reconciliation/run", ({ request }) => {
+    const admin = platformAdmin(request);
+    if (admin.error) return admin.error;
+    const key = request.headers.get("Idempotency-Key") ?? "";
+    if (!key || key.length > 200) {
+      return problem(400, "INVALID_IDEMPOTENCY_KEY", "Cần Idempotency-Key");
+    }
+    const idem = idempotent<{ id: string; status: string }>(
+      `payment:reconcile:${admin.userId}`,
+      key,
+      {},
+    );
+    if (idem.replay) return HttpResponse.json(idem.replay, { status: 202 });
+    const runs = state.reconciliation.runs;
+    if (runs.some((run) => run.status === "RUNNING")) {
+      return problem(409, "RECONCILIATION_RUNNING", "Đang có đợt đối soát chạy");
+    }
+    const last = runs.filter((run) => run.trigger === "MANUAL").at(-1);
+    const waitMs = last ? Date.parse(last.run_at) + RECONCILE_COOLDOWN_MS - Date.now() : 0;
+    if (waitMs > 0) {
+      return problem(429, "RECONCILIATION_RATE_LIMITED", "Vừa chạy đối soát gần đây", {
+        retry_after_seconds: Math.ceil(waitMs / 1000),
+      });
+    }
+    const run = {
+      id: mockId("53000000"),
+      trigger: "MANUAL" as const,
+      status: "RUNNING" as const,
+      run_at: new Date().toISOString(),
+      finished_at: null,
+      scanned: 0,
+      matched: 0,
+      mismatched: 0,
+      applied: 0,
+      errored: 0,
+      requested_by: admin.userId,
+    };
+    runs.push(run);
+    const response = { id: run.id, status: "RUNNING" };
+    idem.save(response);
+    return HttpResponse.json(response, { status: 202 });
   }),
 
   // Mỗi sự kiện một lô, nên dùng luôn ID sự kiện làm ID lô.

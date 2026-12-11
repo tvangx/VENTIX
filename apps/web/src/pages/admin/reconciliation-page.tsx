@@ -15,22 +15,57 @@ import {
 } from "@/lib/finance/payouts";
 import { TextField } from "../organizer/wizard/form-parts";
 import { AdminPage } from "./admin-layout";
+import { FinanceDiscrepancies, GatewayReconciliation } from "./gateway-reconciliation";
 
 // Đối soát (T-406): ghi nhận tiền cổng thanh toán đã về ngân hàng sàn, và thu công nợ từ ban tổ chức
 // (hoàn tiền phát sinh sau khi đã quyết toán). Số tiền nhập là số nguyên VND dương.
 
 const AMOUNT_RE = /^[1-9]\d{0,17}$/;
+const FEE_RE = /^(0|[1-9]\d{0,17})$/;
 const digits = (value: string) => value.replace(/[.\s,]/g, "");
 
+const TABS = [
+  ["bank", "Tiền về ngân hàng"],
+  ["gateway", "Đối soát cổng thanh toán"],
+  ["discrepancies", "Chênh lệch"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
 export function AdminReconciliationPage() {
+  const [tab, setTab] = useState<Tab>("bank");
   return (
     <AdminPage
       title="Đối"
       emphasis="soát"
-      description="Khớp tiền cổng thanh toán chuyển về ngân hàng sàn, và thu lại công nợ từ ban tổ chức."
+      description="Khớp tiền cổng thanh toán chuyển về ngân hàng sàn, đối soát giao dịch với cổng, và thu lại công nợ từ ban tổ chức."
     >
-      <Settlements />
-      <Clawbacks />
+      <div role="tablist" aria-label="Đối soát" className="flex flex-wrap gap-2">
+        {TABS.map(([id, label]) => (
+          <Button
+            key={id}
+            type="button"
+            role="tab"
+            size="sm"
+            variant={tab === id ? "default" : "outline"}
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <div role="tabpanel" className="flex flex-col gap-6">
+        {tab === "bank" ? (
+          <>
+            <Settlements />
+            <Clawbacks />
+          </>
+        ) : tab === "gateway" ? (
+          <GatewayReconciliation />
+        ) : (
+          <FinanceDiscrepancies />
+        )}
+      </div>
     </AdminPage>
   );
 }
@@ -43,6 +78,7 @@ function Settlements() {
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
   const [provider, setProvider] = useState<SettlementInput["provider"]>("VNPAY");
   const [amount, setAmount] = useState("");
+  const [fee, setFee] = useState("");
   const [reference, setReference] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -51,6 +87,9 @@ function Settlements() {
     event.preventDefault();
     const found: Record<string, string> = {};
     if (!AMOUNT_RE.test(digits(amount))) found.amount = "Số tiền là số nguyên VND lớn hơn 0";
+    if (fee.trim() && !FEE_RE.test(digits(fee))) {
+      found.fee = "Phí cổng là số nguyên VND, từ 0 trở lên";
+    }
     if (!reference.trim()) found.reference = "Nhập mã giao dịch ngân hàng";
     if (!periodEnd) found.periodEnd = "Chọn ngày cuối kỳ";
     setErrors(found);
@@ -59,12 +98,14 @@ function Settlements() {
       {
         provider,
         amount_vnd: digits(amount),
+        fee_amount_vnd: digits(fee) || "0",
         bank_reference: reference.trim(),
         period_end: new Date(`${periodEnd}T23:59:59+07:00`).toISOString(),
       },
       {
         onSuccess: () => {
           setAmount("");
+          setFee("");
           setReference("");
         },
       },
@@ -94,6 +135,14 @@ function Settlements() {
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           error={errors.amount}
+        />
+        <TextField
+          label="Phí cổng thanh toán (VND)"
+          inputMode="numeric"
+          value={fee}
+          hint="Phí cổng bị trừ khỏi khoản chuyển về. Để trống nếu không có."
+          onChange={(e) => setFee(e.target.value)}
+          error={errors.fee}
         />
         <TextField
           label="Mã giao dịch ngân hàng"
@@ -133,6 +182,9 @@ function Settlements() {
                 </b>
                 <span className="text-sm text-muted-foreground">
                   Ghi nhận {formatDateTime(row.created_at)} · tới {formatDateTime(row.period_end)}
+                  {vnd(row.fee_amount_vnd) > 0
+                    ? ` · phí cổng ${formatVnd(vnd(row.fee_amount_vnd))}`
+                    : ""}
                 </span>
               </span>
               <b className="tabular-nums">{formatVnd(vnd(row.amount_vnd))}</b>
