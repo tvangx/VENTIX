@@ -42,6 +42,32 @@ function currentEventId(pathname: string): string | null {
   return EVENT_ROUTE_UUID.exec(pathname)?.[1]?.toLowerCase() ?? null;
 }
 
+/**
+ * Xóa nhãn trích nguồn nội bộ `[S1]`, `[S1][S2]`, `[S1, S2]` khi hiển thị cho người dùng
+ * (backend vẫn giữ `[Sx]` để hậu kiểm trích nguồn và chống bịa số). Dùng `[ \t]*` để giữ xuống dòng.
+ */
+const INLINE_CITATION_MARK = /[ \t]*(?:\[\s*S\d+(?:\s*[,;]\s*S\d+)*\s*\])+/gi;
+
+function formatAnswerText(answer: string): string {
+  return answer
+    .replace(INLINE_CITATION_MARK, "")
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .trim();
+}
+
+/** Tránh lặp `title: heading` khi FAQ dùng chính câu hỏi làm cả tiêu đề lẫn mục con. */
+function formatCitationName(title: string, heading: string | null): string {
+  const cleanTitle = title.trim();
+  const cleanHeading = heading?.trim() ?? "";
+  if (!cleanHeading || cleanHeading.toLowerCase() === cleanTitle.toLowerCase()) {
+    return cleanTitle;
+  }
+  return `${cleanTitle}: ${cleanHeading}`;
+}
+
 const THIRD_PARTY_NOTICE =
   "Câu hỏi của bạn được gửi tới dịch vụ AI bên thứ ba (Google Gemini) để tạo câu trả lời; " +
   "nhà cung cấp có thể lưu và dùng nội dung này để cải thiện dịch vụ. Đừng nhập CCCD, số điện " +
@@ -132,28 +158,38 @@ function AnswerFeedback({ reply }: { reply: ChatResponse }) {
 function AssistantReply({ reply, here }: { reply: ChatResponse; here: string }) {
   // Đăng nhập xong thì quay lại trang đang xem.
   const linkUrl = (link: ChatLink) => (link.url === "/login" ? loginPathFor(here) : link.url);
+  const displayAnswer = formatAnswerText(reply.answer);
+  const seenSources = new Set<string>();
+  const citations = reply.citations
+    .map((citation) => ({
+      citation,
+      name: formatCitationName(citation.title, citation.heading),
+    }))
+    .filter(({ citation, name }) => {
+      const key = `${name}|${citation.source_url ?? ""}`;
+      if (seenSources.has(key)) return false;
+      seenSources.add(key);
+      return true;
+    });
   return (
     <div className="flex flex-col gap-2 rounded-[1rem] bg-field px-3.5 py-2.5">
-      <p className="m-0 text-[0.9375rem] leading-relaxed whitespace-pre-line">{reply.answer}</p>
-      {reply.citations.length > 0 ? (
+      <p className="m-0 text-[0.9375rem] leading-relaxed whitespace-pre-line">{displayAnswer}</p>
+      {citations.length > 0 ? (
         <div className="text-[0.8125rem]">
           <span className="font-bold">Nguồn:</span>
           <ul aria-label="Nguồn trích dẫn" className="m-0 flex list-none flex-col gap-0.5 p-0">
-            {reply.citations.map((citation) => {
-              const name = citation.heading
-                ? `${citation.title}: ${citation.heading}`
-                : citation.title;
-              return (
-                <li key={citation.chunk_id}>
-                  [{citation.label}]{" "}
+            {citations.map(({ citation, name }) => (
+              <li key={citation.chunk_id} className="flex gap-1.5">
+                <span aria-hidden="true">•</span>
+                <span>
                   {citation.source_url ? (
                     <SmartLink href={citation.source_url}>{name}</SmartLink>
                   ) : (
                     name
                   )}
-                </li>
-              );
-            })}
+                </span>
+              </li>
+            ))}
           </ul>
         </div>
       ) : null}
