@@ -4,9 +4,10 @@ import { AI_PREFIX, type ChatResponse, type RecommendationItem } from "@/lib/ai/
 import { matchFaq } from "@/lib/ai/faq-fallback";
 import { seedEvents, type SeedEvent } from "../seed";
 import { state } from "../db";
+import { statsOf } from "./finance";
 import { mockService, noContent, problem } from "./typed";
 
-// Mock ai-service (AI-03 gợi ý, AI-06 chat, AI-09 interactions) cho `dev:mock` và Vitest.
+// Mock ai-service (AI-03 gợi ý, AI-06 chat, AI-09 interactions, AI-15 công cụ ban tổ chức) cho `dev:mock` và Vitest.
 // Dữ liệu là dữ liệu giả: thể loại gán tay cho các sự kiện seed, điểm số cố định, câu trả lời chat
 // lấy nguyên văn FAQ seed. Không có LLM nào được gọi.
 
@@ -179,6 +180,52 @@ export const aiHandlers = [
   api.post("/v1/interactions", () => noContent()),
 
   api.put("/v1/chat/messages/{message_id}/feedback", () => noContent()),
+
+  // AI-15: văn bản cố định (không có LLM), cùng dạng response với ai-service; số liệu lấy từ mock finance.
+  api.post("/v1/organizer/description-draft", async ({ request }) => {
+    const body = await request.json();
+    const category = CATEGORIES.find((c) => c.slug === body.category)?.name;
+    return HttpResponse.json({
+      mode: "LLM",
+      reason: null,
+      text:
+        `[mock] ${body.title} là đêm diễn${category ? ` ${category}` : ""} dành cho khán giả yêu âm nhạc.\n\n` +
+        `Hẹn gặp bạn tại ${body.venue}.`,
+      is_draft: true,
+      notice: "Bản nháp do AI gợi ý. Hãy kiểm tra, sửa và bổ sung trước khi lưu.",
+      model: "mock-llm",
+      prompt_version: "description-draft.v1+mock",
+    });
+  }),
+
+  api.post("/v1/organizer/events/{id}/sales-summary", ({ params }) => {
+    const stats = statsOf(params.id);
+    if (!stats) return problem(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện");
+    const sum = (key: "gross_vnd" | "net_vnd" | "vat_vnd", category?: string) =>
+      stats.revenue
+        .filter((row) => !category || row.category === category)
+        .reduce((acc, row) => acc + Number(row[key]), 0);
+    const figures = {
+      tickets_sold: stats.sales.reduce((acc, row) => acc + row.sold, 0),
+      ticket_gross_vnd: sum("gross_vnd", "TICKET"),
+      merch_gross_vnd: sum("gross_vnd", "MERCH"),
+      gross_vnd: sum("gross_vnd"),
+      net_vnd: sum("net_vnd"),
+      vat_vnd: sum("vat_vnd"),
+    };
+    return HttpResponse.json({
+      event_id: stats.event_id,
+      title: stats.title,
+      mode: "LLM",
+      reason: null,
+      text: `[mock] ${stats.title} đã bán ${figures.tickets_sold.toLocaleString("vi-VN")} vé.`,
+      figures,
+      notice:
+        "AI chỉ diễn đạt lại số liệu từ hệ thống tài chính; các con số gốc nằm ngay bên dưới.",
+      model: "mock-llm",
+      prompt_version: "sales-summary.v1+mock",
+    });
+  }),
 
   api.post("/v1/chat", async ({ request }) => {
     const body = await request.json();

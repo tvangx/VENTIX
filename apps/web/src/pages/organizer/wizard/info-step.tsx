@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { DescriptionDraftAssist } from "@/components/ai/organizer-ai";
 import { Button } from "@/components/ui/button";
 import { useCreateVenue, useSaveEvent, useVenues, type EventBundle } from "@/lib/organizer/api";
 import { isVersionConflict, organizerErrorMessage } from "@/lib/organizer/errors";
@@ -188,6 +189,13 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
           onChange={(e) => set("description")(e.target.value)}
           error={errors.description}
         />
+        {readOnly ? null : (
+          <DescriptionDraftAssist
+            title={form.title}
+            venueName={venue?.name}
+            onUse={(text) => set("description")(text)}
+          />
+        )}
         <fieldset className="m-0 flex min-w-0 flex-col gap-4 rounded-[1.125rem] border-2 border-foreground/10 p-4 md:p-5">
           <legend className="px-1 text-sm font-bold">Lịch diễn</legend>
           <div className="grid gap-4 sm:grid-cols-2">

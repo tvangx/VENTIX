@@ -27,7 +27,7 @@ function page<T extends { id: string }>(items: T[], request: Request) {
 }
 
 /** Thống kê theo ghế đã bán + đơn đã thanh toán trong mock; VAT tách theo ADR-0012. */
-function statsOf(eventId: string): StatsResponse | null {
+export function statsOf(eventId: string): StatsResponse | null {
   const event = findEvent(eventId);
   if (!event) return null;
   const sold = soldSeats(eventId);
