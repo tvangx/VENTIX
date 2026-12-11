@@ -30,6 +30,8 @@ function seedPublished() {
     status: "PUBLISHED",
     description: "",
     banner_key: null,
+    banner_url: null,
+    thumbnail_url: null,
   });
   for (const c of event.ticket_classes) {
     state.organizer.ticketClasses.set(c.id, { ...META, ...c, event_id: id });

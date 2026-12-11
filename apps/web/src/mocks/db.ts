@@ -50,6 +50,8 @@ export interface MockUser {
   version?: number;
   created_at?: string;
   last_login_at?: string | null;
+  locked_at?: string | null;
+  lock_reason?: string | null;
 }
 
 export interface AccessGrant {

@@ -3,99 +3,111 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { identityApi } from "@/lib/api";
+import { identityApi, toProblem } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
 import { ME_QUERY_KEY } from "@/lib/auth/auth-api";
 
 const newKey = () => ({ "Idempotency-Key": crypto.randomUUID() });
 
-/** Đăng ký ban tổ chức (UC-02): gửi thông tin, gửi giấy phép, rồi chờ duyệt. */
+function applyError(error: unknown): string {
+  return toProblem(error)?.code === "ORGANIZER_APPLICATION_PENDING"
+    ? "Bạn đã có hồ sơ đang chờ duyệt. Đã tải lại hồ sơ của bạn."
+    : "Lỗi: chưa gửi được. Kiểm tra thông tin rồi thử lại.";
+}
+
+/**
+ * Đăng ký ban tổ chức (UC-02): gửi thông tin, gửi giấy phép, rồi chờ duyệt.
+ * Hồ sơ của tôi lấy từ server (`GET /v1/organizer-applications/me`, mới nhất trước), không nhớ trên máy.
+ */
 export function ApplyOrganizer() {
-  // API không có "hồ sơ của tôi" nên nhớ mã hồ sơ trên máy này.
-  const storageKey = `ventix:organizer-application:${useAccount()}`;
-  const [id, setId] = useState(() => localStorage.getItem(storageKey));
+  const account = useAccount();
   const queryClient = useQueryClient();
-  const application = useQuery({
-    queryKey: ["organizer-application", id],
-    enabled: id !== null,
+  const mine = useQuery({
+    queryKey: ["organizer-application", "me", account],
     staleTime: 0,
     queryFn: async () => {
-      const path = { organizerId: id ?? "" };
-      const data = await identityApi.get("/v1/organizer-applications/{organizerId}", { path });
+      const { data } = await identityApi.get("/v1/organizer-applications/me");
       // Vừa được duyệt: tải lại quyền để vào hậu trường.
-      if (data.status === "APPROVED") {
+      if (data[0]?.status === "APPROVED") {
         void queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
       }
       return data;
     },
   });
+  // Người dùng bấm "Đăng ký lại" sau khi hồ sơ bị từ chối.
+  const [reapply, setReapply] = useState(false);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["organizer-application"] });
   const send = useMutation({
-    mutationFn: async (form: FormData) => {
-      if (id === null) {
-        const created = await identityApi.post("/v1/organizer-applications", {
+    mutationFn: async (input: { applicationId: string | null; form: FormData }) => {
+      const { applicationId, form } = input;
+      if (applicationId === null) {
+        await identityApi.post("/v1/organizer-applications", {
           body: {
             company_name: String(form.get("company_name")).trim(),
             tax_code: String(form.get("tax_code")).trim() || undefined,
           },
           headers: newKey(),
         });
-        localStorage.setItem(storageKey, created.id);
-        setId(created.id);
+        setReapply(false);
         return;
       }
       form.set("doc_type", "BUSINESS_LICENSE");
       await identityApi.post("/v1/organizer-applications/{organizerId}/documents", {
-        path: { organizerId: id },
+        path: { organizerId: applicationId },
         body: form,
         headers: newKey(),
       });
-      await application.refetch();
     },
+    // Kể cả khi lỗi (ví dụ 409 đã có hồ sơ chờ duyệt) cũng tải lại để hiện đúng trạng thái.
+    onSettled: refresh,
   });
 
-  if (id !== null && !application.data && !application.isError) {
-    return <p role="status">Đang tải hồ sơ…</p>;
-  }
-  if (id !== null && (application.isError || application.data?.status !== "PENDING")) {
-    const rejected = application.data?.status === "REJECTED";
+  if (mine.isPending) return <p role="status">Đang tải hồ sơ…</p>;
+  if (mine.isError) {
     return (
       <>
-        <p className="m-0 text-lg">
-          {rejected ? "Hồ sơ đăng ký đã bị từ chối." : "Chưa mở được hồ sơ đăng ký."}
-        </p>
-        <Button
-          type="button"
-          onClick={() => {
-            if (!rejected) return void application.refetch();
-            localStorage.removeItem(storageKey);
-            setId(null);
-          }}
-        >
-          {rejected ? "Đăng ký lại" : "Thử lại"}
+        <p className="m-0 text-lg">Chưa mở được hồ sơ đăng ký.</p>
+        <Button type="button" onClick={() => void mine.refetch()}>
+          Thử lại
         </Button>
       </>
     );
   }
-  if (application.data?.documents.length) {
+
+  const latest = mine.data[0];
+  if (latest?.status === "REJECTED" && !reapply) {
+    return (
+      <>
+        <p className="m-0 text-lg">Hồ sơ đăng ký “{latest.company_name}” đã bị từ chối.</p>
+        <Button type="button" onClick={() => setReapply(true)}>
+          Đăng ký lại
+        </Button>
+      </>
+    );
+  }
+  if (latest?.status === "PENDING" && latest.documents.length > 0) {
     return (
       <>
         <p className="m-0 text-lg">Hồ sơ đã gửi, đang chờ duyệt.</p>
-        <Button type="button" variant="outline" onClick={() => void application.refetch()}>
+        <p className="m-0 text-muted-foreground">Tổ chức: {latest.company_name}</p>
+        <Button type="button" variant="outline" onClick={() => void mine.refetch()}>
           Kiểm tra lại
         </Button>
       </>
     );
   }
+  // Đã có hồ sơ chờ duyệt nhưng chưa có giấy phép thì bổ sung giấy phép; ngược lại tạo hồ sơ mới.
+  const applicationId = latest?.status === "PENDING" ? latest.id : null;
   return (
     <form
-      key={id}
+      key={applicationId ?? "new"}
       className="flex w-full max-w-md flex-col gap-5"
       onSubmit={(event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        send.mutate(new FormData(event.currentTarget));
+        send.mutate({ applicationId, form: new FormData(event.currentTarget) });
       }}
     >
-      {id === null ? (
+      {applicationId === null ? (
         <>
           <p className="m-0 text-lg">Đăng ký ban tổ chức để tạo sự kiện.</p>
           <Field
@@ -117,9 +129,9 @@ export function ApplyOrganizer() {
           required
         />
       )}
-      {send.isError ? <Alert>Lỗi: chưa gửi được. Kiểm tra thông tin rồi thử lại.</Alert> : null}
+      {send.isError ? <Alert>{applyError(send.error)}</Alert> : null}
       <Button type="submit" size="lg" className="self-start" disabled={send.isPending}>
-        {id === null ? "Tiếp tục" : "Gửi hồ sơ"}
+        {applicationId === null ? "Tiếp tục" : "Gửi hồ sơ"}
       </Button>
     </form>
   );

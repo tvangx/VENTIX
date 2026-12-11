@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatTime, formatVnd } from "@/lib/catalog/format";
+import { bannerSrc } from "@/lib/catalog/sale";
 import {
   isEditable,
   STATUS_LABEL,
@@ -253,20 +254,21 @@ function PreviewCard({
   bannerPreview: string | null;
 }) {
   const event = bundle?.event;
+  const savedBanner = event ? bannerSrc(event.banner_key, event.banner_url) : null;
   const classes = [...(bundle?.ticketClasses ?? [])].sort((a, b) => b.price_vnd - a.price_vnd);
   return (
     <aside aria-label="Xem trước" className="flex flex-[1_1_18.75rem] flex-col gap-3.5">
       <h2 className="m-0 font-serif text-[1.375rem] font-medium italic">khán giả sẽ thấy…</h2>
       <div className="bg-[#1c1c20] text-[#f4f4f5] ring-[#3f3f46] md:rotate-[1.5deg] dark:ring-2">
-        {bannerPreview ? (
+        {bannerPreview || savedBanner ? (
           <img
-            src={bannerPreview}
-            alt="Ảnh banner đã chọn"
+            src={bannerPreview ?? savedBanner ?? undefined}
+            alt={bannerPreview ? "Ảnh banner đã chọn" : "Banner đã lưu"}
             className="block h-[10.625rem] w-full object-cover"
           />
         ) : (
           <div className="flex h-[10.625rem] items-end bg-[#27272a] p-4 font-serif text-2xl italic text-[#a7e8c5]">
-            {event?.banner_key ? "Đã có banner" : "Chưa có banner"}
+            {event?.banner_key ? "Banner chưa hiển thị được" : "Chưa có banner"}
           </div>
         )}
         <div className="flex flex-col gap-2 p-[1.125rem]">

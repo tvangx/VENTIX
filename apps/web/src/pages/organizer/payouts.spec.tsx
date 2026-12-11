@@ -56,6 +56,8 @@ function seedEndedEventWithOrder() {
     status: "PUBLISHED",
     description: "",
     banner_key: null,
+    banner_url: null,
+    thumbnail_url: null,
   });
   const order: MockOrder = {
     id: "40000000-0000-4000-8000-00000000f001",

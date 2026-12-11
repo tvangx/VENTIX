@@ -5,6 +5,7 @@ import {
   SERVICE_PREFIX,
   type EventPaths,
   type FinancePaths,
+  type IdentityPaths,
   type MerchPaths,
   type TicketPaths,
 } from "@/lib/api";
@@ -78,4 +79,10 @@ export const organizerMerchApi = createServiceClient<MerchPaths>(
 export const organizerTicketApi = createServiceClient<TicketPaths>(
   organizerHttp,
   SERVICE_PREFIX.ticket,
+);
+
+/** Client identity-service gắn token tenant (nhân viên STAFF của ban tổ chức). */
+export const organizerIdentityApi = createServiceClient<IdentityPaths>(
+  organizerHttp,
+  SERVICE_PREFIX.identity,
 );

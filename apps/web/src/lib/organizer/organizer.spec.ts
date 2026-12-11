@@ -51,6 +51,8 @@ function bundle(over: Partial<EventBundle> = {}): EventBundle {
       title: "Đêm nhạc",
       description: "",
       banner_key: null,
+      banner_url: null,
+      thumbnail_url: null,
       start_at: "2027-03-13T13:00:00.000Z",
       end_at: "2027-03-13T16:00:00.000Z",
       version: 0,

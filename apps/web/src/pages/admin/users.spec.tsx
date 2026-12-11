@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeAll, expect, it } from "vitest";
-import { DEMO_PASSWORD, DEMO_USERS, setRefreshSession, state } from "@/mocks/db";
+import { DEMO_PASSWORD, DEMO_USERS, setRefreshSession, state, userById } from "@/mocks/db";
 import { mockServer } from "@/mocks/node";
 import { renderApp, setupAppHarness } from "@/test/app-harness";
 
@@ -87,7 +87,7 @@ it("khóa tài khoản phải có lý do; khóa xong người đó không đăng
     body: JSON.stringify({ email: DEMO_USERS.user.email, password: DEMO_PASSWORD }),
   });
   expect(login.status).toBe(403);
-  expect(((await login.json()) as { code: string }).code).toBe("ACCOUNT_LOCKED");
+  expect(((await login.json()) as { code: string }).code).toBe("USER_LOCKED");
 
   await user.type(screen.getByLabelText("Lý do"), "Đã xác minh lại");
   await user.click(screen.getByRole("button", { name: "Mở khóa tài khoản" }));
@@ -103,12 +103,54 @@ it("Admin không tự khóa được tài khoản của mình", async () => {
   expect(screen.queryByRole("button", { name: "Khóa tài khoản" })).toBeNull();
 });
 
-it("server chưa có API (issue #192) thì báo rõ thay vì lỗi chung", async () => {
+it("lỗi tải danh sách thì báo lỗi và cho thử lại", async () => {
   mockServer.use(
-    http.get("*/identity/v1/admin/users", () => new HttpResponse(null, { status: 404 })),
+    http.get("*/identity/v1/admin/users", () => new HttpResponse(null, { status: 500 })),
   );
   openAsAdmin("/admin/users");
   expect(
-    await screen.findByText("Máy chủ chưa có API quản lý người dùng", {}, { timeout: 4000 }),
+    await screen.findByText("Lỗi: chưa tải được danh sách người dùng.", {}, { timeout: 4000 }),
   ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
+});
+
+it("khóa: server từ chối CANNOT_LOCK_SELF hoặc xung đột version thì báo đúng lỗi", async () => {
+  openAsAdmin(`/admin/users/${DEMO_USERS.user.id}`);
+  const user = userEvent.setup();
+  await screen.findByText(DEMO_USERS.user.email, {}, { timeout: 4000 });
+  const lockUrl = `*/identity/v1/admin/users/${DEMO_USERS.user.id}/lock`;
+  const fail = (status: number, code: string) =>
+    http.post(
+      lockUrl,
+      () =>
+        HttpResponse.json(
+          { type: "about:blank", title: code, status, code },
+          { status, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      { once: true },
+    );
+
+  mockServer.use(fail(409, "CANNOT_LOCK_SELF"));
+  await user.type(screen.getByLabelText("Lý do"), "Thử");
+  await user.click(screen.getByRole("button", { name: "Khóa tài khoản" }));
+  expect(await screen.findByText("Không thể tự khóa tài khoản của mình.")).toBeTruthy();
+
+  mockServer.use(fail(409, "USER_VERSION_CONFLICT"));
+  await user.click(screen.getByRole("button", { name: "Khóa tài khoản" }));
+  expect(
+    await screen.findByText("Tài khoản vừa được Admin khác thay đổi. Dữ liệu đã được tải lại."),
+  ).toBeTruthy();
+  expect(userById(DEMO_USERS.user.id)?.status ?? "ACTIVE").toBe("ACTIVE");
+});
+
+it("trang chi tiết tài khoản bị khóa hiện lý do và thời điểm khóa", async () => {
+  const target = userById(DEMO_USERS.user.id);
+  if (!target) throw new Error("thiếu người dùng demo");
+  target.status = "LOCKED";
+  target.version = 3;
+  target.locked_at = "2026-12-01T03:00:00.000Z";
+  target.lock_reason = "Chargeback liên tiếp";
+  openAsAdmin(`/admin/users/${DEMO_USERS.user.id}`);
+  expect(await screen.findByText(/Chargeback liên tiếp/, {}, { timeout: 4000 })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Mở khóa tài khoản" })).toBeTruthy();
 });

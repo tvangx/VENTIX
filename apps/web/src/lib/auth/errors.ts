@@ -16,7 +16,7 @@ const MESSAGES: Record<string, string> = {
   GOOGLE_TOKEN_INVALID: "Không hoàn tất được đăng nhập Google. Thử lại sau.",
   GOOGLE_ACCOUNT_UNAVAILABLE: "Tài khoản Google này không dùng được để đăng nhập.",
   ORIGIN_FORBIDDEN: "Trang này không được phép đăng nhập vào hệ thống.",
-  ACCOUNT_LOCKED: "Tài khoản đã bị khóa. Liên hệ ban quản trị để được hỗ trợ.",
+  USER_LOCKED: "Tài khoản đã bị khóa. Liên hệ ban quản trị để được hỗ trợ.",
 };
 
 export const NETWORK_ERROR_MESSAGE = "Không kết nối được máy chủ. Thử lại sau.";

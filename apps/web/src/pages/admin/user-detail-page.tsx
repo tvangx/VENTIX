@@ -8,7 +8,6 @@ import { toProblem } from "@/lib/api";
 import { useMe } from "@/lib/auth/auth-api";
 import {
   ROLE_LABELS,
-  isMissingApi,
   rolesOfUser,
   useAdminUser,
   useSetUserLock,
@@ -17,7 +16,7 @@ import {
 import { formatDateTime } from "@/lib/catalog/format";
 import { TextAreaField } from "../organizer/wizard/form-parts";
 import { AdminPage, QueryState } from "./admin-layout";
-import { MissingApiNotice, StatusBadge } from "./users-page";
+import { StatusBadge } from "./users-page";
 
 const APPLICATION_LABELS: Record<string, string> = {
   PENDING: "Chờ duyệt",
@@ -44,13 +43,9 @@ export function AdminUserDetailPage() {
         <ChevronLeft aria-hidden="true" className="size-4" />
         Danh sách người dùng
       </Link>
-      {user.isError && isMissingApi(user.error) ? (
-        <MissingApiNotice />
-      ) : (
-        <QueryState query={user}>
-          {(data) => <UserDetail key={data.version} user={data} />}
-        </QueryState>
-      )}
+      <QueryState query={user}>
+        {(data) => <UserDetail key={data.version} user={data} />}
+      </QueryState>
     </AdminPage>
   );
 }
@@ -90,6 +85,12 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
             ["Phiên đang mở", user.active_sessions.toLocaleString("vi-VN")],
           ]}
         />
+        {user.status === "LOCKED" && (user.lock_reason || user.locked_at) ? (
+          <Alert tone="info" title="Tài khoản đang bị khóa">
+            {user.locked_at ? `Từ ${formatDateTime(user.locked_at)}. ` : ""}
+            {user.lock_reason ? `Lý do: ${user.lock_reason}` : ""}
+          </Alert>
+        ) : null}
         {user.organizer_applications.length > 0 ? (
           <div className="flex flex-col gap-2">
             <b className="text-sm tracking-[0.06em] text-muted-foreground uppercase">
@@ -116,6 +117,7 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
 const LOCK_ERRORS: Record<string, string> = {
   CANNOT_LOCK_SELF: "Không thể tự khóa tài khoản của mình.",
   LAST_ADMIN: "Không thể khóa Admin cuối cùng của hệ thống.",
+  USER_NOT_FOUND: "Không tìm thấy tài khoản này, có thể đã bị xóa.",
   USER_VERSION_CONFLICT: "Tài khoản vừa được Admin khác thay đổi. Dữ liệu đã được tải lại.",
 };
 

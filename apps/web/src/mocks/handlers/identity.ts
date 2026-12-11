@@ -5,6 +5,7 @@ import {
   DEMO_USERS,
   issueAccessToken,
   MOCK_OTP,
+  type MockUser,
   mockId,
   rolesOf,
   savePersistedUsers,
@@ -18,6 +19,31 @@ type Application = IdentitySchemas["schemas"]["ApplicationResponseDto"];
 type DocumentMeta = IdentitySchemas["schemas"]["DocumentResponseDto"];
 
 const api = mockService<IdentityPaths>(SERVICE_PREFIX.identity);
+
+/** ADMIN, hoặc người có token tenant của đúng organizer này. */
+function staffGate(request: Request, organizerId: string) {
+  const auth = authenticate(request);
+  if (!auth.ok) return auth.response;
+  if (isAdmin(auth.roles)) return null;
+  if (auth.grant.organizerId !== organizerId) {
+    return problem(403, "TENANT_MISMATCH", "Không có quyền với organizer này");
+  }
+  return null;
+}
+
+function staffOf(organizerId: string) {
+  return [...state.users.values()].filter((u) =>
+    u.memberships.some((m) => m.role === "STAFF" && m.organizer_id === organizerId),
+  );
+}
+
+const staffView = (organizerId: string) => (user: MockUser) => ({
+  user_id: user.id,
+  email: user.email,
+  organizer_id: organizerId,
+  role: "STAFF" as const,
+  created_at: user.created_at ?? "2026-09-01T00:00:00.000Z",
+});
 const MAX_UPLOAD_BYTES = 1024 * 1024;
 const ALLOWED_UPLOAD_TYPES = new Set(["application/pdf", "image/png", "image/jpeg"]);
 
@@ -140,7 +166,7 @@ export const identityHandlers = [
       return problem(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng");
     }
     if (user.status === "LOCKED") {
-      return problem(403, "ACCOUNT_LOCKED", "Tài khoản đã bị khóa");
+      return problem(403, "USER_LOCKED", "Tài khoản đã bị khóa");
     }
     user.last_login_at = new Date().toISOString();
     setRefreshSession(user.id);
@@ -233,6 +259,13 @@ export const identityHandlers = [
     if (idem.replay) {
       return HttpResponse.json(idem.replay, { status: 201 });
     }
+    // Như server: mỗi người chỉ có một hồ sơ đang chờ duyệt.
+    const hasPending = [...state.applications.values()].some(
+      (a) => a.owner_user_id === auth.grant.userId && a.status === "PENDING",
+    );
+    if (hasPending) {
+      return problem(409, "ORGANIZER_APPLICATION_PENDING", "Bạn đã có hồ sơ đang chờ duyệt");
+    }
     const application: Application = {
       id: mockId("10000000"),
       owner_user_id: auth.grant.userId,
@@ -247,6 +280,20 @@ export const identityHandlers = [
     state.documents.set(application.id, []);
     idem.save(application);
     return HttpResponse.json(application, { status: 201 });
+  }),
+
+  // Phải đứng trước `/{organizerId}` để "me" không bị coi là mã hồ sơ.
+  api.get("/v1/organizer-applications/me", ({ request }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const data = [...state.applications.values()]
+      .filter((application) => application.owner_user_id === auth.grant.userId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((application) => ({
+        ...application,
+        documents: state.documents.get(application.id) ?? [],
+      }));
+    return HttpResponse.json({ data });
   }),
 
   api.get("/v1/organizer-applications/{organizerId}", ({ request, params }) => {
@@ -341,6 +388,54 @@ export const identityHandlers = [
     const last = page[page.length - 1];
     const hasMore = start >= 0 && start + limit < all.length;
     return HttpResponse.json({ data: page, next_cursor: hasMore && last ? last.id : null });
+  }),
+
+  // ---------- Nhân viên (STAFF) của organizer: token tenant của đúng organizer, hoặc Admin ----------
+  api.get("/v1/organizers/{organizerId}/staff", ({ request, params }) => {
+    const gate = staffGate(request, params.organizerId);
+    if (gate) return gate;
+    return HttpResponse.json({
+      data: staffOf(params.organizerId).map(staffView(params.organizerId)),
+    });
+  }),
+
+  api.post("/v1/organizers/{organizerId}/staff", async ({ request, params }) => {
+    const gate = staffGate(request, params.organizerId);
+    if (gate) return gate;
+    const body = await request.json();
+    const email = String(body?.email ?? "")
+      .trim()
+      .toLowerCase();
+    if (!email.includes("@")) return problem(400, "VALIDATION_FAILED", "Email không hợp lệ");
+    const user = [...state.users.values()].find((u) => u.email.toLowerCase() === email);
+    if (!user) {
+      return problem(404, "USER_NOT_FOUND", "Chưa có tài khoản với email này");
+    }
+    if ((user.status ?? "ACTIVE") !== "ACTIVE") {
+      return problem(409, "USER_NOT_ACTIVE", "Tài khoản này không khả dụng");
+    }
+    const current = user.memberships.find((m) => m.role === "STAFF");
+    if (current && current.organizer_id !== params.organizerId) {
+      return problem(409, "STAFF_SCOPE_CONFLICT", "Người này đang là nhân viên của organizer khác");
+    }
+    if (!current) {
+      user.memberships.push({ organizer_id: params.organizerId, role: "STAFF" });
+      savePersistedUsers();
+    }
+    return HttpResponse.json(staffView(params.organizerId)(user), { status: 201 });
+  }),
+
+  api.delete("/v1/organizers/{organizerId}/staff/{userId}", ({ request, params }) => {
+    const gate = staffGate(request, params.organizerId);
+    if (gate) return gate;
+    const user = userById(params.userId);
+    if (user) {
+      user.memberships = user.memberships.filter(
+        (m) => !(m.role === "STAFF" && m.organizer_id === params.organizerId),
+      );
+      savePersistedUsers();
+    }
+    return noContent();
   }),
 
   api.patch("/v1/admin/organizer-applications/{organizerId}", async ({ request, params }) => {

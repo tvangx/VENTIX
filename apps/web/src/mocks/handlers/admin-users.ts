@@ -19,7 +19,7 @@ function view(user: MockUser) {
     roles: user.roles,
     memberships: user.memberships,
     status: user.status ?? "ACTIVE",
-    providers: user.password === null ? ["google"] : ["password"],
+    providers: user.password === null ? (["google"] as const) : (["password"] as const),
     created_at: user.created_at ?? "2026-09-01T00:00:00.000Z",
     last_login_at: user.last_login_at ?? null,
     version: user.version ?? 0,
@@ -73,6 +73,8 @@ function setLock(lock: boolean) {
     const status: Status = lock ? "LOCKED" : "ACTIVE";
     if ((user.status ?? "ACTIVE") !== status) {
       user.status = status;
+      user.locked_at = lock ? new Date().toISOString() : null;
+      user.lock_reason = lock ? reason : null;
       user.version = (user.version ?? 0) + 1;
       if (lock) revokeSessions(user.id);
       const previous = state.audit[state.audit.length - 1];
@@ -131,7 +133,9 @@ export const adminUserHandlers = [
     ).length;
     return HttpResponse.json({
       ...view(user),
-      kyc_status: "NONE",
+      kyc_status: "NONE" as const,
+      locked_at: user.status === "LOCKED" ? (user.locked_at ?? null) : null,
+      lock_reason: user.status === "LOCKED" ? (user.lock_reason ?? null) : null,
       active_sessions: sessions,
       organizer_applications: [...state.applications.values()]
         .filter((app) => app.owner_user_id === user.id)
