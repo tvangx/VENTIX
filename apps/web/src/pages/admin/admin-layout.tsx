@@ -2,6 +2,7 @@ import {
   Building2,
   CalendarCheck,
   Inbox,
+  Banknote,
   Landmark,
   Scale,
   Ticket,
@@ -17,6 +18,7 @@ import { Outlet } from "react-router-dom";
 import { ConsoleShell } from "@/components/layout/console-shell";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth/auth-api";
+import { useDemoToolsEnabled } from "@/lib/money-flow-demo";
 
 const NAV = [
   ["/admin/events", "Duyệt sự kiện", CalendarCheck],
@@ -31,16 +33,20 @@ const NAV = [
   ["/admin/dlq", "Tin lỗi", Inbox],
 ] as const;
 
+/** Chỉ hiện khi payment chạy cổng giả và bật công cụ demo (ADR-0035); ẩn hẳn ở vnpay/production. */
+const DEMO_NAV = [["/admin/money-flow", "Luồng tiền (demo)", Banknote]] as const;
+
 /** Khu quản trị (V-105 `Admin-D`/`Admin-M`). Server kiểm tra quyền ở từng API. */
 export function AdminLayout() {
   const me = useMe();
   const isAdmin = me.data?.roles.includes("ADMIN") ?? false;
+  const demoTools = useDemoToolsEnabled();
   return (
     <ConsoleShell
       label="Quản trị"
       tagline="phòng điều hành"
       tone="bg-[#11804a]"
-      items={isAdmin ? NAV : []}
+      items={isAdmin ? (demoTools ? [...NAV, ...DEMO_NAV] : NAV) : []}
     >
       {isAdmin ? (
         <Outlet />
