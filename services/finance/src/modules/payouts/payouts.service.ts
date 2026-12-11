@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { AuthUser, assertSameOrganizer } from "@ticketing/auth-guard";
 import { ProblemException } from "@ticketing/common";
-import { newMessage } from "@ticketing/event-contracts";
+import { newMessage, ORGANIZER_PAYOUT_TRANSITIONS } from "@ticketing/event-contracts";
 import { OutboxService, SqlExecutor } from "@ticketing/outbox-inbox";
 import { ENV } from "../../app.tokens";
 import { Env } from "../../config/env.schema";
@@ -47,6 +47,7 @@ interface PayoutRow {
   id: string;
   organizer_id: string;
   event_id: string;
+  event_title: string | null;
   status: PayoutStatus;
   ledger_accrued: boolean;
   gross_vnd: string;
@@ -104,7 +105,7 @@ interface OpenClawbackRow {
   version: number;
 }
 
-const PAYOUT_COLUMNS = `id, organizer_id, event_id, status, ledger_accrued,
+const PAYOUT_COLUMNS = `id, organizer_id, event_id, event_title, status, ledger_accrued,
   gross_vnd::text, vat_vnd::text, net_vnd::text, ticket_net_vnd::text, merch_net_vnd::text,
   platform_fee_rate::text, platform_fee_vnd::text, organizer_share_vnd::text,
   clawback_deducted_vnd::text, payout_amount_vnd::text, record_count,
@@ -121,6 +122,7 @@ function toPayoutView(row: PayoutRow) {
     id: row.id,
     organizer_id: row.organizer_id,
     event_id: row.event_id,
+    event_title: row.event_title,
     status: row.status,
     ledger_accrued: row.ledger_accrued,
     gross_vnd: row.gross_vnd,
@@ -206,6 +208,36 @@ export class PayoutsService {
     await exec.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 406))", [
       `finance:evt:${eventId.toLowerCase()}`,
     ]);
+  }
+
+  /** ADR-0030: báo cho người yêu cầu payout qua Outbox, cùng transaction với lần chuyển trạng thái. */
+  async emitStatusChanged(
+    exec: SqlExecutor,
+    payout: Pick<
+      PayoutRow,
+      "id" | "organizer_id" | "event_id" | "event_title" | "requested_by" | "payout_amount_vnd"
+    >,
+    transition: (typeof ORGANIZER_PAYOUT_TRANSITIONS)[number],
+    traceId?: string,
+  ): Promise<void> {
+    await this.outbox.add(
+      exec,
+      newMessage(
+        "OrganizerPayoutStatusChanged",
+        {
+          transition_id: randomUUID(),
+          transition,
+          payout_id: payout.id,
+          organizer_id: payout.organizer_id,
+          event_id: payout.event_id,
+          event_title: payout.event_title,
+          recipient_user_id: payout.requested_by,
+          payout_amount_vnd: Number(payout.payout_amount_vnd),
+        },
+        { trace_id: traceId, tenant_id: payout.organizer_id },
+      ),
+      payout.id,
+    );
   }
 
   private async releaseClawbackReservations(exec: SqlExecutor, payoutId: string): Promise<void> {
@@ -589,7 +621,7 @@ export class PayoutsService {
             clawback_deducted_vnd, payout_amount_vnd, record_count,
             period_start, period_end, bank_account_source, bank_account_id,
             bank_snapshot, bank_account_number_enc, bank_account_key_id,
-            requested_by, note
+            requested_by, note, event_title
           ) VALUES (
             $1::uuid, $2::uuid, $3::uuid, 'PENDING_APPROVAL', false,
             $4::bigint, $5::bigint, $6::bigint, $7::bigint, $8::bigint,
@@ -597,7 +629,7 @@ export class PayoutsService {
             $12::bigint, $13::bigint, $14,
             $15::timestamptz, $16::timestamptz, $17, $18::uuid,
             $19::jsonb, $20, $21,
-            $22::uuid, $23
+            $22::uuid, $23, $24
           ) RETURNING ${PAYOUT_COLUMNS}`,
           [
             payoutId,
@@ -623,6 +655,7 @@ export class PayoutsService {
             reEncrypted.keyId,
             user.userId,
             options.note?.trim() || null,
+            event.title,
           ],
         );
 
@@ -996,6 +1029,8 @@ export class PayoutsService {
           payout.id,
         );
 
+        await this.emitStatusChanged(exec, updated, "APPROVED", traceId);
+
         return toPayoutView(updated);
       },
     );
@@ -1073,6 +1108,8 @@ export class PayoutsService {
           payout.id,
         );
 
+        await this.emitStatusChanged(exec, updated, "REJECTED", traceId);
+
         return toPayoutView(updated);
       },
     );
@@ -1143,6 +1180,8 @@ export class PayoutsService {
           ),
           payout.id,
         );
+
+        await this.emitStatusChanged(exec, updated, "HELD", traceId);
 
         return toPayoutView(updated);
       },
@@ -1239,6 +1278,8 @@ export class PayoutsService {
           payout.id,
         );
 
+        await this.emitStatusChanged(exec, updated, "HOLD_RELEASED", traceId);
+
         return toPayoutView(updated);
       },
     );
@@ -1329,6 +1370,8 @@ export class PayoutsService {
           ),
           payout.id,
         );
+
+        await this.emitStatusChanged(exec, updated, "CANCELLED", traceId);
 
         return toPayoutView(updated);
       },
@@ -1494,6 +1537,8 @@ export class PayoutsService {
           ),
           payout.id,
         );
+
+        await this.emitStatusChanged(exec, updated, "PAID", traceId);
 
         return toPayoutView(updated);
       },

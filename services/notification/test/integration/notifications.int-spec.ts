@@ -318,4 +318,76 @@ describe("notifications (integration)", () => {
     expect(await inbox(sellerId)).toHaveLength(2);
     expect(await (await as(randomUUID())).list()).toHaveLength(0);
   });
+
+  it("tells the organizer once per payout transition, without internal reasons or bank data", async () => {
+    const recipient = randomUUID();
+    const base = {
+      payout_id: randomUUID(),
+      organizer_id: randomUUID(),
+      event_id: randomUUID(),
+      event_title: "Đêm nhạc Hà Nội",
+      recipient_user_id: recipient,
+      payout_amount_vnd: 950000,
+    };
+    const paid = newMessage("OrganizerPayoutStatusChanged", {
+      ...base,
+      transition_id: randomUUID(),
+      transition: "PAID",
+    });
+    for (const message of [paid, paid, { ...paid, message_id: randomUUID() }]) await emit(message);
+    const user = await as(recipient);
+    const items = await user.list();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: "Payout đã được chuyển khoản", read: false });
+    expect(items[0].body).toContain("950.000đ");
+    expect(items[0].body).toContain("Đêm nhạc Hà Nội");
+    // Lần giữ khác (transition_id khác) và loại khác đều báo riêng.
+    await emit(
+      newMessage("OrganizerPayoutStatusChanged", {
+        ...base,
+        event_title: null,
+        transition_id: randomUUID(),
+        transition: "HELD",
+      }),
+    );
+    const after = await user.list();
+    expect(after).toHaveLength(2);
+    expect(after.some((n: { body: string }) => n.body.includes("sự kiện của bạn"))).toBe(true);
+    expect(await (await as(randomUUID())).list()).toHaveLength(0);
+  });
+
+  it("tells the organizer once about a clawback and reminds a seller once to add a payout account", async () => {
+    const recipient = randomUUID();
+    const clawback = newMessage("OrganizerClawbackCreated", {
+      clawback_id: randomUUID(),
+      payout_id: randomUUID(),
+      organizer_id: randomUUID(),
+      event_id: randomUUID(),
+      event_title: "Show A",
+      recipient_user_id: recipient,
+      amount_vnd: 120000,
+    });
+    for (const message of [clawback, { ...clawback, message_id: randomUUID() }])
+      await emit(message);
+    const organizer = await as(recipient);
+    const clawbackItems = await organizer.list();
+    expect(clawbackItems).toHaveLength(1);
+    expect(clawbackItems[0].body).toContain("120.000đ");
+
+    const sellerId = randomUUID();
+    const required = newMessage("ResalePayoutAccountRequired", {
+      payout_id: randomUUID(),
+      resale_order_id: randomUUID(),
+      listing_id: randomUUID(),
+      seller_id: sellerId,
+      amount_vnd: 90000,
+    });
+    for (const message of [required, { ...required, message_id: randomUUID() }])
+      await emit(message);
+    const seller = await as(sellerId);
+    const items = await seller.list();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: "Vui lòng đăng ký tài khoản nhận tiền" });
+    expect(items[0].body).toContain("90.000đ");
+  });
 });

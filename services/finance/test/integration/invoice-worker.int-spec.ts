@@ -1,4 +1,4 @@
-import { Topics } from "@ticketing/event-contracts";
+import { Topics, newMessage } from "@ticketing/event-contracts";
 import { fixture } from "../support/finance";
 import { startKafka } from "../support/kafka";
 
@@ -32,6 +32,26 @@ it("paid Kafka order becomes mock invoice and audit via Outbox; worker shuts dow
     });
     const s = await f.seed();
     await producer.connect();
+    // ADR-0030: cổng thanh toán phải về trước đơn.
+    await producer.send({
+      topic: Topics.PAYMENT_EVENTS,
+      messages: [
+        {
+          key: s.order.data.order_id,
+          value: JSON.stringify(
+            newMessage("PaymentSucceeded", {
+              payment_id: s.order.data.payment_id,
+              purpose: "ORDER",
+              order_id: s.order.data.order_id,
+              amount_vnd: 220,
+              provider: "VNPAY",
+              provider_txn_id: "synthetic-txn",
+              paid_at: "2026-11-10T00:00:00.000Z",
+            }),
+          ),
+        },
+      ],
+    });
     await producer.send({
       topic: Topics.BOOKING_ORDERS,
       messages: [{ key: s.order.data.order_id, value: JSON.stringify(s.order) }],
