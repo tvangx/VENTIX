@@ -60,10 +60,16 @@ interface PayoutRow {
   note: string | null;
   version: number;
   created_at: Date;
+  event_id: string | null;
+  event_title: string | null;
+  seller_name: string | null;
 }
 const COLUMNS = `id,escrow_id,resale_order_id,listing_id,payment_id,seller_id,organizer_id,reason,gross_amount_vnd::text,
   platform_fee_rate::text,platform_fee_vnd::text,payout_amount_vnd::text,status,bank_code,bank_name,account_holder_name,
-  account_number_enc,account_number_last4,key_id,approved_at,paid_at,bank_reference,note,hold_reason,held_from,reject_reason,unclaimed_resolution,resolution_note,version,created_at`;
+  account_number_enc,account_number_last4,key_id,approved_at,paid_at,bank_reference,note,hold_reason,held_from,reject_reason,unclaimed_resolution,resolution_note,version,created_at,
+  (SELECT o.event_id FROM resale_order_events o WHERE o.resale_order_id=resale_payouts.resale_order_id) AS event_id,
+  (SELECT e.title FROM resale_order_events o JOIN events_ref e ON e.event_id=o.event_id WHERE o.resale_order_id=resale_payouts.resale_order_id) AS event_title,
+  (SELECT a.account_holder_name FROM seller_payout_accounts a WHERE a.user_id=resale_payouts.seller_id) AS seller_name`;
 
 /** `internal=false` (người bán) ẩn lý do tạm giữ/từ chối: đó là ghi chú nội bộ của Admin. */
 function view(row: PayoutRow, internal = true): ResalePayoutResponse {
@@ -74,6 +80,10 @@ function view(row: PayoutRow, internal = true): ResalePayoutResponse {
     listing_id: row.listing_id,
     payment_id: row.payment_id,
     seller_id: row.seller_id,
+    seller_name: row.seller_name,
+    seller_email: null,
+    event_id: row.event_id,
+    event_title: row.event_title,
     reason: row.reason,
     gross_amount_vnd: row.gross_amount_vnd,
     platform_fee_rate: row.platform_fee_rate,

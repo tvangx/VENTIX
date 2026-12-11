@@ -131,6 +131,12 @@ describe("S-102 authentication over HTTP + PostgreSQL", () => {
     await refresh(cookie).expect(401);
   });
 
+  it("publishes google_enabled=false on the public auth config when Google is not configured", async () => {
+    const res = await request(app.getHttpServer()).get("/v1/auth/config").expect(200);
+    expect(res.body).toEqual({ google_enabled: false });
+    expect(res.headers["cache-control"]).toBe("no-store");
+  });
+
   it("rejects cross-origin session mutations and suspended accounts", async () => {
     await request(app.getHttpServer())
       .post("/v1/auth/login")

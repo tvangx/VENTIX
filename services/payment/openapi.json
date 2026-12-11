@@ -576,6 +576,16 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Creation order of the list; the cursor follows the chosen direction",
+            "schema": {
+              "enum": ["created_at_desc", "created_at_asc"],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -687,7 +697,7 @@
             "bearer": []
           }
         ],
-        "summary": "List refunds within JWT tenant scope, newest first, cursor pagination (50)",
+        "summary": "List refunds within JWT tenant scope, newest first by default (sort), cursor pagination (50)",
         "tags": ["admin-refunds"]
       }
     },

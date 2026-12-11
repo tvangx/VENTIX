@@ -43,6 +43,8 @@ class BatchDto extends ReasonDto {
   )
   event_id!: string;
 }
+const REFUND_SORTS = ["created_at_desc", "created_at_asc"] as const;
+type RefundSort = (typeof REFUND_SORTS)[number];
 class RefundQuery {
   @ApiPropertyOptional({ enum: ["PENDING", "PROCESSING", "SUCCEEDED", "NEEDS_MANUAL"] })
   @IsOptional()
@@ -56,6 +58,14 @@ class RefundQuery {
   @IsOptional()
   @IsUUID()
   order_id?: string;
+  @ApiPropertyOptional({
+    enum: REFUND_SORTS,
+    default: "created_at_desc",
+    description: "Creation order of the list; the cursor follows the chosen direction",
+  })
+  @IsOptional()
+  @IsIn(REFUND_SORTS)
+  sort?: RefundSort;
 }
 const refundView: SchemaObject = {
   type: "object",
@@ -146,7 +156,8 @@ export class RefundController {
   }
   @Get("refunds")
   @ApiOperation({
-    summary: "List refunds within JWT tenant scope, newest first, cursor pagination (50)",
+    summary:
+      "List refunds within JWT tenant scope, newest first by default (sort), cursor pagination (50)",
   })
   @ApiQuery({
     name: "status",
@@ -155,6 +166,7 @@ export class RefundController {
   })
   @ApiQuery({ name: "cursor", required: false, format: "uuid" })
   @ApiQuery({ name: "order_id", required: false, format: "uuid" })
+  @ApiQuery({ name: "sort", required: false, enum: REFUND_SORTS })
   @ApiOkResponse({
     schema: {
       type: "object",
@@ -165,7 +177,7 @@ export class RefundController {
     },
   })
   list(@CurrentUser() user: AuthUser, @Query() query: RefundQuery) {
-    return this.refunds.list(user, query.status, query.cursor, query.order_id);
+    return this.refunds.list(user, query.status, query.cursor, query.order_id, query.sort);
   }
   @Post("refunds/:id/retry")
   @ApiOperation({

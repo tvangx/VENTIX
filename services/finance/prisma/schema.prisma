@@ -43,6 +43,15 @@ model payment_providers {
   created_at DateTime @default(now()) @db.Timestamptz(6)
 }
 
+model resale_order_events {
+  resale_order_id String   @id @db.Uuid
+  listing_id      String   @db.Uuid
+  event_id        String   @db.Uuid
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([event_id], map: "ix_resale_order_events_event")
+}
+
 model finance_discrepancies {
   id            String   @id @db.Uuid
   kind          String

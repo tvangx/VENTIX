@@ -5278,6 +5278,27 @@
             "type": "string",
             "format": "uuid"
           },
+          "seller_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Tên chủ tài khoản nhận tiền mà người bán đã đăng ký tại finance (null nếu chưa đăng ký). Không phải tên hồ sơ identity: finance không giữ snapshot đó (ADR-0033)"
+          },
+          "seller_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "Luôn null cho tới khi identity phát snapshot người dùng (ADR-0033); FE dùng seller_id để tra cứu qua Admin Users"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Sự kiện của vé resale, từ ResaleOrderAwaitingPayment; null với payout tạo trước ADR-0033 hoặc khi chưa nhận sự kiện"
+          },
+          "event_title": {
+            "type": "string",
+            "nullable": true,
+            "description": "Tên sự kiện theo snapshot events_ref của finance; null nếu chưa có snapshot"
+          },
           "reason": {
             "type": "string",
             "enum": ["BUYER_CHECKED_IN", "EVENT_ENDED", "ADMIN"]
@@ -5369,6 +5390,10 @@
           "listing_id",
           "payment_id",
           "seller_id",
+          "seller_name",
+          "seller_email",
+          "event_id",
+          "event_title",
           "reason",
           "gross_amount_vnd",
           "platform_fee_rate",

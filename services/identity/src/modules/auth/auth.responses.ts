@@ -11,6 +11,13 @@ export class RsaJwkDto {
 export class JwksDto {
   @ApiProperty({ type: [RsaJwkDto] }) keys!: RsaJwkDto[];
 }
+export class AuthConfigDto {
+  @ApiProperty({
+    description:
+      "true khi identity có GOOGLE_CLIENT_ID/SECRET; FE dùng để ẩn/hiện nút đăng nhập Google",
+  })
+  google_enabled!: boolean;
+}
 export class GoogleStartDto {
   @ApiProperty({ format: "uri" }) authorization_url!: string;
 }
