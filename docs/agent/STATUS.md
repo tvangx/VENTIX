@@ -68,7 +68,7 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | AI-12 | SHOULD | Đánh giá trong CI + dashboard                         | AI-07                   | Done       | #230 | Đã merge #230; xem runs/AI-12.md              |
 | AI-13 | COULD  | Tìm kiếm ngôn ngữ tự nhiên                            | AI-01, AI-03            | Done       | #231 | Đã merge #231; xem runs/AI-13.md             |
 | AI-14 | COULD  | Công cụ chỉ đọc cho chatbot                           | AI-06                   | Done       | #232 | Đã merge #232; xem runs/AI-14.md             |
-| AI-15 | COULD  | Nháp mô tả sự kiện (+ tóm tắt bán vé)                 | AI-01                   | In progress |     | Xem runs/AI-15.md                               |
+| AI-15 | COULD  | Nháp mô tả sự kiện (+ tóm tắt bán vé)                 | AI-01                   | In review  |     | Xem runs/AI-15.md; có FE; cần 2 người đọc (gọi finance bằng JWT, kiểm số) |
 
 ## Task của Sơn/Vũ ảnh hưởng đến việc của Tuấn (theo dõi, không do agent làm)
 
