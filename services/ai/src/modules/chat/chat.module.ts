@@ -12,14 +12,17 @@ import type { Env } from "../../config/env.schema";
 import { DbModule } from "../../db/db-health.service";
 import { MetricsService } from "../../metrics/metrics";
 import { AiCoreModule } from "../ai-core/ai-core.module";
+import { HttpCatalogClient } from "../ingest/catalog-client";
 import { KbRetriever } from "../kb/kb-retriever";
 import { KbModule } from "../kb/kb.module";
 import type { LlmClient } from "../llm/llm.types";
 import { CHAT_PROMPT, loadPrompt } from "./chat-prompt";
+import { CHAT_ROUTE_PROMPT } from "./chat-router";
 import { ChatFeedbackService } from "./chat-feedback.service";
 import { ChatController } from "./chat.controller";
 import { PgChatStore } from "./chat.repository";
 import { ChatService } from "./chat.service";
+import { CHAT_EVENT_PROMPT } from "./event-context";
 import {
   FixedWindowRateLimiter,
   HttpPersonalDataClient,
@@ -100,6 +103,10 @@ export class ChatPurgeScheduler implements OnApplicationBootstrap, OnModuleDestr
           supportUrl: env.CHAT_SUPPORT_URL,
           // Đọc file prompt một lần lúc khởi động: thiếu file thì service không lên (fail-fast).
           prompt: loadPrompt(CHAT_PROMPT.name, CHAT_PROMPT.version),
+          routePrompt: loadPrompt(CHAT_ROUTE_PROMPT.name, CHAT_ROUTE_PROMPT.version),
+          eventPrompt: loadPrompt(CHAT_EVENT_PROMPT.name, CHAT_EVENT_PROMPT.version),
+          catalog: new HttpCatalogClient(env.CATALOG_BASE_URL, env.CATALOG_TIMEOUT_MS),
+          historyTurns: env.CHAT_HISTORY_TURNS,
           logger,
           metrics: metrics.chat,
           onMasked: (counts) => metrics.ai.countMasked(counts),

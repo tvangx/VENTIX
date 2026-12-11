@@ -13,6 +13,7 @@ import { LLM_CLIENT } from "../../src/app.tokens";
 import { configureApp } from "../../src/bootstrap";
 import { envSchema } from "../../src/config/env.schema";
 import { ChatPurgeScheduler } from "../../src/modules/chat/chat.module";
+import { PgChatStore } from "../../src/modules/chat/chat.repository";
 import { loadKbSources } from "../../src/modules/kb/kb-sources";
 import { KbService } from "../../src/modules/kb/kb.service";
 import { CircuitBreaker } from "../../src/modules/llm/circuit-breaker";
@@ -367,5 +368,49 @@ describe("chat RAG over HTTP (integration)", () => {
       .expect(200);
     const rows = await messages(res.body.session_id);
     expect(rows[0]?.content).toBe("Giữ ghế được bao lâu?");
+  });
+
+  it("AI-19 loadRecentTurns: returns chronological turns for owner, isolates other users, and filters [TOOL_RESULT:%", async () => {
+    const store = app.get(PgChatStore);
+    const userA = randomUUID();
+    const userB = randomUUID();
+    const t1 = await store.saveTurn({
+      sessionId: null,
+      userId: userA,
+      question: "Tôi muốn bán lại vé.",
+      answer: "Bạn có thể bán qua sàn resale.",
+      intent: "PUBLIC_FAQ",
+      answerMode: "LLM",
+      retrievedChunkIds: [],
+      citedChunkIds: [],
+      confidence: 1,
+      model: "mock-llm",
+      promptVersion: "chat-answer.v1+00000000",
+      latencyMs: 10,
+    });
+    await store.saveTurn({
+      sessionId: t1.sessionId,
+      userId: userA,
+      question: "Xem vé của tôi",
+      answer: "[TOOL_RESULT:list_my_tickets:TOOL_TICKETS]",
+      intent: "PERSONAL_ORDER",
+      answerMode: "TEMPLATE",
+      retrievedChunkIds: [],
+      citedChunkIds: [],
+      confidence: null,
+      model: null,
+      promptVersion: null,
+      latencyMs: 5,
+    });
+
+    const own = await store.loadRecentTurns(t1.sessionId, userA, 8);
+    expect(own.map((m) => m.content)).toEqual([
+      "Tôi muốn bán lại vé.",
+      "Bạn có thể bán qua sàn resale.",
+      "Xem vé của tôi",
+    ]);
+    expect(own.some((m) => m.content.startsWith("[TOOL_RESULT:"))).toBe(false);
+    expect(await store.loadRecentTurns(t1.sessionId, userB, 8)).toEqual([]);
+    expect(await store.loadRecentTurns(t1.sessionId, null, 8)).toEqual([]);
   });
 });

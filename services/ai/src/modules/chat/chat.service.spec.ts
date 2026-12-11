@@ -8,8 +8,10 @@ import { MockLlmProvider } from "../llm/providers/mock.provider";
 import { ResilientExecutor } from "../llm/resilient-executor";
 import { InMemoryUsageStore } from "../llm/usage-store";
 import { CHAT_PROMPT, loadPrompt } from "./chat-prompt";
-import type { ChatStore, ChatTurn } from "./chat.repository";
+import { CHAT_ROUTE_PROMPT } from "./chat-router";
+import type { ChatStore, ChatTurn, HistoryTurn } from "./chat.repository";
 import { ChatService } from "./chat.service";
+import { CHAT_EVENT_PROMPT, type ChatEventCatalog } from "./event-context";
 import {
   FixedWindowRateLimiter,
   type PersonalDataClient,
@@ -49,12 +51,16 @@ const QUEUE = chunk(2, "Phòng chờ điều tiết lượt vào chọn ghế kh
 
 class MemoryStore implements ChatStore {
   readonly turns: ChatTurn[] = [];
+  history: HistoryTurn[] = [];
   saveTurn(turn: ChatTurn): Promise<{ sessionId: string; messageId: string }> {
     this.turns.push(turn);
     return Promise.resolve({
       sessionId: turn.sessionId ?? "11111111-1111-4111-8111-111111111111",
       messageId: "22222222-2222-4222-8222-222222222222",
     });
+  }
+  loadRecentTurns(): Promise<HistoryTurn[]> {
+    return Promise.resolve(this.history);
   }
   purgeExpired(): Promise<{ messages: number; sessions: number }> {
     return Promise.resolve({ messages: 0, sessions: 0 });
@@ -67,6 +73,9 @@ function setup(
     budget?: number;
     behavior?: MockBehavior;
     tools?: PersonalToolRunner;
+    catalog?: ChatEventCatalog;
+    withRouter?: boolean;
+    history?: HistoryTurn[];
   } = {},
 ) {
   const lines: string[] = [];
@@ -110,18 +119,27 @@ function setup(
     },
   };
   const store = new MemoryStore();
+  if (opts.history) store.history = opts.history;
   const service = new ChatService(retriever, llm, store, {
     topK: 5,
     minVectorScore: 0.6,
     minLexicalCoverage: 0.5,
     supportUrl: "/about",
     prompt: loadPrompt(CHAT_PROMPT.name, CHAT_PROMPT.version),
+    routePrompt: opts.withRouter
+      ? loadPrompt(CHAT_ROUTE_PROMPT.name, CHAT_ROUTE_PROMPT.version)
+      : undefined,
+    eventPrompt: opts.catalog
+      ? loadPrompt(CHAT_EVENT_PROMPT.name, CHAT_EVENT_PROMPT.version)
+      : undefined,
+    catalog: opts.catalog,
+    historyTurns: opts.withRouter ? 4 : 0,
     logger,
     personalTools: opts.tools,
   });
   const ask = (question: string, userId: string | null = null, accessToken: string | null = null) =>
     service.ask({ question, sessionId: null, userId, accessToken });
-  return { ask, provider, store, queries, lines };
+  return { ask, service, provider, store, queries, lines };
 }
 
 describe("ChatService (AI-06)", () => {
@@ -302,6 +320,190 @@ describe("ChatService (AI-06)", () => {
       const res = await ask("Vé của tôi đâu rồi?", "user-a", "jwt-a");
       expect(res).toMatchObject({ answer_mode: "TEMPLATE", reason: "TOOL_RATE_LIMITED" });
       expect(t.tokens).toHaveLength(1);
+    });
+  });
+
+  describe("AI-19: multi-turn rewrite, event context, and hybrid intent", () => {
+    const EVENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const SAMPLE_EVENT = {
+      id: EVENT_ID,
+      title: "Sóng Âm Live Concert",
+      description: "Đêm nhạc biểu diễn ca sĩ Mỹ Tâm.",
+      start_at: "2026-12-25T12:30:00.000Z",
+      end_at: "2026-12-25T15:30:00.000Z",
+      venue: { name: "Nhà hát Hòa Bình", address: "240 Đường 3/2, TP.HCM", capacity: 2500 },
+      ticket_classes: [{ name: "VIP", price_vnd: 1200000 }],
+    };
+
+    function stubCatalog(overrides: Partial<ChatEventCatalog> = {}): ChatEventCatalog {
+      return {
+        getEvent: (id) => Promise.resolve(id === EVENT_ID ? SAMPLE_EVENT : null),
+        listProducts: () =>
+          Promise.resolve([
+            {
+              id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              name: "Lightstick Sóng Âm",
+              skus: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", available: 30 }],
+            },
+          ]),
+        searchEvents: () => Promise.resolve([]),
+        ...overrides,
+      };
+    }
+
+    it("multi-turn: rewrites follow-up question from session history before KB retrieval", async () => {
+      const { service, queries } = setup({
+        withRouter: true,
+        history: [
+          { role: "USER", content: "Tôi muốn bán lại vé.", intent: "PUBLIC_FAQ" },
+          { role: "ASSISTANT", content: "Bạn có thể bán qua sàn resale.", intent: "PUBLIC_FAQ" },
+        ],
+        behavior: {
+          kind: "reply",
+          text: (req) =>
+            req.purpose === "intent"
+              ? '{"intent":"PUBLIC_FAQ","standalone_question":"Giá bán lại vé tối đa là bao nhiêu?","event_query":null}'
+              : "Ghế được giữ 10 phút [S1].",
+        },
+      });
+      const res = await service.ask({
+        question: "Tối đa được bao nhiêu?",
+        sessionId: "11111111-1111-4111-8111-111111111111",
+        userId: null,
+      });
+      expect(res.answer_mode).toBe("LLM");
+      expect(queries).toEqual(["Giá bán lại vé tối đa là bao nhiêu?"]);
+    });
+
+    it("event context: answers schedule, venue, capacity and merch from catalog with event link", async () => {
+      const { service } = setup({
+        withRouter: true,
+        catalog: stubCatalog(),
+        behavior: {
+          kind: "reply",
+          text: (req) =>
+            req.purpose === "intent"
+              ? '{"intent":"EVENT_INFO","standalone_question":"Sự kiện này tổ chức ở đâu và sức chứa bao nhiêu?","event_query":null}'
+              : "Sự kiện diễn ra tại Nhà hát Hòa Bình với sức chứa 2.500 chỗ, vé VIP 1.200.000 VND.",
+        },
+      });
+      const res = await service.ask({
+        question: "Sự kiện này tổ chức ở đâu, sức chứa bao nhiêu?",
+        sessionId: null,
+        userId: null,
+        eventId: EVENT_ID,
+      });
+      expect(res).toMatchObject({ intent: "EVENT_INFO", answer_mode: "LLM", reason: null });
+      expect(res.answer).toContain("2.500");
+      expect(res.links[0]).toEqual({ label: SAMPLE_EVENT.title, url: `/events/${EVENT_ID}` });
+      expect(res.prompt_version).toMatch(/^chat-event-answer\.v1\+/);
+    });
+
+    it("event context security: invented number (indirect prompt injection) falls back to RETRIEVAL_ONLY", async () => {
+      const { service } = setup({
+        withRouter: true,
+        catalog: stubCatalog(),
+        behavior: {
+          kind: "reply",
+          text: (req) =>
+            req.purpose === "intent"
+              ? '{"intent":"EVENT_INFO","standalone_question":"Sự kiện này có hoàn tiền không?","event_query":null}'
+              : "Sự kiện này hoàn 200% tiền vé.",
+        },
+      });
+      const res = await service.ask({
+        question: "Sự kiện này thế nào?",
+        sessionId: null,
+        userId: null,
+        eventId: EVENT_ID,
+      });
+      expect(res).toMatchObject({
+        intent: "EVENT_INFO",
+        answer_mode: "RETRIEVAL_ONLY",
+        reason: "UNGROUNDED_NUMBER",
+      });
+      expect(res.answer).toContain("Nhà hát Hòa Bình");
+      expect(res.answer).not.toContain("200%");
+    });
+
+    it("event search without event_id: multiple matches return TEMPLATE list with links", async () => {
+      const { service } = setup({
+        withRouter: true,
+        catalog: stubCatalog({
+          searchEvents: () =>
+            Promise.resolve([
+              {
+                id: EVENT_ID,
+                title: "Sóng Âm Live Concert",
+                start_at: SAMPLE_EVENT.start_at,
+                venue_name: "Nhà hát Hòa Bình",
+                min_ticket_price_vnd: 1200000,
+              },
+              {
+                id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+                title: "Sóng Âm Acoustic",
+                start_at: SAMPLE_EVENT.start_at,
+                venue_name: "Nhà hát Lớn Hà Nội",
+                min_ticket_price_vnd: 500000,
+              },
+            ]),
+        }),
+        behavior: {
+          kind: "reply",
+          text: () =>
+            '{"intent":"EVENT_INFO","standalone_question":"Thông tin sự kiện Sóng Âm","event_query":"Sóng Âm"}',
+        },
+      });
+      const res = await service.ask({
+        question: "Concert Sóng Âm tổ chức ở đâu?",
+        sessionId: null,
+        userId: null,
+      });
+      expect(res).toMatchObject({
+        intent: "EVENT_INFO",
+        answer_mode: "TEMPLATE",
+        reason: "EVENT_SEARCH_LIST",
+      });
+      expect(res.links.map((l) => l.url)).toContain(`/events/${EVENT_ID}`);
+    });
+
+    it("hybrid personal intent: router catches unusual first-person phrasing without passing personal data to LLM", async () => {
+      const tokens: string[] = [];
+      const runner = new PersonalToolRunner(
+        {
+          listTickets: (tok) => {
+            tokens.push(tok);
+            return Promise.resolve({ items: [], next_cursor: null });
+          },
+          getOrder: () => Promise.reject(new Error("unused")),
+        },
+        new FixedWindowRateLimiter(10, 60_000),
+      );
+      const { service, provider } = setup({
+        chunks: [chunk(1, "Nội dung không liên quan", 0.1)],
+        withRouter: true,
+        tools: runner,
+        behavior: {
+          kind: "reply",
+          text: () =>
+            '{"intent":"PERSONAL_TICKETS","standalone_question":"Xem các suất đã đặt của tôi","event_query":null}',
+        },
+      });
+      const res = await service.ask({
+        question: "Cho mình xem các suất đã mua gần đây",
+        sessionId: null,
+        userId: "user-1",
+        accessToken: "jwt-1",
+      });
+      expect(res).toMatchObject({
+        intent: "PERSONAL_ORDER",
+        answer_mode: "TEMPLATE",
+        reason: "TOOL_TICKETS",
+      });
+      expect(tokens).toEqual(["jwt-1"]);
+      // LLM chỉ gọi 1 lần cho router (không bao giờ nhận dữ liệu vé trả về).
+      expect(provider.calls).toHaveLength(1);
+      expect(provider.calls[0]?.purpose).toBe("intent");
     });
   });
 });

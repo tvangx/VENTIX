@@ -47,6 +47,12 @@ describe("guardrail and chat policy rules", () => {
     expect(isPersonalOrderQuestion("Đơn hàng của tôi đã thanh toán chưa?")).toBe(true);
     expect(isPersonalOrderQuestion("Xem vé của tôi")).toBe(true);
     expect(isPersonalOrderQuestion("Kiểm tra vé điện tử của tôi")).toBe(true);
+    expect(isPersonalOrderQuestion("tôi đang có vé nào")).toBe(true);
+    expect(isPersonalOrderQuestion("Mình có những vé nào?")).toBe(true);
+    expect(isPersonalOrderQuestion("Liệt kê vé của tôi")).toBe(true);
+    expect(isPersonalOrderQuestion("Xem các vé đã mua")).toBe(true);
+    expect(isPersonalOrderQuestion("Tôi có thể bán lại vé không?")).toBe(false);
+    expect(isPersonalOrderQuestion("Tôi có cần mua vé cho trẻ em không?")).toBe(false);
     expect(isPersonalOrderQuestion("Vé của tôi có được hoàn tiền không?")).toBe(false);
     expect(isPersonalOrderQuestion("Em muốn xem vé sự kiện này còn không")).toBe(false);
     expect(isPersonalOrderQuestion("Vé điện tử của tôi hiển thị ở đâu?")).toBe(false);
