@@ -34,6 +34,7 @@ export class AuthRepository {
     return this.prisma.$transaction(async (tx) => {
       const user = await tx.user.findUnique({ where: { id: userId } });
       if (!user || user.status !== "ACTIVE") return null;
+      await tx.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
       return {
         userId,
         raw: await this.newRefresh(tx, userId),

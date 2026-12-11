@@ -607,6 +607,41 @@
         "tags": ["organizer-applications"]
       }
     },
+    "/v1/organizer-applications/me": {
+      "get": {
+        "operationId": "OrganizersController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyApplicationsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hồ sơ Organizer của tôi (mọi trạng thái, kèm metadata giấy phép)",
+        "tags": ["organizer-applications"]
+      }
+    },
     "/v1/organizer-applications/{organizerId}": {
       "get": {
         "operationId": "OrganizersController_get",
@@ -899,6 +934,414 @@
         ],
         "summary": "Admin duyệt/từ chối PENDING, version bắt buộc",
         "tags": ["admin-organizers"]
+      }
+    },
+    "/v1/admin/users": {
+      "get": {
+        "operationId": "AdminUsersController_list",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo email (chứa, không phân biệt hoa thường)",
+            "schema": {
+              "maxLength": 254,
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["USER", "ORGANIZER", "STAFF", "ADMIN"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["ACTIVE", "LOCKED"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserListDtoResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Admin tìm/lọc người dùng, phân trang cursor (mới nhất trước)",
+        "tags": ["admin-users"]
+      }
+    },
+    "/v1/admin/users/{userId}": {
+      "get": {
+        "operationId": "AdminUsersController_get",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Admin xem chi tiết người dùng",
+        "tags": ["admin-users"]
+      }
+    },
+    "/v1/admin/users/{userId}/lock": {
+      "post": {
+        "operationId": "AdminUsersController_lock",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserLockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Khóa tài khoản: thu hồi mọi phiên, chặn đăng nhập (USER_LOCKED)",
+        "tags": ["admin-users"]
+      }
+    },
+    "/v1/admin/users/{userId}/unlock": {
+      "post": {
+        "operationId": "AdminUsersController_unlock",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserLockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mở khóa tài khoản",
+        "tags": ["admin-users"]
+      }
+    },
+    "/v1/organizers/{organizerId}/staff": {
+      "get": {
+        "operationId": "StaffController_list",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffListDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Danh sách nhân viên soát vé của organizer",
+        "tags": ["organizer-staff"]
+      },
+      "post": {
+        "operationId": "StaffController_grant",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffGrantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMemberDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cấp STAFF cho user đã đăng ký theo email; idempotent (đã là staff thì trả lại bản ghi)",
+        "tags": ["organizer-staff"]
+      }
+    },
+    "/v1/organizers/{organizerId}/staff/{userId}": {
+      "delete": {
+        "operationId": "StaffController_revoke",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã thu hồi (hoặc user vốn không phải staff)"
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Thu hồi STAFF; idempotent",
+        "tags": ["organizer-staff"]
       }
     },
     "/v1/kyc/me": {
@@ -1520,6 +1963,19 @@
           "documents"
         ]
       },
+      "MyApplicationsDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Mới nhất trước; tối đa 50",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationDetailDto"
+            }
+          }
+        },
+        "required": ["data"]
+      },
       "DocumentDownloadDto": {
         "type": "object",
         "properties": {
@@ -1568,6 +2024,268 @@
           }
         },
         "required": ["decision", "version"]
+      },
+      "AdminUserMembershipDto": {
+        "type": "object",
+        "properties": {
+          "organizer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["ORGANIZER", "STAFF"]
+          }
+        },
+        "required": ["organizer_id", "role"]
+      },
+      "AdminUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "roles": {
+            "description": "Role toàn hệ thống (USER, ADMIN)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "memberships": {
+            "description": "Role theo organizer (kể cả organizer chưa duyệt)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserMembershipDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "LOCKED"]
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["password", "google"]
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_login_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "roles",
+          "memberships",
+          "status",
+          "providers",
+          "created_at",
+          "last_login_at",
+          "version"
+        ]
+      },
+      "AdminUserListDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserDto"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": ["data", "next_cursor"]
+      },
+      "AdminUserApplicationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "APPROVED", "REJECTED"]
+          }
+        },
+        "required": ["id", "company_name", "status"]
+      },
+      "AdminUserDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "roles": {
+            "description": "Role toàn hệ thống (USER, ADMIN)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "memberships": {
+            "description": "Role theo organizer (kể cả organizer chưa duyệt)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserMembershipDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "LOCKED"]
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["password", "google"]
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_login_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "number",
+            "minimum": 0
+          },
+          "kyc_status": {
+            "type": "string",
+            "enum": ["NONE", "PENDING", "VERIFIED", "REJECTED"]
+          },
+          "active_sessions": {
+            "type": "number",
+            "minimum": 0
+          },
+          "organizer_applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserApplicationDto"
+            }
+          },
+          "locked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lock_reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "roles",
+          "memberships",
+          "status",
+          "providers",
+          "created_at",
+          "last_login_at",
+          "version",
+          "kyc_status",
+          "active_sessions",
+          "organizer_applications",
+          "locked_at",
+          "lock_reason"
+        ]
+      },
+      "UserLockDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "version": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Version hiện tại của user (khóa lạc quan)"
+          }
+        },
+        "required": ["reason", "version"]
+      },
+      "StaffMemberDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "organizer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["STAFF"]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["user_id", "email", "organizer_id", "role", "created_at"]
+      },
+      "StaffListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffMemberDto"
+            }
+          }
+        },
+        "required": ["data"]
+      },
+      "StaffGrantDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          }
+        },
+        "required": ["email"]
       },
       "KycStatus": {
         "type": "object",

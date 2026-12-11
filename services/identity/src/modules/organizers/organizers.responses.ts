@@ -22,6 +22,10 @@ export class ApplicationListDto {
   @ApiProperty({ type: [ApplicationResponseDto] }) data!: ApplicationResponseDto[];
   @ApiProperty({ type: String, format: "uuid", nullable: true }) next_cursor!: string | null;
 }
+export class MyApplicationsDto {
+  @ApiProperty({ type: [ApplicationDetailDto], description: "Mới nhất trước; tối đa 50" })
+  data!: ApplicationDetailDto[];
+}
 export class DocumentDownloadDto {
   @ApiProperty({ format: "uri" }) url!: string;
   @ApiProperty({ example: 60 }) expires_in!: number;
