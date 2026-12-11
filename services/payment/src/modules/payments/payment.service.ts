@@ -73,6 +73,7 @@ export class PaymentService {
       paymentUrl: env.VNPAY_PAYMENT_URL,
       refundUrl: env.VNPAY_REFUND_URL,
       refundEnabled: env.VNPAY_REFUND_ENABLED,
+      queryEnabled: env.VNPAY_ENABLED,
       refundIp: env.VNPAY_REFUND_IP,
       refundTimeoutMs: env.VNPAY_REFUND_TIMEOUT_MS,
     });

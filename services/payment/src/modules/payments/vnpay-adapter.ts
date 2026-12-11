@@ -2,9 +2,11 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import {
   CreatePayment,
+  GatewayPaymentState,
   IPaymentAdapter,
   Notification,
   PaymentLink,
+  QueryPaymentInput,
   RefundInput,
   RefundResult,
 } from "./payment-adapter";
@@ -37,6 +39,8 @@ export class VnpayAdapter implements IPaymentAdapter {
       paymentUrl?: string;
       refundUrl?: string;
       refundEnabled?: boolean;
+      /** Cho phép querydr đối soát payment (T-reconcile); độc lập với refund. */
+      queryEnabled?: boolean;
       refundIp?: string;
       refundTimeoutMs?: number;
     },
@@ -125,10 +129,11 @@ export class VnpayAdapter implements IPaymentAdapter {
     params: Record<string, string>,
     order: readonly string[],
     responseOrder: readonly string[],
+    queryOnly = false,
   ): Promise<Record<string, string> | null> {
     const endpoint = this.config.refundUrl;
     if (
-      !this.config.refundEnabled ||
+      !(this.config.refundEnabled || (queryOnly && this.config.queryEnabled)) ||
       endpoint !== "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction" ||
       !this.config.secret
     )
@@ -213,6 +218,56 @@ export class VnpayAdapter implements IPaymentAdapter {
     return {
       status: "UNKNOWN",
       code: `VNPAY_REFUND_${/^\d{2}$/.test(p.vnp_ResponseCode) ? p.vnp_ResponseCode : "INVALID"}_${/^\d{2}$/.test(p.vnp_TransactionStatus) ? p.vnp_TransactionStatus : "INVALID"}`,
+    };
+  }
+  /**
+   * querydr cho payment gốc. Nguồn: sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien (đọc 2026-12-11).
+   * CHƯA kiểm chứng với sandbox thật: thuật toán băm (đang dùng HMAC-SHA512 như refund) và vnp_Amount
+   * trong phản hồi có nhân 100 hay không. Phản hồi sai chữ ký/sai tham chiếu → UNKNOWN, không áp dụng.
+   */
+  async queryPayment(input: QueryPaymentInput): Promise<GatewayPaymentState> {
+    if (!/^\d{14}$/.test(input.transactionDate)) return { status: "UNKNOWN", code: "BAD_DATE" };
+    const txnRef = input.paymentId.replace(/-/g, "");
+    const params: Record<string, string> = {
+      vnp_RequestId: randomUUID().replace(/-/g, ""),
+      vnp_Version: "2.1.0",
+      vnp_Command: "querydr",
+      vnp_TmnCode: this.config.tmnCode,
+      vnp_TxnRef: txnRef,
+      vnp_OrderInfo: `Query ${txnRef}`,
+      vnp_TransactionDate: input.transactionDate,
+      vnp_CreateDate: gmt7(this.now()),
+      vnp_IpAddr: this.config.refundIp ?? "127.0.0.1",
+    };
+    const p = await this.post(params, QUERY_REQUEST_FIELDS, QUERY_RESPONSE_FIELDS, true);
+    if (!p) return { status: "UNKNOWN", code: "VNPAY_UNVERIFIED_QUERY" };
+    if (p.vnp_TmnCode !== params.vnp_TmnCode || p.vnp_TxnRef !== txnRef)
+      return { status: "UNKNOWN", code: "VNPAY_QUERY_MISMATCH_REF" };
+    if (p.vnp_ResponseCode === "91") return { status: "NOT_FOUND" };
+    if (p.vnp_ResponseCode !== "00")
+      return { status: "UNKNOWN", code: `VNPAY_QUERY_${p.vnp_ResponseCode ?? "NONE"}` };
+    const status = p.vnp_TransactionStatus ?? "";
+    if (status === "01") return { status: "PENDING" };
+    if (status === "04" || status === "07") return { status: "ATTENTION", code: `VNPAY_${status}` };
+    if (status !== "00" && status !== "02")
+      return { status: "UNKNOWN", code: `VNPAY_STATUS_${status || "NONE"}` };
+    // Phản hồi phải mô tả giao dịch thanh toán (01), không phải một lệnh hoàn tiền của cùng TxnRef.
+    if (p.vnp_TransactionType !== "01")
+      return { status: "UNKNOWN", code: "VNPAY_QUERY_NOT_PAYMENT" };
+    const amount = Number(p.vnp_Amount);
+    if (!/^\d{1,12}$/.test(p.vnp_Amount ?? "") || amount % 100 !== 0 || amount <= 0)
+      return { status: "UNKNOWN", code: "VNPAY_QUERY_BAD_AMOUNT" };
+    const paidAt = p.vnp_PayDate ? parsePayDate(p.vnp_PayDate) : this.now();
+    if (!paidAt) return { status: "UNKNOWN", code: "VNPAY_QUERY_BAD_PAYDATE" };
+    const txn = /^\d{1,15}$/.test(p.vnp_TransactionNo ?? "") ? (p.vnp_TransactionNo as string) : "";
+    if (status === "00" && (!txn || txn === "0"))
+      return { status: "UNKNOWN", code: "VNPAY_QUERY_NO_TXN" };
+    return {
+      status: status === "00" ? "PAID" : "FAILED",
+      amountVnd: amount / 100,
+      providerTxnId: txn || "0",
+      paidAt,
+      reason: `${p.vnp_ResponseCode}/${status}`,
     };
   }
   async reconcileRefund(input: RefundInput): Promise<RefundResult> {

@@ -11,6 +11,10 @@ import { createBatch, createRefunds, lockRefundEvent } from "./refund.handler";
 
 const columns =
   "r.id,r.payment_id,r.batch_id,r.amount_vnd::text,r.reason,r.status,r.attempts,r.next_attempt_at,r.last_error,r.provider_refund_id,r.created_at,r.updated_at";
+// Hiển thị: kèm đơn gốc (ORDER → order_id, RESALE → resale_order_id) để Admin biết refund thuộc đơn nào.
+const viewColumns = `${columns},p.purpose,
+  CASE WHEN p.purpose='ORDER' THEN p.ref_id END AS order_id,
+  CASE WHEN p.purpose='RESALE' THEN p.ref_id END AS resale_order_id`;
 type View = Record<string, unknown>;
 @Injectable()
 export class RefundService {
@@ -111,7 +115,7 @@ export class RefundService {
       await createRefunds(exec, payment.event_id, reason, trace, null, orderId, user.userId);
       return (
         await exec.query<View>(
-          `SELECT ${columns} FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE p.purpose='ORDER' AND p.ref_id=$1::uuid`,
+          `SELECT ${viewColumns} FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE p.purpose='ORDER' AND p.ref_id=$1::uuid`,
           [orderId],
         )
       )[0];
@@ -151,15 +155,21 @@ export class RefundService {
         throw new ProblemException("REFUND_NOT_MANUAL", 409, "Only NEEDS_MANUAL can retry");
       const rows = await exec.query<View>(
         `UPDATE refunds r SET status='PENDING',attempts=0,next_attempt_at=NULL,
-        version=version+1,updated_at=now() WHERE id=$1::uuid AND status='NEEDS_MANUAL' AND version=$2 RETURNING ${columns}`,
+        version=version+1,updated_at=now() WHERE id=$1::uuid AND status='NEEDS_MANUAL' AND version=$2 RETURNING r.id`,
         [id, r.version],
       );
       // Giữ sent_at: retry không cấp quyền gửi lại khi chưa rõ kết quả.
       if (!rows[0]) throw new ProblemException("REFUND_CONFLICT", 409, "Refund changed");
-      return rows[0];
+      return (
+        await exec.query<View>(
+          `SELECT ${viewColumns} FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE r.id=$1::uuid`,
+          [id],
+        )
+      )[0];
     });
   }
-  async batchProgress(user: AuthUser, id: string, trace: string): Promise<View> {
+  // Đọc thuần không ghi audit: trước đây mỗi lần mở trang đẩy một AuditRecorded vào Outbox (ADR-0030).
+  async batchProgress(user: AuthUser, id: string): Promise<View> {
     return this.repo.db.transaction(async (exec) => {
       const [batch] = await exec.query<{ event_id: string }>(
         "SELECT event_id FROM refund_batches WHERE id=$1::uuid",
@@ -172,7 +182,6 @@ export class RefundService {
         count(*) FILTER(WHERE status IN ('PENDING','PROCESSING'))::int pending,count(*) FILTER(WHERE status='NEEDS_MANUAL')::int needs_manual FROM refunds WHERE batch_id=$1::uuid`,
         [id],
       );
-      await this.audit(exec, user, "refund.batch.read", id, trace);
       return { id, event_id: batch.event_id, ...counts };
     });
   }
@@ -180,18 +189,19 @@ export class RefundService {
     user: AuthUser,
     status: string | undefined,
     cursor: string | undefined,
-    trace: string,
+    orderId?: string,
   ): Promise<View> {
     return this.repo.db.transaction(async (exec) => {
       this.admin(user);
+      // Mới nhất trước (id là UUIDv7). Cursor là id của phần tử cuối trang: trang sau lấy id nhỏ hơn.
       const rows = await exec.query<View>(
-        `SELECT ${columns} FROM refunds r JOIN payments p ON p.id=r.payment_id
+        `SELECT ${viewColumns} FROM refunds r JOIN payments p ON p.id=r.payment_id
         LEFT JOIN refund_events e ON e.id=p.event_id WHERE ($1::text IS NULL OR r.status=$1)
-        AND ($2::uuid IS NULL OR e.organizer_id=$2::uuid) AND ($3::uuid IS NULL OR r.id>$3::uuid) ORDER BY r.id LIMIT 51`,
-        [status ?? null, user.organizerId ?? null, cursor ?? null],
+        AND ($2::uuid IS NULL OR e.organizer_id=$2::uuid) AND ($3::uuid IS NULL OR r.id<$3::uuid)
+        AND ($4::uuid IS NULL OR (p.purpose='ORDER' AND p.ref_id=$4::uuid)) ORDER BY r.id DESC LIMIT 51`,
+        [status ?? null, user.organizerId ?? null, cursor ?? null, orderId ?? null],
       );
       const items = rows.slice(0, 50);
-      await this.audit(exec, user, "refund.list", "refunds", trace);
       return { items, next_cursor: rows.length > 50 ? items[49].id : null };
     });
   }

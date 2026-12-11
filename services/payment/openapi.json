@@ -410,7 +410,7 @@
             }
           }
         },
-        "summary": "Verify browser return for display only; does not change payment state",
+        "summary": "Verify browser return; confirms payment idempotently when VNPAY_CONFIRM_ON_RETURN=true",
         "tags": ["payments"]
       }
     },
@@ -460,6 +460,22 @@
                     "payment_id": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "purpose": {
+                      "type": "string",
+                      "enum": ["ORDER", "RESALE"]
+                    },
+                    "order_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true,
+                      "description": "ORDER refunds"
+                    },
+                    "resale_order_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true,
+                      "description": "RESALE refunds"
                     },
                     "batch_id": {
                       "type": "string",
@@ -545,6 +561,17 @@
             "name": "cursor",
             "required": false,
             "in": "query",
+            "description": "next_cursor of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order_id",
+            "required": false,
+            "in": "query",
+            "description": "Only refunds of this ORDER",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -571,6 +598,22 @@
                           "payment_id": {
                             "type": "string",
                             "format": "uuid"
+                          },
+                          "purpose": {
+                            "type": "string",
+                            "enum": ["ORDER", "RESALE"]
+                          },
+                          "order_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true,
+                            "description": "ORDER refunds"
+                          },
+                          "resale_order_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true,
+                            "description": "RESALE refunds"
                           },
                           "batch_id": {
                             "type": "string",
@@ -644,7 +687,7 @@
             "bearer": []
           }
         ],
-        "summary": "List refunds within JWT tenant scope, cursor pagination (50)",
+        "summary": "List refunds within JWT tenant scope, newest first, cursor pagination (50)",
         "tags": ["admin-refunds"]
       }
     },
@@ -793,7 +836,7 @@
             "bearer": []
           }
         ],
-        "summary": "Read batch counts, audited in the same transaction",
+        "summary": "Read batch counts (read-only, not audited)",
         "tags": ["admin-refunds"]
       }
     },
@@ -842,6 +885,22 @@
                     "payment_id": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "purpose": {
+                      "type": "string",
+                      "enum": ["ORDER", "RESALE"]
+                    },
+                    "order_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true,
+                      "description": "ORDER refunds"
+                    },
+                    "resale_order_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true,
+                      "description": "RESALE refunds"
                     },
                     "batch_id": {
                       "type": "string",
@@ -910,6 +969,337 @@
         ],
         "summary": "Retry NEEDS_MANUAL; sent refunds reconcile only, never blindly resend",
         "tags": ["admin-refunds"]
+      }
+    },
+    "/v1/admin/payment-reconciliation/runs": {
+      "get": {
+        "operationId": "ReconciliationController_runs",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "next_cursor of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "trigger": {
+                            "type": "string",
+                            "enum": ["SCHEDULED", "MANUAL"]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["RUNNING", "COMPLETED", "ABORTED"]
+                          },
+                          "run_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "finished_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "scanned": {
+                            "type": "integer"
+                          },
+                          "matched": {
+                            "type": "integer",
+                            "description": "Gateway agrees with local PENDING state"
+                          },
+                          "mismatched": {
+                            "type": "integer",
+                            "description": "Discrepancies detected (applied or open)"
+                          },
+                          "applied": {
+                            "type": "integer",
+                            "description": "Local state corrected through the IPN path"
+                          },
+                          "errored": {
+                            "type": "integer",
+                            "description": "Gateway answer unusable / call failed"
+                          },
+                          "requested_by": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "next_cursor": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT required"
+          },
+          "403": {
+            "description": "Platform-wide ADMIN required (tenant-scoped admin refused)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List gateway reconciliation runs, newest first (cursor pagination)",
+        "tags": ["admin-payment-reconciliation"]
+      }
+    },
+    "/v1/admin/payment-reconciliation/runs/{id}/discrepancies": {
+      "get": {
+        "operationId": "ReconciliationController_discrepancies",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "next_cursor of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "run_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "payment_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "purpose": {
+                            "type": "string",
+                            "enum": ["ORDER", "RESALE"]
+                          },
+                          "order_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "resale_order_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "provider": {
+                            "type": "string",
+                            "enum": ["VNPAY", "MOCK"]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "STATUS_MISMATCH",
+                              "AMOUNT_MISMATCH",
+                              "NOT_FOUND_AT_GATEWAY",
+                              "GATEWAY_ATTENTION"
+                            ]
+                          },
+                          "resolution": {
+                            "type": "string",
+                            "enum": ["APPLIED", "OPEN"]
+                          },
+                          "local_status": {
+                            "type": "string"
+                          },
+                          "gateway_status": {
+                            "type": "string"
+                          },
+                          "local_amount_vnd": {
+                            "type": "string",
+                            "description": "Integer VND"
+                          },
+                          "gateway_amount_vnd": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Integer VND"
+                          },
+                          "seen_count": {
+                            "type": "integer"
+                          },
+                          "last_seen_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "next_cursor": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT required"
+          },
+          "403": {
+            "description": "Platform-wide ADMIN required (tenant-scoped admin refused)"
+          },
+          "404": {
+            "description": "Run not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Discrepancies first detected by a run (cursor pagination)",
+        "tags": ["admin-payment-reconciliation"]
+      }
+    },
+    "/v1/admin/payment-reconciliation/run": {
+      "post": {
+        "operationId": "ReconciliationController_run",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid Idempotency-Key"
+          },
+          "401": {
+            "description": "JWT required"
+          },
+          "403": {
+            "description": "Platform-wide ADMIN required (tenant-scoped admin refused)"
+          },
+          "409": {
+            "description": "A run is already in progress"
+          },
+          "422": {
+            "description": "Idempotency-Key reused for a different request"
+          },
+          "429": {
+            "description": "Manual trigger cooldown (retry_after_seconds)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Trigger a reconciliation run now (async; poll /runs). Idempotency-Key required",
+        "tags": ["admin-payment-reconciliation"]
       }
     }
   },

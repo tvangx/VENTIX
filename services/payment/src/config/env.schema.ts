@@ -59,6 +59,32 @@ export const envSchema = z
     REFUND_LEASE_MS: z.coerce.number().int().min(1000).max(300000).default(30000),
     REFUND_BACKOFF_MS: z.coerce.number().int().min(1).max(3600000).default(1000),
     REFUND_BACKOFF_MAX_MS: z.coerce.number().int().min(1).max(86400000).default(60000),
+    /** Job đối soát payment PENDING với cổng (ADR-0030). Mặc định tắt; bật ở dev/demo hoặc khi đã xác minh sandbox. */
+    PAYMENT_RECONCILIATION_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+    PAYMENT_RECONCILIATION_INTERVAL_SEC: z.coerce.number().int().min(5).max(86400).default(300),
+    /** Chỉ đối soát payment PENDING đã tạo quá ngưỡng này (IPN thường tới trong vài giây). */
+    PAYMENT_RECONCILIATION_PENDING_AFTER_SEC: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(86400)
+      .default(300),
+    /** Không hỏi lại cùng một payment trước khoảng này. */
+    PAYMENT_RECONCILIATION_RECHECK_SEC: z.coerce.number().int().min(0).max(86400).default(900),
+    /** Bỏ qua payment PENDING cũ hơn ngưỡng này (cổng không còn tra cứu đáng tin). */
+    PAYMENT_RECONCILIATION_MAX_AGE_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+    PAYMENT_RECONCILIATION_BATCH_SIZE: z.coerce.number().int().min(1).max(1000).default(100),
+    PAYMENT_RECONCILIATION_RATE_PER_SEC: z.coerce.number().int().min(1).max(100).default(2),
+    /** Khoảng tối thiểu giữa hai lần kích hoạt thủ công (429 nếu nhanh hơn). */
+    PAYMENT_RECONCILIATION_MANUAL_COOLDOWN_SEC: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(3600)
+      .default(30),
     MOCK_REFUND_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0),
     MOCK_REFUND_OUTCOME: z
       .enum(["RANDOM", "SUCCESS", "FAILURE", "LOST_RESPONSE"])

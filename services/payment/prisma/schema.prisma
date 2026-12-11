@@ -26,26 +26,28 @@ model Payable {
 }
 
 model Payment {
-  id             String               @id @db.Uuid
-  purpose        String               @db.VarChar
-  refId          String               @map("ref_id") @db.Uuid
-  userId         String               @map("user_id") @db.Uuid
-  eventId        String               @map("event_id") @db.Uuid
-  provider       String               @db.VarChar
-  amountVnd      BigInt               @map("amount_vnd")
-  status         String               @default("PENDING") @db.VarChar
-  idempotencyKey String               @unique @map("idempotency_key") @db.VarChar(200)
-  requestHash    String               @map("request_hash") @db.VarChar(64)
-  redirectUrl    String               @map("redirect_url") @db.Text
-  expiresAt      DateTime             @map("expires_at") @db.Timestamptz(6)
-  paidAt         DateTime?            @map("paid_at") @db.Timestamptz(6)
-  traceId        String               @map("trace_id") @db.VarChar
-  mockData       Json?                @map("mock_data") @db.JsonB
-  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
-  version        Int                  @default(0)
-  transactions   PaymentTransaction[]
-  refunds        Refund[]
+  id               String                             @id @db.Uuid
+  purpose          String                             @db.VarChar
+  refId            String                             @map("ref_id") @db.Uuid
+  userId           String                             @map("user_id") @db.Uuid
+  eventId          String                             @map("event_id") @db.Uuid
+  provider         String                             @db.VarChar
+  amountVnd        BigInt                             @map("amount_vnd")
+  status           String                             @default("PENDING") @db.VarChar
+  idempotencyKey   String                             @unique @map("idempotency_key") @db.VarChar(200)
+  requestHash      String                             @map("request_hash") @db.VarChar(64)
+  redirectUrl      String                             @map("redirect_url") @db.Text
+  expiresAt        DateTime                           @map("expires_at") @db.Timestamptz(6)
+  paidAt           DateTime?                          @map("paid_at") @db.Timestamptz(6)
+  traceId          String                             @map("trace_id") @db.VarChar
+  mockData         Json?                              @map("mock_data") @db.JsonB
+  createdAt        DateTime                           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                           @default(now()) @map("updated_at") @db.Timestamptz(6)
+  version          Int                                @default(0)
+  lastReconciledAt DateTime?                          @map("last_reconciled_at") @db.Timestamptz(6)
+  transactions     PaymentTransaction[]
+  discrepancies    PaymentReconciliationDiscrepancy[]
+  refunds          Refund[]
 
   @@map("payments")
 }
@@ -147,25 +149,64 @@ model MockRefundReceipt {
 }
 
 model ReconciliationRun {
-  id         String   @id @db.Uuid
-  runAt      DateTime @map("run_at") @db.Timestamptz(6)
-  matched    Int
-  mismatched Int
-  details    Json     @db.JsonB
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id            String                             @id @db.Uuid
+  runAt         DateTime                           @map("run_at") @db.Timestamptz(6)
+  matched       Int
+  mismatched    Int
+  details       Json                               @db.JsonB
+  trigger       String                             @default("SCHEDULED") @db.VarChar
+  status        String                             @default("COMPLETED") @db.VarChar
+  scanned       Int                                @default(0)
+  applied       Int                                @default(0)
+  errored       Int                                @default(0)
+  requestedBy   String?                            @map("requested_by") @db.Uuid
+  finishedAt    DateTime?                          @map("finished_at") @db.Timestamptz(6)
+  createdAt     DateTime                           @default(now()) @map("created_at") @db.Timestamptz(6)
+  discrepancies PaymentReconciliationDiscrepancy[]
 
   @@map("reconciliation_runs")
 }
 
+model PaymentReconciliationDiscrepancy {
+  id               String            @id @db.Uuid
+  runId            String            @map("run_id") @db.Uuid
+  paymentId        String            @map("payment_id") @db.Uuid
+  kind             String            @db.VarChar
+  resolution       String            @db.VarChar
+  localStatus      String            @map("local_status") @db.VarChar
+  gatewayStatus    String            @map("gateway_status") @db.VarChar
+  localAmountVnd   BigInt            @map("local_amount_vnd")
+  gatewayAmountVnd BigInt?           @map("gateway_amount_vnd")
+  detail           Json              @default("{}") @db.JsonB
+  seenCount        Int               @default(1) @map("seen_count")
+  lastSeenAt       DateTime          @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  run              ReconciliationRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  payment          Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, kind])
+  @@map("payment_reconciliation_discrepancies")
+}
+
+model ReconciliationRequest {
+  id          String   @id @db.Uuid
+  key         String   @unique @db.VarChar(200)
+  requestHash String   @map("request_hash") @db.VarChar(64)
+  response    Json     @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("reconciliation_requests")
+}
+
 model OutboxEvent {
-  id          String    @id @db.Uuid
-  topic       String    @db.Text
-  messageKey  String    @map("message_key") @db.Text
-  eventType   String    @map("event_type") @db.Text
-  payload     Json      @db.JsonB
-  traceContext Json?    @map("trace_context") @db.JsonB
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  id           String    @id @db.Uuid
+  topic        String    @db.Text
+  messageKey   String    @map("message_key") @db.Text
+  eventType    String    @map("event_type") @db.Text
+  payload      Json      @db.JsonB
+  traceContext Json?     @map("trace_context") @db.JsonB
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  publishedAt  DateTime? @map("published_at") @db.Timestamptz(6)
 
   @@map("outbox_events")
 }
