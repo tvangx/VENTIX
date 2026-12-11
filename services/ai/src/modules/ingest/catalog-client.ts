@@ -28,7 +28,19 @@ const productPageSchema = z.object({
   next_cursor: z.string().uuid().nullable(),
 });
 
+/** Thẻ sự kiện trong danh sách catalog `GET /v1/events` (tìm kiếm AI-13); chỉ các trường cần hiển thị. */
+const catalogCardSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  start_at: z.string(),
+  venue_name: z.string(),
+  min_ticket_price_vnd: z.number().int().nullable(),
+});
+
+const catalogPageSchema = z.object({ items: z.array(catalogCardSchema) });
+
 export type CatalogEvent = z.infer<typeof catalogEventSchema>;
+export type CatalogCard = z.infer<typeof catalogCardSchema>;
 export type CatalogProduct = z.infer<typeof catalogProductSchema>;
 
 /** Lỗi tạm thời của catalog (5xx, timeout, mạng): Inbox thử lại, hết lượt thì vào DLQ. */
@@ -39,16 +51,39 @@ export class CatalogUnavailableError extends Error {
   }
 }
 
+/**
+ * Catalog từ chối yêu cầu (4xx khác 404 và 429): lỗi nằm ở tham số, không phải catalog sập. Là lớp con của
+ * CatalogUnavailableError để ingest giữ nguyên hành vi cũ (thử lại rồi DLQ); tìm kiếm (AI-13) bắt
+ * riêng lớp này để không báo nhầm 503.
+ */
+export class CatalogRejectedError extends CatalogUnavailableError {
+  constructor(readonly status: number) {
+    super(`catalog rejected the request (${status})`);
+    this.name = "CatalogRejectedError";
+  }
+}
+
 export interface CatalogClient {
   /** `null` khi sự kiện không còn công khai (404: đã hủy hoặc chưa publish). */
   getEvent(eventId: string): Promise<CatalogEvent | null>;
   listProducts(eventId: string): Promise<CatalogProduct[]>;
 }
 
+/** Tham số tìm kiếm catalog đã chuẩn hóa (xem `toCatalogQuery` của module search). */
+export type CatalogSearchParams = Readonly<Record<string, string | number | undefined>>;
+
+/**
+ * Tìm sự kiện công khai (AI-13). Lỗi mạng/5xx/sai dạng thành CatalogUnavailableError; 4xx (khác 404,
+ * 429) thành CatalogRejectedError.
+ */
+export interface CatalogSearch {
+  searchEvents(params: CatalogSearchParams): Promise<CatalogCard[]>;
+}
+
 /** Trần số trang merch mỗi sự kiện, chặn vòng lặp vô hạn nếu cursor lỗi. */
 const MAX_PRODUCT_PAGES = 20;
 
-export class HttpCatalogClient implements CatalogClient {
+export class HttpCatalogClient implements CatalogClient, CatalogSearch {
   constructor(
     private readonly baseUrl: string,
     private readonly timeoutMs: number,
@@ -76,6 +111,19 @@ export class HttpCatalogClient implements CatalogClient {
     return products;
   }
 
+  /** Một trang, sắp theo thời gian bắt đầu. */
+  async searchEvents(params: CatalogSearchParams): Promise<CatalogCard[]> {
+    const query = new URLSearchParams({ sort: "start_at" });
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) query.set(key, String(value));
+    }
+    const body = await this.get(`/api/event/v1/events?${query.toString()}`);
+    if (body === null) return [];
+    const parsed = catalogPageSchema.safeParse(body);
+    if (!parsed.success) throw new CatalogUnavailableError("catalog returned an unexpected shape");
+    return parsed.data.items;
+  }
+
   private async get(path: string): Promise<unknown> {
     const url = new URL(path, this.baseUrl).toString();
     let res: Response;
@@ -89,6 +137,10 @@ export class HttpCatalogClient implements CatalogClient {
       throw new CatalogUnavailableError(`catalog request failed (${reason})`);
     }
     if (res.status === 404) return null;
+    // 429 là lỗi tạm thời (rate limit của Kong), vẫn coi là catalog chưa dùng được.
+    if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+      throw new CatalogRejectedError(res.status);
+    }
     if (!res.ok) throw new CatalogUnavailableError(`catalog responded ${res.status}`);
     return (await res.json()) as unknown;
   }
