@@ -4,13 +4,17 @@ import { HttpMetrics } from "@ticketing/common";
 import { SERVICE_NAME } from "../service.constants";
 import { Public } from "@ticketing/auth-guard";
 import type { NextFunction, Request, Response } from "express";
-import { Counter, Registry, collectDefaultMetrics } from "prom-client";
+import { Counter, Gauge, Registry, collectDefaultMetrics } from "prom-client";
 
 @Injectable()
 export class MetricsService {
   readonly registry = new Registry();
   readonly paymentResults: Counter<"provider" | "code">;
   readonly refunds: Counter<"status">;
+  readonly reconRuns: Counter<"trigger" | "result">;
+  readonly reconPayments: Counter<"outcome">;
+  readonly reconLastRun: Gauge<"trigger">;
+  readonly reconLastDuration: Gauge<"trigger">;
   readonly http: HttpMetrics;
 
   constructor() {
@@ -25,6 +29,30 @@ export class MetricsService {
       name: "payment_callback_total",
       help: "Payment callback outcomes",
       labelNames: ["provider", "code"],
+      registers: [this.registry],
+    });
+    this.reconRuns = new Counter({
+      name: "payment_reconciliation_runs_total",
+      help: "Gateway reconciliation runs by trigger and result",
+      labelNames: ["trigger", "result"],
+      registers: [this.registry],
+    });
+    this.reconPayments = new Counter({
+      name: "payment_reconciliation_payments_total",
+      help: "Payments handled by reconciliation (matched, mismatched, applied, error)",
+      labelNames: ["outcome"],
+      registers: [this.registry],
+    });
+    this.reconLastRun = new Gauge({
+      name: "payment_reconciliation_last_run_timestamp_seconds",
+      help: "Unix time the last reconciliation run finished",
+      labelNames: ["trigger"],
+      registers: [this.registry],
+    });
+    this.reconLastDuration = new Gauge({
+      name: "payment_reconciliation_last_run_duration_seconds",
+      help: "Duration of the last reconciliation run",
+      labelNames: ["trigger"],
       registers: [this.registry],
     });
     this.http = new HttpMetrics(this.registry, SERVICE_NAME);

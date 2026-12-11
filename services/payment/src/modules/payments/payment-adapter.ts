@@ -24,7 +24,26 @@ export interface IPaymentAdapter {
   verifyIpn(input: unknown): Notification | null;
   refund(input: RefundInput): Promise<RefundResult>;
   reconcileRefund(input: RefundInput): Promise<RefundResult>;
+  /** Hỏi cổng về trạng thái một payment (VNPay querydr). Không ghi DB; kết quả đi qua đường IPN. */
+  queryPayment(input: QueryPaymentInput): Promise<GatewayPaymentState>;
 }
+
+export interface QueryPaymentInput {
+  paymentId: string;
+  amountVnd: number;
+  /** vnp_CreateDate của lần tạo link (yyyyMMddHHmmss GMT+7); chỉ VNPay dùng. */
+  transactionDate: string;
+  /** Chỉ MOCK dùng: payments.mock_data. */
+  mockData?: unknown;
+}
+export type GatewayPaymentState =
+  | { status: "PAID"; amountVnd: number; providerTxnId: string; paidAt: Date; reason: string }
+  | { status: "FAILED"; amountVnd: number; providerTxnId: string; paidAt: Date; reason: string }
+  | { status: "PENDING" }
+  | { status: "NOT_FOUND" }
+  /** Cổng báo trạng thái cần người xử lý (đảo giao dịch, nghi gian lận): không tự áp dụng. */
+  | { status: "ATTENTION"; code: string }
+  | { status: "UNKNOWN"; code: string };
 
 export interface RefundInput {
   refundId: string;

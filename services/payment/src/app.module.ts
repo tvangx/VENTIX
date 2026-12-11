@@ -16,6 +16,9 @@ import { RefundController } from "./modules/refunds/refund.controller";
 import { RefundService } from "./modules/refunds/refund.service";
 import { RefundRepository } from "./modules/refunds/refund.repository";
 import { RefundWorker } from "./modules/refunds/refund-worker";
+import { ReconciliationController } from "./modules/reconciliation/reconciliation.controller";
+import { ReconciliationService } from "./modules/reconciliation/reconciliation.service";
+import { ReconciliationWorker } from "./modules/reconciliation/reconciliation-worker";
 
 @Module({})
 export class AppModule implements NestModule {
@@ -37,6 +40,7 @@ export class AppModule implements NestModule {
         WhoamiController,
         PaymentController,
         RefundController,
+        ReconciliationController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -48,6 +52,8 @@ export class AppModule implements NestModule {
         RefundService,
         RefundRepository,
         RefundWorker,
+        ReconciliationService,
+        ReconciliationWorker,
       ],
       // global + exports: để các module con (DbModule, …) inject được ENV/LOGGER.
       exports: [ENV, LOGGER],

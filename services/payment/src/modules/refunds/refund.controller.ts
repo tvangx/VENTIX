@@ -48,13 +48,28 @@ class RefundQuery {
   @IsOptional()
   @IsIn(["PENDING", "PROCESSING", "SUCCEEDED", "NEEDS_MANUAL"])
   status?: string;
-  @ApiPropertyOptional({ format: "uuid" }) @IsOptional() @IsUUID() cursor?: string;
+  @ApiPropertyOptional({ format: "uuid", description: "next_cursor of the previous page" })
+  @IsOptional()
+  @IsUUID()
+  cursor?: string;
+  @ApiPropertyOptional({ format: "uuid", description: "Only refunds of this ORDER" })
+  @IsOptional()
+  @IsUUID()
+  order_id?: string;
 }
 const refundView: SchemaObject = {
   type: "object",
   properties: {
     id: { type: "string", format: "uuid" },
     payment_id: { type: "string", format: "uuid" },
+    purpose: { type: "string", enum: ["ORDER", "RESALE"] },
+    order_id: { type: "string", format: "uuid", nullable: true, description: "ORDER refunds" },
+    resale_order_id: {
+      type: "string",
+      format: "uuid",
+      nullable: true,
+      description: "RESALE refunds",
+    },
     batch_id: { type: "string", nullable: true },
     amount_vnd: { type: "string", description: "Integer VND" },
     reason: { type: "string" },
@@ -111,7 +126,7 @@ export class RefundController {
     return this.refunds.batch(user, key, body.event_id, body.reason, trace());
   }
   @Get("refund-batches/:id")
-  @ApiOperation({ summary: "Read batch counts, audited in the same transaction" })
+  @ApiOperation({ summary: "Read batch counts (read-only, not audited)" })
   @ApiParam({ name: "id", format: "uuid" })
   @ApiOkResponse({
     schema: {
@@ -127,16 +142,19 @@ export class RefundController {
     },
   })
   progress(@CurrentUser() user: AuthUser, @Param("id", new ParseUUIDPipe()) id: string) {
-    return this.refunds.batchProgress(user, id, trace());
+    return this.refunds.batchProgress(user, id);
   }
   @Get("refunds")
-  @ApiOperation({ summary: "List refunds within JWT tenant scope, cursor pagination (50)" })
+  @ApiOperation({
+    summary: "List refunds within JWT tenant scope, newest first, cursor pagination (50)",
+  })
   @ApiQuery({
     name: "status",
     required: false,
     enum: ["PENDING", "PROCESSING", "SUCCEEDED", "NEEDS_MANUAL"],
   })
   @ApiQuery({ name: "cursor", required: false, format: "uuid" })
+  @ApiQuery({ name: "order_id", required: false, format: "uuid" })
   @ApiOkResponse({
     schema: {
       type: "object",
@@ -147,7 +165,7 @@ export class RefundController {
     },
   })
   list(@CurrentUser() user: AuthUser, @Query() query: RefundQuery) {
-    return this.refunds.list(user, query.status, query.cursor, trace());
+    return this.refunds.list(user, query.status, query.cursor, query.order_id);
   }
   @Post("refunds/:id/retry")
   @ApiOperation({

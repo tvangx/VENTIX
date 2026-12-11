@@ -96,7 +96,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Verify browser return for display only; does not change payment state */
+        /** Verify browser return; confirms payment idempotently when VNPAY_CONFIRM_ON_RETURN=true */
         get: operations["PaymentController_returnUrl"];
         put?: never;
         post?: never;
@@ -113,7 +113,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List refunds within JWT tenant scope, cursor pagination (50) */
+        /** List refunds within JWT tenant scope, newest first, cursor pagination (50) */
         get: operations["RefundController_list"];
         put?: never;
         /** Request full refund for a succeeded ORDER payment */
@@ -148,7 +148,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read batch counts, audited in the same transaction */
+        /** Read batch counts (read-only, not audited) */
         get: operations["RefundController_progress"];
         put?: never;
         post?: never;
@@ -169,6 +169,57 @@ export interface paths {
         put?: never;
         /** Retry NEEDS_MANUAL; sent refunds reconcile only, never blindly resend */
         post: operations["RefundController_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payment-reconciliation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List gateway reconciliation runs, newest first (cursor pagination) */
+        get: operations["ReconciliationController_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payment-reconciliation/runs/{id}/discrepancies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discrepancies first detected by a run (cursor pagination) */
+        get: operations["ReconciliationController_discrepancies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payment-reconciliation/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger a reconciliation run now (async; poll /runs). Idempotency-Key required */
+        post: operations["ReconciliationController_run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -450,7 +501,10 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "PENDING" | "PROCESSING" | "SUCCEEDED" | "NEEDS_MANUAL";
+                /** @description next_cursor of the previous page */
                 cursor?: string;
+                /** @description Only refunds of this ORDER */
+                order_id?: string;
             };
             header?: never;
             path?: never;
@@ -469,6 +523,18 @@ export interface operations {
                             id?: string;
                             /** Format: uuid */
                             payment_id?: string;
+                            /** @enum {string} */
+                            purpose?: "ORDER" | "RESALE";
+                            /**
+                             * Format: uuid
+                             * @description ORDER refunds
+                             */
+                            order_id?: string | null;
+                            /**
+                             * Format: uuid
+                             * @description RESALE refunds
+                             */
+                            resale_order_id?: string | null;
                             batch_id?: string | null;
                             /** @description Integer VND */
                             amount_vnd?: string;
@@ -556,6 +622,18 @@ export interface operations {
                         id?: string;
                         /** Format: uuid */
                         payment_id?: string;
+                        /** @enum {string} */
+                        purpose?: "ORDER" | "RESALE";
+                        /**
+                         * Format: uuid
+                         * @description ORDER refunds
+                         */
+                        order_id?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description RESALE refunds
+                         */
+                        resale_order_id?: string | null;
                         batch_id?: string | null;
                         /** @description Integer VND */
                         amount_vnd?: string;
@@ -780,6 +858,18 @@ export interface operations {
                         id?: string;
                         /** Format: uuid */
                         payment_id?: string;
+                        /** @enum {string} */
+                        purpose?: "ORDER" | "RESALE";
+                        /**
+                         * Format: uuid
+                         * @description ORDER refunds
+                         */
+                        order_id?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description RESALE refunds
+                         */
+                        resale_order_id?: string | null;
                         batch_id?: string | null;
                         /** @description Integer VND */
                         amount_vnd?: string;
@@ -832,6 +922,217 @@ export interface operations {
             };
             /** @description Idempotency-Key reused for a different request */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReconciliationController_runs: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** @enum {string} */
+                            trigger?: "SCHEDULED" | "MANUAL";
+                            /** @enum {string} */
+                            status?: "RUNNING" | "COMPLETED" | "ABORTED";
+                            /** Format: date-time */
+                            run_at?: string;
+                            /** Format: date-time */
+                            finished_at?: string | null;
+                            scanned?: number;
+                            /** @description Gateway agrees with local PENDING state */
+                            matched?: number;
+                            /** @description Discrepancies detected (applied or open) */
+                            mismatched?: number;
+                            /** @description Local state corrected through the IPN path */
+                            applied?: number;
+                            /** @description Gateway answer unusable / call failed */
+                            errored?: number;
+                            /** Format: uuid */
+                            requested_by?: string | null;
+                        }[];
+                        /** Format: uuid */
+                        next_cursor?: string | null;
+                    };
+                };
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Platform-wide ADMIN required (tenant-scoped admin refused) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReconciliationController_discrepancies: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            run_id?: string;
+                            /** Format: uuid */
+                            payment_id?: string;
+                            /** @enum {string} */
+                            purpose?: "ORDER" | "RESALE";
+                            /** Format: uuid */
+                            order_id?: string | null;
+                            /** Format: uuid */
+                            resale_order_id?: string | null;
+                            /** @enum {string} */
+                            provider?: "VNPAY" | "MOCK";
+                            /** @enum {string} */
+                            kind?: "STATUS_MISMATCH" | "AMOUNT_MISMATCH" | "NOT_FOUND_AT_GATEWAY" | "GATEWAY_ATTENTION";
+                            /** @enum {string} */
+                            resolution?: "APPLIED" | "OPEN";
+                            local_status?: string;
+                            gateway_status?: string;
+                            /** @description Integer VND */
+                            local_amount_vnd?: string;
+                            /** @description Integer VND */
+                            gateway_amount_vnd?: string | null;
+                            seen_count?: number;
+                            /** Format: date-time */
+                            last_seen_at?: string;
+                            /** Format: date-time */
+                            created_at?: string;
+                        }[];
+                        /** Format: uuid */
+                        next_cursor?: string | null;
+                    };
+                };
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Platform-wide ADMIN required (tenant-scoped admin refused) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Run not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReconciliationController_run: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        status?: string;
+                    };
+                };
+            };
+            /** @description Invalid Idempotency-Key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Platform-wide ADMIN required (tenant-scoped admin refused) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A run is already in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency-Key reused for a different request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Manual trigger cooldown (retry_after_seconds) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
