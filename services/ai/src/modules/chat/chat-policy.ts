@@ -17,12 +17,16 @@ const LOOKUP =
 // "xem" chỉ đi với "đơn hàng": "em muốn xem vé sự kiện X còn không" là câu hỏi còn vé, không phải A3.
 const FIRST_PERSON_LOOKUP =
   /\b(?:toi|minh|em|tui)\b.{0,20}\b(?:(?:kiem tra|tra cuu)\b.{0,20}\b(?:don(?: hang)?|ve|order|ticket)|xem\b.{0,20}\b(?:don hang|order))\b/;
+/** Câu hỏi hướng dẫn chung về vị trí/cách dùng vé điện tử (FAQ adr-0007), không phải tra cứu bản ghi. */
+const TICKET_GUIDE_QUESTION =
+  /\b(?:hien thi o dau|nam o dau|xem o dau|mo o dau|dung the nao|su dung the nao|ve dien tu|ma qr)\b/;
+const EXPLICIT_LOOKUP = /\b(?:kiem tra|tra cuu)\b/;
 
 /**
  * Luật từ khóa nhận ra câu hỏi về đơn/vé CỦA người hỏi (A3). Đúng khi có mã UUID, hoặc "tôi + tra
  * cứu + đơn/vé", hoặc đủ ba dấu hiệu sở hữu + bản ghi + tra cứu; nhờ vậy câu hỏi chính sách như
- * "vé của tôi có được hoàn tiền không" vẫn đi đường FAQ. Các ý định còn lại do độ tin cậy truy xuất
- * quyết định.
+ * "vé của tôi có được hoàn tiền không" hay hướng dẫn "vé điện tử của tôi hiển thị ở đâu" vẫn đi
+ * đường FAQ. Các ý định còn lại do độ tin cậy truy xuất quyết định.
  *
  * Gọi trên câu GỐC (chưa che PII): maskPii biến các cụm số của UUID thành `[ID_NUMBER]` nên mã đơn
  * sẽ không còn nhận ra được (review AI-06). Hàm chỉ trả boolean, không giữ hay ghi văn bản gốc.
@@ -31,6 +35,7 @@ export function isPersonalOrderQuestion(text: string): boolean {
   const folded = foldVietnamese(text);
   if (UUID.test(folded)) return true;
   if (FIRST_PERSON_LOOKUP.test(folded)) return true;
+  if (TICKET_GUIDE_QUESTION.test(folded) && !EXPLICIT_LOOKUP.test(folded)) return false;
   return POSSESSIVE.test(folded) && RECORD.test(folded) && LOOKUP.test(folded);
 }
 
