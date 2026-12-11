@@ -45,8 +45,12 @@ describe("guardrail and chat policy rules", () => {
     expect(isPersonalOrderQuestion("Đơn 3f2a9c1e-1234-5678-9abc-123456789012 sao rồi?")).toBe(true);
     expect(isPersonalOrderQuestion("Tôi muốn kiểm tra đơn hàng")).toBe(true);
     expect(isPersonalOrderQuestion("Đơn hàng của tôi đã thanh toán chưa?")).toBe(true);
+    expect(isPersonalOrderQuestion("Xem vé của tôi")).toBe(true);
+    expect(isPersonalOrderQuestion("Kiểm tra vé điện tử của tôi")).toBe(true);
     expect(isPersonalOrderQuestion("Vé của tôi có được hoàn tiền không?")).toBe(false);
     expect(isPersonalOrderQuestion("Em muốn xem vé sự kiện này còn không")).toBe(false);
+    expect(isPersonalOrderQuestion("Vé điện tử của tôi hiển thị ở đâu?")).toBe(false);
+    expect(isPersonalOrderQuestion("Vé của tôi nằm ở đâu và dùng thế nào?")).toBe(false);
   });
 
   it("lexical-only retrieval: passes at enough coverage, fails below it and for one-word questions", () => {

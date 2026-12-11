@@ -10,7 +10,7 @@ import {
   organizerAiErrorMessage,
   summarizeEventSales,
 } from "@/lib/ai/client";
-import { useCategories } from "@/lib/ai/queries";
+import { cn } from "@/lib/utils";
 
 // Công cụ AI cho ban tổ chức (F19, AI-15). Chỉ chạy khi organizer bấm nút (không tự gọi LLM), kết
 // quả luôn là bản nháp để organizer tự quyết định dùng và sửa. AI lỗi thì backend trả bản mẫu.
@@ -19,8 +19,9 @@ const TEMPLATE_NOTE =
   "AI chưa tạo được nội dung phù hợp (hoặc tạm thời không khả dụng) nên đây là bản mẫu cố định.";
 
 /**
- * Gợi ý mô tả sự kiện từ tên, địa điểm và thể loại (tùy chọn) trong bước "Thông tin sự kiện".
- * Ô Mô tả đã có chữ thì organizer chọn thay hẳn hay thêm vào cuối, không ghi đè ngầm (review AI-15).
+ * Gợi ý mô tả sự kiện từ tên và địa điểm trong bước "Thông tin sự kiện" (không để người dùng chọn
+ * thể loại để nhất quán với "Thể loại do AI tự phân loại" ở trang Khám phá). Ô Mô tả đã có chữ thì
+ * organizer chọn thay hẳn hay thêm vào cuối, không ghi đè ngầm (review AI-15).
  */
 export function DescriptionDraftAssist({
   title,
@@ -35,10 +36,20 @@ export function DescriptionDraftAssist({
   /** Nhận nội dung MỚI của ô Mô tả. */
   onUse: (description: string) => void;
 }) {
-  const categories = useCategories();
-  const [category, setCategory] = useState("");
+  const [triedWithoutInput, setTriedWithoutInput] = useState(false);
   const draft = useMutation({ mutationFn: draftEventDescription });
-  const ready = title.trim() !== "" && !!venueName;
+  const hasTitle = title.trim() !== "";
+  const hasVenue = !!venueName;
+  const ready = hasTitle && hasVenue;
+  const missingMessage =
+    !hasTitle && !hasVenue
+      ? "Vui lòng nhập Tên sự kiện và chọn Địa điểm trước khi dùng gợi ý mô tả bằng AI."
+      : !hasTitle
+        ? "Vui lòng nhập Tên sự kiện để dùng gợi ý mô tả bằng AI."
+        : !hasVenue
+          ? "Vui lòng chọn Địa điểm để dùng gợi ý mô tả bằng AI."
+          : null;
+  const showMissingAlert = triedWithoutInput && !ready && !!missingMessage;
   const result = draft.data;
   const hasText = current.trim() !== "";
   const apply = (description: string) => {
@@ -46,12 +57,17 @@ export function DescriptionDraftAssist({
     draft.reset();
   };
 
-  const run = () =>
+  const run = () => {
+    if (!ready) {
+      setTriedWithoutInput(true);
+      return;
+    }
+    setTriedWithoutInput(false);
     draft.mutate({
       title: title.trim(),
       venue: venueName ?? "",
-      ...(category ? { category } : {}),
     });
+  };
 
   return (
     <div
@@ -59,38 +75,25 @@ export function DescriptionDraftAssist({
       aria-label="Gợi ý mô tả bằng AI"
       className="flex flex-col gap-3 rounded-[1.125rem] border-2 border-dashed border-foreground/20 p-4"
     >
-      <div className="flex flex-wrap items-end gap-3">
-        {categories.data && categories.data.length > 0 ? (
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            Thể loại (cho AI)
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="h-10 cursor-pointer rounded-[0.75rem] border-2 border-foreground/15 bg-background px-3 font-normal"
-            >
-              <option value="">Không chọn</option>
-              {categories.data.map((c) => (
-                <option key={c.slug} value={c.slug}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          disabled={!ready || draft.isPending}
+          disabled={draft.isPending}
+          aria-disabled={!ready || draft.isPending}
           onClick={run}
+          className={cn(!ready && "opacity-75")}
         >
           <Sparkles aria-hidden="true" />
           {draft.isPending ? "Đang gợi ý…" : "Gợi ý mô tả bằng AI"}
         </Button>
+        {!ready && missingMessage && !showMissingAlert ? (
+          <p className="m-0 text-sm font-medium text-foreground/80">{missingMessage}</p>
+        ) : null}
       </div>
-      <p className="m-0 text-sm text-muted-foreground">
-        {ready ? ORGANIZER_AI_NOTICE : "Nhập tên sự kiện và chọn địa điểm để AI gợi ý mô tả."}
-      </p>
+      {showMissingAlert && missingMessage ? <Alert>{missingMessage}</Alert> : null}
+      {ready ? <p className="m-0 text-sm text-muted-foreground">{ORGANIZER_AI_NOTICE}</p> : null}
       {draft.isError ? <Alert>{organizerAiErrorMessage(draft.error)}</Alert> : null}
       {result ? (
         <div className="flex flex-col gap-3 rounded-[0.75rem] bg-accent/40 p-4">
