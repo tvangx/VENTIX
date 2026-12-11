@@ -4,6 +4,9 @@ import type { ChatIntent } from "./chat-policy";
 
 export type AnswerMode = "LLM" | "RETRIEVAL_ONLY" | "REFUSED" | "TEMPLATE";
 
+/** Cột `chat_messages.feedback`: 1 = 👍, -1 = 👎 (AI-12). */
+export type FeedbackValue = 1 | -1;
+
 /** Lịch sử chat chỉ giữ 30 ngày (ADR-0026 quyết định 7); khớp DEFAULT của cột `expires_at`. */
 export const CHAT_TTL_DAYS = 30;
 
@@ -90,6 +93,38 @@ export class PgChatStore implements ChatStore {
       );
       return { sessionId, messageId };
     });
+  }
+
+  /**
+   * Ghi 👍/👎 cho một câu trả lời (AI-12). MỘT câu lệnh có điều kiện: đúng tin nhắn ASSISTANT, đúng
+   * phiên, phiên và tin nhắn còn hạn, đúng chủ (`user_id IS NOT DISTINCT FROM`, khách = null).
+   * `FOR UPDATE` tuần tự hóa hai lượt chấm đồng thời, nên `previous` là giá trị ngay trước lượt này.
+   * Không khớp → null (người gọi trả 404, không phân biệt "của người khác" với "không tồn tại").
+   */
+  async setFeedback(input: {
+    messageId: string;
+    sessionId: string;
+    userId: string | null;
+    value: FeedbackValue;
+  }): Promise<{ previous: FeedbackValue | null } | null> {
+    const { rows } = await this.pool.query<{ previous: number | null }>(
+      `WITH target AS (
+         SELECT m.id, m.feedback AS previous
+         FROM chat_messages m
+         JOIN chat_sessions s ON s.id = m.session_id
+         WHERE m.id = $1 AND m.session_id = $2 AND m.role = 'ASSISTANT'
+           AND m.expires_at > now() AND s.expires_at > now()
+           AND s.user_id IS NOT DISTINCT FROM $3::uuid
+         FOR UPDATE OF m
+       )
+       UPDATE chat_messages m SET feedback = $4
+       FROM target WHERE m.id = target.id
+       RETURNING target.previous`,
+      [input.messageId, input.sessionId, input.userId, input.value],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return { previous: row.previous === 1 || row.previous === -1 ? row.previous : null };
   }
 
   async purgeExpired(): Promise<{ messages: number; sessions: number }> {

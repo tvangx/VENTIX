@@ -559,6 +559,56 @@
         "tags": ["chat"]
       }
     },
+    "/v1/chat/messages/{message_id}/feedback": {
+      "put": {
+        "description": "Sets the rating of one answer in the caller's own active session. Idempotent (PUT): sending the same rating again changes nothing, a different rating overwrites.",
+        "operationId": "ChatController_rate",
+        "parameters": [
+          {
+            "name": "message_id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Rating stored"
+          },
+          "400": {
+            "description": "Validation error (problem+json)"
+          },
+          "401": {
+            "description": "Authorization header present but invalid"
+          },
+          "404": {
+            "description": "CHAT_MESSAGE_NOT_FOUND: unknown, expired, not an answer, or another user's session"
+          },
+          "503": {
+            "description": "AI_DEGRADED when AI_ENABLED=false"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rate an assistant answer 👍/👎 (guests allowed; JWT optional)",
+        "tags": ["chat"]
+      }
+    },
     "/v1/interactions": {
       "post": {
         "description": "Fire-and-forget telemetry. Unknown or hidden items are ignored. The same actor + item + kind within 30 minutes is counted once, which also makes retries safe, so no Idempotency-Key.",
@@ -1222,6 +1272,22 @@
           "model",
           "prompt_version"
         ]
+      },
+      "FeedbackBody": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "session_id returned with the answer"
+          },
+          "rating": {
+            "type": "string",
+            "enum": ["up", "down"],
+            "description": "up = 👍, down = 👎; sending again overwrites"
+          }
+        },
+        "required": ["session_id", "rating"]
       },
       "InteractionBody": {
         "type": "object",

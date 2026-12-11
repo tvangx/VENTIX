@@ -13,6 +13,7 @@ import {
 import { type AuthUser, CurrentUser, Public } from "@ticketing/auth-guard";
 import { Type } from "class-transformer";
 import { IsIn, IsInt, IsOptional, IsUUID, Matches, Max, Min } from "class-validator";
+import { MetricsService } from "../../metrics/metrics";
 import { REASON_CODES } from "./for-you";
 import { RecommendService } from "./recommend.service";
 
@@ -141,6 +142,16 @@ class CategoryList {
 
 const DEFAULT_K = 10;
 
+/** Đếm lượt trả gợi ý có nội dung (mẫu số CTR xấp xỉ trên dashboard AI-12). */
+function served<T extends { items: readonly unknown[] }>(
+  metrics: MetricsService,
+  surface: "similar" | "trending" | "merch" | "me",
+  list: T,
+): T {
+  if (list.items.length > 0) metrics.recoServed.inc({ surface });
+  return list;
+}
+
 /**
  * Gợi ý công khai (UC-06, AI-03). Không cần đăng nhập, không trả dữ liệu cá nhân.
  * AI_ENABLED=false thì middleware trả 503 AI_DEGRADED trước khi tới đây (FE ẩn widget).
@@ -149,27 +160,36 @@ const DEFAULT_K = 10;
 @Public()
 @Controller()
 export class RecommendController {
-  constructor(@Inject(RecommendService) private readonly service: RecommendService) {}
+  constructor(
+    @Inject(RecommendService) private readonly service: RecommendService,
+    private readonly metrics: MetricsService,
+  ) {}
 
   @Get("recommendations/similar")
   @ApiOperation({ summary: "Events similar to an event (hybrid score, cold-start fallback)" })
   @ApiOkResponse({ type: RecommendationList })
   async similar(@Query() query: EventQuery): Promise<RecommendationList> {
-    return { items: await this.service.similar(query.event_id, query.k ?? DEFAULT_K) };
+    return served(this.metrics, "similar", {
+      items: await this.service.similar(query.event_id, query.k ?? DEFAULT_K),
+    });
   }
 
   @Get("recommendations/trending")
   @ApiOperation({ summary: "Trending events (time-decayed interactions), optional category" })
   @ApiOkResponse({ type: RecommendationList })
   async trending(@Query() query: TrendingQuery): Promise<RecommendationList> {
-    return { items: await this.service.trending(query.k ?? DEFAULT_K, query.category) };
+    return served(this.metrics, "trending", {
+      items: await this.service.trending(query.k ?? DEFAULT_K, query.category),
+    });
   }
 
   @Get("recommendations/merch")
   @ApiOperation({ summary: "Merch related to an event, in-stock first" })
   @ApiOkResponse({ type: RecommendationList })
   async merch(@Query() query: EventQuery): Promise<RecommendationList> {
-    return { items: await this.service.merch(query.event_id, query.k ?? DEFAULT_K) };
+    return served(this.metrics, "merch", {
+      items: await this.service.merch(query.event_id, query.k ?? DEFAULT_K),
+    });
   }
 
   @Get("categories")
@@ -210,7 +230,10 @@ export class RecommendController {
 @ApiBearerAuth()
 @Controller()
 export class PersonalRecommendController {
-  constructor(@Inject(RecommendService) private readonly service: RecommendService) {}
+  constructor(
+    @Inject(RecommendService) private readonly service: RecommendService,
+    private readonly metrics: MetricsService,
+  ) {}
 
   @Get("recommendations/me")
   @Header("Cache-Control", "private, no-store")
@@ -228,6 +251,8 @@ export class PersonalRecommendController {
     @CurrentUser() user: AuthUser,
     @Query() query: LimitQuery,
   ): Promise<PersonalRecommendationList> {
-    return { items: await this.service.forUser(user.userId, query.k ?? DEFAULT_K) };
+    return served(this.metrics, "me", {
+      items: await this.service.forUser(user.userId, query.k ?? DEFAULT_K),
+    });
   }
 }

@@ -5,6 +5,7 @@ import { SERVICE_NAME } from "../service.constants";
 import { Public } from "@ticketing/auth-guard";
 import type { NextFunction, Request, Response } from "express";
 import { Counter, Histogram, Registry, collectDefaultMetrics } from "prom-client";
+import type { FeedbackMetricsSink, FeedbackRating } from "../modules/chat/chat-feedback.service";
 import type { ChatMetricsSink } from "../modules/chat/chat.service";
 import type { PiiKind } from "../modules/guardrail/pii";
 import type { ExecutionMetricsSink } from "../modules/llm/resilient-executor";
@@ -66,9 +67,10 @@ export class AiMetrics implements ExecutionMetricsSink {
 }
 
 /** Kết quả chat RAG (AI-06): tỷ lệ từ chối/chỉ truy xuất cho dashboard AI-12. Nhãn là mã hữu hạn. */
-export class ChatMetrics implements ChatMetricsSink {
+export class ChatMetrics implements ChatMetricsSink, FeedbackMetricsSink {
   private readonly answers: Counter<"intent" | "mode" | "reason">;
   private readonly latency: Histogram<"mode">;
+  private readonly ratings: Counter<"rating">;
 
   constructor(registry: Registry) {
     this.answers = new Counter({
@@ -84,11 +86,21 @@ export class ChatMetrics implements ChatMetricsSink {
       buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16],
       registers: [registry],
     });
+    this.ratings = new Counter({
+      name: "ai_chat_feedback_total",
+      help: "Chat answer ratings (AI-12); counted when a message's rating changes",
+      labelNames: ["rating"],
+      registers: [registry],
+    });
   }
 
   observe(entry: Parameters<ChatMetricsSink["observe"]>[0]): void {
     this.answers.inc({ intent: entry.intent, mode: entry.mode, reason: entry.reason ?? "" });
     this.latency.observe({ mode: entry.mode }, entry.latencyMs / 1000);
+  }
+
+  feedback(rating: FeedbackRating): void {
+    this.ratings.inc({ rating });
   }
 }
 
@@ -102,6 +114,10 @@ export class MetricsService {
   /** Số lượt truy xuất kho tri thức theo chế độ (AI-05); `lexical` tăng nghĩa là Embedder đang lỗi. */
   readonly kbSearch: Counter<"mode">;
   readonly chat: ChatMetrics;
+  /** Lượt API gợi ý trả ≥ 1 mục, theo bề mặt (AI-12): mẫu số của CTR xấp xỉ. */
+  readonly recoServed: Counter<"surface">;
+  /** Lượt xem/click từ FE (AI-12): `recorded` hoặc `ignored` (trùng trong 30 phút / item ẩn). */
+  readonly interactions: Counter<"kind" | "item_type" | "result">;
 
   constructor() {
     collectDefaultMetrics({ register: this.registry });
@@ -112,6 +128,18 @@ export class MetricsService {
       name: "ai_ingest_messages_total",
       help: "Kafka messages applied by the AI ingest consumers, by handler result",
       labelNames: ["consumer", "result"],
+      registers: [this.registry],
+    });
+    this.recoServed = new Counter({
+      name: "ai_recommendations_served_total",
+      help: "Recommendation responses with at least one item, by surface",
+      labelNames: ["surface"],
+      registers: [this.registry],
+    });
+    this.interactions = new Counter({
+      name: "ai_interactions_total",
+      help: "View/click signals from the web app, by kind, item type and result",
+      labelNames: ["kind", "item_type", "result"],
       registers: [this.registry],
     });
     this.kbSearch = new Counter({
