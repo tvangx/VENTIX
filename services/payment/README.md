@@ -135,7 +135,7 @@ pnpm format:check && pnpm build
 Unit có vector Python hmac/hashlib độc lập. Integration/concurrency dùng PostgreSQL thật;
 luồng worker dùng Kafka thật trong Testcontainers. Cần Docker; dùng lại image có sẵn trong repo.
 DB có sáu bảng nghiệp vụ theo ERD cùng Outbox/Inbox. Payables giữ PK kép và thêm UUID unique.
-T-401 bổ sung refund toàn phần cho ORDER; reconciliation payment độc lập vẫn ngoài phạm vi này.
+T-401 bổ sung refund toàn phần cho ORDER; đối soát payment với cổng nằm ở mục "Đối soát với cổng" bên dưới (ADR-0031).
 Resale dùng chung IPN, mock worker và Outbox với ORDER; sự kiện kết quả có
 `purpose=RESALE`, `resale_order_id` và không có `order_id`.
 Booking consumers, expiry sweeper, bù trừ thuộc T-303.
@@ -148,6 +148,42 @@ không thay đổi payment; provider_txn_id đã thuộc payment khác trả 99 
 tiền nhầm order. Callback thất bại trùng cũng chỉ phát PaymentFailed một lần.
 Định dạng phản hồi giữ theo [tài liệu chính thức VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
 Booking xử lý success đến muộn và phát LATE_PAYMENT trong T-303; T-401 tự tạo refund khi nhận sự kiện này.
+
+## Đối soát với cổng (ADR-0031)
+
+Payment `PENDING` mà IPN không tới được hỏi lại cổng (VNPay `querydr`; MOCK đọc `mock_data`). Kết quả đi qua
+`PaymentService.receive` — cùng đường IPN (khóa dòng, cập nhật có điều kiện, Outbox cùng transaction),
+nên IPN chạy đua với đối soát chỉ phát một event. Số tiền lệch / cổng không biết / trạng thái 04, 07 **không** tự
+áp dụng mà ghi vào `payment_reconciliation_discrepancies` (UNIQUE `(payment_id, kind)`, lặp lại thì tăng `seen_count`).
+
+Cờ (mặc định **tắt**; bật ở dev/demo qua compose, prod chỉ bật sau khi xác minh sandbox):
+
+| Biến                                         | Mặc định | Ý nghĩa                                          |
+| -------------------------------------------- | -------- | ------------------------------------------------ |
+| `PAYMENT_RECONCILIATION_ENABLED`             | `false`  | Bật lịch định kỳ (cần `PAYMENT_WORKERS_ENABLED`) |
+| `PAYMENT_RECONCILIATION_INTERVAL_SEC`        | 300      | Chu kỳ                                           |
+| `PAYMENT_RECONCILIATION_PENDING_AFTER_SEC`   | 300      | Chỉ quét payment PENDING cũ hơn ngưỡng này       |
+| `PAYMENT_RECONCILIATION_RECHECK_SEC`         | 900      | Không hỏi lại cùng payment trước khoảng này      |
+| `PAYMENT_RECONCILIATION_MAX_AGE_HOURS`       | 72       | Bỏ qua payment cũ hơn                            |
+| `PAYMENT_RECONCILIATION_BATCH_SIZE`          | 100      | Số payment tối đa mỗi lần chạy                   |
+| `PAYMENT_RECONCILIATION_RATE_PER_SEC`        | 2        | Giới hạn tốc độ gọi cổng                         |
+| `PAYMENT_RECONCILIATION_MANUAL_COOLDOWN_SEC` | 30       | Khoảng tối thiểu giữa hai lần kích hoạt thủ công |
+
+Nhiều instance: khóa advisory `pg_try_advisory_lock` chọn một leader mỗi lần chạy. Mỗi lần chạy một dòng
+`reconciliation_runs` (`scanned/matched/mismatched/applied/errored`, `status RUNNING|COMPLETED|ABORTED`, `trigger`).
+Metric: `payment_reconciliation_runs_total{trigger,result}`, `payment_reconciliation_payments_total{outcome}`,
+`payment_reconciliation_last_run_timestamp_seconds`, `payment_reconciliation_last_run_duration_seconds`.
+Log có `request_id` = id lần chạy. VNPay: `VNPAY_ENABLED=true` là đủ để query (dùng `VNPAY_REFUND_URL` làm endpoint
+`merchant_webapi`); phần chưa xác minh với sandbox thật nằm trong ADR-0031.
+
+API (chỉ ADMIN toàn hệ thống — ADMIN có `organizer_id` bị 403; số tiền là chuỗi VND nguyên):
+
+- `GET /v1/admin/payment-reconciliation/runs?limit&cursor` — mới nhất trước.
+- `GET /v1/admin/payment-reconciliation/runs/{id}/discrepancies?limit&cursor` — chênh lệch phát hiện lần đầu bởi lần chạy đó.
+- `POST /v1/admin/payment-reconciliation/run` — `Idempotency-Key` bắt buộc, `202 {id,status:"RUNNING"}`, 409 nếu đang chạy, 429 trong cooldown.
+
+Refund Admin: danh sách trả thêm `purpose`, `order_id`, `resale_order_id`, lọc `?order_id=`, mới nhất trước; xem
+danh sách/tiến độ lô không còn ghi audit (thao tác ghi vẫn audit).
 
 ## T-401: hoàn tiền và kết quả không rõ
 

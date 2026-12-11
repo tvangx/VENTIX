@@ -299,6 +299,18 @@ describe("T-401 durable refunds", () => {
       .set("Authorization", `Bearer ${token}`)
       .expect(200);
     expect(list.body.items.map((r: { id: string }) => r.id)).toEqual([one.body.id]);
+    // Admin biết refund thuộc đơn nào (additive): ORDER → order_id, resale_order_id null.
+    expect(list.body.items[0]).toMatchObject({
+      order_id: s.inputs[0].order,
+      resale_order_id: null,
+      purpose: "ORDER",
+    });
+    expect(one.body).toMatchObject({ order_id: s.inputs[0].order, purpose: "ORDER" });
+    const byOrder = await request(f.app.getHttpServer())
+      .get(`/v1/admin/refunds?order_id=${s.inputs[0].order}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+    expect(byOrder.body.items.map((r: { id: string }) => r.id)).toEqual([one.body.id]);
     const claim = await f.app.get(RefundRepository).claim();
     expect(claim).toBeDefined();
     await f.app.get(RefundRepository).finish(claim!, { status: "UNKNOWN", code: "NO_PROOF" });
@@ -315,20 +327,47 @@ describe("T-401 durable refunds", () => {
       [actor],
     );
     expect(audits.rows.map((r) => r.action)).toEqual(
-      expect.arrayContaining([
-        "refund.create",
-        "refund.batch.create",
-        "refund.batch.read",
-        "refund.list",
-        "refund.retry",
-      ]),
+      expect.arrayContaining(["refund.create", "refund.batch.create", "refund.retry"]),
     );
+    // Đọc thuần (xem tiến độ lô, danh sách) không còn sinh audit event.
+    expect(audits.rows.map((r) => r.action)).not.toEqual(
+      expect.arrayContaining(["refund.batch.read"]),
+    );
+    expect(audits.rows.map((r) => r.action)).not.toEqual(expect.arrayContaining(["refund.list"]));
     for (const path of ["/v1/admin/refunds", "/v1/admin/refund-batches/" + s.batchId])
       await request(f.app.getHttpServer())
         .get(path)
         .set("Authorization", `Bearer ${await f.token(actor)}`)
         .expect(403);
     await f.app.get(RefundWorker).tick();
+  });
+  it("lists refunds newest first with stable cursor pages and tolerates an old ascending cursor", async () => {
+    const s = await seedRefundBatch(f, 55);
+    const admin = await f.token(randomUUID(), ["ADMIN"], s.organizer);
+    const get = (q = "") =>
+      request(f.app.getHttpServer())
+        .get(`/v1/admin/refunds${q}`)
+        .set("Authorization", `Bearer ${admin}`)
+        .expect(200);
+    const first = (await get()).body as { items: { id: string }[]; next_cursor: string };
+    expect(first.items).toHaveLength(50);
+    const ids = first.items.map((r) => r.id);
+    expect(ids).toEqual([...ids].sort().reverse());
+    const second = (await get(`?cursor=${first.next_cursor}`)).body as {
+      items: { id: string }[];
+      next_cursor: string | null;
+    };
+    expect(second.items).toHaveLength(5);
+    expect(second.next_cursor).toBeNull();
+    expect(new Set([...ids, ...second.items.map((r) => r.id)]).size).toBe(55);
+    expect(second.items.every((r) => r.id < ids[49])).toBe(true);
+    // Cursor cũ (kiểu tăng dần) vẫn hợp lệ, không lỗi.
+    await get(`?cursor=${ids[0]}`);
+    // Không để 55 refund PENDING làm nhiễu các test claim phía sau.
+    await f.repo.pool.query(
+      "UPDATE refunds SET status='SUCCEEDED' WHERE payment_id IN (SELECT id FROM payments WHERE event_id=$1)",
+      [s.eventId],
+    );
   });
   it("EventCancelled races a delayed success and still refunds the ORDER once, without resale refunds", async () => {
     const s = await f.seed();

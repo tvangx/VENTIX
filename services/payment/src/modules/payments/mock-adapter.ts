@@ -2,9 +2,11 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 import {
   CreatePayment,
+  GatewayPaymentState,
   IPaymentAdapter,
   Notification,
   PaymentLink,
+  QueryPaymentInput,
   RefundInput,
   RefundResult,
 } from "./payment-adapter";
@@ -22,6 +24,7 @@ const notification = z.object({
   paidAt: z.coerce.date(),
   reason: z.string(),
 });
+const mockState = z.object({ dueAt: z.string().datetime(), notification: z.unknown() });
 export class MockAdapter implements IPaymentAdapter {
   constructor(
     private readonly config: {
@@ -68,6 +71,22 @@ export class MockAdapter implements IPaymentAdapter {
   }
   verifyReturn(input: unknown): Notification | null {
     return this.verifyIpn(input);
+  }
+  /** Cổng giả: kết quả đã định sẵn trong mock_data; chưa đến hạn thì coi như chưa hoàn tất. */
+  async queryPayment(input: QueryPaymentInput): Promise<GatewayPaymentState> {
+    const stored = mockState.safeParse(input.mockData);
+    if (!stored.success) return { status: "UNKNOWN", code: "MOCK_NO_DATA" };
+    if (new Date(stored.data.dueAt).getTime() > Date.now()) return { status: "PENDING" };
+    const n = notification.safeParse(stored.data.notification);
+    if (!n.success || n.data.paymentId !== input.paymentId)
+      return { status: "UNKNOWN", code: "MOCK_BAD_DATA" };
+    return {
+      status: n.data.succeeded ? "PAID" : "FAILED",
+      amountVnd: n.data.amountVnd,
+      providerTxnId: n.data.providerTxnId,
+      paidAt: n.data.paidAt,
+      reason: n.data.reason,
+    };
   }
   private fingerprint(input: RefundInput): string {
     return `${input.paymentId}:${input.amountVnd}`;
