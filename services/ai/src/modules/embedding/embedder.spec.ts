@@ -156,9 +156,37 @@ describe("GeminiEmbeddingBackend (fake SDK, no network)", () => {
     await expect(backend.embedBatch(["a"], signal)).resolves.toEqual([[0.6, 0.8]]);
     expect(calls[0]).toEqual({
       model: "gemini-embedding-2",
-      contents: ["a"],
+      contents: [{ role: "user", parts: [{ text: "a" }] }],
       config: { outputDimensionality: DIM, abortSignal: signal },
     });
+  });
+
+  it("sends one Content per text so a batch returns one vector per text (AI-18)", async () => {
+    const calls: { contents: unknown[] }[] = [];
+    const models = {
+      embedContent: (params: { contents: unknown[] }) => {
+        calls.push(params);
+        // SDK giả: mỗi Content một vector, như requests[] của batchEmbedContents.
+        return Promise.resolve({
+          embeddings: params.contents.map((_, i) => ({ values: [i, 1] })),
+        });
+      },
+    } as unknown as GeminiEmbedModels;
+    const backend = new GeminiEmbeddingBackend(models, "gemini-embedding-2", DIM);
+
+    const vectors = await backend.embedBatch(["x", "y", "z"], new AbortController().signal);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.contents).toEqual([
+      { role: "user", parts: [{ text: "x" }] },
+      { role: "user", parts: [{ text: "y" }] },
+      { role: "user", parts: [{ text: "z" }] },
+    ]);
+    expect(vectors).toEqual([
+      [0, 1],
+      [1, 1],
+      [2, 1],
+    ]);
   });
 
   it("hides SDK error messages behind ProviderHttpError", async () => {

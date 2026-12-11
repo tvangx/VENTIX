@@ -56,7 +56,7 @@ Module `src/modules/recommend/`. Mọi API trả 503 `AI_DEGRADED` khi `AI_ENABL
 - **Điểm lai** (`algo_version=hybrid-v1`): `0,6·content + 0,3·cooccurrence + 0,1·popularity`. `content` là trung bình cosine TF-IDF (âm tiết + bigram, NFC, chữ thường) và cosine embedding; thiếu embedding thì chỉ TF-IDF. `cooccurrence = n_ab / √(n_a·n_b)` theo người dùng đã mua cả hai.
 - **Loại trừ:** sự kiện ẩn, đã hủy, đã bắt đầu, hoặc đã hết đợt bán cuối (`metadata.sale_ends_at`, ingest ghi từ `sale_phases`).
 - **Thể loại:** luật từ khóa (khớp dài nhất, không chồng lấn); không khớp thì lấy tâm cụm embedding gần nhất.
-- **Job tính sẵn** (`recommend.job.ts`): embed item còn thiếu (tối đa 200/lượt; Embedder lỗi thì chỉ dùng TF-IDF), gán thể loại, thay toàn bộ `item_neighbors` trong một transaction. Khóa advisory để hai instance không chạy chồng. Chạy mỗi `RECO_REFRESH_INTERVAL_S` giây (mặc định 600; 0 = tắt) hoặc chạy tay bằng `reco:rebuild`.
+- **Job tính sẵn** (`recommend.job.ts`): embed item còn thiếu (tối đa 200/lượt, chia lô `EMBED_MAX_BATCH`, nghỉ `RECO_EMBED_PAUSE_MS` giữa hai lô, mặc định 30 s vì bậc miễn phí chặn sau khoảng 100 đoạn/phút; vector được lưu sau mỗi lô, lô lỗi như 429 thì giữ các lô đã lưu, phần còn lại dùng TF-IDF và được embed ở lượt sau — AI-18), gán thể loại, thay toàn bộ `item_neighbors` trong một transaction. Khóa advisory để hai instance không chạy chồng. Chạy mỗi `RECO_REFRESH_INTERVAL_S` giây (mặc định 600; 0 = tắt) hoặc chạy tay bằng `reco:rebuild`.
 
 ## Tín hiệu xem/click (AI-09)
 
@@ -156,7 +156,7 @@ pnpm --filter @ticketing/ai eval:rag -- --from ../../docs/test-reports/ai-rag-ev
 ```
 
 - Nếu KB không có vector nào cùng model với Embedder hiện tại, tool dừng với `KB_NOT_EMBEDDED`.
-- Với `gemini-embedding-2`, phải đặt `EMBED_MAX_BATCH=1` khi seed. Lý do: SDK gộp mảng chuỗi thành một Content nên chỉ trả về một vector; xem `docs/agent/runs/AI-07.md`.
+- Từ AI-18, backend Gemini gửi mỗi đoạn một Content nên lô `EMBED_MAX_BATCH` trả đủ vector; không cần đặt `EMBED_MAX_BATCH=1` nữa (lỗi cũ ghi ở `docs/agent/runs/AI-07.md`).
 - Kết quả và cách đọc: `docs/test-reports/ai-rag-eval.md`.
 
 ## Tìm kiếm ngôn ngữ tự nhiên (AI-13)

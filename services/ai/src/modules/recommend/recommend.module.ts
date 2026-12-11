@@ -68,6 +68,8 @@ export class RecommenderScheduler implements OnApplicationBootstrap, OnModuleDes
         new RecommenderJob(new PgRecoStore(pool), embedder, logger, {
           embeddingEnabled: () => aiSwitch.isEnabled,
           maxInputChars: env.EMBED_MAX_INPUT_CHARS,
+          batchSize: env.EMBED_MAX_BATCH,
+          pauseMs: env.RECO_EMBED_PAUSE_MS,
         }),
     },
     RecommenderScheduler,
