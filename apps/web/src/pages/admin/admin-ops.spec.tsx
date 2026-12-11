@@ -56,7 +56,7 @@ it("hoàn tiền một đơn: kiểm tra mã đơn và xác nhận, xong thì th
   await user.click(within(panel).getByRole("button", { name: "Hoàn tiền đơn này" }));
   await within(panel).findByText("Đã tạo lệnh hoàn tiền, theo dõi ở danh sách bên dưới.");
 
-  // Mặc định lọc "Cần xử lý tay": khoản vừa hoàn xong không có; đổi sang "Đã hoàn" thì thấy.
+  // Mặc định lọc "Tất cả"; đổi sang "Đã hoàn" thì chỉ còn khoản vừa hoàn xong.
   const list = screen.getByRole("region", { name: "Các khoản hoàn tiền" });
   await user.selectOptions(within(list).getByRole("combobox", { name: "Trạng thái" }), "SUCCEEDED");
   const rows = await within(list).findByRole("list", { name: "Các khoản hoàn tiền" });

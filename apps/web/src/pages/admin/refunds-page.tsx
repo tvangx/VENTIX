@@ -30,6 +30,13 @@ const STATUS_LABELS: Record<RefundStatus, string> = {
   NEEDS_MANUAL: "Cần xử lý tay",
 };
 
+/** Khoản chờ xử lý quá lâu coi là bất thường (ví dụ cổng VNPay chưa bật hoàn tiền tự động). */
+export const STALE_PENDING_MS = 60 * 60 * 1000;
+
+export function sortNewestFirst<T extends { created_at?: string | null }>(items: T[]): T[] {
+  return [...items].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+}
+
 const ORDER_REFUND_ERRORS: Record<string, string> = {
   PAYMENT_NOT_REFUNDABLE: "Đơn này chưa thanh toán hoặc đã được hoàn tiền.",
   REFUND_CONFLICT: "Đơn này đang có một lệnh hoàn tiền khác.",
@@ -175,14 +182,20 @@ function OrderRefund() {
 }
 
 function RefundList() {
-  const [status, setStatus] = useState<RefundStatus | "">("NEEDS_MANUAL");
+  const [status, setStatus] = useState<RefundStatus | "">("");
   const refunds = useRefunds(status);
   const retry = useRetryRefund();
-  const rows = refunds.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows = sortNewestFirst(refunds.data?.pages.flatMap((page) => page.items) ?? []);
+  const stalePending = rows.filter(
+    (item) =>
+      item.status === "PENDING" &&
+      item.created_at &&
+      Date.now() - Date.parse(item.created_at) > STALE_PENDING_MS,
+  ).length;
   return (
     <Panel
       title="Các khoản hoàn tiền"
-      description="Khoản cần xử lý tay là khoản đã thử hết lượt; kiểm tra rồi bấm Thử lại."
+      description="Mới nhất ở trên. Khoản cần xử lý tay là khoản chưa xác nhận được kết quả với cổng thanh toán."
       actions={
         <label className="flex items-center gap-2 text-sm font-semibold">
           Trạng thái
@@ -202,6 +215,19 @@ function RefundList() {
       }
     >
       <ActionError show={retry.isError} />
+      {stalePending > 0 ? (
+        <Alert tone="warning" title={`${stalePending} khoản chờ xử lý quá 1 giờ`}>
+          Hoàn tiền qua VNPay chỉ chạy khi máy chủ bật VNPAY_REFUND_ENABLED (mặc định tắt). Nếu các
+          khoản này không tiến triển, nhờ người phụ trách hạ tầng kiểm tra cờ đó và quyền merchant.
+        </Alert>
+      ) : null}
+      {rows.some((item) => item.status === "NEEDS_MANUAL") ? (
+        <Alert tone="info" title="Khoản cần xử lý tay">
+          Hệ thống chưa chứng minh được tiền đã hoàn hay chưa. “Thử lại” chỉ xếp lại để đối soát với
+          cổng thanh toán, không tự đánh dấu là đã hoàn. Hãy kiểm tra giao dịch trong cổng thanh
+          toán trước khi bấm.
+        </Alert>
+      ) : null}
       {refunds.isPending ? (
         <p role="status" className="m-0">
           Đang tải…
@@ -242,7 +268,7 @@ function RefundList() {
                   disabled={retry.isPending}
                   onClick={() => retry.mutate(item.id ?? "")}
                 >
-                  Thử lại
+                  Thử lại đối soát
                 </Button>
               ) : null}
             </li>
