@@ -18,21 +18,33 @@ import { useCategories } from "@/lib/ai/queries";
 const TEMPLATE_NOTE =
   "AI chưa tạo được nội dung phù hợp (hoặc tạm thời không khả dụng) nên đây là bản mẫu cố định.";
 
-/** Gợi ý mô tả sự kiện từ tên, địa điểm và thể loại (tùy chọn) trong bước "Thông tin sự kiện". */
+/**
+ * Gợi ý mô tả sự kiện từ tên, địa điểm và thể loại (tùy chọn) trong bước "Thông tin sự kiện".
+ * Ô Mô tả đã có chữ thì organizer chọn thay hẳn hay thêm vào cuối, không ghi đè ngầm (review AI-15).
+ */
 export function DescriptionDraftAssist({
   title,
   venueName,
+  current,
   onUse,
 }: {
   title: string;
   venueName: string | undefined;
-  onUse: (text: string) => void;
+  /** Nội dung ô Mô tả hiện tại. */
+  current: string;
+  /** Nhận nội dung MỚI của ô Mô tả. */
+  onUse: (description: string) => void;
 }) {
   const categories = useCategories();
   const [category, setCategory] = useState("");
   const draft = useMutation({ mutationFn: draftEventDescription });
   const ready = title.trim() !== "" && !!venueName;
   const result = draft.data;
+  const hasText = current.trim() !== "";
+  const apply = (description: string) => {
+    onUse(description);
+    draft.reset();
+  };
 
   const run = () =>
     draft.mutate({
@@ -92,16 +104,25 @@ export function DescriptionDraftAssist({
             {result.notice}
           </p>
           <div className="flex flex-wrap gap-3">
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                onUse(result.text);
-                draft.reset();
-              }}
-            >
-              Dùng bản nháp này
-            </Button>
+            {hasText ? (
+              <>
+                <Button type="button" size="sm" onClick={() => apply(result.text)}>
+                  Thay mô tả hiện tại
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => apply(`${current.trimEnd()}\n\n${result.text}`)}
+                >
+                  Thêm vào cuối mô tả
+                </Button>
+              </>
+            ) : (
+              <Button type="button" size="sm" onClick={() => apply(result.text)}>
+                Dùng bản nháp này
+              </Button>
+            )}
             <Button type="button" variant="ghost" size="sm" onClick={() => draft.reset()}>
               Bỏ
             </Button>

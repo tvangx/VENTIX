@@ -169,6 +169,13 @@ describe("wizard tạo sự kiện", { timeout: 30_000 }, () => {
     expect(description.value).toBe("");
     await user.click(screen.getByRole("button", { name: "Dùng bản nháp này" }));
     expect(description.value).toContain("Hẹn gặp bạn tại Nhà thi đấu Ánh Sao");
+
+    // Ô Mô tả đã có chữ: không ghi đè ngầm, organizer chọn thêm vào cuối.
+    await user.clear(description);
+    await user.type(description, "Mô tả tự viết");
+    await user.click(screen.getByRole("button", { name: "Gợi ý mô tả bằng AI" }));
+    await user.click(await screen.findByRole("button", { name: "Thêm vào cuối mô tả" }));
+    expect(description.value).toMatch(/^Mô tả tự viết\n\n\[mock\] Đêm nhạc/);
     expect(state.organizer.events.size).toBe(0);
   });
 

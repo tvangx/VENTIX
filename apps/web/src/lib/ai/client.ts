@@ -108,6 +108,14 @@ export const ORGANIZER_AI_NOTICE =
 export function organizerAiErrorMessage(error: unknown): string {
   if (!isAxiosError(error)) return "Chưa tạo được nội dung. Vui lòng thử lại.";
   const status = error.response?.status;
+  const body: unknown = error.response?.data;
+  const code =
+    typeof body === "object" && body !== null && "code" in body ? String(body.code) : null;
+  // Lỗi do dữ liệu nhập (400/422), không phải AI hỏng: nói rõ để organizer sửa (review AI-15).
+  if (code === "UNKNOWN_CATEGORY") return "Thể loại này chưa được hỗ trợ. Hãy chọn thể loại khác.";
+  if (status === 400 || status === 422) {
+    return "Tên sự kiện hoặc địa điểm không hợp lệ (tối đa 255 ký tự, không để trống).";
+  }
   if (status === 401) return "Phiên đăng nhập đã hết hạn. Hãy tải lại trang rồi thử lại.";
   if (status === 403) return "Bạn không có quyền với sự kiện này.";
   if (status === 404) return "Không tìm thấy sự kiện.";

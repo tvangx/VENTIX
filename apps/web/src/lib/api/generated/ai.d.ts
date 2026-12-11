@@ -717,7 +717,7 @@ export interface components {
              */
             mode: "LLM" | "TEMPLATE";
             /**
-             * @description Why the template was used: UNGROUNDED_NUMBER (output had a number not in the input), EMPTY_OUTPUT, or LLM_* (provider failure/budget)
+             * @description Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INVALID_PLACEHOLDER / MISLABELED_FIGURE (sales summary only), EMPTY_OUTPUT, or LLM_* (provider failure/budget)
              * @example UNGROUNDED_NUMBER
              */
             reason: string | null;
@@ -747,11 +747,11 @@ export interface components {
              */
             mode: "LLM" | "TEMPLATE";
             /**
-             * @description Why the template was used: UNGROUNDED_NUMBER (output had a number not in the input), EMPTY_OUTPUT, or LLM_* (provider failure/budget)
+             * @description Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INVALID_PLACEHOLDER / MISLABELED_FIGURE (sales summary only), EMPTY_OUTPUT, or LLM_* (provider failure/budget)
              * @example UNGROUNDED_NUMBER
              */
             reason: string | null;
-            /** @description Summary; every number in it matches `figures` */
+            /** @description Summary; the LLM writes placeholders only and the server fills in `figures` */
             text: string;
             /** @description Totals computed from finance stats */
             figures: components["schemas"]["SalesFiguresDto"];

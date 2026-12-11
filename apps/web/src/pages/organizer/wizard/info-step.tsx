@@ -193,7 +193,8 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
           <DescriptionDraftAssist
             title={form.title}
             venueName={venue?.name}
-            onUse={(text) => set("description")(text)}
+            current={form.description}
+            onUse={set("description")}
           />
         )}
         <fieldset className="m-0 flex min-w-0 flex-col gap-4 rounded-[1.125rem] border-2 border-foreground/10 p-4 md:p-5">
