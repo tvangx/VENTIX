@@ -65,7 +65,7 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | AI-09 | MUST   | FE: widget, lọc thể loại, ghi xem/click, khung chat   | AI-03, AI-06            | Done       | #228 | Đã merge #228; xem runs/AI-09.md               |
 | AI-10 | SHOULD | "Dành cho bạn" + giải thích                           | AI-03                   | Done       | #229 | Đã merge #229; xem runs/AI-10.md               |
 | AI-11 | SHOULD | Dự phòng LLM bằng Bedrock Nova                        | AI-06                   | Bỏ         |     | Tuấn bỏ 2026-12-09; dự phòng là chỉ truy xuất   |
-| AI-12 | SHOULD | Đánh giá trong CI + dashboard                         | AI-07                   | Todo       |     |                                                 |
+| AI-12 | SHOULD | Đánh giá trong CI + dashboard                         | AI-07                   | In review  |     | Xem runs/AI-12.md                               |
 | AI-13 | COULD  | Tìm kiếm ngôn ngữ tự nhiên                            | AI-01, AI-03            | Todo       |     |                                                 |
 | AI-14 | COULD  | Công cụ chỉ đọc cho chatbot                           | AI-06                   | Todo       |     | Cần 2 người đọc                                 |
 | AI-15 | COULD  | Nháp mô tả sự kiện (+ tóm tắt bán vé)                 | AI-01                   | Todo       |     |                                                 |
