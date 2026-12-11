@@ -2,7 +2,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { AI_PREFIX } from "@/lib/ai/client";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { API_BASE_URL } from "@/lib/http/client";
@@ -109,4 +109,30 @@ it("token hết hạn (401): hỏi lại đúng một lần như khách, không 
   expect(auth[1]).toBeNull();
   expect(refreshCalls).toBe(0);
   expect(window.location.pathname).not.toBe("/login");
+});
+
+it("AI-12: bấm 👍 gửi PUT feedback đúng message_id và session_id của câu trả lời", async () => {
+  const sent: { url: string; body: unknown }[] = [];
+  mockServer.use(
+    http.put(
+      `*${API_BASE_URL}${AI_PREFIX}/v1/chat/messages/:messageId/feedback`,
+      async ({ request }) => {
+        sent.push({ url: new URL(request.url).pathname, body: await request.json() });
+        return new HttpResponse(null, { status: 204 });
+      },
+    ),
+  );
+  window.localStorage.setItem("ventix.ai.chat_notice.v1", "1");
+  const user = userEvent.setup();
+  const dialog = await openChat(user);
+  await ask(user, "Ghế được giữ cho tôi bao lâu?");
+
+  const up = await within(dialog).findByRole("button", { name: "Câu trả lời hữu ích" });
+  await user.click(up);
+
+  expect(up.getAttribute("aria-pressed")).toBe("true");
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  const [call] = sent;
+  expect(call?.url).toMatch(/\/v1\/chat\/messages\/[0-9a-f-]{36}\/feedback$/);
+  expect(call?.body).toEqual({ session_id: expect.any(String), rating: "up" });
 });

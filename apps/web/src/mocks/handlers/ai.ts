@@ -178,6 +178,8 @@ export const aiHandlers = [
 
   api.post("/v1/interactions", () => noContent()),
 
+  api.put("/v1/chat/messages/{message_id}/feedback", () => noContent()),
+
   api.post("/v1/chat", async ({ request }) => {
     const body = await request.json();
     const signedIn = (request.headers.get("Authorization") ?? "").startsWith("Bearer ");
