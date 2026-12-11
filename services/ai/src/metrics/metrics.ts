@@ -13,6 +13,7 @@ import type {
 import type { ChatMetricsSink } from "../modules/chat/chat.service";
 import type { PiiKind } from "../modules/guardrail/pii";
 import type { ExecutionMetricsSink } from "../modules/llm/resilient-executor";
+import type { OrganizerAiMetricsSink } from "../modules/organizer/organizer-ai.service";
 import type { SearchMetricsSink } from "../modules/search/search.service";
 
 /** Metric cho lớp AI (dashboard ở AI-12). Nhãn chỉ là giá trị hữu hạn, không chứa dữ liệu người dùng. */
@@ -136,6 +137,24 @@ export class SearchMetrics implements SearchMetricsSink {
   }
 }
 
+/** Trợ giúp ban tổ chức (AI-15): tỷ lệ phải dùng bản mẫu theo lý do. Nhãn là mã hữu hạn. */
+export class OrganizerAiMetrics implements OrganizerAiMetricsSink {
+  private readonly outputs: Counter<"feature" | "mode" | "reason">;
+
+  constructor(registry: Registry) {
+    this.outputs = new Counter({
+      name: "ai_organizer_outputs_total",
+      help: "Organizer AI outputs (description draft, sales summary) by mode and fallback reason",
+      labelNames: ["feature", "mode", "reason"],
+      registers: [registry],
+    });
+  }
+
+  observe(entry: Parameters<OrganizerAiMetricsSink["observe"]>[0]): void {
+    this.outputs.inc({ feature: entry.feature, mode: entry.mode, reason: entry.reason ?? "" });
+  }
+}
+
 @Injectable()
 export class MetricsService {
   readonly registry = new Registry();
@@ -147,6 +166,7 @@ export class MetricsService {
   readonly kbSearch: Counter<"mode">;
   readonly chat: ChatMetrics;
   readonly search: SearchMetrics;
+  readonly organizerAi: OrganizerAiMetrics;
   /** Lượt API gợi ý trả ≥ 1 mục, theo bề mặt (AI-12): mẫu số của CTR xấp xỉ. */
   readonly recoServed: Counter<"surface">;
   /** Lượt xem/click từ FE (AI-12): `recorded` hoặc `ignored` (trùng trong 30 phút / item ẩn). */
@@ -158,6 +178,7 @@ export class MetricsService {
     this.ai = new AiMetrics(this.registry);
     this.chat = new ChatMetrics(this.registry);
     this.search = new SearchMetrics(this.registry);
+    this.organizerAi = new OrganizerAiMetrics(this.registry);
     this.ingest = new Counter({
       name: "ai_ingest_messages_total",
       help: "Kafka messages applied by the AI ingest consumers, by handler result",

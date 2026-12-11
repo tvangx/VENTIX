@@ -93,6 +93,11 @@ export const envSchema = z
     CHAT_TOOL_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(3000),
     /** Số lượt gọi công cụ chỉ đọc tối đa mỗi người dùng mỗi phút (trong bộ nhớ, một instance). */
     CHAT_TOOL_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(600).default(10),
+    /**
+     * Số lượt nháp mô tả / tóm tắt bán vé tối đa mỗi organizer mỗi phút (AI-15; trong bộ nhớ, một
+     * instance). Tóm tắt gọi finance qua CHAT_TOOL_BASE_URL bằng JWT của organizer.
+     */
+    ORGANIZER_AI_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(600).default(5),
     KAFKA_BROKERS: z
       .string()
       .default("localhost:9092")

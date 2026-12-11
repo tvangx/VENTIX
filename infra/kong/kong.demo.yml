@@ -201,6 +201,14 @@ services:
         plugins:
           - name: rate-limiting
             config: { minute: 20, policy: local, limit_by: ip }
+      # Nháp mô tả / tóm tắt bán vé cho ban tổ chức (AI-15) gọi LLM bậc miễn phí: cùng trần với chat.
+      - name: ai-organizer
+        paths: ["~/api/ai(?=(?i:/v1/organizer)(?:/|$))"]
+        regex_priority: 100
+        strip_path: true
+        plugins:
+          - name: rate-limiting
+            config: { minute: 20, policy: local, limit_by: ip }
       # Lượt xem/click (AI-09): chặn bơm điểm "thịnh hành" bằng cách đổi anonymous_id liên tục.
       - name: ai-interactions
         paths: ["~/api/ai(?=(?i:/v1/interactions)(?:/|$))"]
