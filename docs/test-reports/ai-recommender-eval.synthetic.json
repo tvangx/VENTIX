@@ -231,6 +231,114 @@
       }
     ]
   },
+  "forYou": [
+    {
+      "label": "Dành cho bạn, trọng số mặc định",
+      "weights": {
+        "alpha": 0.6,
+        "beta": 0.3,
+        "gamma": 0.1
+      },
+      "metrics": {
+        "users": 500,
+        "hr5": 0.106,
+        "hr10": 0.176,
+        "p5": 0.0212,
+        "p10": 0.017599999999999998,
+        "r5": 0.106,
+        "r10": 0.176,
+        "mrr10": 0.07407936507936509,
+        "coverage10": 0.6633333333333333
+      },
+      "byHistoryLength": [
+        {
+          "bucket": "1–2",
+          "users": 0,
+          "hr10": 0,
+          "mrr10": 0
+        },
+        {
+          "bucket": "3–5",
+          "users": 100,
+          "hr10": 0.16,
+          "mrr10": 0.06348412698412698
+        },
+        {
+          "bucket": "6–10",
+          "users": 222,
+          "hr10": 0.20270270270270271,
+          "mrr10": 0.08709959959959959
+        },
+        {
+          "bucket": ">10",
+          "users": 178,
+          "hr10": 0.15168539325842698,
+          "mrr10": 0.06379302657392544
+        }
+      ],
+      "reasonShare": {
+        "SIMILAR_TO": 0.9128,
+        "ALSO_BOUGHT": 0.0798,
+        "CATEGORY": 0,
+        "TRENDING": 0.0074,
+        "UPCOMING": 0
+      },
+      "personalReasonShare": 0.9925999999999999
+    },
+    {
+      "label": "Dành cho bạn, trọng số grid",
+      "weights": {
+        "alpha": 0.1,
+        "beta": 0.7,
+        "gamma": 0.2
+      },
+      "metrics": {
+        "users": 500,
+        "hr5": 0.164,
+        "hr10": 0.228,
+        "p5": 0.0328,
+        "p10": 0.0228,
+        "r5": 0.164,
+        "r10": 0.228,
+        "mrr10": 0.10975714285714293,
+        "coverage10": 0.42
+      },
+      "byHistoryLength": [
+        {
+          "bucket": "1–2",
+          "users": 0,
+          "hr10": 0,
+          "mrr10": 0
+        },
+        {
+          "bucket": "3–5",
+          "users": 100,
+          "hr10": 0.29,
+          "mrr10": 0.10853571428571426
+        },
+        {
+          "bucket": "6–10",
+          "users": 222,
+          "hr10": 0.22972972972972974,
+          "mrr10": 0.11823430573430573
+        },
+        {
+          "bucket": ">10",
+          "users": 178,
+          "hr10": 0.19101123595505617,
+          "mrr10": 0.09987069734260745
+        }
+      ],
+      "reasonShare": {
+        "SIMILAR_TO": 0.0052,
+        "ALSO_BOUGHT": 0.717,
+        "CATEGORY": 0,
+        "TRENDING": 0.2778,
+        "UPCOMING": 0
+      },
+      "personalReasonShare": 0.7222
+    }
+  ],
   "categories": [
     {
       "variant": "Mô tả như seed (có dòng \"Thể loại: …\")",

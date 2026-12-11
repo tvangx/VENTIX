@@ -13,7 +13,7 @@ import { DbModule } from "../../db/db-health.service";
 import { AiCoreModule } from "../ai-core/ai-core.module";
 import { AiSwitch } from "../ai-core/ai-switch";
 import type { Embedder } from "../embedding/embedder";
-import { RecommendController } from "./recommend.controller";
+import { PersonalRecommendController, RecommendController } from "./recommend.controller";
 import { RecommenderJob } from "./recommend.job";
 import { PgRecoStore } from "./recommend.repository";
 import { RecommendService } from "./recommend.service";
@@ -58,7 +58,7 @@ export class RecommenderScheduler implements OnApplicationBootstrap, OnModuleDes
 
 @Module({
   imports: [DbModule, AiCoreModule],
-  controllers: [RecommendController],
+  controllers: [RecommendController, PersonalRecommendController],
   providers: [
     RecommendService,
     {

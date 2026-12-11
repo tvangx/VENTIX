@@ -5,6 +5,8 @@ import {
   parseCategorySeed,
   type CategoryEvalResult,
 } from "../modules/recommend/eval/category-eval";
+import { inferCategoryByKeywords } from "../modules/recommend/category";
+import { runForYouEval, type ForYouEvalResult } from "../modules/recommend/eval/for-you-eval";
 import type { RankingMetrics } from "../modules/recommend/eval/metrics";
 import { runOfflineEval, type OfflineEvalReport } from "../modules/recommend/eval/run";
 import {
@@ -21,6 +23,7 @@ import {
   type UciPurchase,
 } from "../modules/recommend/eval/uci";
 import { readXlsxSheets } from "../modules/recommend/eval/xlsx";
+import { DEFAULT_WEIGHTS, type HybridWeights } from "../modules/recommend/scoring";
 
 /**
  * Đánh giá recommender offline (AI-04). Thuần tính toán trong bộ nhớ: không DB, không gọi LLM.
@@ -84,6 +87,38 @@ function renderReport(report: OfflineEvalReport): string {
   return lines.join("\n");
 }
 
+/** "Dành cho bạn" (AI-10) với trọng số production và trọng số grid chọn trên validation. */
+function forYouSettings(
+  report: OfflineEvalReport,
+): Array<{ label: string; weights: HybridWeights }> {
+  return [
+    { label: "Dành cho bạn, trọng số mặc định", weights: DEFAULT_WEIGHTS },
+    { label: "Dành cho bạn, trọng số grid", weights: report.grid.best.weights },
+  ];
+}
+
+function renderForYou(results: ForYouEvalResult[]): string {
+  const buckets = results[0]?.byHistoryLength ?? [];
+  return [
+    "### Dành cho bạn (AI-10): HR@K theo người dùng, hàm production `rankForYou`",
+    "",
+    ...METRIC_HEADER,
+    ...results.map((r) => metricRow(`${r.label} (${weights(r.weights)})`, r.metrics)),
+    "",
+    `| Cấu hình | ${buckets.map((b) => `HR@10 lịch sử ${b.bucket} (n=${b.users}) (%)`).join(" | ")} | Lý do cá nhân (%) | ${Object.keys(results[0]?.reasonShare ?? {}).join(" (%) | ")} (%) |`,
+    `| --- | ${buckets.map(() => "---").join(" | ")} | --- | ${Object.keys(
+      results[0]?.reasonShare ?? {},
+    )
+      .map(() => "---")
+      .join(" | ")} |`,
+    ...results.map(
+      (r) =>
+        `| ${r.label} | ${r.byHistoryLength.map((b) => (b.users ? pct(b.hr10) : "—")).join(" | ")} | ${pct(r.personalReasonShare)} | ${Object.values(r.reasonShare).map(pct).join(" | ")} |`,
+    ),
+    "",
+  ].join("\n");
+}
+
 function renderCategories(results: CategoryEvalResult[]): string {
   return [
     "### Suy luận thể loại so với nhãn Wikidata (P136)",
@@ -131,14 +166,27 @@ function main(): void {
         categories,
       ),
     ];
+    const inferred = new Map(
+      synthetic.dataset.items.map((item) => [
+        item.id,
+        inferCategoryByKeywords(item.text, categories),
+      ]),
+    );
+    const forYou = runForYouEval(
+      synthetic.dataset,
+      forYouSettings(report),
+      (id) => inferred.get(id) ?? null,
+    );
     markdown = [
       renderReport(report),
+      renderForYou(forYou),
       `Persona có sở thích suy từ văn bản: ${synthetic.personasWithTextPreference}/${personas.length} (còn lại gán ngẫu nhiên theo seed).`,
       "",
       renderCategories(categoryResults),
     ].join("\n");
     json = {
       report,
+      forYou,
       categories: categoryResults,
       personasWithTextPreference: synthetic.personasWithTextPreference,
     };
@@ -158,13 +206,17 @@ function main(): void {
         for (const p of parseUciCsv(readFileSync(resolve(dir, f), "utf8"), f)) purchases.push(p);
       }
     }
-    const report = runOfflineEval(buildUciDataset(purchases), RANDOM_SEED);
+    const uci = buildUciDataset(purchases);
+    const report = runOfflineEval(uci, RANDOM_SEED);
+    // UCI không có thể loại: bỏ qua dự phòng CATEGORY.
+    const forYou = runForYouEval(uci, forYouSettings(report));
     markdown = [
       renderReport(report),
+      renderForYou(forYou),
       `File: ${files.join(", ")} · dòng mua hợp lệ: ${purchases.length} · lọc: ${JSON.stringify(UCI_FILTER)}`,
       "",
     ].join("\n");
-    json = { report, files, validPurchaseRows: purchases.length, filter: UCI_FILTER };
+    json = { report, forYou, files, validPurchaseRows: purchases.length, filter: UCI_FILTER };
   } else {
     throw new Error(`unknown --dataset ${dataset} (synthetic|uci)`);
   }

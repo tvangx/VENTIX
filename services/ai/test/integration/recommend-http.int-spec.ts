@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { INestApplication } from "@nestjs/common";
 import { createLogger, loadEnv } from "@ticketing/common";
-import { exportSPKI, generateKeyPair } from "jose";
+import { exportSPKI, generateKeyPair, KeyLike, SignJWT } from "jose";
 import request from "supertest";
 import { createApp } from "../../src/bootstrap";
 import { envSchema } from "../../src/config/env.schema";
@@ -27,6 +27,16 @@ describe("recommendations HTTP (integration)", () => {
   let app: INestApplication;
   const ev: Record<string, Fixture> = {};
   const merch: Record<string, Fixture> = {};
+  let privateKey: KeyLike;
+
+  const sign = (userId: string): Promise<string> =>
+    new SignJWT({ roles: ["USER"] })
+      .setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setSubject(userId)
+      .setIssuer("https://identity.test")
+      .setAudience("ticketing-api")
+      .setExpirationTime("5m")
+      .sign(privateKey);
 
   async function insertItem(
     type: "EVENT" | "MERCH",
@@ -62,6 +72,7 @@ describe("recommendations HTTP (integration)", () => {
   beforeAll(async () => {
     db = await startAiDb();
     const pair = await generateKeyPair("RS256");
+    privateKey = pair.privateKey;
     const env = loadEnv(envSchema, {
       NODE_ENV: "test",
       PORT: "3999",
@@ -206,4 +217,79 @@ describe("recommendations HTTP (integration)", () => {
     expect(res.headers["content-type"]).toContain("application/problem+json");
     expect(res.body.code).toBe("CATEGORY_NOT_FOUND");
   });
+
+  it("for-you requires a JWT (problem+json 401)", async () => {
+    const res = await request(app.getHttpServer()).get("/v1/recommendations/me").expect(401);
+    expect(res.headers["content-type"]).toContain("application/problem+json");
+  });
+
+  it("for-you explains picks from the caller's own history and never returns seen/excluded events", async () => {
+    const userId = randomUUID();
+    // VIEW (trọng số 1) để không đổi thứ hạng của test thịnh hành ở trên.
+    await db.admin.query(
+      `INSERT INTO interactions (user_id, item_id, kind, synthetic) VALUES ($1, $2, 'VIEW', true)`,
+      [userId, ev.bolero1!.id],
+    );
+    const res = await request(app.getHttpServer())
+      .get("/v1/recommendations/me?k=5")
+      .set("Authorization", `Bearer ${await sign(userId)}`)
+      .expect(200);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    const items = res.body.items as Array<{ ref_id: string; reason: Record<string, string> }>;
+    expect(items[0]).toMatchObject({
+      ref_id: ev.bolero2!.ref,
+      source: "neighbors",
+      reason: { code: "SIMILAR_TO", anchor_event_id: ev.bolero1!.ref },
+    });
+    expect(items[0]!.reason.text).toContain("Vì bạn đã xem");
+    const refs = items.map((i) => i.ref_id);
+    expect(refs).not.toContain(ev.bolero1!.ref);
+    for (const ref of excluded()) expect(refs).not.toContain(ref);
+  });
+
+  it("ALSO_BOUGHT needs >= 3 co-buyers; below that the reason never mentions other buyers", async () => {
+    // Đặt cuối file: thêm lượt mua làm đổi thịnh hành của các test phía trên.
+    const p = await insertItem("EVENT", "Giải đấu thể thao điện tử mùa đông", { startsAt: at(30) });
+    const q = await insertItem("EVENT", "Triển lãm tranh sơn mài phố cổ", { startsAt: at(31) });
+    const r = await insertItem("EVENT", "Hội chợ ẩm thực đường phố", { startsAt: at(32) });
+    const buy = (userId: string, item: Fixture): Promise<unknown> =>
+      db.admin.query(
+        `INSERT INTO interactions (user_id, item_id, kind, order_id, synthetic)
+         VALUES ($1, $2, 'PURCHASE', $3, true)`,
+        [userId, item.id, randomUUID()],
+      );
+    for (let i = 0; i < 3; i += 1) {
+      const buyer = randomUUID();
+      await buy(buyer, p);
+      await buy(buyer, q);
+    }
+    const lone = randomUUID();
+    await buy(lone, p);
+    await buy(lone, r);
+    expect(await app.get(RecommenderJob).run()).toMatchObject({ status: "done" });
+
+    const userId = randomUUID();
+    await db.admin.query(
+      `INSERT INTO interactions (user_id, item_id, kind, synthetic) VALUES ($1, $2, 'VIEW', true)`,
+      [userId, p.id],
+    );
+    const res = await request(app.getHttpServer())
+      .get("/v1/recommendations/me?k=10")
+      .set("Authorization", `Bearer ${await sign(userId)}`)
+      .expect(200);
+    const byRef = new Map(
+      (
+        res.body.items as Array<{ ref_id: string; source: string; reason: Record<string, string> }>
+      ).map((i) => [i.ref_id, i]),
+    );
+    expect(byRef.get(q.ref)).toMatchObject({
+      source: "neighbors",
+      reason: { code: "ALSO_BOUGHT", anchor_event_id: p.ref },
+    });
+    expect(byRef.get(q.ref)!.reason.text).toContain("cũng mua");
+    // P–R chỉ có 1 người mua chung: vẫn là hàng xóm (xếp hạng không đổi) nhưng không nói "người mua…".
+    expect(byRef.get(r.ref)).toMatchObject({ source: "neighbors" });
+    expect(byRef.get(r.ref)!.reason.code).not.toBe("ALSO_BOUGHT");
+    expect(byRef.get(r.ref)!.reason.text).not.toContain("cũng mua");
+  }, 120_000);
 });

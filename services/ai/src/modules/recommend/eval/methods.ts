@@ -3,6 +3,7 @@ import {
   hybridScore,
   normalizeByMax,
   pickWithFallback,
+  type Ranked,
   type HybridWeights,
 } from "../scoring";
 import { buildTfIdf } from "../text";
@@ -20,6 +21,8 @@ interface PairCandidate {
   neighbor: number;
   content: number;
   cooccur: number;
+  /** n_ij: số người dùng khác nhau có cả hai item (ngưỡng lý do `ALSO_BOUGHT`, AI-10). */
+  coBuyers: number;
 }
 
 /**
@@ -93,6 +96,7 @@ export function buildPairComponents(
   const buyers = usersOfItem.map((users) => users.length);
   const pairAcc = new Float64Array(n);
   const cooccurTop: Map<number, number>[] = [];
+  const coBuyersTop: Map<number, number>[] = [];
   for (let i = 0; i < n; i += 1) {
     const touched: number[] = [];
     for (const u of usersOfItem[i] ?? []) {
@@ -101,22 +105,26 @@ export function buildPairComponents(
         pairAcc[j] = (pairAcc[j] ?? 0) + 1;
       }
     }
-    const top = topIndices(pairAcc, touched, i, topM).map((j): [number, number] => [
+    const topJ = topIndices(pairAcc, touched, i, topM);
+    const top = topJ.map((j): [number, number] => [
       j,
       (pairAcc[j] ?? 0) / Math.sqrt((buyers[i] ?? 1) * (buyers[j] ?? 1)),
     ]);
     cooccurTop.push(new Map(top));
+    coBuyersTop.push(new Map(topJ.map((j): [number, number] => [j, pairAcc[j] ?? 0])));
     for (const j of touched) pairAcc[j] = 0;
   }
 
   const candidates = ids.map((_, i) => {
     const content = contentTop[i] ?? new Map<number, number>();
     const cooccur = cooccurTop[i] ?? new Map<number, number>();
+    const coBuyers = coBuyersTop[i] ?? new Map<number, number>();
     const neighbors = new Set([...content.keys(), ...cooccur.keys()]);
     return [...neighbors].map((neighbor) => ({
       neighbor,
       content: content.get(neighbor) ?? 0,
       cooccur: cooccur.get(neighbor) ?? 0,
+      coBuyers: coBuyers.get(neighbor) ?? 0,
     }));
   });
 
@@ -194,7 +202,7 @@ export function recommendHybrid(
     score: 0,
     source: "trending" as const,
   }));
-  return pickWithFallback([ranked, popular], k, seen).map((entry) => entry.id);
+  return pickWithFallback<Ranked>([ranked, popular], k, seen).map((entry) => entry.id);
 }
 
 export type MethodName = "Random" | "Popularity" | "Content" | "Hybrid";
