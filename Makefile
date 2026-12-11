@@ -6,7 +6,7 @@ COMPOSE = $(COMPOSE_INFRA) -f infra/compose/docker-compose.dev-apps.yml
 OBS_ENV ?= /etc/ticketing/.env.obs
 OBS_PROJECT ?= ticketing-prod
 
-.PHONY: help env up up-infra seed seed-real seed-roles down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes verify-resale
+.PHONY: help env up up-infra seed seed-ai seed-real seed-roles down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes verify-resale
 
 help: ## Liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -22,10 +22,14 @@ up-infra: env ## Chỉ bật hạ tầng (Postgres, Redis, Kafka, MinIO, Mailpit
 	$(COMPOSE_INFRA) up -d
 	@echo "Chờ vài chục giây rồi chạy: make verify"
 
-seed: env ## Seed dữ liệu mẫu (identity roles, admin nếu có ADMIN_EMAIL/ADMIN_PASSWORD, và sự kiện mẫu)
+seed: env ## Seed dữ liệu mẫu (identity roles, admin nếu có ADMIN_EMAIL/ADMIN_PASSWORD, sự kiện mẫu và kho tri thức AI)
 	$(COMPOSE) exec identity pnpm --filter @ticketing/identity seed
 	$(COMPOSE) exec identity sh -ec 'if [ -n "$$ADMIN_EMAIL" ] && [ -n "$$ADMIN_PASSWORD" ]; then node services/identity/dist/tools/seed-admin.js; else echo "Bỏ qua seed:admin (chưa đặt ADMIN_EMAIL / ADMIN_PASSWORD trong .env)"; fi'
 	$(COMPOSE) exec event node services/event/dist/tools/seed.js
+	$(COMPOSE) exec ai node services/ai/dist/tools/seed-kb.js
+
+seed-ai: env ## Nạp/cập nhật kho tri thức AI (KB) vào ai_db (thêm ARGS=--reindex khi đổi từ mock sang gemini)
+	$(COMPOSE) exec ai node services/ai/dist/tools/seed-kb.js $(ARGS)
 
 seed-roles: env ## Seed tài khoản BUYER/ORGANIZER (đã duyệt, chờ duyệt)/STAFF, cổng, vé; chỉ dev (docs/manual-test-by-role.md)
 	@node scripts/seed-roles.mjs
