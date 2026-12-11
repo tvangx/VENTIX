@@ -187,6 +187,7 @@ describe("Admin payout resale", () => {
       platform_account_id: "75000000-0000-4000-8000-000000000001",
       platform_account_snapshot: {},
       amount_vnd: "500000",
+      fee_amount_vnd: "0",
       bank_reference: "VNP-X",
       period_start: null,
       period_end: TIME,

@@ -22,6 +22,7 @@ export type FinanceEventRow = S["AdminFinanceEventRowDto"];
 export type Settlement = S["ProviderSettlementResponse"];
 export type SettlementInput = S["RecordProviderSettlementDto"];
 export type Clawback = S["ClawbackResponse"];
+export type FinanceDiscrepancy = S["FinanceDiscrepancyResponse"];
 
 export const vnd = (value: string | null | undefined) => Number(value ?? 0);
 const idem = (key: string) => ({ "Idempotency-Key": key });
@@ -94,6 +95,7 @@ const ERRORS: Record<string, string> = {
     "Số tiền vượt quá khoản cổng thanh toán còn phải chuyển về. Kiểm tra lại số tiền hoặc công nợ phải thu.",
   DUPLICATE_BANK_REFERENCE: "Mã giao dịch ngân hàng này đã được ghi nhận trước đó.",
   CLAWBACK_AMOUNT_EXCEEDS_AVAILABLE: "Số tiền vượt quá công nợ còn có thể ghi nhận.",
+  INVALID_CURSOR: "Trang dữ liệu đã hết hạn hoặc không hợp lệ. Tải lại danh sách từ đầu.",
 };
 
 /** Mã lỗi để giao diện gợi ý bước tiếp (ví dụ dẫn sang trang Đối soát). */
@@ -378,3 +380,15 @@ export const useSettleClawback = () =>
       headers: idem(key),
     }),
   );
+
+/** Chênh lệch cần xử lý (ví dụ hoàn tiền không khớp số tiền đơn); hệ thống không tự đảo bút toán. */
+export function useFinanceDiscrepancies() {
+  const account = useAccount();
+  return useInfiniteQuery({
+    queryKey: ["admin", account, "finance", "discrepancies"],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      financeApi.get("/v1/admin/finance/discrepancies", { query: { cursor: pageParam } }),
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
+  });
+}

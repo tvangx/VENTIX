@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   MapPin,
   ShoppingBag,
+  Users,
 } from "lucide-react";
 import { Outlet } from "react-router-dom";
 import { ConsoleShell } from "@/components/layout/console-shell";
@@ -33,6 +34,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         ["/organizer/events", "Sự kiện", CalendarDays],
         ["/organizer/venues", "Địa điểm", MapPin],
         ["/organizer/merch", "Merch và kho", ShoppingBag],
+        ["/organizer/staff", "Nhân viên", Users],
       ]}
     >
       {children}

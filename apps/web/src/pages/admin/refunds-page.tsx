@@ -184,7 +184,10 @@ function OrderRefund() {
 function RefundList() {
   const [status, setStatus] = useState<RefundStatus | "">("");
   const [renderedAt] = useState(() => Date.now());
-  const refunds = useRefunds(status);
+  const [orderText, setOrderText] = useState("");
+  const orderFilter = orderText.trim();
+  const orderValid = orderFilter === "" || UUID_RE.test(orderFilter);
+  const refunds = useRefunds(status, orderValid ? orderFilter : "");
   const retry = useRetryRefund();
   const rows = sortNewestFirst(refunds.data?.pages.flatMap((page) => page.items) ?? []);
   const stalePending = rows.filter(
@@ -198,21 +201,31 @@ function RefundList() {
       title="Các khoản hoàn tiền"
       description="Mới nhất ở trên. Khoản cần xử lý tay là khoản chưa xác nhận được kết quả với cổng thanh toán."
       actions={
-        <label className="flex items-center gap-2 text-sm font-semibold">
-          Trạng thái
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as RefundStatus | "")}
-            className="h-10 rounded-full border-2 border-foreground/15 bg-card px-4 text-[0.9375rem] font-semibold"
-          >
-            <option value="">Tất cả</option>
-            {(Object.keys(STATUS_LABELS) as RefundStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex flex-wrap items-end gap-3">
+          <TextField
+            label="Lọc theo mã đơn"
+            value={orderText}
+            maxLength={36}
+            placeholder="UUID của đơn"
+            onChange={(e) => setOrderText(e.target.value)}
+            error={orderValid ? undefined : "Mã đơn có dạng UUID (36 ký tự)"}
+          />
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            Trạng thái
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as RefundStatus | "")}
+              className="h-10 rounded-full border-2 border-foreground/15 bg-card px-4 text-[0.9375rem] font-semibold"
+            >
+              <option value="">Tất cả</option>
+              {(Object.keys(STATUS_LABELS) as RefundStatus[]).map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       }
     >
       <ActionError show={retry.isError} />
@@ -249,6 +262,17 @@ function RefundList() {
                 columns={4}
                 items={[
                   ["Số tiền", formatVnd(Number(item.amount_vnd))],
+                  item.purpose === "RESALE"
+                    ? [
+                        "Đơn resale",
+                        <span className="font-mono text-sm break-all">
+                          {item.resale_order_id ?? "—"}
+                        </span>,
+                      ]
+                    : [
+                        "Đơn",
+                        <span className="font-mono text-sm break-all">{item.order_id ?? "—"}</span>,
+                      ],
                   [
                     "Trạng thái",
                     <Badge tone={item.status === "SUCCEEDED" ? "positive" : "neutral"}>

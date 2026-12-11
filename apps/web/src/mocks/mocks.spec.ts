@@ -199,7 +199,21 @@ describe("mock identity", () => {
   });
 
   it("nộp hồ sơ organizer → upload giấy phép → Admin duyệt; version cũ bị 409", async () => {
-    const userToken = await login(DEMO_USERS.user.email);
+    // Người mua demo đã có sẵn hồ sơ chờ duyệt (seed): như server, nộp thêm bị 409.
+    const buyer = clients(await login(DEMO_USERS.user.email)).identity;
+    expect(
+      await problemOf(
+        buyer.post("/v1/organizer-applications", {
+          body: { company_name: "Công ty Thứ Hai" },
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+        }),
+      ),
+    ).toMatchObject({ status: 409, code: "ORGANIZER_APPLICATION_PENDING" });
+    const mine = await buyer.get("/v1/organizer-applications/me");
+    expect(mine.data).toHaveLength(1);
+    expect(mine.data[0]?.status).toBe("PENDING");
+
+    const userToken = await login(DEMO_USERS.staff.email);
     const user = clients(userToken).identity;
     const application = await user.post("/v1/organizer-applications", {
       body: { company_name: "Công ty Thử" },

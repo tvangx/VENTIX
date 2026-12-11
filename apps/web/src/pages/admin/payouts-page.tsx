@@ -80,9 +80,10 @@ export function AdminPayoutsPage() {
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3.5 text-foreground no-underline outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 focus-visible:ring-inset lg:grid-cols-[minmax(0,1fr)_12rem_14rem_auto]"
               >
                 <span className="flex min-w-0 flex-col">
-                  <b className="truncate">{payout.bank_snapshot.account_holder_name}</b>
+                  <b className="truncate">{payout.event_title ?? "Sự kiện chưa rõ tên"}</b>
                   <span className="text-sm text-muted-foreground">
-                    {formatDateTime(payout.created_at)} · {payout.record_count} đơn
+                    {payout.bank_snapshot.account_holder_name} · {formatDateTime(payout.created_at)}{" "}
+                    · {payout.record_count} đơn
                   </span>
                 </span>
                 <ChevronRight

@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useUploadBanner } from "@/lib/organizer/api";
+import { bannerSrc } from "@/lib/catalog/sale";
+import { useSaveEvent, useUploadBanner } from "@/lib/organizer/api";
 import {
   BANNER_PRESIGN_LIMIT_BYTES,
   BANNER_TYPES,
@@ -41,6 +42,20 @@ export function BannerStep({
   const [fileError, setFileError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const uploadBanner = useUploadBanner(organizerId);
+  const saveEvent = useSaveEvent(organizerId);
+  const removeBanner = () => {
+    setApiError(null);
+    saveEvent.mutate(
+      { id: bundle.event.id, body: { version: bundle.event.version, banner_key: null } },
+      {
+        onSuccess: () => onPreview(null),
+        onError: (error) => {
+          if (isVersionConflict(error)) onConflict(organizerErrorMessage(error));
+          else setApiError(organizerErrorMessage(error));
+        },
+      },
+    );
+  };
   const upload = () => {
     if (!file) return;
     uploadBanner.mutate(
@@ -80,6 +95,7 @@ export function BannerStep({
   };
 
   const hasBanner = bundle.event.banner_key !== null;
+  const savedSrc = bannerSrc(bundle.event.banner_key, bundle.event.banner_url);
 
   return (
     <div className="flex flex-col gap-5">
@@ -93,6 +109,12 @@ export function BannerStep({
         <img
           src={preview}
           alt="Ảnh banner đã chọn"
+          className="aspect-[16/9] w-full max-w-2xl bg-card object-cover"
+        />
+      ) : savedSrc ? (
+        <img
+          src={savedSrc}
+          alt="Banner hiện tại của sự kiện"
           className="aspect-[16/9] w-full max-w-2xl bg-card object-cover"
         />
       ) : null}
@@ -131,6 +153,17 @@ export function BannerStep({
           ← Đợt mở bán
         </Button>
         <div className="flex flex-wrap gap-3">
+          {hasBanner && !file && !readOnly ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={saveEvent.isPending}
+              onClick={removeBanner}
+            >
+              {saveEvent.isPending ? "Đang gỡ…" : "Gỡ banner"}
+            </Button>
+          ) : null}
           {file && !readOnly ? (
             <Button
               type="button"

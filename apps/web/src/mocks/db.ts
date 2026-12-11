@@ -50,6 +50,8 @@ export interface MockUser {
   version?: number;
   created_at?: string;
   last_login_at?: string | null;
+  locked_at?: string | null;
+  lock_reason?: string | null;
 }
 
 export interface AccessGrant {
@@ -85,7 +87,9 @@ export type MockResaleOrder = ResaleSchemas["schemas"]["ResaleOrderView"] & {
 export interface MockRefund {
   id: string;
   payment_id: string;
-  order_id: string;
+  purpose: "ORDER" | "RESALE";
+  order_id: string | null;
+  resale_order_id: string | null;
   batch_id: string | null;
   amount_vnd: string;
   reason: string;
@@ -96,6 +100,39 @@ export interface MockRefund {
   provider_refund_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface MockReconciliationRun {
+  id: string;
+  trigger: "SCHEDULED" | "MANUAL";
+  status: "RUNNING" | "COMPLETED" | "ABORTED";
+  run_at: string;
+  finished_at: string | null;
+  scanned: number;
+  matched: number;
+  mismatched: number;
+  applied: number;
+  errored: number;
+  requested_by: string | null;
+}
+
+export interface MockReconciliationDiscrepancy {
+  id: string;
+  run_id: string;
+  payment_id: string;
+  purpose: "ORDER" | "RESALE";
+  order_id: string | null;
+  resale_order_id: string | null;
+  provider: "VNPAY" | "MOCK";
+  kind: "STATUS_MISMATCH" | "AMOUNT_MISMATCH" | "NOT_FOUND_AT_GATEWAY" | "GATEWAY_ATTENTION";
+  resolution: "APPLIED" | "OPEN";
+  local_status: string;
+  gateway_status: string;
+  local_amount_vnd: string;
+  gateway_amount_vnd: string | null;
+  seen_count: number;
+  last_seen_at: string;
+  created_at: string;
 }
 
 export type MockCombo = (typeof seedMerch)["combos"][number];
@@ -131,6 +168,11 @@ interface MockState {
   kyc: Map<string, { verified: boolean; challenge: { id: string; expiresAt: number } | null }>;
   /** Khoản hoàn tiền của payment-service (Admin xem, lọc theo trạng thái). */
   refunds: MockRefund[];
+  /** Đối soát payment với cổng thanh toán (ADR-0031): các đợt và chênh lệch của từng đợt. */
+  reconciliation: {
+    runs: MockReconciliationRun[];
+    discrepancies: MockReconciliationDiscrepancy[];
+  };
   tickets: MockTicket[];
   listings: ResaleSchemas["schemas"]["ListingView"][];
   /** Đơn mua lại vé (S-405): người mua, người bán và trạng thái escrow. */
@@ -161,6 +203,8 @@ export interface MockFinanceState {
   /** Công nợ phải thu từ cổng thanh toán; null = mock không giới hạn (số liệu cũ của test). */
   providerReceivable: number | null;
   clawbacks: FinanceSchemasT["ClawbackResponse"][];
+  /** Chênh lệch sổ cái cần xử lý (GET /v1/admin/finance/discrepancies). */
+  discrepancies: FinanceSchemasT["FinanceDiscrepancyResponse"][];
   /** Tài khoản nhận tiền của người bán resale theo user_id (số đầy đủ giữ riêng cho Admin xem). */
   sellerAccounts: Map<string, FinanceSchemasT["SellerAccountResponse"] & { full: string }>;
   /** Payout resale (ADR-0025) theo id; `account_full` là số tài khoản đã chụp khi duyệt/trả lại. */
@@ -414,6 +458,7 @@ function initialState(): MockState {
     readNotifications: new Set(),
     payments: new Map(),
     refunds: [],
+    reconciliation: { runs: [], discrepancies: [] },
     kyc: new Map(),
     tickets: [],
     listings: [],
@@ -449,6 +494,7 @@ function initialState(): MockState {
       settlements: [],
       providerReceivable: null,
       clawbacks: [],
+      discrepancies: [],
       sellerAccounts: new Map(),
       resalePayouts: new Map(),
     },

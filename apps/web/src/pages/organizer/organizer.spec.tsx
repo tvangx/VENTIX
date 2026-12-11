@@ -57,6 +57,8 @@ function seedDraft(over: Partial<MockOrgEvent> = {}): MockOrgEvent {
     title: "Neon Pulse 2027",
     description: "",
     banner_key: null,
+    banner_url: null,
+    thumbnail_url: null,
     start_at: "2027-03-13T13:00:00.000Z",
     end_at: "2027-03-13T16:00:00.000Z",
     version: 0,

@@ -18,7 +18,13 @@ beforeEach(() => {
   const { id, organizer_id, venue_id, title, start_at, end_at } = event;
   state.organizer.events.set(id, {
     ...{ id, organizer_id, venue_id, title, start_at, end_at },
-    ...{ status: "PUBLISHED", description: "", banner_key: null },
+    ...{
+      status: "PUBLISHED",
+      description: "",
+      banner_key: null,
+      banner_url: null,
+      thumbnail_url: null,
+    },
     ...{ version: 0, created_at: TIME, updated_at: TIME },
   });
   setRefreshSession(DEMO_USERS.organizer.id);

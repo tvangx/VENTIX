@@ -27,6 +27,8 @@ const MESSAGES: Record<string, string> = {
   INVALID_IMAGE_TYPE: "Chỉ nhận ảnh JPEG, PNG hoặc WebP.",
   IMAGE_TOO_LARGE: "Ảnh vượt dung lượng cho phép (tối đa 5 MB).",
   INVALID_IMAGE_CONTENT: "Tệp không phải ảnh JPEG, PNG hoặc WebP hợp lệ, hoặc ảnh bị hỏng.",
+  INVALID_BANNER_KEY:
+    "Banner không thuộc sự kiện này. Tải ảnh lên bằng nút “Tải ảnh lên” hoặc gỡ banner.",
   STOCK_OUT_OF_RANGE: "Không bớt được nhiều như vậy: kho không đủ hoặc hàng đang giữ cho đơn.",
   UPLOAD_NOT_FOUND: "Ảnh chưa tải lên xong hoặc đã hết hạn. Chọn lại ảnh rồi thử lại.",
   STORAGE_NOT_CONFIGURED: "Kho ảnh chưa sẵn sàng. Thử lại sau hoặc gửi duyệt không kèm banner.",

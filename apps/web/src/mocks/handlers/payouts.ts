@@ -197,7 +197,7 @@ function createPayout(
   const payout = {
     id,
     organizer_id: organizerId,
-    event_title: null,
+    event_title: state.organizer.events.get(eventId)?.title ?? null,
     event_id: eventId,
     status: "PENDING_APPROVAL",
     ledger_accrued: false,
@@ -497,6 +497,21 @@ export const payoutHandlers = [
       .filter((b) => b.orders.length > 0);
     const paid = payouts.filter((p) => p.status === "PAID");
     const settledCash = fin().settlements.reduce((t, s) => t + Number(s.amount_vnd), 0);
+    // Phải thu theo cổng: doanh thu đã xác nhận (mock gán VNPAY) trừ phần cổng đã chuyển về + phí.
+    const confirmed = [...state.orders.values()]
+      .filter((o) => o.status === "CONFIRMED")
+      .reduce((t, o) => t + o.total_amount_vnd, 0);
+    const providers = ["VNPAY", "MOMO", "MOCK"] as const;
+    const providerReceivable = providers
+      .map((provider) => ({
+        provider,
+        total:
+          (provider === "VNPAY" ? confirmed : 0) -
+          fin()
+            .settlements.filter((s) => s.provider === provider)
+            .reduce((t, s) => t + Number(s.amount_vnd) + Number(s.fee_amount_vnd ?? 0), 0),
+      }))
+      .filter((p) => p.total !== 0);
     return HttpResponse.json({
       config: {
         platform_fee_rate: FEE_RATE,
@@ -507,7 +522,20 @@ export const payoutHandlers = [
       },
       platform_account: fin().platformAccount,
       ledger: {
-        provider_receivable_vnd: String(fin().providerReceivable ?? 0),
+        provider_receivable_vnd: String(
+          fin().providerReceivable ?? providerReceivable.reduce((t, p) => t + p.total, 0),
+        ),
+        provider_receivable_by_provider:
+          fin().providerReceivable === null
+            ? providerReceivable.map((p) => ({
+                provider: p.provider,
+                balance_vnd: String(p.total),
+              }))
+            : [{ provider: "VNPAY" as const, balance_vnd: String(fin().providerReceivable) }],
+        provider_receivable_unallocated_vnd: "0",
+        payment_gateway_fee_expense_vnd: String(
+          fin().settlements.reduce((t, s) => t + Number(s.fee_amount_vnd ?? 0), 0),
+        ),
         platform_cash_vnd: String(settledCash - Number(sum(paid, "payout_amount_vnd"))),
         unallocated_revenue_ticket_vnd: "0",
         unallocated_revenue_merch_vnd: "0",
@@ -650,6 +678,25 @@ export const payoutHandlers = [
     return HttpResponse.json(paginate([...fin().settlements].reverse(), request));
   }),
 
+  api.get("/v1/admin/finance/discrepancies", ({ request }) => {
+    const admin = adminOf(request);
+    if (admin.error) return admin.error;
+    const query = new URL(request.url).searchParams;
+    const cursor = query.get("cursor");
+    const rows = fin().discrepancies;
+    if (cursor && !rows.some((row) => row.id === cursor)) {
+      return problem(400, "INVALID_CURSOR", "Cursor không hợp lệ");
+    }
+    const limit = Number(query.get("limit")) || 20;
+    const start = cursor ? rows.findIndex((row) => row.id === cursor) + 1 : 0;
+    const items = rows.slice(start, start + limit);
+    const last = items[items.length - 1];
+    return HttpResponse.json({
+      items,
+      next_cursor: start + limit < rows.length && last ? last.id : null,
+    });
+  }),
+
   api.post("/v1/admin/finance/settlements", async ({ request }) => {
     const admin = adminOf(request);
     if (admin.error) return admin.error;
@@ -659,6 +706,9 @@ export const payoutHandlers = [
     const body = await request.json();
     if (!/^[1-9]\d{0,17}$/.test(String(body.amount_vnd)))
       return problem(400, "INVALID_AMOUNT", "Số tiền");
+    if (body.fee_amount_vnd !== undefined && !/^(0|[1-9]\d{0,17})$/.test(body.fee_amount_vnd)) {
+      return problem(400, "INVALID_AMOUNT", "Phí cổng");
+    }
     if (String(body.bank_reference ?? "").trim().length < 3) {
       return problem(400, "INVALID_INPUT", "Mã giao dịch ngân hàng tối thiểu 3 ký tự");
     }
@@ -666,16 +716,18 @@ export const payoutHandlers = [
       return problem(409, "DUPLICATE_BANK_REFERENCE", "Mã giao dịch đã được ghi nhận");
     }
     const receivable = fin().providerReceivable;
-    if (receivable !== null && Number(body.amount_vnd) > receivable) {
+    const settled = Number(body.amount_vnd) + Number(body.fee_amount_vnd ?? 0);
+    if (receivable !== null && settled > receivable) {
       return problem(409, "EXCEEDS_PROVIDER_RECEIVABLE", "Vượt quá khoản cổng còn phải chuyển");
     }
-    if (receivable !== null) fin().providerReceivable = receivable - Number(body.amount_vnd);
+    if (receivable !== null) fin().providerReceivable = receivable - settled;
     const row = {
       id: mockId("76000000"),
       provider: body.provider,
       platform_account_id: fin().platformAccount?.id ?? "",
       platform_account_snapshot: {},
       amount_vnd: String(body.amount_vnd),
+      fee_amount_vnd: String(body.fee_amount_vnd ?? "0"),
       bank_reference: body.bank_reference,
       period_start: body.period_start ?? null,
       period_end: body.period_end,

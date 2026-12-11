@@ -9,7 +9,6 @@ import {
   STATUS_LABELS,
   USER_ROLES,
   USER_STATUSES,
-  isMissingApi,
   rolesOfUser,
   useAdminUsers,
   type AdminUser,
@@ -23,16 +22,6 @@ import { AdminPage } from "./admin-layout";
 
 // Danh sách người dùng hệ thống: tìm theo email, lọc theo vai trò và trạng thái, phân trang cursor.
 // Bộ lọc nằm trên URL để chia sẻ và giữ khi tải lại.
-
-/** Banner khi server chưa có API quản lý người dùng (identity chưa làm issue #192). */
-export function MissingApiNotice() {
-  return (
-    <Alert tone="warning" title="Máy chủ chưa có API quản lý người dùng">
-      Trang này dựng trước theo hợp đồng đề xuất ở issue #192 và đang chạy được với dữ liệu giả lập
-      (pnpm dev:mock). Khi identity-service có API, trang sẽ dùng dữ liệu thật.
-    </Alert>
-  );
-}
 
 function isRole(value: string | null): value is UserRole {
   return value !== null && (USER_ROLES as readonly string[]).includes(value);
@@ -114,9 +103,7 @@ export function AdminUsersPage() {
         />
       </div>
 
-      {users.isError && isMissingApi(users.error) ? (
-        <MissingApiNotice />
-      ) : users.isError ? (
+      {users.isError ? (
         <Alert action={<Button onClick={() => void users.refetch()}>Thử lại</Button>}>
           Lỗi: chưa tải được danh sách người dùng.
         </Alert>

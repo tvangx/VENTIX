@@ -132,6 +132,10 @@ function editableEvent(orgId: string, id: string): MockOrgEvent | HttpResponse<n
   return event;
 }
 
+function badBannerKey() {
+  return problem(422, "INVALID_BANNER_KEY", "banner_key không thuộc sự kiện này");
+}
+
 function bump<T extends { version: number; updated_at: string }>(row: T, changes: Partial<T>): T {
   return { ...row, ...changes, version: row.version + 1, updated_at: now() };
 }
@@ -238,6 +242,8 @@ export const organizerHandlers = [
       return invalid("Thông tin sự kiện không hợp lệ");
     }
     if (Date.parse(body.start_at) >= Date.parse(body.end_at)) return badRange();
+    // Như server: sự kiện mới chưa có id nên không thể có banner hợp lệ.
+    if (body.banner_key !== undefined && body.banner_key !== null) return badBannerKey();
     const venue = org().venues.get(body.venue_id);
     if (!venue || venue.organizer_id !== t.orgId) return notFound();
     return withIdempotency<MockOrgEvent>(t.orgId, key, "event.create", body, 201, () => {
@@ -248,7 +254,9 @@ export const organizerHandlers = [
         venue_id: venue.id,
         title: body.title.trim(),
         description: body.description,
-        banner_key: body.banner_key ?? null,
+        banner_key: null,
+        banner_url: null,
+        thumbnail_url: null,
         start_at: iso(body.start_at),
         end_at: iso(body.end_at),
         version: 0,
@@ -306,8 +314,19 @@ export const organizerHandlers = [
         const start = changes.start_at ? iso(changes.start_at) : current.start_at;
         const end = changes.end_at ? iso(changes.end_at) : current.end_at;
         if (Date.parse(start) >= Date.parse(end)) return badRange();
+        // Chỉ nhận null (gỡ), khóa hiện tại, hoặc khóa của chính sự kiện này (như server).
+        const bannerKey = changes.banner_key;
+        if (
+          bannerKey !== undefined &&
+          bannerKey !== null &&
+          bannerKey !== current.banner_key &&
+          !new RegExp(`^public/events/${current.id}/[0-9a-f-]{36}\\.webp$`).test(bannerKey)
+        ) {
+          return badBannerKey();
+        }
         const next = bump(current, {
           ...defined(changes),
+          ...(bannerKey === null ? { banner_url: null, thumbnail_url: null } : {}),
           start_at: start,
           end_at: end,
         } as Partial<MockOrgEvent>);
@@ -823,7 +842,11 @@ export const organizerHandlers = [
             bytes: upload.bytes,
           });
         }
-        const next = bump(current, { banner_key: keys.banner });
+        const next = bump(current, {
+          banner_key: keys.banner,
+          banner_url: `${origin}${PUBLIC_ASSET_PREFIX}${keys.banner}`,
+          thumbnail_url: `${origin}${PUBLIC_ASSET_PREFIX}${keys.thumbnail}`,
+        });
         org().events.set(next.id, next);
         org().bannerStaging.delete(uploadId);
         return {

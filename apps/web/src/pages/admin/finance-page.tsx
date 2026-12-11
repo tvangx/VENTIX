@@ -17,6 +17,7 @@ import {
   useSavePlatformAccount,
   vnd,
   type FinanceEventRow,
+  type FinanceOverview,
   type PayoutStatus,
   type PlatformAccountInput,
 } from "@/lib/finance/payouts";
@@ -52,6 +53,11 @@ export function AdminFinancePage() {
                 label="Cổng thanh toán chưa chuyển về"
                 value={o.ledger.provider_receivable_vnd}
               />
+              <Tile
+                label="Chi phí cổng thanh toán"
+                value={o.ledger.payment_gateway_fee_expense_vnd}
+                note="Phí MDR đã ghi nhận"
+              />
               <Tile label="Phải trả ban tổ chức" value={o.ledger.organizer_payable_vnd} />
               <Tile label="Phải trả người bán resale" value={o.ledger.seller_payable_vnd} />
               <Tile
@@ -73,6 +79,7 @@ export function AdminFinancePage() {
                 note={`${o.unsettled_revenue.event_count} sự kiện · ${o.unsettled_revenue.record_count} đơn`}
               />
             </ul>
+            <ProviderReceivables ledger={o.ledger} />
             <Panel
               title="Quyết toán theo trạng thái"
               description={`Phí sàn ${Math.round(o.config.platform_fee_rate * 1000) / 10}% · chờ ${o.config.payout_hold_hours} giờ sau sự kiện mới quyết toán.`}
@@ -109,6 +116,40 @@ export function AdminFinancePage() {
       <PlatformAccountPanel />
       <EventsTable />
     </AdminPage>
+  );
+}
+
+/** Tiền từng cổng thanh toán còn phải chuyển về, tách theo cổng. */
+function ProviderReceivables({ ledger }: { ledger: FinanceOverview["ledger"] }) {
+  const unallocated = vnd(ledger.provider_receivable_unallocated_vnd);
+  const rows = ledger.provider_receivable_by_provider;
+  if (rows.length === 0 && unallocated === 0) return null;
+  return (
+    <Panel
+      title="Cổng thanh toán chưa chuyển về, theo cổng"
+      description="Tiền khách đã trả nhưng cổng chưa chuyển về ngân hàng sàn."
+    >
+      <ul
+        aria-label="Phải thu theo cổng thanh toán"
+        className="m-0 flex list-none flex-wrap gap-3 p-0"
+      >
+        {rows.map((row) => (
+          <li
+            key={row.provider}
+            className="flex flex-col gap-1 rounded-[0.875rem] border border-foreground/12 px-4 py-3"
+          >
+            <span className="text-sm">Cổng {row.provider}</span>
+            <b className="tabular-nums">{formatVnd(vnd(row.balance_vnd))}</b>
+          </li>
+        ))}
+        {unallocated !== 0 ? (
+          <li className="flex flex-col gap-1 rounded-[0.875rem] border border-foreground/12 px-4 py-3">
+            <span className="text-sm">Chưa gán cổng (dữ liệu cũ)</span>
+            <b className="tabular-nums">{formatVnd(unallocated)}</b>
+          </li>
+        ) : null}
+      </ul>
+    </Panel>
   );
 }
 

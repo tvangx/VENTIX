@@ -1,4 +1,3 @@
-import { isSafeImageUrl } from "@/lib/catalog/sale";
 import { EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
 import { useMemo, useState, type FormEvent } from "react";
 import { SeatMapCanvas } from "@/components/seat-map/seat-map-canvas";
@@ -6,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useDecideEvent, useEventReview, useOrganizerProfile, usePendingEvents } from "@/lib/admin";
 import type { EventSchemas } from "@/lib/api";
 import { formatDateTime, formatShortDateTime, formatVnd } from "@/lib/catalog/format";
-import { tierTones } from "@/lib/catalog/sale";
+import { isSafeImageUrl, tierTones } from "@/lib/catalog/sale";
 import { TIER_COLORS } from "@/lib/seatmap/colors";
 import { buildGeometry } from "@/lib/seatmap/geometry";
 import { parseAnyLayout } from "@/lib/seatmap/layout";
@@ -151,8 +150,7 @@ function EventSummary({ event }: { event: Review }) {
       ),
     ],
   ];
-  // EventResponse hiện chỉ có banner_key; hiện ảnh khi BE bổ sung banner_url (xem run report).
-  const bannerUrl = (event as { banner_url?: string | null }).banner_url;
+  const bannerUrl = event.banner_url;
   return (
     <Panel as="article" title={event.title} className="flex-[999_1_26.25rem]">
       {bannerUrl && isSafeImageUrl(bannerUrl) ? (
