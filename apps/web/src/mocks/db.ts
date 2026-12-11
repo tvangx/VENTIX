@@ -158,6 +158,8 @@ export interface MockFinanceState {
   settledOrders: Set<string>;
   platformAccount: FinanceSchemasT["PlatformBankAccountResponse"] | null;
   settlements: FinanceSchemasT["ProviderSettlementResponse"][];
+  /** Công nợ phải thu từ cổng thanh toán; null = mock không giới hạn (số liệu cũ của test). */
+  providerReceivable: number | null;
   clawbacks: FinanceSchemasT["ClawbackResponse"][];
 }
 
@@ -441,6 +443,7 @@ function initialState(): MockState {
       settledOrders: new Set(),
       platformAccount: null,
       settlements: [],
+      providerReceivable: null,
       clawbacks: [],
     },
     dlq: [

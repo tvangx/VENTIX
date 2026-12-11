@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { financeApi, toProblem, type FinanceSchemas } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
+import { useIdempotentMutation } from "@/lib/idempotency";
 import { orgKeys } from "@/lib/organizer/api";
 import { organizerFinanceApi } from "@/lib/organizer/tenant";
 
@@ -23,7 +24,7 @@ export type SettlementInput = S["RecordProviderSettlementDto"];
 export type Clawback = S["ClawbackResponse"];
 
 export const vnd = (value: string | null | undefined) => Number(value ?? 0);
-const idem = () => ({ "Idempotency-Key": crypto.randomUUID() });
+const idem = (key: string) => ({ "Idempotency-Key": key });
 
 export const PAYOUT_STATUS_LABELS: Record<PayoutStatus, string> = {
   PENDING_APPROVAL: "Chờ duyệt",
@@ -57,17 +58,40 @@ const ERRORS: Record<string, string> = {
   PAYOUT_CONFLICT:
     "Trạng thái quyết toán vừa thay đổi. Dữ liệu đã được tải lại, kiểm tra rồi thử lại.",
   CLAWBACK_CONFLICT: "Công nợ vừa thay đổi. Dữ liệu đã được tải lại.",
-  PLATFORM_ACCOUNT_NOT_CONFIGURED: "Chưa cấu hình tài khoản ngân hàng nhận quyết toán của sàn.",
+  PLATFORM_ACCOUNT_NOT_CONFIGURED:
+    "Chưa cấu hình tài khoản ngân hàng nhận quyết toán của sàn. Vào mục Tài chính để thêm tài khoản sàn.",
   EVENT_CANCELLED: "Sự kiện đã bị hủy.",
+  EVENT_NOT_ENDED: "Sự kiện chưa kết thúc nên chưa quyết toán được.",
+  EVENT_NOT_FOUND: "Không tìm thấy sự kiện.",
   INVALID_AMOUNT: "Số tiền không hợp lệ.",
   INVALID_PERIOD: "Khoảng thời gian không hợp lệ.",
   NOT_READY: "Chưa đủ điều kiện để thực hiện.",
   INVALID_PAYOUT_STATE: "Trạng thái hiện tại của đợt không cho phép thao tác này.",
+  PAYOUT_HOLD_ACTIVE:
+    "Đang trong thời gian chờ sau khi sự kiện kết thúc (để xử lý hoàn tiền). Chọn lập sớm và ghi lý do nếu cần.",
+  BANK_ACCOUNT_REQUIRED:
+    "Chưa có tài khoản ngân hàng nhận tiền. Thêm tài khoản mặc định hoặc riêng cho sự kiện.",
+  NO_UNSETTLED_REVENUE: "Không còn doanh thu nào chưa quyết toán.",
+  ACTIVE_PAYOUT_EXISTS: "Đã có một yêu cầu quyết toán đang xử lý cho sự kiện này.",
+  NOTE_REQUIRED_FOR_OVERRIDE: "Lập sớm cần ghi chú lý do (ít nhất 3 ký tự).",
+  BANK_REFERENCE_REQUIRED: "Nhập mã giao dịch ngân hàng.",
+  DEMO_PAYOUT_FORBIDDEN: "Máy chủ này không cho phép chi trả giả lập. Hãy chuyển khoản thật.",
+  PAYOUT_REVENUE_CONFLICT:
+    "Có khoản doanh thu đã nằm trong một đợt quyết toán khác. Dữ liệu đã được tải lại, thử lại sau.",
+  TENANT_MISMATCH: "Dữ liệu này thuộc ban tổ chức khác với ban tổ chức đang chọn.",
+  FORBIDDEN: "Tài khoản của bạn không có quyền thực hiện thao tác này.",
+  INVALID_IDEMPOTENCY_KEY: "Khóa chống gửi trùng không hợp lệ. Tải lại trang rồi thử lại.",
+  IDEMPOTENCY_KEY_REUSED:
+    "Thao tác này đã được gửi với nội dung khác trước đó. Tải lại trang rồi thao tác lại.",
+  CLAWBACK_NOT_FOUND: "Không tìm thấy công nợ này.",
+  SELLER_ACCOUNT_REQUIRED:
+    "Người bán chưa đăng ký tài khoản nhận tiền nên chưa duyệt hoặc trả lại được. Nhờ họ thêm tài khoản, hoặc xử lý bằng cách sung công.",
   INSUFFICIENT_PLATFORM_CASH:
-    "Quỹ sàn chưa đủ tiền để chi. Ghi nhận tiền cổng thanh toán về ngân hàng sàn (mục Đối soát) trước.",
+    "Quỹ sàn chưa đủ tiền để chi. Vào mục Đối soát, ghi nhận tiền cổng thanh toán đã về ngân hàng sàn rồi thử lại.",
   PAYOUT_CONTAINS_REFUNDED_ORDERS:
     "Đợt này có đơn vừa được hoàn tiền nên không gỡ tạm giữ được. Hãy hủy đợt rồi lập đợt mới.",
-  EXCEEDS_PROVIDER_RECEIVABLE: "Số tiền vượt quá khoản cổng thanh toán còn phải chuyển về.",
+  EXCEEDS_PROVIDER_RECEIVABLE:
+    "Số tiền vượt quá khoản cổng thanh toán còn phải chuyển về. Kiểm tra lại số tiền hoặc công nợ phải thu.",
   DUPLICATE_BANK_REFERENCE: "Mã giao dịch ngân hàng này đã được ghi nhận trước đó.",
   CLAWBACK_AMOUNT_EXCEEDS_AVAILABLE: "Số tiền vượt quá công nợ còn có thể ghi nhận.",
 };
@@ -77,9 +101,14 @@ export function financeErrorCode(error: unknown): string {
   return toProblem(error)?.code ?? "";
 }
 
+/** Tiếng Việt của mã đã biết; nếu không thì dùng `detail` tiếng Việt mà server trả (nếu có). */
 export function financeErrorMessage(error: unknown): string {
-  const code = toProblem(error)?.code ?? "";
-  return ERRORS[code] ?? "Lỗi: chưa thực hiện được. Thử lại nhé.";
+  const problem = toProblem(error);
+  const known = problem ? ERRORS[problem.code] : undefined;
+  if (known) return known;
+  const detail = problem?.detail?.trim();
+  if (detail && problem && problem.status < 500) return detail;
+  return "Lỗi: chưa thực hiện được. Thử lại nhé.";
 }
 
 // ---------- Ban tổ chức ----------
@@ -152,10 +181,13 @@ export function useOrgPayout(orgId: string, id: string) {
 }
 
 /** Lệnh của ban tổ chức về quyết toán; xong (kể cả lỗi) thì tải lại mọi dữ liệu quyết toán. */
-function useOrgPayoutAction<I, O>(orgId: string, fn: (input: I) => Promise<O>) {
+function useOrgPayoutAction<I, O>(
+  orgId: string,
+  fn: (input: I, idempotencyKey: string) => Promise<O>,
+) {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: fn,
+  return useIdempotentMutation({
+    fn,
     onSettled: () => queryClient.invalidateQueries({ queryKey: payoutKeys.all(orgId) }),
   });
 }
@@ -181,11 +213,11 @@ export const useDeleteEventAccount = (orgId: string, eventId: string) =>
   );
 
 export const useRequestPayout = (orgId: string, eventId: string) =>
-  useOrgPayoutAction(orgId, (note: string) =>
+  useOrgPayoutAction(orgId, (note: string, key) =>
     organizerFinanceApi.post("/v1/organizer/events/{eventId}/payouts", {
       path: { eventId },
       body: note ? { note } : {},
-      headers: idem(),
+      headers: idem(key),
     }),
   );
 
@@ -196,10 +228,10 @@ function useAdminFinanceQuery<T>(key: readonly unknown[], queryFn: () => Promise
   return useQuery({ queryKey: ["admin", account, "finance", ...key], queryFn, staleTime: 0 });
 }
 
-function useAdminFinanceAction<I, O>(fn: (input: I) => Promise<O>) {
+function useAdminFinanceAction<I, O>(fn: (input: I, idempotencyKey: string) => Promise<O>) {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: fn,
+  return useIdempotentMutation({
+    fn,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin"] }),
   });
 }
@@ -257,16 +289,19 @@ export type PayoutAction = "approve" | "reject" | "hold" | "release-hold" | "can
 
 export const usePayoutAction = () =>
   useAdminFinanceAction(
-    (input: {
-      id: string;
-      action: PayoutAction;
-      reason?: string;
-      note?: string;
-      transfer_mode?: "MANUAL_BANK" | "DEMO_SIMULATED";
-      bank_reference?: string;
-    }) => {
+    (
+      input: {
+        id: string;
+        action: PayoutAction;
+        reason?: string;
+        note?: string;
+        transfer_mode?: "MANUAL_BANK" | "DEMO_SIMULATED";
+        bank_reference?: string;
+      },
+      key,
+    ) => {
       const path = { id: input.id };
-      const headers = idem();
+      const headers = idem(key);
       switch (input.action) {
         case "approve":
           return financeApi.post("/v1/admin/payouts/{id}/approve", {
@@ -304,8 +339,8 @@ export const usePayoutAction = () =>
 
 export const useCreateAdminPayout = () =>
   useAdminFinanceAction(
-    (body: { event_id: string; force_before_hold_end?: boolean; note?: string }) =>
-      financeApi.post("/v1/admin/payouts", { body, headers: idem() }),
+    (body: { event_id: string; force_before_hold_end?: boolean; note?: string }, key) =>
+      financeApi.post("/v1/admin/payouts", { body, headers: idem(key) }),
   );
 
 export function useSettlements() {
@@ -320,8 +355,8 @@ export function useSettlements() {
 }
 
 export const useRecordSettlement = () =>
-  useAdminFinanceAction((body: SettlementInput) =>
-    financeApi.post("/v1/admin/finance/settlements", { body, headers: idem() }),
+  useAdminFinanceAction((body: SettlementInput, key) =>
+    financeApi.post("/v1/admin/finance/settlements", { body, headers: idem(key) }),
   );
 
 export function useClawbacks() {
@@ -336,10 +371,10 @@ export function useClawbacks() {
 }
 
 export const useSettleClawback = () =>
-  useAdminFinanceAction((input: { id: string; amount_vnd: string; bank_reference: string }) =>
+  useAdminFinanceAction((input: { id: string; amount_vnd: string; bank_reference: string }, key) =>
     financeApi.post("/v1/admin/finance/clawbacks/{id}/settle", {
       path: { id: input.id },
       body: { amount_vnd: input.amount_vnd, bank_reference: input.bank_reference },
-      headers: idem(),
+      headers: idem(key),
     }),
   );
