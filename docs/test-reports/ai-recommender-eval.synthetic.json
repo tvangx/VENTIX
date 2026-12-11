@@ -277,13 +277,13 @@
         }
       ],
       "reasonShare": {
-        "SIMILAR_TO": 0.9192,
-        "ALSO_BOUGHT": 0.0808,
+        "SIMILAR_TO": 0.9128,
+        "ALSO_BOUGHT": 0.0798,
         "CATEGORY": 0,
-        "TRENDING": 0,
+        "TRENDING": 0.0074,
         "UPCOMING": 0
       },
-      "personalReasonShare": 1
+      "personalReasonShare": 0.9925999999999999
     },
     {
       "label": "Dành cho bạn, trọng số grid",
@@ -330,13 +330,13 @@
         }
       ],
       "reasonShare": {
-        "SIMILAR_TO": 0,
-        "ALSO_BOUGHT": 1,
+        "SIMILAR_TO": 0.0052,
+        "ALSO_BOUGHT": 0.717,
         "CATEGORY": 0,
-        "TRENDING": 0,
+        "TRENDING": 0.2778,
         "UPCOMING": 0
       },
-      "personalReasonShare": 1
+      "personalReasonShare": 0.7222
     }
   ],
   "categories": [

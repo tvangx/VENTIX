@@ -134,6 +134,23 @@ export class RecommendReader {
     }));
   }
 
+  /**
+   * Số người dùng khác nhau đã MUA cả hai item của từng cặp (cùng định nghĩa đồng mua của job:
+   * PURCHASE có `user_id`). Chỉ trả số đếm, không trả id người dùng. Khóa map: `${a}:${b}`.
+   */
+  async coBuyerCounts(pairs: Array<[string, string]>): Promise<Map<string, number>> {
+    if (pairs.length === 0) return new Map();
+    const { rows } = await this.db.query<{ item_id: string; neighbor_id: string; buyers: number }>(
+      `SELECT p.a AS item_id, p.b AS neighbor_id, count(DISTINCT x.user_id)::int AS buyers
+         FROM unnest($1::uuid[], $2::uuid[]) AS p(a, b)
+         JOIN interactions x ON x.item_id = p.a AND x.kind = 'PURCHASE' AND x.user_id IS NOT NULL
+         JOIN interactions y ON y.item_id = p.b AND y.kind = 'PURCHASE' AND y.user_id = x.user_id
+        GROUP BY p.a, p.b`,
+      [pairs.map(([a]) => a), pairs.map(([, b]) => b)],
+    );
+    return new Map(rows.map((row) => [`${row.item_id}:${row.neighbor_id}`, row.buyers]));
+  }
+
   async interactionsSince(since: Date): Promise<InteractionRow[]> {
     const { rows } = await this.db.query<{
       item_id: string;

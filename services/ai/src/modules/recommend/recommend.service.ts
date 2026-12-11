@@ -146,9 +146,19 @@ export class RecommendService {
     const events = await this.eligibleEvents(now);
     const history = await this.reader.userEventHistory(userId);
     const seeds = history.slice(0, FOR_YOU_HISTORY_LIMIT).map((h) => h.id);
-    const neighbors = (await this.reader.neighborsOfMany(seeds)).filter((edge) =>
+    const candidates = (await this.reader.neighborsOfMany(seeds)).filter((edge) =>
       events.has(edge.neighborId),
     );
+    // Chỉ cặp có đồng mua mới có thể thành lý do ALSO_BOUGHT: đếm người mua chung cho ngưỡng.
+    const coBuyers = await this.reader.coBuyerCounts(
+      candidates
+        .filter((edge) => edge.cooccurScore > 0)
+        .map((edge): [string, string] => [edge.itemId, edge.neighborId]),
+    );
+    const neighbors = candidates.map((edge) => ({
+      ...edge,
+      coBuyers: coBuyers.get(`${edge.itemId}:${edge.neighborId}`) ?? 0,
+    }));
     const lists = trendingLists([...events.values()], await this.trendingMap(now));
     const ranked = rankForYou(
       {

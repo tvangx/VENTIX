@@ -270,7 +270,7 @@
     },
     "/v1/recommendations/me": {
       "get": {
-        "description": "Max hybrid score over your 20 most recent events (views, clicks, purchases); reason from the dominant score component. Falls back to trending in your categories, trending, then upcoming. Events you already interacted with are excluded.",
+        "description": "Max hybrid score over your 20 most recent events (views, clicks, purchases); reason from the largest score contribution. Falls back to trending in your categories, trending, then upcoming. Events you already interacted with are excluded.",
         "operationId": "PersonalRecommendController_me",
         "parameters": [
           {
@@ -750,7 +750,7 @@
           "code": {
             "type": "string",
             "enum": ["SIMILAR_TO", "ALSO_BOUGHT", "CATEGORY", "TRENDING", "UPCOMING"],
-            "description": "SIMILAR_TO / ALSO_BOUGHT = dominant score component (content / co-purchase) vs an event in your history; CATEGORY / TRENDING / UPCOMING = cold-start fallback"
+            "description": "Largest contribution to the hybrid score: SIMILAR_TO (content) / ALSO_BOUGHT (co-purchase) vs an event in your history, or TRENDING (popularity, no anchor). CATEGORY / TRENDING / UPCOMING are also the cold-start fallback"
           },
           "text": {
             "type": "string",

@@ -96,8 +96,9 @@ class RecommendationReason {
   @ApiProperty({
     enum: REASON_CODES,
     description:
-      "SIMILAR_TO / ALSO_BOUGHT = dominant score component (content / co-purchase) vs an event in your " +
-      "history; CATEGORY / TRENDING / UPCOMING = cold-start fallback",
+      "Largest contribution to the hybrid score: SIMILAR_TO (content) / ALSO_BOUGHT (co-purchase) vs an " +
+      "event in your history, or TRENDING (popularity, no anchor). CATEGORY / TRENDING / UPCOMING are " +
+      "also the cold-start fallback",
   })
   code!: string;
   @ApiProperty({
@@ -217,7 +218,7 @@ export class PersonalRecommendController {
     summary: "Personalized events for the signed-in user, each with an explanation",
     description:
       "Max hybrid score over your 20 most recent events (views, clicks, purchases); reason from the " +
-      "dominant score component. Falls back to trending in your categories, trending, then upcoming. " +
+      "largest score contribution. Falls back to trending in your categories, trending, then upcoming. " +
       "Events you already interacted with are excluded.",
   })
   @ApiOkResponse({ type: PersonalRecommendationList })

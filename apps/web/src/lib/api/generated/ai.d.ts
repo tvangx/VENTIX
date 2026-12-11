@@ -140,6 +140,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recommendations/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personalized events for the signed-in user, each with an explanation
+         * @description Max hybrid score over your 20 most recent events (views, clicks, purchases); reason from the largest score contribution. Falls back to trending in your categories, trending, then upcoming. Events you already interacted with are excluded.
+         */
+        get: operations["PersonalRecommendController_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/kb/documents": {
         parameters: {
             query?: never;
@@ -297,6 +317,59 @@ export interface components {
         };
         CategoryList: {
             items: components["schemas"]["CategoryItem"][];
+        };
+        RecommendationReason: {
+            /**
+             * @description Largest contribution to the hybrid score: SIMILAR_TO (content) / ALSO_BOUGHT (co-purchase) vs an event in your history, or TRENDING (popularity, no anchor). CATEGORY / TRENDING / UPCOMING are also the cold-start fallback
+             * @enum {string}
+             */
+            code: "SIMILAR_TO" | "ALSO_BOUGHT" | "CATEGORY" | "TRENDING" | "UPCOMING";
+            /**
+             * @description Vietnamese explanation
+             * @example Vì bạn đã xem “Đêm nhạc bolero”
+             */
+            text: string;
+            /**
+             * Format: uuid
+             * @description Event from your history (SIMILAR_TO, ALSO_BOUGHT)
+             */
+            anchor_event_id?: string;
+            /**
+             * @description Preferred category (CATEGORY)
+             * @example pop
+             */
+            category_slug?: string;
+        };
+        PersonalRecommendationItem: {
+            /**
+             * Format: uuid
+             * @description Event id or merch product id
+             */
+            ref_id: string;
+            /** @enum {string} */
+            item_type: "EVENT" | "MERCH";
+            title: string;
+            /** Format: date-time */
+            starts_at: string | null;
+            category_slug: string | null;
+            /** @description Ranking score (higher is better); 0 for upcoming fallback */
+            score: number;
+            /**
+             * @description neighbors = precomputed similarity; trending/upcoming = cold-start fallback
+             * @enum {string}
+             */
+            source: "neighbors" | "trending" | "upcoming";
+            /**
+             * Format: uuid
+             * @description MERCH only
+             */
+            event_id?: string | null;
+            /** @description MERCH only: units available across SKUs at last ingest */
+            available?: number;
+            reason: components["schemas"]["RecommendationReason"];
+        };
+        PersonalRecommendationList: {
+            items: components["schemas"]["PersonalRecommendationItem"][];
         };
         KbDocumentSummary: {
             /** Format: uuid */
@@ -665,6 +738,41 @@ export interface operations {
             };
             /** @description Unknown category (problem+json, CATEGORY_NOT_FOUND) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PersonalRecommendController_me: {
+        parameters: {
+            query?: {
+                k?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalRecommendationList"];
+                };
+            };
+            /** @description Missing or invalid Bearer token (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI_DEGRADED when AI_ENABLED=false */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

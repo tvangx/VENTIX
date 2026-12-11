@@ -28,6 +28,9 @@ describe("runForYouEval", () => {
     expect(result?.metrics.hr5).toBe(1);
     expect(result?.metrics.mrr10).toBeCloseTo((1 + 1 + 1 / 3) / 3);
     expect(result?.byHistoryLength[0]).toMatchObject({ bucket: "1–2", users: 3 });
-    expect(result?.reasonShare.ALSO_BOUGHT).toBeGreaterThan(0);
+    // a–b chỉ có 1 người mua chung (u2) < ngưỡng 3: xếp hạng vẫn nhờ đồng mua, nhưng lý do không
+    // được nói "người mua a cũng mua b" mà lùi về mốc a (SIMILAR_TO).
+    expect(result?.reasonShare.ALSO_BOUGHT).toBe(0);
+    expect(result?.reasonShare.SIMILAR_TO).toBeGreaterThan(0);
   });
 });

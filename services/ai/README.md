@@ -43,7 +43,7 @@ Hai consumer Inbox (`src/modules/ingest/ingest.service.ts`) giữ `items` và `i
 
 ## Gợi ý (AI-03)
 
-Module `src/modules/recommend/`. Mọi API là công khai (không cần JWT), không trả dữ liệu cá nhân, và trả 503 `AI_DEGRADED` khi `AI_ENABLED=false`.
+Module `src/modules/recommend/`. Mọi API trả 503 `AI_DEGRADED` khi `AI_ENABLED=false`. Các API gợi ý và thể loại là công khai (không cần JWT) và không trả dữ liệu cá nhân. Riêng `/v1/recommendations/me` (AI-10) bắt buộc JWT và chỉ trả dữ liệu dựa trên lịch sử của chính người gọi.
 
 | API                                                     | Việc                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

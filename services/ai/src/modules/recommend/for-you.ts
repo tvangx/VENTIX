@@ -4,10 +4,15 @@ import { DEFAULT_WEIGHTS, type HybridWeights, pickWithFallback, type Ranked } fr
 export const FOR_YOU_HISTORY_LIMIT = 20;
 /** Số thể loại ưa thích dùng cho dự phòng `CATEGORY`. */
 export const FOR_YOU_PREFERRED_CATEGORIES = 2;
+/**
+ * Chỉ nói "Người mua X cũng mua" khi có ít nhất ngần này người khác nhau đã mua cả hai: dưới ngưỡng thì
+ * câu đó lộ cặp mua của một vài người cụ thể (review AI-10). Không ảnh hưởng xếp hạng.
+ */
+export const MIN_CO_BUYERS_FOR_REASON = 3;
 
 /**
- * Mã lý do (F12). `SIMILAR_TO`/`ALSO_BOUGHT` lấy từ thành phần trội của điểm lai; các mã còn lại là
- * chuỗi dự phòng cold start (UC-06 A3).
+ * Mã lý do (F12). `SIMILAR_TO`/`ALSO_BOUGHT`/`TRENDING` có thể lấy từ thành phần trội của điểm lai
+ * (`dominantReason`); `CATEGORY`/`TRENDING`/`UPCOMING` còn là chuỗi dự phòng cold start (UC-06 A3).
  */
 export const REASON_CODES = [
   "SIMILAR_TO",
@@ -39,6 +44,8 @@ export interface NeighborEdge {
   score: number;
   contentScore: number;
   cooccurScore: number;
+  /** Số người khác nhau đã mua cả hai item; thiếu thì coi như 0 (không dùng lý do `ALSO_BOUGHT`). */
+  coBuyers?: number;
 }
 
 export interface ForYouReason {
@@ -86,9 +93,26 @@ export function preferredCategories(
 }
 
 /**
+ * Lý do = thành phần đóng góp lớn nhất của điểm lai đã lưu: α·content → `SIMILAR_TO`,
+ * β·đồng mua → `ALSO_BOUGHT`, γ·popularity (= score − hai phần kia) → `TRENDING` không có mốc, vì độ
+ * phổ biến không liên quan tới lịch sử người dùng (review AI-10). Đồng mua chỉ được làm lý do khi có
+ * ít nhất `MIN_CO_BUYERS_FOR_REASON` người mua chung; dưới ngưỡng thì chọn giữa content và popularity
+ * (mốc vẫn là item lịch sử: "Vì bạn đã xem/mua X" vẫn đúng, chỉ không nói tới người mua khác).
+ */
+export function dominantReason(edge: NeighborEdge, weights: HybridWeights): ForYouReason {
+  const content = weights.alpha * edge.contentScore;
+  const cooccur =
+    (edge.coBuyers ?? 0) >= MIN_CO_BUYERS_FOR_REASON ? weights.beta * edge.cooccurScore : 0;
+  const popularity =
+    edge.score - weights.alpha * edge.contentScore - weights.beta * edge.cooccurScore;
+  if (popularity > content && popularity > cooccur) return { code: "TRENDING" };
+  return { code: cooccur > content ? "ALSO_BOUGHT" : "SIMILAR_TO", anchorId: edge.itemId };
+}
+
+/**
  * "Dành cho bạn" (AI-10). Điểm ứng viên = điểm lai lớn nhất so với tối đa `FOR_YOU_HISTORY_LIMIT` item
  * gần nhất (giống Hybrid của eval AI-04); item lịch sử cho điểm đó là mốc giải thích. Lý do là thành
- * phần trội: α·content → `SIMILAR_TO`, β·đồng mua → `ALSO_BOUGHT`. Thiếu ứng viên thì bù bằng
+ * phần trội (`dominantReason`). Thiếu ứng viên thì bù bằng
  * thịnh hành theo thể loại ưa thích → thịnh hành → sắp diễn ra. Không trả item đã có trong lịch sử.
  */
 export function rankForYou(input: ForYouInput, k: number): ForYouRanked[] {
@@ -114,13 +138,7 @@ export function rankForYou(input: ForYouInput, k: number): ForYouRanked[] {
       id: edge.neighborId,
       score: edge.score,
       source: "neighbors" as const,
-      reason: {
-        code:
-          weights.beta * edge.cooccurScore > weights.alpha * edge.contentScore
-            ? ("ALSO_BOUGHT" as const)
-            : ("SIMILAR_TO" as const),
-        anchorId: edge.itemId,
-      },
+      reason: dominantReason(edge, weights),
     }))
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
 

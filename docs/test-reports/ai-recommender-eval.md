@@ -139,13 +139,17 @@ Bộ suy luận là `inferCategories` chỉ dùng luật từ khóa; chạy offl
 | UCI (thật), mặc định | — (n=0)  | 30,25 (n=162) | 25,80 (n=438) | 16,16 (n=4.387) |
 | UCI (thật), grid     | — (n=0)  | 33,95 (n=162) | 32,19 (n=438) | 19,22 (n=4.387) |
 
-**Phân bố lý do trong các vị trí top-10:**
+**Phân bố lý do trong các vị trí top-10** (chạy lại sau review AI-10, xếp hạng và HR không đổi):
+
+- Lý do lấy theo thành phần đóng góp lớn nhất trong ba thành phần α·content, β·đồng mua, γ·popularity.
+- Khi γ·popularity trội, lý do là `TRENDING` và không có mốc.
+- Lý do `ALSO_BOUGHT` chỉ được dùng khi có ít nhất 3 người mua chung (`MIN_CO_BUYERS_FOR_REASON`). Dưới ngưỡng, lý do lùi về thành phần lớn hơn trong hai thành phần còn lại.
 
 | Tập, cấu hình        | Lý do cá nhân (%) | `SIMILAR_TO` (%) | `ALSO_BOUGHT` (%) | `CATEGORY` / `TRENDING` / `UPCOMING` (%) |
 | -------------------- | ----------------- | ---------------- | ----------------- | ---------------------------------------- |
-| Tổng hợp, mặc định   | 100,00            | 91,92            | 8,08              | 0 / 0 / 0                                |
-| Tổng hợp, grid       | 100,00            | 0,00             | 100,00            | 0 / 0 / 0                                |
-| UCI (thật), mặc định | 100,00            | 99,32            | 0,68              | 0 / 0 / 0                                |
+| Tổng hợp, mặc định   | 99,26             | 91,28            | 7,98              | 0 / 0,74 / 0                             |
+| Tổng hợp, grid       | 72,22             | 0,52             | 71,70             | 0 / 27,78 / 0                            |
+| UCI (thật), mặc định | 99,90             | 99,30            | 0,60              | 0 / 0,10 / 0                             |
 | UCI (thật), grid     | 100,00            | 0,09             | 99,91             | 0 / 0 / 0                                |
 
 **Nhận xét:**
@@ -155,8 +159,13 @@ Bộ suy luận là `inferCategories` chỉ dùng luật từ khóa; chạy offl
   - Mọi hàng xóm của s có điểm cao hơn c đều đứng trên c trong danh sách cuối.
   - Do đó c luôn nằm trong top 20 hàng xóm của s. Ngoại lệ duy nhất là khi ít nhất 10 hàng xóm đứng trên c của s đã có trong lịch sử người dùng.
   - Hệ quả: việc production chỉ lưu 20 hàng xóm không làm giảm HR@10, và số đo của AI-04 cũng áp dụng được cho API `/me`.
-- **Người dùng có lịch sử ngắn (3–5 item) có HR@10 cao hơn người có lịch sử dài (> 10 item)** trên cả hai tập. Chúng tôi chưa xác minh nguyên nhân. Một giả thuyết: với lịch sử dài, sở thích phân tán hơn, và gợi ý chỉ dựa trên 20 item gần nhất.
-- **Loại lý do phụ thuộc vào trọng số.** Với bộ mặc định, phần lớn lý do là "Vì bạn đã xem/mua X" (nội dung). Với bộ grid (β lớn), gần như mọi lý do chuyển thành "Người mua X cũng mua". Nếu đổi `DEFAULT_WEIGHTS` theo gợi ý ở mục 4, giao diện sẽ hiển thị lý do khác hẳn. Thành phần popularity (γ) không bao giờ được chọn làm lý do.
+- **Người dùng có lịch sử dài (> 10 item) có HR@10 thấp hơn nhóm 6–10 item ở mọi cấu hình.** Trên UCI và với bộ grid của tập tổng hợp, nhóm 3–5 item cao nhất. Trên tập tổng hợp với bộ mặc định, nhóm 3–5 item (16,00%, n=100) chỉ hơn nhóm > 10 item (15,17%) 0,8 điểm phần trăm, mức chênh này nằm trong nhiễu của một lần chạy, và nhóm 6–10 item mới cao nhất (20,27%). Chúng tôi chưa xác minh nguyên nhân. Một giả thuyết: lịch sử càng dài thì sở thích càng phân tán, trong khi gợi ý chỉ dựa trên 20 item gần nhất.
+- **Loại lý do phụ thuộc vào trọng số.**
+  - Với bộ mặc định, phần lớn lý do là "Vì bạn đã xem/mua X" (thành phần nội dung trội).
+  - Với bộ grid của tập tổng hợp (0,1/0,7/0,2), 71,70% vị trí là "Người mua X cũng mua". 27,78% là `TRENDING`, vì γ·popularity lớn hơn cả hai thành phần còn lại.
+  - Với bộ grid của UCI (γ = 0), gần như mọi lý do là đồng mua.
+  - Nếu đổi `DEFAULT_WEIGHTS` theo gợi ý ở mục 4, giao diện sẽ hiển thị lý do khác hẳn.
+- **Ngưỡng 3 người mua chung** chỉ đổi lý do, không đổi thứ hạng. Trên hai tập đánh giá, ngưỡng này ít khi được kích hoạt, vì dữ liệu dày: UCI chỉ giữ sản phẩm có ít nhất 20 khách mua. Ở catalog thật còn thưa, ngưỡng sẽ được kích hoạt thường xuyên hơn.
 - Mọi người dùng được test đều có ít nhất 3 item trong train, nên dự phòng (`CATEGORY`, `TRENDING`, `UPCOMING`) chưa được dùng lần nào. Xem mục Giới hạn.
 
 ## 4. Nhận xét

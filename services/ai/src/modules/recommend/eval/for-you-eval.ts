@@ -50,6 +50,7 @@ export function neighborEdges(
         score: hybridScore(c.content, c.cooccur, components.popularity[c.neighbor] ?? 0, weights),
         contentScore: c.content,
         cooccurScore: c.cooccur,
+        coBuyers: c.coBuyers,
       }))
       .sort((a, b) => b.score - a.score || a.neighborId.localeCompare(b.neighborId))
       .slice(0, k);

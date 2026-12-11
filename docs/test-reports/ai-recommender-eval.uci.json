@@ -277,13 +277,13 @@
         }
       ],
       "reasonShare": {
-        "SIMILAR_TO": 0.9931822739121716,
-        "ALSO_BOUGHT": 0.006817726087828354,
+        "SIMILAR_TO": 0.9929617004210949,
+        "ALSO_BOUGHT": 0.005995588530178464,
         "CATEGORY": 0,
-        "TRENDING": 0,
+        "TRENDING": 0.0010427110487266893,
         "UPCOMING": 0
       },
-      "personalReasonShare": 1
+      "personalReasonShare": 0.9989572889512733
     },
     {
       "label": "Dành cho bạn, trọng số grid",
