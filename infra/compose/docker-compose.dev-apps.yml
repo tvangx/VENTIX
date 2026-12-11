@@ -75,6 +75,7 @@ services:
       KYC_ENABLED: "false"
       IDENTITY_OUTBOX_ENABLED: "true"
       MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT: http://localhost:9000
       MINIO_BUCKET: organizer-docs
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin_dev}
@@ -96,6 +97,7 @@ services:
       DATABASE_URL: postgresql://event_user:${DB_PASSWORD_EVENT:-event_dev}@postgres:5432/event_db
       EVENT_OUTBOX_ENABLED: "true"
       MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT: http://localhost:9000
       MINIO_BUCKET: event-banners
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin_dev}
@@ -147,7 +149,8 @@ services:
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:5173/payments/return}
       VNPAY_IPN_URL: ${VNPAY_IPN_URL:-http://localhost:8000/api/payment/v1/payments/vnpay/ipn}
       VNPAY_CONFIRM_ON_RETURN: ${VNPAY_CONFIRM_ON_RETURN:-true}
-      VNPAY_REFUND_ENABLED: "false"
+      VNPAY_REFUND_ENABLED: ${VNPAY_REFUND_ENABLED:-false}
+      MOCK_OUTCOME: ${MOCK_OUTCOME:-SUCCESS}
     command:
       [
         "sh",

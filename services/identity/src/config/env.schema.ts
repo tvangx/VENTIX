@@ -18,6 +18,9 @@ const keyRing = z.string().transform((value, context): Record<string, string> =>
   }
 });
 
+/** Compose truyền biến chưa đặt dưới dạng chuỗi rỗng: coi như chưa cấu hình. */
+const blankAsUndefined = (value: unknown): unknown => (value === "" ? undefined : value);
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -64,9 +67,11 @@ export const envSchema = z
     WEB_ORIGIN: z.string().url().default("http://localhost:5173"),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-    ADMIN_EMAIL: z.string().trim().toLowerCase().email().optional(),
-    ADMIN_PASSWORD: z.string().min(12).max(128).optional(),
+    ADMIN_EMAIL: z.preprocess(blankAsUndefined, z.string().trim().toLowerCase().email().optional()),
+    ADMIN_PASSWORD: z.preprocess(blankAsUndefined, z.string().min(12).max(128).optional()),
     MINIO_ENDPOINT: z.string().url().default("http://localhost:9000"),
+    /** Địa chỉ MinIO mà trình duyệt gọi được, chỉ dùng để ký URL; bỏ trống → MINIO_ENDPOINT. */
+    MINIO_PUBLIC_ENDPOINT: z.string().url().optional(),
     MINIO_BUCKET: z
       .string()
       .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)

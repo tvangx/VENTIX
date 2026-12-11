@@ -46,6 +46,18 @@ describe("S-201b BannerStorage against a fake S3", () => {
     expect(s3.has("event-banners", KEY)).toBe(true);
   });
 
+  it("signs upload URLs for the browser-facing endpoint when it differs", async () => {
+    const split = new BannerStorage({
+      ...env("http://minio:9000"),
+      MINIO_PUBLIC_ENDPOINT: s3.endpoint,
+    });
+    const { url, headers } = await split.presignUpload(KEY, "image/png", PNG_BYTES.length);
+    expect(new URL(url).origin).toBe(s3.endpoint);
+    const put = await fetch(url, { method: "PUT", headers, body: PNG_BYTES });
+    expect(put.status).toBe(200);
+    split.onModuleDestroy();
+  });
+
   it("inspects size, content-type and only the first 12 bytes", async () => {
     const stored = await storage.inspect(KEY);
     expect(stored).toEqual({
