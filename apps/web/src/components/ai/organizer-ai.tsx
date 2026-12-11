@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Badge, Panel } from "@/components/ui/panel";
 import {
   draftEventDescription,
-  ORGANIZER_AI_NOTICE,
   organizerAiErrorMessage,
   summarizeEventSales,
 } from "@/lib/ai/client";
@@ -93,7 +92,6 @@ export function DescriptionDraftAssist({
         ) : null}
       </div>
       {showMissingAlert && missingMessage ? <Alert>{missingMessage}</Alert> : null}
-      {ready ? <p className="m-0 text-sm text-muted-foreground">{ORGANIZER_AI_NOTICE}</p> : null}
       {draft.isError ? <Alert>{organizerAiErrorMessage(draft.error)}</Alert> : null}
       {result ? (
         <div className="flex flex-col gap-3 rounded-[0.75rem] bg-accent/40 p-4">
@@ -144,7 +142,6 @@ export function SalesSummaryPanel({ eventId }: { eventId: string }) {
   return (
     <Panel
       title="Tóm tắt bằng AI"
-      description={ORGANIZER_AI_NOTICE}
       actions={
         <Button
           type="button"
