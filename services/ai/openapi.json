@@ -516,7 +516,7 @@
     },
     "/v1/chat": {
       "post": {
-        "description": "Answers only from the trusted knowledge base with citations. No Idempotency-Key: a question is a query, not a business resource.",
+        "description": "Answers only from the trusted knowledge base with citations. Questions about the caller's own tickets or orders (signed in) use whitelisted read-only lookups with the caller's JWT; results are rendered from a fixed template and never sent to the LLM. No Idempotency-Key: a question is a query, not a business resource.",
         "operationId": "ChatController_ask",
         "parameters": [],
         "requestBody": {
@@ -1277,7 +1277,7 @@
             "type": "string",
             "nullable": true,
             "example": "LOW_CONFIDENCE",
-            "description": "Why the answer is not a normal LLM answer: INJECTION_SUSPECTED, LOW_CONFIDENCE, NO_ANSWER_IN_CONTEXT, CITATION_INVALID, CITATION_MISSING, UNGROUNDED_NUMBER, LLM_*, AI_INPUT_TOO_LONG, LOGIN_REQUIRED, PERSONAL_LOOKUP_UNAVAILABLE"
+            "description": "Why the answer is not a normal LLM answer: INJECTION_SUSPECTED, LOW_CONFIDENCE, NO_ANSWER_IN_CONTEXT, CITATION_INVALID, CITATION_MISSING, UNGROUNDED_NUMBER, LLM_*, AI_INPUT_TOO_LONG, LOGIN_REQUIRED, PERSONAL_LOOKUP_UNAVAILABLE, TOOL_TICKETS, TOOL_ORDER, ORDER_NOT_FOUND, ORDER_ID_REQUIRED, TOOL_RATE_LIMITED (read-only personal tools, AI-14: shown as a fixed template, never sent to the LLM)"
           },
           "retrieval_mode": {
             "type": "string",

@@ -15,7 +15,7 @@ import {
 import { JwtVerifier, Public } from "@ticketing/auth-guard";
 import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
 import type { Request } from "express";
-import { optionalUserId } from "../../common/optional-user";
+import { optionalAuth, optionalUserId } from "../../common/optional-user";
 import {
   ChatFeedbackService,
   FEEDBACK_RATINGS,
@@ -126,7 +126,9 @@ class ChatResponse {
       "Why the answer is not a normal LLM answer: INJECTION_SUSPECTED, LOW_CONFIDENCE, " +
       "NO_ANSWER_IN_CONTEXT, CITATION_INVALID, CITATION_MISSING, UNGROUNDED_NUMBER, LLM_*, " +
       "AI_INPUT_TOO_LONG, " +
-      "LOGIN_REQUIRED, PERSONAL_LOOKUP_UNAVAILABLE",
+      "LOGIN_REQUIRED, PERSONAL_LOOKUP_UNAVAILABLE, " +
+      "TOOL_TICKETS, TOOL_ORDER, ORDER_NOT_FOUND, ORDER_ID_REQUIRED, TOOL_RATE_LIMITED " +
+      "(read-only personal tools, AI-14: shown as a fixed template, never sent to the LLM)",
   })
   reason!: string | null;
   @ApiProperty({ type: String, nullable: true, enum: ["hybrid", "lexical"] })
@@ -158,7 +160,9 @@ export class ChatController {
   @ApiOperation({
     summary: "Ask the RAG assistant (guests allowed; JWT optional)",
     description:
-      "Answers only from the trusted knowledge base with citations. No Idempotency-Key: a question " +
+      "Answers only from the trusted knowledge base with citations. Questions about the caller's own " +
+      "tickets or orders (signed in) use whitelisted read-only lookups with the caller's JWT; results " +
+      "are rendered from a fixed template and never sent to the LLM. No Idempotency-Key: a question " +
       "is a query, not a business resource.",
   })
   @ApiOkResponse({ type: ChatResponse })
@@ -166,11 +170,12 @@ export class ChatController {
   @ApiUnauthorizedResponse({ description: "Authorization header present but invalid" })
   @ApiServiceUnavailableResponse({ description: "AI_DEGRADED when AI_ENABLED=false" })
   async ask(@Body() body: ChatBody, @Req() req: Request): Promise<ChatResponse> {
-    const userId = await optionalUserId(this.verifier, req.headers.authorization);
+    const auth = await optionalAuth(this.verifier, req.headers.authorization);
     return this.chat.ask({
       question: body.question,
       sessionId: body.session_id ?? null,
-      userId,
+      userId: auth?.userId ?? null,
+      accessToken: auth?.accessToken ?? null,
     });
   }
 

@@ -84,6 +84,15 @@ export const envSchema = z
     CATALOG_BASE_URL: z.string().url().default("http://localhost:8000"),
     /** Timeout mỗi lượt gọi REST catalog (chạy trong transaction Inbox nên phải ngắn). */
     CATALOG_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(3000),
+    /**
+     * Gốc API (Kong) cho công cụ chỉ đọc của chatbot (AI-14): `GET /api/ticket/v1/tickets`,
+     * `GET /api/booking/v1/orders/:id`, gọi bằng JWT của người dùng. Bỏ trống: dùng CATALOG_BASE_URL.
+     */
+    CHAT_TOOL_BASE_URL: z.preprocess(blankAsUndefined, z.string().url().optional()),
+    /** Timeout mỗi lượt gọi công cụ chỉ đọc. */
+    CHAT_TOOL_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(3000),
+    /** Số lượt gọi công cụ chỉ đọc tối đa mỗi người dùng mỗi phút (trong bộ nhớ, một instance). */
+    CHAT_TOOL_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(600).default(10),
     KAFKA_BROKERS: z
       .string()
       .default("localhost:9092")

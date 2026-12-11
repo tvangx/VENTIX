@@ -1,5 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { createLogger, loadEnv } from "@ticketing/common";
@@ -27,6 +29,53 @@ import { AiDb, startAiDb } from "../support/ai-db";
 const silent = createLogger("ai-test", { level: "silent" });
 const EMAIL = "an.nguyen@example.com";
 
+/**
+ * Stub đóng vai Kong + booking cho công cụ chỉ đọc (AI-14): trả đơn chỉ khi `sub` của JWT là chủ đơn,
+ * ngược lại 404, giống `WHERE id=$1 AND user_id=$2` của booking. Ghi lại header Authorization nhận được.
+ */
+interface ToolStub {
+  server: Server;
+  baseUrl: string;
+  orders: Map<string, string>;
+  seen: { path: string; authorization: string | undefined }[];
+}
+
+async function startToolStub(): Promise<ToolStub> {
+  const orders = new Map<string, string>();
+  const seen: ToolStub["seen"] = [];
+  const server = createServer((req, res) => {
+    const authorization = req.headers.authorization;
+    seen.push({ path: req.url ?? "", authorization });
+    const payload = authorization?.split(" ")[1]?.split(".")[1];
+    const sub = payload
+      ? (JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sub?: string }).sub
+      : undefined;
+    const match = /^\/api\/booking\/v1\/orders\/([0-9a-f-]{36})$/.exec(req.url ?? "");
+    const orderId = match?.[1];
+    if (req.method === "GET" && orderId && sub && orders.get(orderId) === sub) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          order_id: orderId,
+          event_id: randomUUID(),
+          status: "CONFIRMED",
+          total_amount_vnd: 2_000_000,
+          ticket_amount_vnd: 2_000_000,
+          merch_amount_vnd: 0,
+          expires_at: new Date().toISOString(),
+          items: [],
+        }),
+      );
+      return;
+    }
+    res.writeHead(404, { "content-type": "application/problem+json" });
+    res.end(JSON.stringify({ code: "ORDER_NOT_FOUND" }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return { server, baseUrl: `http://127.0.0.1:${port}`, orders, seen };
+}
+
 interface MessageRow {
   role: string;
   content: string;
@@ -42,6 +91,7 @@ describe("chat RAG over HTTP (integration)", () => {
   let app: INestApplication;
   let pool: Pool;
   let privateKey: KeyLike;
+  let toolStub: ToolStub;
   const provider = new MockLlmProvider();
 
   const sign = (userId: string): Promise<string> =>
@@ -64,6 +114,7 @@ describe("chat RAG over HTTP (integration)", () => {
 
   beforeAll(async () => {
     db = await startAiDb();
+    toolStub = await startToolStub();
     pool = new Pool({ connectionString: db.appUrl });
     const pair = await generateKeyPair("RS256");
     privateKey = pair.privateKey;
@@ -75,6 +126,7 @@ describe("chat RAG over HTTP (integration)", () => {
       AUTH_AUDIENCE: "ticketing-api",
       AUTH_PUBLIC_KEY_PEM: await exportSPKI(pair.publicKey),
       LLM_PROVIDER: "mock",
+      CHAT_TOOL_BASE_URL: toolStub.baseUrl,
     });
     const llm = new ResilientLlmClient(
       provider,
@@ -107,6 +159,7 @@ describe("chat RAG over HTTP (integration)", () => {
     await pool?.end();
     await db?.admin.end();
     await db?.container.stop();
+    await new Promise((resolve) => toolStub?.server.close(resolve));
   });
 
   it("guest: grounded answer with citations; PII masked in prompt and DB; session reused", async () => {
@@ -201,6 +254,46 @@ describe("chat RAG over HTTP (integration)", () => {
       .set("Authorization", "Bearer not-a-jwt")
       .send(question)
       .expect(401);
+  });
+
+  it("AI-14 IDOR: user B asking for user A's order gets ORDER_NOT_FOUND, called with B's JWT", async () => {
+    const server = app.getHttpServer();
+    const callsBefore = provider.calls.length;
+    const userA = randomUUID();
+    const userB = randomUUID();
+    const orderId = randomUUID();
+    toolStub.orders.set(orderId, userA);
+    const question = { question: `Đơn ${orderId} của tôi thanh toán chưa?` };
+
+    const tokenA = await sign(userA);
+    const owner = await request(server)
+      .post("/v1/chat")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send(question)
+      .expect(200);
+    expect(owner.body).toMatchObject({ answer_mode: "TEMPLATE", reason: "TOOL_ORDER" });
+    expect(owner.body.answer).toContain("2.000.000 VND");
+
+    const tokenB = await sign(userB);
+    const seenBefore = toolStub.seen.length;
+    const other = await request(server)
+      .post("/v1/chat")
+      .set("Authorization", `Bearer ${tokenB}`)
+      .send(question)
+      .expect(200);
+    expect(other.body).toMatchObject({
+      intent: "PERSONAL_ORDER",
+      answer_mode: "TEMPLATE",
+      reason: "ORDER_NOT_FOUND",
+    });
+    expect(other.body.answer).not.toContain("2.000.000");
+    expect(toolStub.seen.slice(seenBefore)).toEqual([
+      { path: `/api/booking/v1/orders/${orderId}`, authorization: `Bearer ${tokenB}` },
+    ]);
+    expect(provider.calls.length).toBe(callsBefore);
+
+    const rows = await messages(other.body.session_id);
+    expect(rows[1]?.content).toBe("[TOOL_RESULT:get_my_order:ORDER_NOT_FOUND]");
   });
 
   it("purge job deletes expired chat history and keeps the rest", async () => {

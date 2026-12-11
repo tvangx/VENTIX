@@ -67,7 +67,7 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | AI-11 | SHOULD | Dự phòng LLM bằng Bedrock Nova                        | AI-06                   | Bỏ         |     | Tuấn bỏ 2026-12-09; dự phòng là chỉ truy xuất   |
 | AI-12 | SHOULD | Đánh giá trong CI + dashboard                         | AI-07                   | Done       | #230 | Đã merge #230; xem runs/AI-12.md              |
 | AI-13 | COULD  | Tìm kiếm ngôn ngữ tự nhiên                            | AI-01, AI-03            | Done       | #231 | Đã merge #231; xem runs/AI-13.md             |
-| AI-14 | COULD  | Công cụ chỉ đọc cho chatbot                           | AI-06                   | Todo       |     | Cần 2 người đọc                                 |
+| AI-14 | COULD  | Công cụ chỉ đọc cho chatbot                           | AI-06                   | In review  |     | Xem runs/AI-14.md; cần 2 người đọc (công cụ chatbot) |
 | AI-15 | COULD  | Nháp mô tả sự kiện (+ tóm tắt bán vé)                 | AI-01                   | Todo       |     |                                                 |
 
 ## Task của Sơn/Vũ ảnh hưởng đến việc của Tuấn (theo dõi, không do agent làm)
