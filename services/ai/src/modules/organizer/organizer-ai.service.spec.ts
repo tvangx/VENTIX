@@ -84,12 +84,15 @@ describe("OrganizerAiService.draftDescription", () => {
     expect(provider.calls[0]?.prompt).toContain("<category>Pop / V-pop</category>");
   });
 
-  it("falls back to the template when the draft invents a number", async () => {
-    const { service } = setup({ kind: "reply", text: () => "Vé chỉ từ 300.000 VND, mở cửa 19h." });
+  it.each([
+    ["digits", "Vé chỉ từ 300.000 VND, mở cửa 19h."],
+    ["a number word", "Hàng nghìn khán giả sẽ cùng hòa giọng tại Nhà hát Hòa Bình."],
+  ])("falls back to the template when the draft invents a number (%s)", async (_label, reply) => {
+    const { service } = setup({ kind: "reply", text: () => reply });
     const draft = await service.draftDescription(ORGANIZER, DRAFT_INPUT);
 
     expect(draft).toMatchObject({ mode: "TEMPLATE", reason: "UNGROUNDED_NUMBER", is_draft: true });
-    expect(draft.text).not.toContain("300");
+    expect(draft.text).not.toMatch(/300|nghìn/);
   });
 
   it("returns the template instead of an error when the LLM times out", async () => {
@@ -102,11 +105,12 @@ describe("OrganizerAiService.draftDescription", () => {
 });
 
 describe("OrganizerAiService.salesSummary", () => {
-  it("calls finance with the organizer JWT and keeps a summary whose numbers match", async () => {
+  it("calls finance with the organizer JWT and fills the LLM placeholders with finance figures", async () => {
     const { service, calls } = setup({
       kind: "reply",
       text: () =>
-        "Mùa Đông 2026 đã bán 120 vé. Doanh thu gộp 37.200.000 VND, gồm vé 36.000.000 VND và merch 1.200.000 VND.",
+        "{title} đã bán {tickets_sold} vé. Doanh thu gộp {gross_vnd}, trong đó từ vé " +
+        "{ticket_gross_vnd} VND và merch {merch_gross_vnd}. Sau VAT {vat_vnd}, doanh thu thuần là {net_vnd}.",
     });
     const summary = await service.salesSummary(ORGANIZER, "org-jwt", EVENT_ID);
 
@@ -117,6 +121,10 @@ describe("OrganizerAiService.salesSummary", () => {
       },
     ]);
     expect(summary).toMatchObject({ mode: "LLM", reason: null });
+    expect(summary.text).toBe(
+      "Mùa Đông 2026 đã bán 120 vé. Doanh thu gộp 37.200.000 VND, trong đó từ vé 36.000.000 VND " +
+        "và merch 1.200.000 VND. Sau VAT 3.381.818 VND, doanh thu thuần là 33.818.182 VND.",
+    );
     expect(summary.figures).toEqual({
       tickets_sold: 120,
       ticket_gross_vnd: 36_000_000,
@@ -127,14 +135,20 @@ describe("OrganizerAiService.salesSummary", () => {
     });
   });
 
-  it("falls back to the template when a number does not match the finance figures", async () => {
-    const { service } = setup({
-      kind: "reply",
-      text: () => "Đã bán 125 vé, doanh thu khoảng 37 triệu VND.",
-    });
+  it.each<[string, string, string]>([
+    [
+      "a digit written by the LLM",
+      "Đã bán 125 vé, doanh thu gộp {gross_vnd}.",
+      "UNGROUNDED_NUMBER",
+    ],
+    ["a number word", "Doanh thu gộp gần bốn mươi triệu.", "UNGROUNDED_NUMBER"],
+    ["gross labelled as net", "Doanh thu thuần là {gross_vnd}.", "MISLABELED_FIGURE"],
+    ["an unknown placeholder", "Giá vé trung bình {avg_price}.", "INVALID_PLACEHOLDER"],
+  ])("falls back to the template on %s", async (_label, reply, reason) => {
+    const { service } = setup({ kind: "reply", text: () => reply });
     const summary = await service.salesSummary(ORGANIZER, "org-jwt", EVENT_ID);
 
-    expect(summary).toMatchObject({ mode: "TEMPLATE", reason: "UNGROUNDED_NUMBER" });
+    expect(summary).toMatchObject({ mode: "TEMPLATE", reason });
     expect(summary.text).toContain("120 vé");
     expect(summary.text).toContain("37.200.000 VND");
   });

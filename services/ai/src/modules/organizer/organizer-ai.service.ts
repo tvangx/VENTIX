@@ -13,19 +13,22 @@ import {
   clampText,
   computeFigures,
   DRAFT_MAX_CHARS,
+  draftHasUngroundedNumber,
   type DraftInput,
-  draftAllowedNumbers,
+  renderSummary,
   type SalesFigures,
   SUMMARY_MAX_CHARS,
-  summaryAllowedNumbers,
+  type SummaryRejection,
   templateDraft,
   templateSummary,
-  ungroundedNumbers,
 } from "./organizer-drafts";
 
 export type OrganizerAiMode = "LLM" | "TEMPLATE";
 /** Lý do dùng bản mẫu: đầu ra bị từ chối hoặc lỗi của lớp LLM (ADR-0026 quyết định 9). */
-export type OrganizerAiReason = "UNGROUNDED_NUMBER" | "EMPTY_OUTPUT" | AiDegradedError["reason"];
+export type OrganizerAiReason = SummaryRejection | "EMPTY_OUTPUT" | AiDegradedError["reason"];
+
+/** Kết quả hậu kiểm đầu ra LLM: văn bản trả ra (có thể đã điền số) hoặc lý do từ chối. */
+type Checked = { ok: true; text: string } | { ok: false; reason: SummaryRejection };
 export type OrganizerAiFeature = "description-draft" | "sales-summary";
 
 export interface OrganizerAiMetricsSink {
@@ -109,7 +112,10 @@ export class OrganizerAiService {
       feature: "description-draft",
       prompt: this.options.draftPrompt,
       userPrompt: buildDraftPrompt(input),
-      allowed: draftAllowedNumbers(input),
+      check: (text) =>
+        draftHasUngroundedNumber(text, input)
+          ? { ok: false, reason: "UNGROUNDED_NUMBER" }
+          : { ok: true, text },
       maxChars: DRAFT_MAX_CHARS,
       maxOutputTokens: DRAFT_MAX_OUTPUT_TOKENS,
       temperature: 0.4,
@@ -131,7 +137,8 @@ export class OrganizerAiService {
       feature: "sales-summary",
       prompt: this.options.summaryPrompt,
       userPrompt: buildSummaryPrompt(title, figures),
-      allowed: summaryAllowedNumbers(title, figures),
+      // LLM chỉ viết chỗ giữ; số do server điền sau khi kiểm nhãn (review AI-15).
+      check: (text) => renderSummary(text, title, figures),
       maxChars: SUMMARY_MAX_CHARS,
       maxOutputTokens: SUMMARY_MAX_OUTPUT_TOKENS,
       temperature: 0,
@@ -163,7 +170,7 @@ export class OrganizerAiService {
     feature: OrganizerAiFeature & AiPurpose;
     prompt: PromptTemplate;
     userPrompt: string;
-    allowed: number[];
+    check: (text: string) => Checked;
     maxChars: number;
     maxOutputTokens: number;
     temperature: number;
@@ -186,14 +193,14 @@ export class OrganizerAiService {
         temperature: job.temperature,
       });
       const text = clampText(stripControlChars(result.text), job.maxChars);
-      if (!text) outcome = fallback("EMPTY_OUTPUT", result);
-      else if (ungroundedNumbers(text, job.allowed).length > 0) {
-        outcome = fallback("UNGROUNDED_NUMBER", result);
-      } else {
+      const checked: Checked | null = text ? job.check(text) : null;
+      if (!checked) outcome = fallback("EMPTY_OUTPUT", result);
+      else if (!checked.ok) outcome = fallback(checked.reason, result);
+      else {
         outcome = {
           mode: "LLM",
           reason: null,
-          text,
+          text: checked.text,
           model: result.model,
           prompt_version: job.prompt.version,
         };

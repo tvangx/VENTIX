@@ -2,8 +2,10 @@ import { neutralizeDelimiters } from "../guardrail/injection";
 
 /**
  * Logic thuần cho F19 (AI-15): dựng prompt, kiểm số trong đầu ra LLM và bản mẫu dự phòng.
- * LLM chỉ diễn đạt: mọi con số trong câu trả lời phải có trong dữ liệu đã đưa vào, nếu không thì
- * dùng bản mẫu (không có số bịa nào tới tay organizer).
+ * - Nháp mô tả: mọi số (chữ số hoặc từ chỉ số) phải có sẵn trong đầu vào.
+ * - Tóm tắt bán vé: LLM KHÔNG viết số; chỉ dùng chỗ giữ `{gross_vnd}`… đặt ngay sau nhãn đúng nghĩa,
+ *   server tự điền số (review AI-15: chặn gắn nhầm nhãn, số viết bằng chữ, số lấy từ tiêu đề).
+ * Vi phạm thì dùng bản mẫu: không có số bịa hay số sai nhãn nào tới tay organizer.
  */
 
 export interface DraftInput {
@@ -85,9 +87,28 @@ export function buildDraftPrompt(input: DraftInput): string {
   ].join("\n");
 }
 
-/** Số được phép trong bản nháp: chỉ những số có sẵn trong đầu vào (ví dụ năm trong tiêu đề). */
-export function draftAllowedNumbers(input: DraftInput): number[] {
-  return extractNumbers([input.title, input.venue, input.categoryName ?? ""].join("\n"));
+/**
+ * Từ chỉ số lượng bằng chữ. Bỏ "một", "ba", "năm" vì trùng nghĩa thường gặp ("một đêm nhạc",
+ * "năm nay"); giới hạn này được ghi trong run report.
+ */
+const NUMBER_WORDS =
+  /(?<![\p{L}\p{N}])(?:hai|bốn|sáu|bảy|tám|chín|mười|mươi|trăm|nghìn|ngàn|triệu|tỷ|tỉ|vạn|chục)(?![\p{L}\p{N}])/gu;
+
+const lowerNfc = (text: string): string => text.normalize("NFC").toLowerCase();
+
+/** Từ chỉ số có trong `text` mà không có trong `source` (đầu vào). */
+export function ungroundedNumberWords(text: string, source = ""): string[] {
+  const known = new Set(lowerNfc(source).match(NUMBER_WORDS) ?? []);
+  return (lowerNfc(text).match(NUMBER_WORDS) ?? []).filter((word) => !known.has(word));
+}
+
+/** Bản nháp chỉ được dùng số (chữ số hoặc từ chỉ số) có sẵn trong đầu vào, ví dụ năm trong tiêu đề. */
+export function draftHasUngroundedNumber(text: string, input: DraftInput): boolean {
+  const source = [input.title, input.venue, input.categoryName ?? ""].join("\n");
+  return (
+    ungroundedNumbers(text, extractNumbers(source)).length > 0 ||
+    ungroundedNumberWords(text, source).length > 0
+  );
 }
 
 export function templateDraft(input: DraftInput): string {
@@ -131,12 +152,93 @@ export function buildSummaryPrompt(title: string, figures: SalesFigures): string
   ].join("\n");
 }
 
-/** Số được phép trong tóm tắt: các số trong bảng và số có sẵn trong tiêu đề. */
-export function summaryAllowedNumbers(title: string, figures: SalesFigures): number[] {
-  return [...Object.values(figures), ...extractNumbers(title)];
+export type SummaryRejection = "UNGROUNDED_NUMBER" | "INVALID_PLACEHOLDER" | "MISLABELED_FIGURE";
+
+type FigureKey = keyof SalesFigures;
+
+/**
+ * Nhãn phải đứng TRƯỚC chỗ giữ, trong cùng mệnh đề (`need`), và không được có nhãn của số khác
+ * (`deny`). Ví dụ "doanh thu thuần là {gross_vnd}" bị từ chối. `tickets_sold` cho phép nhãn đứng
+ * sau ("đã bán {tickets_sold} vé").
+ */
+const FIGURE_LABELS: Readonly<Record<FigureKey, { need: string[]; deny: string[] }>> = {
+  tickets_sold: { need: ["vé", "bán"], deny: ["doanh thu", "thuần", "gộp", "vat", "thuế"] },
+  ticket_gross_vnd: { need: ["vé"], deny: ["thuần", "vat", "thuế", "merch"] },
+  merch_gross_vnd: { need: ["merch", "hàng lưu niệm"], deny: ["thuần", "vat", "thuế"] },
+  gross_vnd: { need: ["gộp", "tổng"], deny: ["thuần", "vat", "thuế"] },
+  net_vnd: { need: ["thuần"], deny: ["gộp", "vat", "thuế"] },
+  vat_vnd: { need: ["vat", "thuế"], deny: ["thuần"] },
+};
+
+const FIGURE_KEYS = new Set<string>(Object.keys(FIGURE_LABELS));
+const PLACEHOLDER = /\{([a-z_]+)\}/g;
+/** Ranh giới mệnh đề: dấu câu và chỗ giữ khác. */
+const CLAUSE_BREAK = /[.!?;:,()\n]/;
+
+function hasWord(text: string, words: readonly string[]): boolean {
+  const lowered = lowerNfc(text);
+  return words.some((word) => new RegExp(`(?<![\\p{L}])${word}(?![\\p{L}])`, "u").test(lowered));
 }
 
-const vnd = (amount: number): string => `${new Intl.NumberFormat("vi-VN").format(amount)} VND`;
+/** Phần mệnh đề ngay trước vị trí `end` (sau dấu câu hoặc chỗ giữ gần nhất). */
+function clauseBefore(text: string, end: number): string {
+  const head = text.slice(0, end).replace(PLACEHOLDER, "|");
+  let cut = head.length - 1;
+  while (cut >= 0 && head[cut] !== "|" && !CLAUSE_BREAK.test(head[cut] ?? "")) cut--;
+  return head.slice(cut + 1);
+}
+
+/** Phần mệnh đề ngay sau vị trí `start`. */
+function clauseAfter(text: string, start: number): string {
+  const tail = text.slice(start).replace(PLACEHOLDER, "|");
+  let stop = 0;
+  while (stop < tail.length && tail[stop] !== "|" && !CLAUSE_BREAK.test(tail[stop] ?? "")) stop++;
+  return tail.slice(0, stop);
+}
+
+const formatInt = (n: number): string => new Intl.NumberFormat("vi-VN").format(n);
+const vnd = (amount: number): string => `${formatInt(amount)} VND`;
+
+/**
+ * Kiểm đầu ra LLM của tóm tắt rồi điền số. LLM chỉ được viết chỗ giữ `{title}` và `{<khóa figures>}`:
+ * còn chữ số hoặc từ chỉ số nào khác → UNGROUNDED_NUMBER; chỗ giữ lạ → INVALID_PLACEHOLDER; nhãn
+ * đứng trước chỗ giữ sai nghĩa → MISLABELED_FIGURE. Số do server điền nên luôn đúng giá trị.
+ */
+export function renderSummary(
+  raw: string,
+  title: string,
+  figures: SalesFigures,
+): { ok: true; text: string } | { ok: false; reason: SummaryRejection } {
+  const matches = [...raw.matchAll(PLACEHOLDER)];
+  if (matches.some((m) => m[1] !== "title" && !FIGURE_KEYS.has(m[1] ?? ""))) {
+    return { ok: false, reason: "INVALID_PLACEHOLDER" };
+  }
+  const bare = raw.replace(PLACEHOLDER, " ");
+  if (/\d/.test(bare) || ungroundedNumberWords(bare).length > 0) {
+    return { ok: false, reason: "UNGROUNDED_NUMBER" };
+  }
+  for (const m of matches) {
+    const key = m[1] as FigureKey | "title";
+    if (key === "title") continue;
+    const start = m.index ?? 0;
+    const before = clauseBefore(raw, start);
+    const after = key === "tickets_sold" ? clauseAfter(raw, start + m[0].length) : "";
+    const label = FIGURE_LABELS[key];
+    if (!hasWord(`${before} ${after}`, label.need) || hasWord(before, label.deny)) {
+      return { ok: false, reason: "MISLABELED_FIGURE" };
+    }
+  }
+  // Điền số; đơn vị tiền LLM tự thêm sau chỗ giữ bị bỏ để không thành "VND VND".
+  const text = raw.replace(
+    /\{([a-z_]+)\}(\s*(?:VND|VNĐ|đồng)(?![\p{L}]))?/gu,
+    (_all, key: string) => {
+      if (key === "title") return title;
+      const value = figures[key as FigureKey];
+      return key === "tickets_sold" ? formatInt(value) : vnd(value);
+    },
+  );
+  return { ok: true, text };
+}
 
 export function templateSummary(title: string, figures: SalesFigures): string {
   if (figures.tickets_sold === 0 && figures.gross_vnd === 0) {

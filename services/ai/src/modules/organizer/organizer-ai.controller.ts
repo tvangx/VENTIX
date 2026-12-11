@@ -48,8 +48,9 @@ const REASON = {
   nullable: true,
   example: "UNGROUNDED_NUMBER",
   description:
-    "Why the template was used: UNGROUNDED_NUMBER (output had a number not in the input), " +
-    "EMPTY_OUTPUT, or LLM_* (provider failure/budget)",
+    "Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), " +
+    "INVALID_PLACEHOLDER / MISLABELED_FIGURE (sales summary only), EMPTY_OUTPUT, " +
+    "or LLM_* (provider failure/budget)",
 };
 
 class DescriptionDraftDto {
@@ -77,7 +78,9 @@ class SalesSummaryDto {
   @ApiProperty() title!: string;
   @ApiProperty(MODE) mode!: string;
   @ApiProperty(REASON) reason!: string | null;
-  @ApiProperty({ description: "Summary; every number in it matches `figures`" })
+  @ApiProperty({
+    description: "Summary; the LLM writes placeholders only and the server fills in `figures`",
+  })
   text!: string;
   @ApiProperty({ type: SalesFiguresDto, description: "Totals computed from finance stats" })
   figures!: SalesFiguresDto;
