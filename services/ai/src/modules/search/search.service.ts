@@ -6,6 +6,7 @@ import {
   type CatalogSearch,
   CatalogUnavailableError,
 } from "../ingest/catalog-client";
+import { maskPii, type PiiKind, totalMasked } from "../guardrail/pii";
 import { AiDegradedError } from "../llm/llm.errors";
 import type { LlmClient, LlmResult } from "../llm/llm.types";
 import type { CategoryDef } from "../recommend/category";
@@ -36,6 +37,7 @@ export interface SearchServiceOptions {
   prompt: PromptTemplate;
   logger: Logger;
   metrics?: SearchMetricsSink;
+  onMasked?: (counts: Record<PiiKind, number>) => void;
   now?: () => Date;
 }
 
@@ -127,8 +129,13 @@ export class SearchService {
 
   async search(rawQuery: string, k: number): Promise<SearchResult> {
     const startedAt = Date.now();
-    const query = stripControlChars(rawQuery).trim();
-    if (!query) throw new ProblemException("VALIDATION_ERROR", 400, "query must not be blank");
+    const cleaned = stripControlChars(rawQuery).trim();
+    if (!cleaned) throw new ProblemException("VALIDATION_ERROR", 400, "query must not be blank");
+    // Che MỘT lần ở cửa vào: LLM, hậu kiểm, từ khóa dự phòng và tham số catalog (có thể nằm trong
+    // access log của Kong/event) chỉ thấy bản đã che.
+    const masked = maskPii(cleaned);
+    if (totalMasked(masked.counts) > 0) this.options.onMasked?.(masked.counts);
+    const query = masked.text;
     const now = this.now();
     const categories = await this.categorySource.categories();
     const parsed = await this.parse(query, now, categories);

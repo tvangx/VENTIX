@@ -43,6 +43,7 @@ export function categorySource(pool: Pool): SearchCategorySource {
             prompt: loadPrompt(SEARCH_PROMPT.name, SEARCH_PROMPT.version),
             logger,
             metrics: metrics.search,
+            onMasked: (counts) => metrics.ai.countMasked(counts),
           },
         ),
     },

@@ -114,4 +114,13 @@ describe("SearchService", () => {
     expect(result.items.map((i) => i.id)).toEqual([ROCK_HN]);
     expect(urls[0]?.searchParams.get("start_from")).toBe("2026-12-15T03:00:00.000Z");
   });
+
+  it("masks PII before the keyword fallback reaches the catalog", async () => {
+    const { service, urls } = setup({ kind: "http_error", status: 503 });
+    await service.search("vé Mỹ Tâm gọi 0912345678", 10);
+
+    const q = urls[0]?.searchParams.get("q") ?? "";
+    expect(q).toContain("Mỹ Tâm");
+    expect(q).not.toContain("0912345678");
+  });
 });
