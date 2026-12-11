@@ -19,6 +19,11 @@ import { RefundWorker } from "./modules/refunds/refund-worker";
 import { ReconciliationController } from "./modules/reconciliation/reconciliation.controller";
 import { ReconciliationService } from "./modules/reconciliation/reconciliation.service";
 import { ReconciliationWorker } from "./modules/reconciliation/reconciliation-worker";
+import { MockGatewayCore } from "./modules/mock-gateway/mock-gateway.core";
+import { MockGatewayService } from "./modules/mock-gateway/mock-gateway.service";
+import { MockGatewayWorker } from "./modules/mock-gateway/mock-gateway.worker";
+import { MockGatewayController } from "./modules/mock-gateway/mock-gateway.controller";
+import { DemoController, GatewayInfoController } from "./modules/mock-gateway/demo.controller";
 
 @Module({})
 export class AppModule implements NestModule {
@@ -41,6 +46,9 @@ export class AppModule implements NestModule {
         PaymentController,
         RefundController,
         ReconciliationController,
+        MockGatewayController,
+        GatewayInfoController,
+        DemoController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -54,6 +62,9 @@ export class AppModule implements NestModule {
         RefundWorker,
         ReconciliationService,
         ReconciliationWorker,
+        MockGatewayCore,
+        MockGatewayService,
+        MockGatewayWorker,
       ],
       // global + exports: để các module con (DbModule, …) inject được ENV/LOGGER.
       exports: [ENV, LOGGER],

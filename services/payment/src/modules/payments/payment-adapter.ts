@@ -17,6 +17,8 @@ export interface Notification {
 export interface PaymentLink {
   redirect_url: string;
   mock?: { dueAt: string; notification: Notification; duplicate: boolean };
+  /** payments.mock_data cho cổng giả tương tác (cột bắt buộc khác NULL khi provider=MOCK). */
+  mockData?: Record<string, unknown>;
 }
 export interface IPaymentAdapter {
   createPayment(input: CreatePayment): PaymentLink;

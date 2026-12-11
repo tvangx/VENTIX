@@ -63,7 +63,7 @@ describe("payment configuration", () => {
   it.each([
     "http://sandbox.vnpaytest.vn/paymentv2/vpcpay.html",
     "https://evil.test/paymentv2/vpcpay.html",
-    "https://pay.vnpay.vn/vpcpay.html",
+    "https://pay.vnpay.vn/paymentv2/vpcpay.html",
     "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html?x=1",
   ])("rejects a non-allowlisted payment URL %s", (url) => {
     expect(envSchema.safeParse({ ...base, VNPAY_PAYMENT_URL: url }).success).toBe(false);
@@ -111,5 +111,97 @@ describe("payment configuration", () => {
     it("rejects non-boolean values", () => {
       expect(() => loadEnv(envSchema, { ...base, MOCK_PAYMENT_ENABLED: "yes" })).toThrow();
     });
+  });
+});
+
+describe("payment gateway mode (ADR-0035)", () => {
+  const vnpay = {
+    PAYMENT_GATEWAY_MODE: "vnpay",
+    VNPAY_TMN_CODE: "ABCD1234",
+    VNPAY_HASH_SECRET: "real-secret",
+    VNPAY_RETURN_URL: "https://shop.example/payments/return",
+    VNPAY_IPN_URL: "https://shop.example/api/payment/v1/payments/vnpay/ipn",
+  };
+  it("keeps legacy behaviour when the mode is unset", () => {
+    const env = envSchema.parse({ ...base, MOCK_PAYMENT_ENABLED: "true" });
+    expect(env.MOCK_PAYMENT_ENABLED).toBe(true);
+    expect(env.VNPAY_ENABLED).toBe(false);
+    expect(env.MOCK_GATEWAY_FLOW).toBe("auto");
+  });
+  it("mode=mock enables the interactive mock gateway and disables VNPay", () => {
+    const env = envSchema.parse({
+      ...base,
+      PAYMENT_GATEWAY_MODE: "mock",
+      VNPAY_RETURN_URL: "http://localhost:5173/payments/return",
+    });
+    expect(env.MOCK_PAYMENT_ENABLED).toBe(true);
+    expect(env.VNPAY_ENABLED).toBe(false);
+    expect(env.MOCK_GATEWAY_FLOW).toBe("interactive");
+    expect(
+      envSchema.parse({ ...base, PAYMENT_GATEWAY_MODE: "mock", MOCK_GATEWAY_FLOW: "auto" })
+        .MOCK_GATEWAY_FLOW,
+    ).toBe("auto");
+  });
+  it("mode=mock is refused in production and overrides a leftover VNPAY_ENABLED", () => {
+    const mock = {
+      ...base,
+      PAYMENT_GATEWAY_MODE: "mock",
+      VNPAY_RETURN_URL: "http://localhost:5173/payments/return",
+    };
+    expect(
+      envSchema.safeParse({ ...mock, NODE_ENV: "production", AUTH_PUBLIC_KEY_PEM: undefined })
+        .success,
+    ).toBe(false);
+    expect(envSchema.parse({ ...mock, VNPAY_ENABLED: "true" }).VNPAY_ENABLED).toBe(false);
+  });
+  it("mode=vnpay fails fast without the required keys and never enables the mock gateway", () => {
+    for (const key of ["VNPAY_TMN_CODE", "VNPAY_HASH_SECRET", "VNPAY_RETURN_URL", "VNPAY_IPN_URL"])
+      expect(envSchema.safeParse({ ...base, ...vnpay, [key]: "" }).success).toBe(false);
+    expect(envSchema.safeParse({ ...base, ...vnpay, VNPAY_TMN_CODE: "short" }).success).toBe(false);
+    // mode=vnpay là nguồn quyết định: cờ mock còn sót bị bỏ qua, cổng giả không bao giờ bật.
+    expect(
+      envSchema.parse({ ...base, ...vnpay, MOCK_PAYMENT_ENABLED: "true" }).MOCK_PAYMENT_ENABLED,
+    ).toBe(false);
+    const env = envSchema.parse({ ...base, ...vnpay });
+    expect(env.VNPAY_ENABLED).toBe(true);
+    expect(env.MOCK_PAYMENT_ENABLED).toBe(false);
+    expect(env.MOCK_GATEWAY_FLOW).toBe("auto");
+  });
+  it("accepts only known VNPay payment/API hosts", () => {
+    const ok = envSchema.safeParse({
+      ...base,
+      ...vnpay,
+      VNPAY_PAYMENT_URL: "https://pay.vnpay.vn/vpcpay.html",
+      VNPAY_REFUND_URL: "https://pay.vnpay.vn/merchant_webapi/api/transaction",
+    });
+    expect(ok.success).toBe(true);
+    for (const url of [
+      "https://pay.vnpay.vn.evil.test/vpcpay.html",
+      "http://pay.vnpay.vn/vpcpay.html",
+    ])
+      expect(envSchema.safeParse({ ...base, ...vnpay, VNPAY_PAYMENT_URL: url }).success).toBe(
+        false,
+      );
+  });
+  it("demo tools need the mock gateway and never run in production or with VNPay", () => {
+    const mock = {
+      ...base,
+      PAYMENT_GATEWAY_MODE: "mock",
+      VNPAY_RETURN_URL: "http://localhost:5173/payments/return",
+    };
+    expect(envSchema.parse({ ...mock, DEMO_TOOLS_ENABLED: "true" }).DEMO_TOOLS_ENABLED).toBe(true);
+    expect(envSchema.safeParse({ ...base, ...vnpay, DEMO_TOOLS_ENABLED: "true" }).success).toBe(
+      false,
+    );
+    expect(envSchema.safeParse({ ...base, DEMO_TOOLS_ENABLED: "true" }).success).toBe(false);
+    expect(
+      envSchema.safeParse({
+        ...mock,
+        DEMO_TOOLS_ENABLED: "true",
+        NODE_ENV: "production",
+        AUTH_PUBLIC_KEY_PEM: undefined,
+      }).success,
+    ).toBe(false);
+    expect(envSchema.parse(mock).DEMO_TOOLS_ENABLED).toBe(false);
   });
 });
