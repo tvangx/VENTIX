@@ -33,7 +33,11 @@ export function selectTool(question: string): ToolSelection {
   return { kind: "tool", tool: "list_my_tickets" };
 }
 
-/** Số vé gần nhất hiển thị trong chat; danh sách đầy đủ ở trang `/tickets`. */
+/**
+ * Số vé hiển thị trong chat (trang đầu của `GET /tickets`); danh sách đầy đủ ở trang `/tickets`.
+ * ticket-service sắp theo `id` (UUIDv7) tăng dần nên đây là các vé CŨ nhất, không phải mới nhất:
+ * chữ hiển thị không được khẳng định "gần nhất" (review AI-14).
+ */
 export const TICKET_LIST_LIMIT = 5;
 
 const ticketPageSchema = z.object({
@@ -235,7 +239,7 @@ export function renderTickets(page: TicketPage): ToolReply {
   return {
     tool: "list_my_tickets",
     reason: "TOOL_TICKETS",
-    answer: [`Các vé gần nhất của bạn (${page.items.length}):`, ...lines, ...more].join("\n"),
+    answer: [`Một số vé của bạn (${page.items.length}):`, ...lines, ...more].join("\n"),
     links: [
       MY_TICKETS,
       ...events.map((id, i) => ({ label: `Xem sự kiện ${i + 1}`, url: `/events/${id}` })),

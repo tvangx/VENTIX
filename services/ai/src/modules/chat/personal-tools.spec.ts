@@ -87,4 +87,18 @@ describe("PersonalToolRunner (AI-14)", () => {
       });
     },
   );
+
+  it("ticket list does not claim to be the latest tickets and points to /tickets when there are more", async () => {
+    const { run } = runnerWith(() =>
+      json(200, {
+        items: [{ id: ORDER_ID, event_id: EVENT_ID, unit_price_vnd: "500000", status: "ACTIVE" }],
+        next_cursor: ORDER_ID,
+      }),
+    );
+    const reply = await run("Vé của tôi đâu rồi?");
+    expect(reply.reason).toBe("TOOL_TICKETS");
+    expect(reply.answer).toMatch(/^Một số vé của bạn \(1\):/);
+    expect(reply.answer).not.toContain("gần nhất");
+    expect(reply.answer).toContain("Bạn còn vé khác, xem đầy đủ tại trang Vé của tôi.");
+  });
 });

@@ -128,7 +128,7 @@ Code ở `src/modules/chat/personal-tools.ts`. Dùng cho câu hỏi A3 của ng�
 
 - **Chọn công cụ bằng luật, không dùng LLM.** Danh sách trắng chỉ có 2 công cụ:
   - Câu có UUID thì gọi `get_my_order`, tức `GET /api/booking/v1/orders/:id`.
-  - Câu nhắc "vé" thì gọi `list_my_tickets`, tức `GET /api/ticket/v1/tickets?limit=5`.
+  - Câu nhắc "vé" thì gọi `list_my_tickets`, tức `GET /api/ticket/v1/tickets?limit=5`. Đây là trang đầu, theo thứ tự ticket-service sắp (`id` tăng dần, tức vé cũ trước), nên chat ghi "Một số vé của bạn" và trỏ về `/tickets` khi còn vé khác.
   - Câu nhắc "đơn" mà không có mã thì trả mẫu `ORDER_ID_REQUIRED`.
 - **Gọi qua Kong bằng chính JWT của người hỏi.** Không dùng internal key. Gốc URL là `CHAT_TOOL_BASE_URL`; bỏ trống thì dùng `CATALOG_BASE_URL`. Timeout `CHAT_TOOL_TIMEOUT_MS`.
 - **Kết quả theo mẫu cố định** (`answer_mode: TEMPLATE`, reason `TOOL_TICKETS` / `TOOL_ORDER`). Kết quả **không vào LLM**. `chat_messages` chỉ lưu `[TOOL_RESULT:<tool>:<reason>]`, log không ghi mã đơn hay token.
