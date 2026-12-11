@@ -123,6 +123,15 @@ export const envSchema = z
       blankAsUndefined,
       z.coerce.number().int().min(0).max(86_400).optional(),
     ),
+    /**
+     * Nghỉ giữa hai lô embedding item trong job gợi ý (AI-18), ms, để không vượt giới hạn tốc độ
+     * bậc miễn phí. Đo ngày 2026-12-11: gemini-embedding-2 bậc miễn phí chặn 429 sau khoảng 100 đoạn/phút,
+     * nên lô 50 cần nghỉ khoảng 30 s. Bỏ trống: 30000, trừ NODE_ENV=test (0).
+     */
+    RECO_EMBED_PAUSE_MS: z.preprocess(
+      blankAsUndefined,
+      z.coerce.number().int().min(0).max(60_000).optional(),
+    ),
     /** Đặt biến này mới bật OpenTelemetry. */
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
     ...authEnvShape,
@@ -159,6 +168,7 @@ export const envSchema = z
     AI_INGEST_ENABLED: env.AI_INGEST_ENABLED ?? env.NODE_ENV !== "test",
     RECO_REFRESH_INTERVAL_S: env.RECO_REFRESH_INTERVAL_S ?? (env.NODE_ENV === "test" ? 0 : 600),
     KB_EMBED_PAUSE_MS: env.KB_EMBED_PAUSE_MS ?? (env.NODE_ENV === "test" ? 0 : 1000),
+    RECO_EMBED_PAUSE_MS: env.RECO_EMBED_PAUSE_MS ?? (env.NODE_ENV === "test" ? 0 : 30_000),
     CHAT_PURGE_INTERVAL_S: env.CHAT_PURGE_INTERVAL_S ?? (env.NODE_ENV === "test" ? 0 : 3600),
   }));
 

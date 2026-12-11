@@ -45,7 +45,10 @@ export class GeminiEmbeddingBackend implements EmbeddingBackend {
     try {
       const response = await this.models.embedContent({
         model: this.model,
-        contents: texts,
+        // Mỗi chuỗi một Content. Với gemini-embedding-2, SDK 2.32.0 gộp `string[]` thành MỘT Content
+        // nhiều part (tContents) nên chỉ trả 1 vector; `Content[]` thành một request mỗi phần tử
+        // (tContentsForEmbed → requests[]). Xem docs/agent/runs/AI-18.md.
+        contents: texts.map((text) => ({ role: "user", parts: [{ text }] })),
         config: { outputDimensionality: this.dim, abortSignal: signal },
       });
       return (response.embeddings ?? []).map((e) => e.values ?? []);

@@ -11,6 +11,7 @@
 // Mọi sự kiện có dòng "[Dữ liệu tổng hợp]" trong mô tả (khớp SYNTHETIC_MARKER ở
 // src/modules/ingest/item-content.ts) để ingest đặt items.synthetic=true. Seed cố định → cùng cặp nghệ sĩ × venue.
 /* global process, fetch */
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,6 +48,9 @@ async function api(method, path, token, body) {
     headers: {
       authorization: `Bearer ${token}`,
       "content-type": "application/json",
+      // event-service bắt buộc Idempotency-Key (UUID) cho lệnh ghi; thiếu → 400 INVALID_IDEMPOTENCY_KEY.
+      // Script không tự gửi lại request, nên mỗi lệnh một key mới.
+      ...(method === "GET" ? {} : { "idempotency-key": randomUUID() }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
