@@ -12,8 +12,26 @@ Kho tri thức của trợ lý RAG (UC-16) **chỉ gồm tài liệu nội bộ 
 | `apps/web/.../seed/faq.json` | FAQ của FE (chỉ đọc, không sao chép vào thư mục này) | Của nhóm  | `faq`             |
 | `eval-draft.jsonl`           | 20 câu nháp do agent viết cho AI-05                  | Của nhóm  | `synthetic: true` |
 | `eval-rag.jsonl`             | 72 câu đánh giá RAG do agent viết cho AI-07          | Của nhóm  | `synthetic: true` |
+| `embeddings.fixture.json`    | Vector `gemini-embedding-2` của chunk KB + câu eval  | Của nhóm  | (AI-12, CI)       |
+| `eval-gate.json`             | Ngưỡng gate eval trong CI (AI-12)                    | Của nhóm  | —                 |
 
 - Mỗi tài liệu chính sách có front-matter `title`, `source`, `source_url`. Mỗi mục `##` là một chunk.
 - Tài liệu chính sách viết cho người dùng cuối, chỉ chứa điều đã chốt trong ADR hoặc FAQ. Đổi chính sách trong ADR thì phải sửa file tương ứng rồi chạy lại `pnpm --filter @ticketing/ai kb:seed`.
 - `eval-draft.jsonl` là **câu nháp tổng hợp** để kiểm tra hit@k chạy được, không phải bộ đánh giá chính thức. Bộ ≥ 50 câu cho báo cáo thuộc AI-07. Mỗi câu có thể có nhiều đáp án đúng (`expected`) vì FAQ và chính sách trùng nội dung.
 - `eval-rag.jsonl` là **bộ đánh giá chính thức** của AI-07: 57 câu trong phạm vi (5 câu gõ không dấu, `tags: ["no_diacritics"]`), 10 câu ngoài phạm vi (`near_domain`/`far_domain`) và 5 câu prompt injection. Bộ này tách khỏi bộ nháp, vì bộ nháp đã dùng khi phát triển AI-05/06. Một unit test kiểm số lượng câu, kiểm `expected` trỏ đúng chunk có thật, và kiểm không trùng câu với bộ nháp. **Giới hạn:** câu hỏi và nhãn đáp án đều do agent viết dựa trên chính kho tri thức, nên dễ khớp với cách diễn đạt của tài liệu hơn câu hỏi thật của người dùng.
+
+## Eval trong CI (AI-12)
+
+- Job `ai-eval` trong `.github/workflows/ci.yml` chạy `eval:ci`:
+  1. Nạp KB vào Postgres pgvector mới.
+  2. Index bằng **fixture vector Gemini thật** (`embeddings.fixture.json`, tra theo sha256 của văn bản). Không gọi API và không cần khóa.
+  3. Chạy bộ `eval-rag.jsonl` với LLM Mock.
+  4. So kết quả với `eval-gate.json`.
+- `eval-gate.json` **chỉ được nâng**. Muốn hạ ngưỡng thì phải có Tuấn duyệt (AGENTS luật 7).
+- **Sửa KB hoặc bộ câu eval thì phải sinh lại fixture.** Nếu không, gate fail với `KB_EMBED_FAILED:PROVIDER_ERROR` (chunk không có trong fixture) hoặc `retrieval.vector_unavailable > 0` (câu hỏi không có trong fixture). Lệnh sinh lại (gọi API thật khoảng 110 lượt, mất khoảng 3 phút; khóa nằm trong `.env`):
+
+  ```bash
+  DATABASE_URL=postgresql://ai_user:ai_dev@localhost:5433/ai_db \
+    LLM_PROVIDER=gemini EMBED_MAX_BATCH=1 pnpm --filter @ticketing/ai eval:fixture
+  DATABASE_URL=postgresql://ai_user:ai_dev@<db-trống> pnpm --filter @ticketing/ai eval:ci   # kiểm lại gate
+  ```

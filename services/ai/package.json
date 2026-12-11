@@ -25,7 +25,9 @@
     "eval:reco": "pnpm build && node dist/tools/eval-reco.js",
     "kb:seed": "pnpm build && node dist/tools/seed-kb.js",
     "eval:kb": "pnpm build && node dist/tools/eval-kb.js",
-    "eval:rag": "pnpm build && node dist/tools/eval-rag.js"
+    "eval:rag": "pnpm build && node dist/tools/eval-rag.js",
+    "eval:fixture": "pnpm build && node dist/tools/build-embedding-fixture.js",
+    "eval:ci": "pnpm build && node dist/tools/eval-ci.js"
   },
   "dependencies": {
     "@google/genai": "2.32.0",

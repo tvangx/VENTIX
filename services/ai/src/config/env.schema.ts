@@ -33,6 +33,11 @@ export const envSchema = z
     LLM_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
     EMBEDDING_MODEL: z.string().min(1).default("gemini-embedding-2"),
     EMBEDDING_DIM: z.coerce.number().int().pipe(z.literal(EMBEDDING_DIM)).default(EMBEDDING_DIM),
+    /**
+     * Fixture vector Gemini đã lưu (AI-12) cho eval trong CI: tra theo sha256, không gọi API.
+     * Chỉ dùng với LLM_PROVIDER=mock, cấm ở production. Bỏ trống: Embedder theo LLM_PROVIDER.
+     */
+    EMBEDDING_FIXTURE_PATH: z.preprocess(blankAsUndefined, z.string().min(1).optional()),
     /** Trần tổng token (vào + ra) mỗi ngày UTC cho mọi lượt gọi LLM và embedding. */
     LLM_DAILY_TOKEN_BUDGET: z.coerce.number().int().positive().default(200_000),
     LLM_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(16).max(8192).default(512),
@@ -115,6 +120,16 @@ export const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ["GEMINI_API_KEY"],
         message: "GEMINI_API_KEY or GEMINI_API_KEY_FILE is required when LLM_PROVIDER=gemini",
+      });
+    }
+    if (
+      env.EMBEDDING_FIXTURE_PATH &&
+      (env.LLM_PROVIDER !== "mock" || env.NODE_ENV === "production")
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["EMBEDDING_FIXTURE_PATH"],
+        message: "EMBEDDING_FIXTURE_PATH is only allowed with LLM_PROVIDER=mock outside production",
       });
     }
     if (env.NODE_ENV === "test" && env.LLM_PROVIDER !== "mock") {
