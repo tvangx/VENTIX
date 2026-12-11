@@ -28,7 +28,7 @@ const card = (id: string, title: string) => ({
   venue_address: "Hà Nội",
 });
 
-function setup(behavior: MockBehavior) {
+function setup(behavior: MockBehavior, catalogStatus = 200) {
   const silent = createLogger("ai-test", {
     level: "silent",
     destination: new Writable({ write: (_c, _e, cb) => cb() }),
@@ -52,8 +52,11 @@ function setup(behavior: MockBehavior) {
   const urls: URL[] = [];
   const fetchFn = (input: string | URL | Request): Promise<Response> => {
     urls.push(new URL(String(input)));
-    const body = { items: [card(ROCK_HN, "Rock Hà Nội"), card(POP_HN, "Pop Hà Nội")] };
-    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    const body =
+      catalogStatus === 200
+        ? { items: [card(ROCK_HN, "Rock Hà Nội"), card(POP_HN, "Pop Hà Nội")] }
+        : { code: "ERROR" };
+    return Promise.resolve(new Response(JSON.stringify(body), { status: catalogStatus }));
   };
   const catalog = new HttpCatalogClient("http://kong:8000", 1000, fetchFn as typeof fetch);
   const service = new SearchService(
@@ -114,6 +117,31 @@ describe("SearchService", () => {
     expect(result.items.map((i) => i.id)).toEqual([ROCK_HN]);
     expect(urls[0]?.searchParams.get("start_from")).toBe("2026-12-15T03:00:00.000Z");
   });
+
+  it("returns no events without calling the catalog when the date range is already over", async () => {
+    const { service, urls } = setup({
+      kind: "reply",
+      text: () => '{"date_from":"2026-11-01","date_to":"2026-11-30"}',
+    });
+    const result = await service.search("show tháng 11", 10);
+
+    expect(result).toMatchObject({ mode: "LLM", items: [] });
+    expect(urls).toHaveLength(0);
+  });
+
+  it.each<[number, number | null]>([
+    [400, null],
+    [503, 503],
+  ])(
+    "maps catalog HTTP %i to empty results (4xx) or 503 CATALOG_UNAVAILABLE",
+    async (status, http) => {
+      const { service } = setup({ kind: "http_error", status: 503 }, status);
+      const outcome = service.search("nhạc rock", 10);
+
+      if (http === null) await expect(outcome).resolves.toMatchObject({ items: [] });
+      else await expect(outcome).rejects.toMatchObject({ code: "CATALOG_UNAVAILABLE" });
+    },
+  );
 
   it("masks PII before the keyword fallback reaches the catalog", async () => {
     const { service, urls } = setup({ kind: "http_error", status: 503 });

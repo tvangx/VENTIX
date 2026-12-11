@@ -51,6 +51,18 @@ export class CatalogUnavailableError extends Error {
   }
 }
 
+/**
+ * Catalog từ chối yêu cầu (4xx khác 404 và 429): lỗi nằm ở tham số, không phải catalog sập. Là lớp con của
+ * CatalogUnavailableError để ingest giữ nguyên hành vi cũ (thử lại rồi DLQ); tìm kiếm (AI-13) bắt
+ * riêng lớp này để không báo nhầm 503.
+ */
+export class CatalogRejectedError extends CatalogUnavailableError {
+  constructor(readonly status: number) {
+    super(`catalog rejected the request (${status})`);
+    this.name = "CatalogRejectedError";
+  }
+}
+
 export interface CatalogClient {
   /** `null` khi sự kiện không còn công khai (404: đã hủy hoặc chưa publish). */
   getEvent(eventId: string): Promise<CatalogEvent | null>;
@@ -60,7 +72,10 @@ export interface CatalogClient {
 /** Tham số tìm kiếm catalog đã chuẩn hóa (xem `toCatalogQuery` của module search). */
 export type CatalogSearchParams = Readonly<Record<string, string | number | undefined>>;
 
-/** Tìm sự kiện công khai (AI-13). Lỗi mạng/5xx/sai dạng đều thành CatalogUnavailableError. */
+/**
+ * Tìm sự kiện công khai (AI-13). Lỗi mạng/5xx/sai dạng thành CatalogUnavailableError; 4xx (khác 404,
+ * 429) thành CatalogRejectedError.
+ */
 export interface CatalogSearch {
   searchEvents(params: CatalogSearchParams): Promise<CatalogCard[]>;
 }
@@ -122,6 +137,10 @@ export class HttpCatalogClient implements CatalogClient, CatalogSearch {
       throw new CatalogUnavailableError(`catalog request failed (${reason})`);
     }
     if (res.status === 404) return null;
+    // 429 là lỗi tạm thời (rate limit của Kong), vẫn coi là catalog chưa dùng được.
+    if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+      throw new CatalogRejectedError(res.status);
+    }
     if (!res.ok) throw new CatalogUnavailableError(`catalog responded ${res.status}`);
     return (await res.json()) as unknown;
   }

@@ -3,6 +3,7 @@ import { stripControlChars } from "../chat/chat.service";
 import type { PromptTemplate } from "../chat/chat-prompt";
 import {
   type CatalogCard,
+  CatalogRejectedError,
   type CatalogSearch,
   CatalogUnavailableError,
 } from "../ingest/catalog-client";
@@ -12,6 +13,7 @@ import type { LlmClient, LlmResult } from "../llm/llm.types";
 import type { CategoryDef } from "../recommend/category";
 import {
   buildSearchPrompt,
+  isEmptyTimeRange,
   keywordFilters,
   type ParseRejection,
   type SearchFilters,
@@ -170,10 +172,21 @@ export class SearchService {
   /** Gọi catalog; có thể loại thì lấy giao với sự kiện cùng thể loại trong ai_db. */
   private async execute(filters: SearchFilters, now: Date, k: number): Promise<SearchResultItem[]> {
     const limit = filters.category ? CATALOG_PAGE_LIMIT : k;
+    const query = toCatalogQuery(filters, now, limit);
+    // Khoảng ngày đã qua (người dùng hỏi tháng trước, hoặc LLM chọn nhầm năm): không có sự kiện nào.
+    if (isEmptyTimeRange(query)) return [];
     let cards: CatalogCard[];
     try {
-      cards = await this.catalog.searchEvents({ ...toCatalogQuery(filters, now, limit) });
+      cards = await this.catalog.searchEvents({ ...query });
     } catch (error: unknown) {
+      // 4xx: tham số bị catalog từ chối, không phải catalog sập. Trả rỗng và ghi mã để điều tra.
+      if (error instanceof CatalogRejectedError) {
+        this.options.logger.warn(
+          { component: "search", catalog_status: error.status },
+          "catalog rejected search parameters",
+        );
+        return [];
+      }
       if (error instanceof CatalogUnavailableError) {
         throw new ProblemException("CATALOG_UNAVAILABLE", 503, "Event catalog is unavailable");
       }

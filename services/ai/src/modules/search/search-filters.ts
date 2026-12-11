@@ -173,6 +173,17 @@ export interface CatalogSearchQuery {
 }
 
 /**
+ * Khoảng thời gian không chứa thời điểm nào, ví dụ `date_to` đã qua nên `start_before` ≤ `start_from`
+ * (`start_from` bị đẩy lên thời điểm hiện tại). Catalog trả 400 cho khoảng này; kết quả đúng là rỗng.
+ */
+export function isEmptyTimeRange(query: CatalogSearchQuery): boolean {
+  return (
+    query.start_before !== undefined &&
+    Date.parse(query.start_before) <= Date.parse(query.start_from)
+  );
+}
+
+/**
  * Đổi bộ lọc sang tham số catalog. Ngày lịch VN → mốc có múi giờ `+07:00`; `date_to` bao gồm nên
  * `start_before` là 0 giờ ngày kế tiếp. Không có `date_from` thì chỉ lấy sự kiện chưa bắt đầu.
  */
