@@ -121,4 +121,18 @@ describe("tổng quan của ban tổ chức", () => {
     expect(await screen.findByText("Doanh thu theo ngày")).toBeTruthy();
     expect(await screen.findByText("Chưa có đơn nào được thanh toán.")).toBeTruthy();
   });
+
+  it("AI-15: tóm tắt bán vé bằng AI kèm số liệu gốc để đối chiếu", async () => {
+    const { event, ticketClass } = seedPublished();
+    sellSeats(event.id, 3);
+    setRefreshSession(DEMO_USERS.organizer.id);
+    renderApp("/organizer/revenue");
+    const panel = await screen.findByRole("region", { name: "Tóm tắt bằng AI" }, { timeout: 4000 });
+    within(panel).getByRole("button", { name: "Tạo tóm tắt" }).click();
+
+    expect(await within(panel).findByText(/đã bán 3 vé/)).toBeTruthy();
+    expect(within(panel).getByText("Doanh thu gộp").parentElement?.textContent).toContain(
+      `${(3 * ticketClass.price_vnd).toLocaleString("vi-VN")} VND`,
+    );
+  });
 });

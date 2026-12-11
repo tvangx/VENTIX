@@ -1,3 +1,4 @@
+import { SalesSummaryPanel } from "@/components/ai/organizer-ai";
 import { useOrgEvents } from "@/lib/organizer/api";
 import { ON_SALE } from "@/lib/organizer/stats";
 import { QueryState } from "../admin/admin-layout";
@@ -28,6 +29,7 @@ export function OrganizerRevenuePage() {
                 >
                   {(event) => (
                     <>
+                      <SalesSummaryPanel key={event.id} eventId={event.id} />
                       <DailyRevenue organizerId={organizerId} eventId={event.id} />
                       <RecentOrders organizerId={organizerId} eventId={event.id} />
                     </>

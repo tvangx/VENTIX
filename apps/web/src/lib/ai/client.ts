@@ -29,6 +29,8 @@ function aiHttp(timeout: number, withAuth = true): AxiosInstance {
 export const aiApi = createServiceClient<AiPaths>(aiHttp(AI_WIDGET_TIMEOUT_MS), AI_PREFIX);
 const aiChatApi = createServiceClient<AiPaths>(aiHttp(AI_CHAT_TIMEOUT_MS), AI_PREFIX);
 const aiChatGuestApi = createServiceClient<AiPaths>(aiHttp(AI_CHAT_TIMEOUT_MS, false), AI_PREFIX);
+/** Nháp mô tả / tóm tắt bán vé (AI-15): cùng thời gian chờ LLM với chat, luôn kèm token organizer. */
+const aiOrganizerApi = createServiceClient<AiPaths>(aiHttp(AI_CHAT_TIMEOUT_MS), AI_PREFIX);
 
 export type RecommendationItem = components["schemas"]["RecommendationItem"];
 export type AiCategory = components["schemas"]["CategoryItem"];
@@ -75,4 +77,48 @@ export async function rateAnswer(
     if (!isAxiosError(error) || error.response?.status !== 401) throw error;
     await aiChatGuestApi.put("/v1/chat/messages/{message_id}/feedback", options);
   }
+}
+
+export type DescriptionDraft = components["schemas"]["DescriptionDraftDto"];
+export type SalesSummary = components["schemas"]["SalesSummaryDto"];
+
+/**
+ * Nháp mô tả sự kiện (AI-15). Chỉ trả bản nháp, không lưu: organizer tự chọn dùng rồi sửa. LLM lỗi
+ * thì backend trả bản mẫu (`mode: "TEMPLATE"`), không phải lỗi.
+ */
+export function draftEventDescription(body: {
+  title: string;
+  venue: string;
+  category?: string;
+}): Promise<DescriptionDraft> {
+  return aiOrganizerApi.post("/v1/organizer/description-draft", { body });
+}
+
+/** Tóm tắt bán vé của một sự kiện (AI-15): finance kiểm quyền bằng chính JWT của organizer. */
+export function summarizeEventSales(eventId: string): Promise<SalesSummary> {
+  return aiOrganizerApi.post("/v1/organizer/events/{id}/sales-summary", { path: { id: eventId } });
+}
+
+/** Thông báo gửi dữ liệu tới bên thứ ba cho công cụ của ban tổ chức (ADR-0026 quyết định 7). */
+export const ORGANIZER_AI_NOTICE =
+  "Dữ liệu dùng để tạo nội dung được gửi tới dịch vụ AI bên thứ ba (Google Gemini); nhà cung cấp " +
+  "có thể lưu và dùng nội dung này để cải thiện dịch vụ. Nội dung AI có thể sai: hãy kiểm tra trước khi dùng.";
+
+/** Câu báo lỗi ngắn cho công cụ AI của ban tổ chức (problem+json từ ai-service hoặc finance). */
+export function organizerAiErrorMessage(error: unknown): string {
+  if (!isAxiosError(error)) return "Chưa tạo được nội dung. Vui lòng thử lại.";
+  const status = error.response?.status;
+  const body: unknown = error.response?.data;
+  const code =
+    typeof body === "object" && body !== null && "code" in body ? String(body.code) : null;
+  // Lỗi do dữ liệu nhập (400/422), không phải AI hỏng: nói rõ để organizer sửa (review AI-15).
+  if (code === "UNKNOWN_CATEGORY") return "Thể loại này chưa được hỗ trợ. Hãy chọn thể loại khác.";
+  if (status === 400 || status === 422) {
+    return "Tên sự kiện hoặc địa điểm không hợp lệ (tối đa 255 ký tự, không để trống).";
+  }
+  if (status === 401) return "Phiên đăng nhập đã hết hạn. Hãy tải lại trang rồi thử lại.";
+  if (status === 403) return "Bạn không có quyền với sự kiện này.";
+  if (status === 404) return "Không tìm thấy sự kiện.";
+  if (status === 429) return "Bạn dùng AI hơi nhanh, vui lòng thử lại sau ít phút.";
+  return "Tính năng AI tạm thời không khả dụng. Vui lòng thử lại sau.";
 }

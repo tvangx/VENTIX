@@ -155,6 +155,30 @@ describe("wizard tạo sự kiện", { timeout: 30_000 }, () => {
     });
   });
 
+  it("AI-15: gợi ý mô tả bằng AI là bản nháp, chỉ vào ô Mô tả khi organizer bấm dùng", async () => {
+    const user = userEvent.setup();
+    asOrganizer("/organizer/events/new");
+    const suggest = await screen.findByRole("button", { name: "Gợi ý mô tả bằng AI" });
+    expect((suggest as HTMLButtonElement).disabled).toBe(true);
+    await user.type(screen.getByLabelText("Tên sự kiện"), "Đêm nhạc");
+    await user.selectOptions(screen.getByLabelText("Địa điểm"), "Nhà thi đấu Ánh Sao");
+    await user.click(suggest);
+
+    expect(await screen.findByText("Bản nháp")).toBeTruthy();
+    const description = screen.getByLabelText("Mô tả") as HTMLTextAreaElement;
+    expect(description.value).toBe("");
+    await user.click(screen.getByRole("button", { name: "Dùng bản nháp này" }));
+    expect(description.value).toContain("Hẹn gặp bạn tại Nhà thi đấu Ánh Sao");
+
+    // Ô Mô tả đã có chữ: không ghi đè ngầm, organizer chọn thêm vào cuối.
+    await user.clear(description);
+    await user.type(description, "Mô tả tự viết");
+    await user.click(screen.getByRole("button", { name: "Gợi ý mô tả bằng AI" }));
+    await user.click(await screen.findByRole("button", { name: "Thêm vào cuối mô tả" }));
+    expect(description.value).toMatch(/^Mô tả tự viết\n\n\[mock\] Đêm nhạc/);
+    expect(state.organizer.events.size).toBe(0);
+  });
+
   it("lịch diễn: kết thúc trước giờ bắt đầu cùng ngày thì gợi ý chọn hôm sau", async () => {
     const user = userEvent.setup();
     asOrganizer("/organizer/events/new");

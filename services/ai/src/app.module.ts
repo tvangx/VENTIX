@@ -13,6 +13,7 @@ import { ChatModule } from "./modules/chat/chat.module";
 import { IngestModule } from "./modules/ingest/ingest.service";
 import { InteractionsModule } from "./modules/interactions/interactions.module";
 import { KbModule } from "./modules/kb/kb.module";
+import { OrganizerAiModule } from "./modules/organizer/organizer-ai.module";
 import { RecommendModule } from "./modules/recommend/recommend.module";
 import { SearchModule } from "./modules/search/search.module";
 import { StatusController } from "./modules/status/status.controller";
@@ -31,6 +32,7 @@ export class AppModule implements NestModule {
         ChatModule,
         InteractionsModule,
         SearchModule,
+        OrganizerAiModule,
         AuthModule.register({
           issuer: env.AUTH_ISSUER,
           audience: env.AUTH_AUDIENCE,
