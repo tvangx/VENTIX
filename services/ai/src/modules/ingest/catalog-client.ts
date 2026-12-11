@@ -28,7 +28,19 @@ const productPageSchema = z.object({
   next_cursor: z.string().uuid().nullable(),
 });
 
+/** Thẻ sự kiện trong danh sách catalog `GET /v1/events` (tìm kiếm AI-13); chỉ các trường cần hiển thị. */
+const catalogCardSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  start_at: z.string(),
+  venue_name: z.string(),
+  min_ticket_price_vnd: z.number().int().nullable(),
+});
+
+const catalogPageSchema = z.object({ items: z.array(catalogCardSchema) });
+
 export type CatalogEvent = z.infer<typeof catalogEventSchema>;
+export type CatalogCard = z.infer<typeof catalogCardSchema>;
 export type CatalogProduct = z.infer<typeof catalogProductSchema>;
 
 /** Lỗi tạm thời của catalog (5xx, timeout, mạng): Inbox thử lại, hết lượt thì vào DLQ. */
@@ -45,10 +57,18 @@ export interface CatalogClient {
   listProducts(eventId: string): Promise<CatalogProduct[]>;
 }
 
+/** Tham số tìm kiếm catalog đã chuẩn hóa (xem `toCatalogQuery` của module search). */
+export type CatalogSearchParams = Readonly<Record<string, string | number | undefined>>;
+
+/** Tìm sự kiện công khai (AI-13). Lỗi mạng/5xx/sai dạng đều thành CatalogUnavailableError. */
+export interface CatalogSearch {
+  searchEvents(params: CatalogSearchParams): Promise<CatalogCard[]>;
+}
+
 /** Trần số trang merch mỗi sự kiện, chặn vòng lặp vô hạn nếu cursor lỗi. */
 const MAX_PRODUCT_PAGES = 20;
 
-export class HttpCatalogClient implements CatalogClient {
+export class HttpCatalogClient implements CatalogClient, CatalogSearch {
   constructor(
     private readonly baseUrl: string,
     private readonly timeoutMs: number,
@@ -74,6 +94,19 @@ export class HttpCatalogClient implements CatalogClient {
       if (!cursor) return products;
     }
     return products;
+  }
+
+  /** Một trang, sắp theo thời gian bắt đầu. */
+  async searchEvents(params: CatalogSearchParams): Promise<CatalogCard[]> {
+    const query = new URLSearchParams({ sort: "start_at" });
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) query.set(key, String(value));
+    }
+    const body = await this.get(`/api/event/v1/events?${query.toString()}`);
+    if (body === null) return [];
+    const parsed = catalogPageSchema.safeParse(body);
+    if (!parsed.success) throw new CatalogUnavailableError("catalog returned an unexpected shape");
+    return parsed.data.items;
   }
 
   private async get(path: string): Promise<unknown> {

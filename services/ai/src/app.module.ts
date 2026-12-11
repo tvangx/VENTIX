@@ -14,6 +14,7 @@ import { IngestModule } from "./modules/ingest/ingest.service";
 import { InteractionsModule } from "./modules/interactions/interactions.module";
 import { KbModule } from "./modules/kb/kb.module";
 import { RecommendModule } from "./modules/recommend/recommend.module";
+import { SearchModule } from "./modules/search/search.module";
 import { StatusController } from "./modules/status/status.controller";
 
 @Module({})
@@ -29,6 +30,7 @@ export class AppModule implements NestModule {
         KbModule,
         ChatModule,
         InteractionsModule,
+        SearchModule,
         AuthModule.register({
           issuer: env.AUTH_ISSUER,
           audience: env.AUTH_AUDIENCE,

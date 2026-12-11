@@ -13,6 +13,7 @@ import type {
 import type { ChatMetricsSink } from "../modules/chat/chat.service";
 import type { PiiKind } from "../modules/guardrail/pii";
 import type { ExecutionMetricsSink } from "../modules/llm/resilient-executor";
+import type { SearchMetricsSink } from "../modules/search/search.service";
 
 /** Metric cho lớp AI (dashboard ở AI-12). Nhãn chỉ là giá trị hữu hạn, không chứa dữ liệu người dùng. */
 export class AiMetrics implements ExecutionMetricsSink {
@@ -108,6 +109,33 @@ export class ChatMetrics implements ChatMetricsSink, FeedbackMetricsSink {
   }
 }
 
+/** Tìm kiếm ngôn ngữ tự nhiên (AI-13): tỷ lệ phải dùng tìm từ khóa theo lý do. Nhãn là mã hữu hạn. */
+export class SearchMetrics implements SearchMetricsSink {
+  private readonly parses: Counter<"mode" | "reason">;
+  private readonly latency: Histogram<"mode">;
+
+  constructor(registry: Registry) {
+    this.parses = new Counter({
+      name: "ai_search_parse_total",
+      help: "Natural-language searches by mode (LLM or KEYWORD fallback) and reason code",
+      labelNames: ["mode", "reason"],
+      registers: [registry],
+    });
+    this.latency = new Histogram({
+      name: "ai_search_latency_seconds",
+      help: "Natural-language search latency (LLM parse + catalog)",
+      labelNames: ["mode"],
+      buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16],
+      registers: [registry],
+    });
+  }
+
+  observe(entry: Parameters<SearchMetricsSink["observe"]>[0]): void {
+    this.parses.inc({ mode: entry.mode, reason: entry.reason ?? "" });
+    this.latency.observe({ mode: entry.mode }, entry.latencyMs / 1000);
+  }
+}
+
 @Injectable()
 export class MetricsService {
   readonly registry = new Registry();
@@ -118,6 +146,7 @@ export class MetricsService {
   /** Số lượt truy xuất kho tri thức theo chế độ (AI-05); `lexical` tăng nghĩa là Embedder đang lỗi. */
   readonly kbSearch: Counter<"mode">;
   readonly chat: ChatMetrics;
+  readonly search: SearchMetrics;
   /** Lượt API gợi ý trả ≥ 1 mục, theo bề mặt (AI-12): mẫu số của CTR xấp xỉ. */
   readonly recoServed: Counter<"surface">;
   /** Lượt xem/click từ FE (AI-12): `recorded` hoặc `ignored` (trùng trong 30 phút / item ẩn). */
@@ -128,6 +157,7 @@ export class MetricsService {
     this.http = new HttpMetrics(this.registry, SERVICE_NAME);
     this.ai = new AiMetrics(this.registry);
     this.chat = new ChatMetrics(this.registry);
+    this.search = new SearchMetrics(this.registry);
     this.ingest = new Counter({
       name: "ai_ingest_messages_total",
       help: "Kafka messages applied by the AI ingest consumers, by handler result",
