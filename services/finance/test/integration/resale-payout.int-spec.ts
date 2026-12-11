@@ -805,4 +805,92 @@ describe("S-501 payout cho người bán resale: ghi nhận, duyệt, chuyển k
     expect(await f.deliver({ ...message, message_id: randomUUID() })).toBe("processed");
     expect((await payoutOf(message.data.escrow_id)).status).toBe("PENDING_APPROVAL");
   });
+
+  it("asks a seller without a payout account to register one, exactly once per payout (ADR-0030)", async () => {
+    const sellerWithout = randomUUID();
+    const first = released({ seller_id: sellerWithout });
+    expect(await f.deliver(first)).toBe("processed");
+    expect(await f.deliver({ ...first, message_id: randomUUID() })).toBe("processed");
+    const requiredEvents = async (payoutId: string) =>
+      (
+        await f.repo.pool.query(
+          "SELECT payload->'data' AS data, topic, message_key FROM outbox_events WHERE event_type='ResalePayoutAccountRequired' AND payload->'data'->>'payout_id'=$1",
+          [payoutId],
+        )
+      ).rows;
+    const payout = await payoutOf(first.data.escrow_id);
+    const events = await requiredEvents(payout.id);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ topic: "resale.events", message_key: first.data.listing_id });
+    expect(events[0].data).toMatchObject({
+      seller_id: sellerWithout,
+      amount_vnd: Number(payout.payout_amount_vnd),
+    });
+
+    const sellerToken = await f.token(["USER"]);
+    await saveAccount(sellerToken).expect(200);
+    const withAccount = released({ seller_id: subject(sellerToken) });
+    await f.deliver(withAccount);
+    expect(await requiredEvents((await payoutOf(withAccount.data.escrow_id)).id)).toHaveLength(0);
+  });
+
+  it("normalizes the seller bank_code, validates the list cursor and pages by creation time (ADR-0030)", async () => {
+    const sellerToken = await f.token(["USER"]);
+    const saved = await request(server())
+      .put("/v1/me/payout-account")
+      .set("Authorization", `Bearer ${sellerToken}`)
+      .send({
+        bank_code: " vcb ",
+        bank_name: "Vietcombank",
+        account_holder_name: "NGUYEN VAN A",
+        account_number: "0123456789",
+      });
+    // Khoảng trắng bị từ chối bởi validate; mã chữ thường được viết hoa.
+    expect([200, 400]).toContain(saved.status);
+    const lower = await request(server())
+      .put("/v1/me/payout-account")
+      .set("Authorization", `Bearer ${sellerToken}`)
+      .send({
+        bank_code: "vcb",
+        bank_name: "Vietcombank",
+        account_holder_name: "NGUYEN VAN A",
+        account_number: "0123456789",
+      })
+      .expect(200);
+    expect(lower.body.bank_code).toBe("VCB");
+
+    const admin = await f.token(["ADMIN"]);
+    const mine = subject(sellerToken);
+    for (let i = 0; i < 3; i++) await f.deliver(released({ seller_id: mine }));
+    const bad = await request(server())
+      .get("/v1/admin/resale-payouts?cursor=not-a-uuid")
+      .set("Authorization", `Bearer ${admin}`)
+      .expect(400);
+    expect(bad.body.code).toBe("INVALID_CURSOR");
+    await request(server())
+      .get("/v1/me/resale-payouts?cursor=zzz")
+      .set("Authorization", `Bearer ${sellerToken}`)
+      .expect(400);
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const url: string = `/v1/me/resale-payouts?limit=2${cursor ? `&cursor=${cursor}` : ""}`;
+      const res = await request(server())
+        .get(url)
+        .set("Authorization", `Bearer ${sellerToken}`)
+        .expect(200);
+      for (const item of res.body.items) seen.push(item.id);
+      cursor = res.body.next_cursor;
+    } while (cursor);
+    expect(seen).toHaveLength(3);
+    expect(new Set(seen).size).toBe(3);
+    const ordered = (
+      await f.repo.pool.query(
+        "SELECT id FROM resale_payouts WHERE seller_id=$1 ORDER BY created_at DESC, id DESC",
+        [mine],
+      )
+    ).rows.map((r: { id: string }) => r.id);
+    expect(seen).toEqual(ordered);
+  });
 });

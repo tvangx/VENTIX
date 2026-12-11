@@ -74,7 +74,41 @@ export async function fixture(runtimeOwnsSchema = false, overrides: Record<strin
     key: null,
     value: Buffer.from(JSON.stringify(message)),
   });
+  // ADR-0030: finance cần PaymentSucceeded (cổng) trước OrderConfirmed; mặc định mô phỏng VNPAY cho test không quan tâm cổng.
+  const paid = new Map<string, Promise<void>>();
+  const pay = (
+    paymentId: string,
+    provider: "VNPAY" | "MOMO" | "MOCK" = "VNPAY",
+    amount = 220,
+  ): Promise<void> => {
+    const done = sendPayment(paymentId, provider, amount);
+    paid.set(paymentId, done);
+    return done;
+  };
+  const sendPayment = async (
+    paymentId: string,
+    provider: "VNPAY" | "MOMO" | "MOCK",
+    amount: number,
+  ) => {
+    await inbox.process({
+      ...record(
+        newMessage("PaymentSucceeded", {
+          payment_id: paymentId,
+          purpose: "ORDER",
+          order_id: randomUUID(),
+          amount_vnd: amount,
+          provider,
+          provider_txn_id: `txn-${paymentId}`,
+          paid_at: "2026-11-10T00:00:00.000Z",
+        }),
+      ),
+      topic: "payment.events",
+    });
+  };
   const deliver = async (message: unknown) => {
+    const m = message as { type?: string; data?: { payment_id?: string } };
+    if (m.type === "OrderConfirmed" && m.data?.payment_id)
+      await (paid.get(m.data.payment_id) ?? pay(m.data.payment_id));
     const outcome = await inbox.process(record(message));
     if (outcome === "dead-lettered")
       throw new Error(
@@ -166,6 +200,7 @@ export async function fixture(runtimeOwnsSchema = false, overrides: Record<strin
     inbox,
     record,
     deliver,
+    pay,
     dead,
     token,
     seed,

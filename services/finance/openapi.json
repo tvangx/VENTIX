@@ -1139,6 +1139,63 @@
         "tags": ["PayoutTreasury", "finance-admin-treasury"]
       }
     },
+    "/v1/admin/finance/discrepancies": {
+      "get": {
+        "operationId": "PayoutTreasuryController_listDiscrepancies",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["REFUND_AMOUNT_MISMATCH"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceDiscrepancyPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role hoặc tenant (problem+json)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chênh lệch cần xử lý (vd. hoàn tiền không khớp số tiền đơn); hệ thống không tự đảo bút toán",
+        "tags": ["PayoutTreasury", "finance-admin-treasury"]
+      }
+    },
     "/v1/admin/finance/settlements": {
       "get": {
         "operationId": "PayoutTreasuryController_listSettlements",
@@ -1245,7 +1302,7 @@
             "bearer": []
           }
         ],
-        "summary": "Ghi nhận tiền từ cổng thanh toán đã về tài khoản ngân hàng Sàn (Nợ PLATFORM_CASH / Có PROVIDER_RECEIVABLE)",
+        "summary": "Ghi nhận tiền từ cổng thanh toán đã về tài khoản ngân hàng Sàn (Nợ PLATFORM_CASH amount + PAYMENT_GATEWAY_FEE_EXPENSE fee / Có PROVIDER_RECEIVABLE của đúng cổng amount + fee)",
         "tags": ["PayoutTreasury", "finance-admin-treasury"]
       }
     },
@@ -3725,6 +3782,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "event_title": {
+            "type": "string",
+            "nullable": true,
+            "description": "Tên sự kiện tại thời điểm tạo payout (snapshot)"
+          },
           "status": {
             "type": "string",
             "enum": ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID", "REJECTED", "CANCELLED"]
@@ -3860,6 +3922,7 @@
           "id",
           "organizer_id",
           "event_id",
+          "event_title",
           "status",
           "ledger_accrued",
           "gross_vnd",
@@ -4002,6 +4065,11 @@
           "event_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "event_title": {
+            "type": "string",
+            "nullable": true,
+            "description": "Tên sự kiện tại thời điểm tạo payout (snapshot)"
           },
           "status": {
             "type": "string",
@@ -4150,6 +4218,7 @@
           "id",
           "organizer_id",
           "event_id",
+          "event_title",
           "status",
           "ledger_accrued",
           "gross_vnd",
@@ -4447,11 +4516,38 @@
           "bank_encryption_configured"
         ]
       },
+      "ProviderReceivableBalanceDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["VNPAY", "MOMO", "MOCK"]
+          },
+          "balance_vnd": {
+            "type": "string"
+          }
+        },
+        "required": ["provider", "balance_vnd"]
+      },
       "AdminOverviewLedgerDto": {
         "type": "object",
         "properties": {
           "provider_receivable_vnd": {
             "type": "string"
+          },
+          "provider_receivable_by_provider": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderReceivableBalanceDto"
+            }
+          },
+          "provider_receivable_unallocated_vnd": {
+            "type": "string",
+            "description": "Phải thu cũ chưa gán cổng (trước ADR-0030)"
+          },
+          "payment_gateway_fee_expense_vnd": {
+            "type": "string",
+            "description": "Chi phí cổng thanh toán (MDR) đã ghi nhận"
           },
           "platform_cash_vnd": {
             "type": "string"
@@ -4498,6 +4594,9 @@
         },
         "required": [
           "provider_receivable_vnd",
+          "provider_receivable_by_provider",
+          "provider_receivable_unallocated_vnd",
+          "payment_gateway_fee_expense_vnd",
           "platform_cash_vnd",
           "unallocated_revenue_ticket_vnd",
           "unallocated_revenue_merch_vnd",
@@ -4755,6 +4854,72 @@
         },
         "required": ["items", "next_cursor"]
       },
+      "FinanceDiscrepancyResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["REFUND_AMOUNT_MISMATCH"]
+          },
+          "resource_type": {
+            "type": "string",
+            "example": "order"
+          },
+          "resource_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_vnd": {
+            "type": "string",
+            "nullable": true,
+            "description": "Số tiền kỳ vọng (VND)"
+          },
+          "received_vnd": {
+            "type": "string",
+            "nullable": true,
+            "description": "Số tiền nhận được (VND)"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "resource_type",
+          "resource_id",
+          "expected_vnd",
+          "received_vnd",
+          "details",
+          "created_at"
+        ]
+      },
+      "FinanceDiscrepancyPageResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinanceDiscrepancyResponse"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          }
+        },
+        "required": ["items", "next_cursor"]
+      },
       "ProviderSettlementResponse": {
         "type": "object",
         "properties": {
@@ -4776,6 +4941,10 @@
           },
           "amount_vnd": {
             "type": "string"
+          },
+          "fee_amount_vnd": {
+            "type": "string",
+            "description": "Phí cổng (MDR), 0 nếu không có"
           },
           "bank_reference": {
             "type": "string"
@@ -4808,6 +4977,7 @@
           "platform_account_id",
           "platform_account_snapshot",
           "amount_vnd",
+          "fee_amount_vnd",
           "bank_reference",
           "period_start",
           "period_end",
@@ -4845,6 +5015,12 @@
             "type": "string",
             "example": "1100000",
             "pattern": "^[1-9]\\d{0,17}$"
+          },
+          "fee_amount_vnd": {
+            "type": "string",
+            "example": "11000",
+            "pattern": "^(0|[1-9]\\d{0,17})$",
+            "description": "Phí cổng (MDR) bị trừ khỏi khoản chuyển về. Hạch toán vào PAYMENT_GATEWAY_FEE_EXPENSE; phải thu của cổng giảm amount_vnd + fee_amount_vnd."
           },
           "bank_reference": {
             "type": "string",

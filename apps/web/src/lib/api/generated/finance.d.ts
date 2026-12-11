@@ -381,6 +381,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/finance/discrepancies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chênh lệch cần xử lý (vd. hoàn tiền không khớp số tiền đơn); hệ thống không tự đảo bút toán */
+        get: operations["PayoutTreasuryController_listDiscrepancies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/finance/settlements": {
         parameters: {
             query?: never;
@@ -391,7 +408,7 @@ export interface paths {
         /** Lịch sử các đợt đối soát tiền từ cổng thanh toán về ngân hàng Sàn */
         get: operations["PayoutTreasuryController_listSettlements"];
         put?: never;
-        /** Ghi nhận tiền từ cổng thanh toán đã về tài khoản ngân hàng Sàn (Nợ PLATFORM_CASH / Có PROVIDER_RECEIVABLE) */
+        /** Ghi nhận tiền từ cổng thanh toán đã về tài khoản ngân hàng Sàn (Nợ PLATFORM_CASH amount + PAYMENT_GATEWAY_FEE_EXPENSE fee / Có PROVIDER_RECEIVABLE của đúng cổng amount + fee) */
         post: operations["PayoutTreasuryController_recordSettlement"];
         delete?: never;
         options?: never;
@@ -1093,6 +1110,8 @@ export interface components {
             organizer_id: string;
             /** Format: uuid */
             event_id: string;
+            /** @description Tên sự kiện tại thời điểm tạo payout (snapshot) */
+            event_title: string | null;
             /** @enum {string} */
             status: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID" | "REJECTED" | "CANCELLED";
             ledger_accrued: boolean;
@@ -1189,6 +1208,8 @@ export interface components {
             organizer_id: string;
             /** Format: uuid */
             event_id: string;
+            /** @description Tên sự kiện tại thời điểm tạo payout (snapshot) */
+            event_title: string | null;
             /** @enum {string} */
             status: "PENDING_APPROVAL" | "APPROVED" | "ON_HOLD" | "PAID" | "REJECTED" | "CANCELLED";
             ledger_accrued: boolean;
@@ -1339,8 +1360,18 @@ export interface components {
             vat_rate_merch: number;
             bank_encryption_configured: boolean;
         };
+        ProviderReceivableBalanceDto: {
+            /** @enum {string} */
+            provider: "VNPAY" | "MOMO" | "MOCK";
+            balance_vnd: string;
+        };
         AdminOverviewLedgerDto: {
             provider_receivable_vnd: string;
+            provider_receivable_by_provider: components["schemas"]["ProviderReceivableBalanceDto"][];
+            /** @description Phải thu cũ chưa gán cổng (trước ADR-0030) */
+            provider_receivable_unallocated_vnd: string;
+            /** @description Chi phí cổng thanh toán (MDR) đã ghi nhận */
+            payment_gateway_fee_expense_vnd: string;
             platform_cash_vnd: string;
             unallocated_revenue_ticket_vnd: string;
             unallocated_revenue_merch_vnd: string;
@@ -1424,6 +1455,30 @@ export interface components {
             /** Format: uuid */
             next_cursor: string | null;
         };
+        FinanceDiscrepancyResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "REFUND_AMOUNT_MISMATCH";
+            /** @example order */
+            resource_type: string;
+            /** Format: uuid */
+            resource_id: string;
+            /** @description Số tiền kỳ vọng (VND) */
+            expected_vnd: string | null;
+            /** @description Số tiền nhận được (VND) */
+            received_vnd: string | null;
+            details: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
+        FinanceDiscrepancyPageResponse: {
+            items: components["schemas"]["FinanceDiscrepancyResponse"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
         ProviderSettlementResponse: {
             /** Format: uuid */
             id: string;
@@ -1435,6 +1490,8 @@ export interface components {
                 [key: string]: unknown;
             };
             amount_vnd: string;
+            /** @description Phí cổng (MDR), 0 nếu không có */
+            fee_amount_vnd: string;
             bank_reference: string;
             /** Format: date-time */
             period_start: string | null;
@@ -1459,6 +1516,11 @@ export interface components {
             provider: "VNPAY" | "MOMO" | "MOCK";
             /** @example 1100000 */
             amount_vnd: string;
+            /**
+             * @description Phí cổng (MDR) bị trừ khỏi khoản chuyển về. Hạch toán vào PAYMENT_GATEWAY_FEE_EXPENSE; phải thu của cổng giảm amount_vnd + fee_amount_vnd.
+             * @example 11000
+             */
+            fee_amount_vnd?: string;
             /** @example VNPAY-SETTLE-20261205-001 */
             bank_reference: string;
             /** Format: date-time */
@@ -2605,6 +2667,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminFinanceEventsPageResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_listDiscrepancies: {
+        parameters: {
+            query?: {
+                kind?: "REFUND_AMOUNT_MISMATCH";
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceDiscrepancyPageResponse"];
                 };
             };
             /** @description JWT thiếu hoặc không hợp lệ (problem+json) */

@@ -11,11 +11,18 @@ import { BankAccountCrypto } from "../crypto/bank-account.crypto";
 import { FinanceRepository } from "../finance.repository";
 import { FinanceIdempotencyService } from "../idempotency/idempotency.service";
 import { splitPlatformFee } from "../ledger/fee";
-import { getLedgerBalances, postLedgerTransaction } from "../ledger/ledger.helper";
+import {
+  getLedgerBalances,
+  getProviderReceivables,
+  PAYMENT_PROVIDERS,
+  postLedgerTransaction,
+} from "../ledger/ledger.helper";
 
 export interface RecordProviderSettlementInput {
   provider: "VNPAY" | "MOMO" | "MOCK";
   amount_vnd: string;
+  /** Phí cổng (MDR) trừ khỏi khoản chuyển về; mặc định 0. */
+  fee_amount_vnd?: string;
   bank_reference: string;
   period_start?: string;
   period_end: string;
@@ -34,6 +41,7 @@ interface ProviderSettlementRow {
   platform_account_id: string;
   platform_account_snapshot: Record<string, unknown>;
   amount_vnd: string;
+  fee_amount_vnd: string;
   bank_reference: string;
   period_start: Date | null;
   period_end: Date;
@@ -69,6 +77,18 @@ function parsePositiveVnd(value: string, field = "amount_vnd"): bigint {
   return BigInt(value);
 }
 
+function parseFeeVnd(value: string | undefined): bigint {
+  if (value === undefined || value === null) return 0n;
+  if (typeof value !== "string" || !/^(0|[1-9]\d{0,17})$/.test(value)) {
+    throw new ProblemException(
+      "INVALID_AMOUNT",
+      400,
+      "fee_amount_vnd phải là chuỗi số nguyên không âm VND",
+    );
+  }
+  return BigInt(value);
+}
+
 function toSettlementView(row: ProviderSettlementRow) {
   return {
     id: row.id,
@@ -76,6 +96,7 @@ function toSettlementView(row: ProviderSettlementRow) {
     platform_account_id: row.platform_account_id,
     platform_account_snapshot: row.platform_account_snapshot,
     amount_vnd: row.amount_vnd,
+    fee_amount_vnd: row.fee_amount_vnd,
     bank_reference: row.bank_reference,
     period_start: row.period_start ? row.period_start.toISOString() : null,
     period_end: row.period_end.toISOString(),
@@ -126,6 +147,7 @@ export class TreasuryService {
     return this.repo.db.transaction(async (exec) => {
       await exec.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
       const balances = await getLedgerBalances(exec);
+      const receivables = await getProviderReceivables(exec);
       const [platformRow] = await exec.query<PlatformBankAccountRow>(
         "SELECT * FROM platform_settlement_accounts WHERE is_active=true LIMIT 1",
       );
@@ -194,6 +216,12 @@ export class TreasuryService {
         platform_account: platformRow ? toPlatformBankView(platformRow) : null,
         ledger: {
           provider_receivable_vnd: balances.providerReceivable.toString(),
+          provider_receivable_by_provider: PAYMENT_PROVIDERS.map((provider) => ({
+            provider,
+            balance_vnd: (receivables.get(provider) ?? 0n).toString(),
+          })),
+          provider_receivable_unallocated_vnd: (receivables.get(null) ?? 0n).toString(),
+          payment_gateway_fee_expense_vnd: balances.gatewayFeeExpense.toString(),
           platform_cash_vnd: balances.platformCash.toString(),
           unallocated_revenue_ticket_vnd: balances.unallocatedRevenueTicket.toString(),
           unallocated_revenue_merch_vnd: balances.unallocatedRevenueMerch.toString(),
@@ -341,13 +369,53 @@ export class TreasuryService {
     });
   }
 
+  async listDiscrepancies(cursor: string | undefined, limit: number, kind?: string) {
+    if (cursor && !UUID_RE.test(cursor)) {
+      throw new ProblemException("INVALID_CURSOR", 400, "Cursor phải là UUID hợp lệ");
+    }
+    if (kind && kind !== "REFUND_AMOUNT_MISMATCH") {
+      throw new ProblemException("INVALID_KIND", 400, "kind không hợp lệ");
+    }
+    const { rows } = await this.repo.pool.query<{
+      id: string;
+      kind: string;
+      resource_type: string;
+      resource_id: string;
+      expected_vnd: string | null;
+      received_vnd: string | null;
+      details: Record<string, unknown>;
+      created_at: Date;
+    }>(
+      `SELECT id, kind, resource_type, resource_id, expected_vnd::text, received_vnd::text, details, created_at
+      FROM finance_discrepancies
+      WHERE ($1::text IS NULL OR kind=$1)
+        AND ($2::uuid IS NULL OR (created_at, id) < (
+          SELECT created_at, id FROM finance_discrepancies WHERE id=$2::uuid
+        ))
+      ORDER BY created_at DESC, id DESC
+      LIMIT $3::int`,
+      [kind ?? null, cursor ?? null, limit + 1],
+    );
+    const items = rows.slice(0, limit).map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      resource_type: r.resource_type,
+      resource_id: r.resource_id,
+      expected_vnd: r.expected_vnd,
+      received_vnd: r.received_vnd,
+      details: r.details,
+      created_at: r.created_at.toISOString(),
+    }));
+    return { items, next_cursor: rows.length > limit ? items[items.length - 1].id : null };
+  }
+
   async listProviderSettlements(cursor: string | undefined, limit: number) {
     if (cursor && !UUID_RE.test(cursor)) {
       throw new ProblemException("INVALID_CURSOR", 400, "Cursor phải là UUID hợp lệ");
     }
     const { rows } = await this.repo.pool.query<ProviderSettlementRow>(
       `SELECT id, provider, platform_account_id, platform_account_snapshot,
-        amount_vnd::text, bank_reference, period_start, period_end, note, recorded_by, created_at
+        amount_vnd::text, fee_amount_vnd::text, bank_reference, period_start, period_end, note, recorded_by, created_at
       FROM provider_settlements
       WHERE ($1::uuid IS NULL OR (created_at, id) < (
         SELECT created_at, id FROM provider_settlements WHERE id=$1::uuid
@@ -370,10 +438,14 @@ export class TreasuryService {
     traceId?: string,
   ) {
     const amount = parsePositiveVnd(input.amount_vnd);
+    const fee = parseFeeVnd(input.fee_amount_vnd);
     const bankRef = input.bank_reference.trim();
     const periodEnd = new Date(input.period_end);
     if (Number.isNaN(periodEnd.getTime())) {
       throw new ProblemException("INVALID_PERIOD", 400, "period_end không hợp lệ");
+    }
+    if (periodEnd.getTime() > Date.now()) {
+      throw new ProblemException("INVALID_PERIOD", 400, "period_end không được ở tương lai");
     }
     const periodStart = input.period_start ? new Date(input.period_start) : null;
     if (periodStart && Number.isNaN(periodStart.getTime())) {
@@ -394,6 +466,7 @@ export class TreasuryService {
       {
         provider: input.provider,
         amount_vnd: amount.toString(),
+        fee_amount_vnd: fee.toString(),
         bank_reference: bankRef,
         period_start: periodStart?.toISOString() ?? null,
         period_end: periodEnd.toISOString(),
@@ -424,12 +497,19 @@ export class TreasuryService {
           );
         }
 
-        const balances = await getLedgerBalances(exec);
-        if (amount > balances.providerReceivable) {
+        // ADR-0030: receivable theo từng cổng. Phần cũ chưa gán cổng (null) chỉ dùng bù khi cổng này không đủ.
+        const receivables = await getProviderReceivables(exec);
+        const positive = (v: bigint | undefined) => (v !== undefined && v > 0n ? v : 0n);
+        const own = positive(receivables.get(input.provider));
+        const legacy = positive(receivables.get(null));
+        const cleared = amount + fee;
+        const fromProvider = cleared < own ? cleared : own;
+        const fromLegacy = cleared - fromProvider;
+        if (fromLegacy > legacy) {
           throw new ProblemException(
             "EXCEEDS_PROVIDER_RECEIVABLE",
             409,
-            `Số tiền đối soát (${amount.toString()} VND) vượt quá số dư phải thu từ cổng thanh toán (${balances.providerReceivable.toString()} VND)`,
+            `Số tiền đối soát cộng phí (${cleared.toString()} VND) vượt quá số dư phải thu của cổng ${input.provider} (${(own + legacy).toString()} VND)`,
           );
         }
 
@@ -447,12 +527,12 @@ export class TreasuryService {
         const [saved] = await exec.query<ProviderSettlementRow>(
           `INSERT INTO provider_settlements (
             id, provider, platform_account_id, platform_account_snapshot,
-            amount_vnd, bank_reference, period_start, period_end, note, recorded_by
+            amount_vnd, fee_amount_vnd, bank_reference, period_start, period_end, note, recorded_by
           ) VALUES (
             $1::uuid, $2, $3::uuid, $4::jsonb,
-            $5::bigint, $6, $7::timestamptz, $8::timestamptz, $9, $10::uuid
+            $5::bigint, $11::bigint, $6, $7::timestamptz, $8::timestamptz, $9, $10::uuid
           ) RETURNING id, provider, platform_account_id, platform_account_snapshot,
-            amount_vnd::text, bank_reference, period_start, period_end, note, recorded_by, created_at`,
+            amount_vnd::text, fee_amount_vnd::text, bank_reference, period_start, period_end, note, recorded_by, created_at`,
           [
             id,
             input.provider,
@@ -464,6 +544,7 @@ export class TreasuryService {
             periodEnd.toISOString(),
             input.note?.trim() || null,
             user.userId,
+            fee.toString(),
           ],
         );
 
@@ -473,7 +554,9 @@ export class TreasuryService {
           refType: "SETTLEMENT",
           entries: [
             { account: "PLATFORM_CASH", debitVnd: amount },
-            { account: "PROVIDER_RECEIVABLE", creditVnd: amount },
+            { account: "PAYMENT_GATEWAY_FEE_EXPENSE", debitVnd: fee },
+            { account: "PROVIDER_RECEIVABLE", creditVnd: fromProvider, provider: input.provider },
+            { account: "PROVIDER_RECEIVABLE", creditVnd: fromLegacy, provider: null },
           ],
         });
 
@@ -489,6 +572,7 @@ export class TreasuryService {
               after_state: {
                 provider: saved.provider,
                 amount_vnd: saved.amount_vnd,
+                fee_amount_vnd: saved.fee_amount_vnd,
                 bank_reference: saved.bank_reference,
                 platform_account_id: saved.platform_account_id,
               },

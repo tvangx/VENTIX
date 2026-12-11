@@ -7,7 +7,11 @@ import { Env } from "../config/env.schema";
 import { ResalePayoutsService } from "../modules/resale-payouts/resale-payouts.service";
 import { AuditService } from "../modules/audit/audit.service";
 import { digest } from "../modules/audit/canonical";
-import { postLedgerTransaction } from "../modules/ledger/ledger.helper";
+import {
+  PaymentProvider,
+  postLedgerTransaction,
+  providerOfPayment,
+} from "../modules/ledger/ledger.helper";
 import { splitVat } from "../modules/ledger/vat";
 
 type Item = EventMessage<"OrderConfirmed">["data"]["items"][number] & { ticket_class_id?: string };
@@ -36,6 +40,15 @@ export class FinanceHandler {
   async handle(exec: SqlExecutor, message: ParsedMessage): Promise<void> {
     if (message.type === "AuditRecorded") return this.audit.append(exec, message);
     if (message.type === "ResaleEscrowReleased") return this.resalePayouts.accrue(exec, message);
+    if (message.type === "PaymentSucceeded") {
+      // ADR-0030: nhớ cổng của từng payment để PROVIDER_RECEIVABLE được ghi đúng cổng. Bản gửi lại không đổi gì.
+      await exec.query(
+        `INSERT INTO payment_providers (payment_id, provider, amount_vnd)
+        VALUES ($1::uuid, $2, $3::bigint) ON CONFLICT (payment_id) DO NOTHING RETURNING payment_id`,
+        [message.data.payment_id, message.data.provider, message.data.amount_vnd],
+      );
+      return;
+    }
     if (message.type === "EventApproved" || message.type === "EventUpdated") {
       const d = message.data;
       if (!("title" in d)) {
@@ -244,6 +257,9 @@ export class FinanceHandler {
       if (!Number.isSafeInteger(item.quantity * item.unit_price_vnd))
         throw new PermanentError("Unsafe item amount");
     }
+    const provider = await providerOfPayment(exec, d.payment_id);
+    // PaymentSucceeded và OrderConfirmed đi hai topic khác nhau; nếu cổng chưa về thì thử lại thay vì ghi sai cổng.
+    if (!provider) throw new Error("Payment provider is not available yet");
     const txn = randomUUID();
     await exec.query(
       "INSERT INTO finance_orders (id,event_id,payment_id,fingerprint) VALUES ($1::uuid,$2::uuid,$3::uuid,$4) RETURNING id",
@@ -254,7 +270,7 @@ export class FinanceHandler {
       [txn, d.order_id],
     );
     const total = splitVat(d.total_amount_vnd, 0).gross;
-    await this.entry(exec, txn, "PROVIDER_RECEIVABLE", total, 0n, d.order_id);
+    await this.entry(exec, txn, "PROVIDER_RECEIVABLE", total, 0n, d.order_id, provider);
     for (const category of ["TICKET", "MERCH"] as const) {
       const rate = category === "TICKET" ? this.env.VAT_RATE_TICKET : this.env.VAT_RATE_MERCH;
       const amounts = splitVat(
@@ -308,6 +324,26 @@ export class FinanceHandler {
       total !== BigInt(d.amount_vnd) ||
       order.payment_id !== d.payment_id
     ) {
+      // Bản ghi truy vấn được (GET /v1/admin/finance/discrepancies); không tự đảo bút toán. Gửi lại cùng refund thì không thêm.
+      await exec.query(
+        `INSERT INTO finance_discrepancies
+          (id, kind, dedupe_key, resource_type, resource_id, expected_vnd, received_vnd, details)
+        VALUES ($1::uuid, 'REFUND_AMOUNT_MISMATCH', $2, 'order', $3::uuid, $4::bigint, $5::bigint, $6::jsonb)
+        ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
+        [
+          randomUUID(),
+          `REFUND_AMOUNT_MISMATCH:${d.refund_id}`,
+          d.order_id,
+          total.toString(),
+          Number.isSafeInteger(d.amount_vnd) ? String(d.amount_vnd) : null,
+          JSON.stringify({
+            refund_id: d.refund_id,
+            payment_id: d.payment_id,
+            expected_payment_id: order.payment_id,
+            payment_matches: order.payment_id === d.payment_id,
+          }),
+        ],
+      );
       await this.outbox.add(
         exec,
         newMessage(
@@ -336,7 +372,9 @@ export class FinanceHandler {
       "INSERT INTO ledger_transactions (id,order_id,kind) VALUES ($1::uuid,$2::uuid,'REFUND') RETURNING id",
       [txn, d.order_id],
     );
-    await this.entry(exec, txn, "PROVIDER_RECEIVABLE", 0n, total, d.order_id);
+    // Hoàn tiền trả về đúng cổng đã thu; đơn cũ không có bản ghi cổng thì giữ ở phần chưa phân bổ (null).
+    const refundProvider = await providerOfPayment(exec, order.payment_id);
+    await this.entry(exec, txn, "PROVIDER_RECEIVABLE", 0n, total, d.order_id, refundProvider);
     for (const row of rows) {
       const amounts = {
         gross: BigInt(row.gross_vnd),
@@ -360,10 +398,13 @@ export class FinanceHandler {
       id: string;
       organizer_id: string;
       event_id: string;
+      event_title: string | null;
+      requested_by: string;
+      payout_amount_vnd: string;
       status: string;
       version: number;
     }>(
-      "SELECT id, organizer_id, event_id, status, version FROM payouts WHERE id=$1::uuid FOR UPDATE",
+      "SELECT id, organizer_id, event_id, event_title, requested_by, payout_amount_vnd::text, status, version FROM payouts WHERE id=$1::uuid FOR UPDATE",
       [payoutId],
     );
     if (!payout) return;
@@ -386,6 +427,24 @@ export class FinanceHandler {
             resource_id: payout.id,
             before_state: { status: payout.status },
             after_state: { status: "ON_HOLD", order_id: d.order_id, refund_id: d.refund_id },
+          },
+          { trace_id: message.trace_id, tenant_id: payout.organizer_id },
+        ),
+        payout.id,
+      );
+      await this.outbox.add(
+        exec,
+        newMessage(
+          "OrganizerPayoutStatusChanged",
+          {
+            transition_id: randomUUID(),
+            transition: "HELD",
+            payout_id: payout.id,
+            organizer_id: payout.organizer_id,
+            event_id: payout.event_id,
+            event_title: payout.event_title,
+            recipient_user_id: payout.requested_by,
+            payout_amount_vnd: Number(payout.payout_amount_vnd),
           },
           { trace_id: message.trace_id, tenant_id: payout.organizer_id },
         ),
@@ -475,6 +534,23 @@ export class FinanceHandler {
             ),
             clawbackId,
           );
+          await this.outbox.add(
+            exec,
+            newMessage(
+              "OrganizerClawbackCreated",
+              {
+                clawback_id: clawbackId,
+                payout_id: payout.id,
+                organizer_id: payout.organizer_id,
+                event_id: payout.event_id,
+                event_title: payout.event_title,
+                recipient_user_id: payout.requested_by,
+                amount_vnd: Number(organizerClawback),
+              },
+              { trace_id: message.trace_id, tenant_id: payout.organizer_id },
+            ),
+            payout.id,
+          );
         }
       }
     }
@@ -487,11 +563,12 @@ export class FinanceHandler {
     debit: bigint,
     credit: bigint,
     order: string,
+    provider: PaymentProvider | null = null,
   ) {
     await exec.query(
-      `INSERT INTO ledger_entries (id,txn_id,account,debit_vnd,credit_vnd,ref_type,ref_id)
-      VALUES ($1::uuid,$2::uuid,$3,$4::bigint,$5::bigint,'ORDER',$6::uuid) RETURNING id`,
-      [randomUUID(), txn, account, debit.toString(), credit.toString(), order],
+      `INSERT INTO ledger_entries (id,txn_id,account,debit_vnd,credit_vnd,ref_type,ref_id,provider)
+      VALUES ($1::uuid,$2::uuid,$3,$4::bigint,$5::bigint,'ORDER',$6::uuid,$7) RETURNING id`,
+      [randomUUID(), txn, account, debit.toString(), credit.toString(), order, provider],
     );
   }
 

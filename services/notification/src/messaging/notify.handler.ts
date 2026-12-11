@@ -1,9 +1,18 @@
 import type { ParsedMessage, SqlExecutor } from "@ticketing/outbox-inbox";
 
+const ORGANIZER_PAYOUT_TEMPLATES = {
+  APPROVED: "organizer-payout-approved",
+  HELD: "organizer-payout-held",
+  HOLD_RELEASED: "organizer-payout-hold-released",
+  REJECTED: "organizer-payout-rejected",
+  CANCELLED: "organizer-payout-cancelled",
+  PAID: "organizer-payout-paid",
+} as const;
+
 const vnd = (amount: number) => `${amount.toLocaleString("vi-VN")}đ`;
 
 /**
- * Tạo thông báo từ sự kiện đơn hàng, vé và sàn bán lại. Mỗi đơn chỉ báo một lần cho mỗi loại, dù có
+ * Tạo thông báo từ sự kiện đơn hàng, vé, sàn bán lại và payout/clawback của Ban tổ chức. Mỗi đơn chỉ báo một lần cho mỗi loại, dù có
  * nhiều vé.
  */
 export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): Promise<void> {
@@ -89,6 +98,43 @@ export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): 
         message.data.payout_id,
         { amount: vnd(message.data.amount_vnd) },
         { payout_id: message.data.payout_id, resale_order_id: message.data.resale_order_id },
+      );
+    case "ResalePayoutAccountRequired":
+      // Mỗi payout nhắc đúng một lần.
+      return createFor(
+        exec,
+        message.occurred_at,
+        "resale-payout-account-required",
+        message.data.seller_id,
+        message.data.payout_id,
+        { amount: vnd(message.data.amount_vnd) },
+        { payout_id: message.data.payout_id, resale_order_id: message.data.resale_order_id },
+      );
+    case "OrganizerPayoutStatusChanged": {
+      // Khử trùng theo từng lần chuyển (transition_id); một payout có thể giữ/tiếp tục nhiều lần.
+      const d = message.data;
+      return createFor(
+        exec,
+        message.occurred_at,
+        ORGANIZER_PAYOUT_TEMPLATES[d.transition],
+        d.recipient_user_id,
+        d.transition_id,
+        { amount: vnd(d.payout_amount_vnd), event: d.event_title ?? "sự kiện của bạn" },
+        { payout_id: d.payout_id, event_id: d.event_id },
+      );
+    }
+    case "OrganizerClawbackCreated":
+      return createFor(
+        exec,
+        message.occurred_at,
+        "organizer-clawback-created",
+        message.data.recipient_user_id,
+        message.data.clawback_id,
+        {
+          amount: vnd(message.data.amount_vnd),
+          event: message.data.event_title ?? "sự kiện của bạn",
+        },
+        { payout_id: message.data.payout_id, event_id: message.data.event_id },
       );
     case "OrderExpired":
     case "OrderCancelled": {

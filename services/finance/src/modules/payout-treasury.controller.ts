@@ -44,6 +44,7 @@ import {
   PayPayoutDto,
   PlatformAccountEnvelopeResponse,
   PlatformBankAccountResponse,
+  FinanceDiscrepancyPageResponse,
   ProviderSettlementPageResponse,
   ProviderSettlementResponse,
   RecordProviderSettlementDto,
@@ -333,6 +334,25 @@ export class PayoutTreasuryController {
     });
   }
 
+  @Get("admin/finance/discrepancies")
+  @Roles("ADMIN")
+  @ApiTags("finance-admin-treasury")
+  @ApiOperation({
+    summary:
+      "Chênh lệch cần xử lý (vd. hoàn tiền không khớp số tiền đơn); hệ thống không tự đảo bút toán",
+  })
+  @ApiQuery({ name: "kind", required: false, enum: ["REFUND_AMOUNT_MISMATCH"] })
+  @ApiQuery({ name: "cursor", required: false })
+  @ApiQuery({ name: "limit", required: false })
+  @ApiOkResponse({ type: FinanceDiscrepancyPageResponse })
+  listDiscrepancies(
+    @Query("kind") kind?: string,
+    @Query("cursor") cursor?: string,
+    @Query("limit") limit?: string,
+  ) {
+    return this.treasury.listDiscrepancies(cursor, parseLimit(limit), kind);
+  }
+
   @Get("admin/finance/settlements")
   @Roles("ADMIN")
   @ApiTags("finance-admin-treasury")
@@ -350,7 +370,7 @@ export class PayoutTreasuryController {
   @ApiHeader({ name: "Idempotency-Key", required: true })
   @ApiOperation({
     summary:
-      "Ghi nhận tiền từ cổng thanh toán đã về tài khoản ngân hàng Sàn (Nợ PLATFORM_CASH / Có PROVIDER_RECEIVABLE)",
+      "Ghi nhận tiền từ cổng thanh toán đã về tài khoản ngân hàng Sàn (Nợ PLATFORM_CASH amount + PAYMENT_GATEWAY_FEE_EXPENSE fee / Có PROVIDER_RECEIVABLE của đúng cổng amount + fee)",
   })
   @ApiCreatedResponse({ type: ProviderSettlementResponse })
   @ApiResponse({

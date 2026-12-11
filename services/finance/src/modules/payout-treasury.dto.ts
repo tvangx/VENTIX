@@ -14,6 +14,7 @@ import {
 
 const BANK_CODE_RE = /^[A-Za-z0-9_-]{2,32}$/;
 const POSITIVE_VND_RE = /^[1-9]\d{0,17}$/;
+const FEE_VND_RE = /^(0|[1-9]\d{0,17})$/;
 
 // ===================== Request DTOs =====================
 
@@ -126,6 +127,17 @@ export class RecordProviderSettlementDto {
   @IsString()
   @Matches(POSITIVE_VND_RE)
   amount_vnd!: string;
+
+  @ApiPropertyOptional({
+    example: "11000",
+    pattern: "^(0|[1-9]\\d{0,17})$",
+    description:
+      "Phí cổng (MDR) bị trừ khỏi khoản chuyển về. Hạch toán vào PAYMENT_GATEWAY_FEE_EXPENSE; phải thu của cổng giảm amount_vnd + fee_amount_vnd.",
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(FEE_VND_RE)
+  fee_amount_vnd?: string;
 
   @ApiProperty({ example: "VNPAY-SETTLE-20261205-001" })
   @IsString()
@@ -325,6 +337,12 @@ export class PayoutResponse {
   @ApiProperty({ format: "uuid" }) organizer_id!: string;
   @ApiProperty({ format: "uuid" }) event_id!: string;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Tên sự kiện tại thời điểm tạo payout (snapshot)",
+  })
+  event_title!: string | null;
+  @ApiProperty({
     enum: ["PENDING_APPROVAL", "APPROVED", "ON_HOLD", "PAID", "REJECTED", "CANCELLED"],
   })
   status!: string;
@@ -467,12 +485,31 @@ export class ProviderSettlementResponse {
   @ApiProperty({ type: Object, additionalProperties: true })
   platform_account_snapshot!: Record<string, unknown>;
   @ApiProperty() amount_vnd!: string;
+  @ApiProperty({ description: "Phí cổng (MDR), 0 nếu không có" }) fee_amount_vnd!: string;
   @ApiProperty() bank_reference!: string;
   @ApiProperty({ type: String, nullable: true, format: "date-time" }) period_start!: string | null;
   @ApiProperty({ format: "date-time" }) period_end!: string;
   @ApiProperty({ type: String, nullable: true }) note!: string | null;
   @ApiProperty({ format: "uuid" }) recorded_by!: string;
   @ApiProperty({ format: "date-time" }) created_at!: string;
+}
+
+export class FinanceDiscrepancyResponse {
+  @ApiProperty({ format: "uuid" }) id!: string;
+  @ApiProperty({ enum: ["REFUND_AMOUNT_MISMATCH"] }) kind!: string;
+  @ApiProperty({ example: "order" }) resource_type!: string;
+  @ApiProperty({ format: "uuid" }) resource_id!: string;
+  @ApiProperty({ type: String, nullable: true, description: "Số tiền kỳ vọng (VND)" })
+  expected_vnd!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: "Số tiền nhận được (VND)" })
+  received_vnd!: string | null;
+  @ApiProperty({ type: Object, additionalProperties: true }) details!: Record<string, unknown>;
+  @ApiProperty({ format: "date-time" }) created_at!: string;
+}
+
+export class FinanceDiscrepancyPageResponse {
+  @ApiProperty({ type: [FinanceDiscrepancyResponse] }) items!: FinanceDiscrepancyResponse[];
+  @ApiProperty({ type: String, nullable: true, format: "uuid" }) next_cursor!: string | null;
 }
 
 export class ProviderSettlementPageResponse {
@@ -512,8 +549,19 @@ class AdminOverviewConfigDto {
   @ApiProperty() bank_encryption_configured!: boolean;
 }
 
+class ProviderReceivableBalanceDto {
+  @ApiProperty({ enum: ["VNPAY", "MOMO", "MOCK"] }) provider!: string;
+  @ApiProperty() balance_vnd!: string;
+}
+
 class AdminOverviewLedgerDto {
   @ApiProperty() provider_receivable_vnd!: string;
+  @ApiProperty({ type: [ProviderReceivableBalanceDto] })
+  provider_receivable_by_provider!: ProviderReceivableBalanceDto[];
+  @ApiProperty({ description: "Phải thu cũ chưa gán cổng (trước ADR-0030)" })
+  provider_receivable_unallocated_vnd!: string;
+  @ApiProperty({ description: "Chi phí cổng thanh toán (MDR) đã ghi nhận" })
+  payment_gateway_fee_expense_vnd!: string;
   @ApiProperty() platform_cash_vnd!: string;
   @ApiProperty() unallocated_revenue_ticket_vnd!: string;
   @ApiProperty() unallocated_revenue_merch_vnd!: string;
