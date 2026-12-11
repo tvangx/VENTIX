@@ -53,6 +53,12 @@ export function AdminFinancePage() {
                 value={o.ledger.provider_receivable_vnd}
               />
               <Tile label="Phải trả ban tổ chức" value={o.ledger.organizer_payable_vnd} />
+              <Tile label="Phải trả người bán resale" value={o.ledger.seller_payable_vnd} />
+              <Tile
+                label="Quỹ người bán chờ xử lý"
+                value={o.ledger.unclaimed_seller_funds_vnd}
+                note="Payout resale bị từ chối, chờ trả lại hoặc sung công"
+              />
               <Tile label="Doanh thu phí sàn" value={o.ledger.platform_fee_revenue_vnd} />
               <Tile label="VAT phải nộp" value={o.ledger.vat_payable_total_vnd} />
               <Tile label="Doanh thu chưa phân bổ" value={o.ledger.unallocated_net_revenue_vnd} />
@@ -211,22 +217,96 @@ function PlatformAccountPanel() {
   );
 }
 
+type EventFilter = "ALL" | "UNSETTLED" | "ACTIVE" | "NO_ACCOUNT" | "CANCELLED";
+
+const EVENT_FILTERS: Record<EventFilter, string> = {
+  ALL: "Tất cả sự kiện",
+  UNSETTLED: "Còn doanh thu chưa quyết toán",
+  ACTIVE: "Đang có đợt quyết toán",
+  NO_ACCOUNT: "Chưa có tài khoản nhận",
+  CANCELLED: "Đã hủy",
+};
+
+function matchesFilter(row: FinanceEventRow, filter: EventFilter): boolean {
+  switch (filter) {
+    case "UNSETTLED":
+      return vnd(row.unsettled_net_vnd) > 0;
+    case "ACTIVE":
+      return row.active_payout_id !== null;
+    case "NO_ACCOUNT":
+      return !row.has_bank_account;
+    case "CANCELLED":
+      return row.status === "CANCELLED";
+    default:
+      return true;
+  }
+}
+
 function EventsTable() {
   const events = useFinanceEvents();
-  const rows = events.data?.pages.flatMap((page) => page.items) ?? [];
+  const [filter, setFilter] = useState<EventFilter>("ALL");
+  const [search, setSearch] = useState("");
+  const all = events.data?.pages.flatMap((page) => page.items) ?? [];
+  const needle = search.trim().toLowerCase();
+  const rows = all.filter(
+    (row) => matchesFilter(row, filter) && (!needle || row.title.toLowerCase().includes(needle)),
+  );
   return (
     <Panel
       title="Đối soát theo sự kiện"
       description="Doanh thu, tài khoản nhận và trạng thái quyết toán của từng sự kiện."
     >
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Lọc
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as EventFilter)}
+            className="h-11 min-w-[14rem] rounded-full border-2 border-foreground/15 bg-card px-4 text-base font-semibold"
+          >
+            {(Object.keys(EVENT_FILTERS) as EventFilter[]).map((key) => (
+              <option key={key} value={key}>
+                {EVENT_FILTERS[key]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Tìm theo tên
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-11 min-w-[14rem] rounded-full border-2 border-foreground/15 bg-card px-4 text-base"
+          />
+        </label>
+      </div>
       {events.isPending ? (
         <p role="status" className="m-0">
           Đang tải…
         </p>
       ) : events.isError ? (
         <Alert>Lỗi: chưa tải được bảng đối soát.</Alert>
-      ) : rows.length === 0 ? (
+      ) : all.length === 0 ? (
         <EmptyState>Chưa có sự kiện nào có doanh thu.</EmptyState>
+      ) : rows.length === 0 ? (
+        <EmptyState
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFilter("ALL");
+                setSearch("");
+              }}
+            >
+              Bỏ lọc
+            </Button>
+          }
+        >
+          Không có sự kiện nào khớp bộ lọc ({all.length} sự kiện đã tải).
+        </EmptyState>
       ) : (
         <div className="overflow-x-auto">
           <table

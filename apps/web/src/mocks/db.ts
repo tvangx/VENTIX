@@ -161,6 +161,10 @@ export interface MockFinanceState {
   /** Công nợ phải thu từ cổng thanh toán; null = mock không giới hạn (số liệu cũ của test). */
   providerReceivable: number | null;
   clawbacks: FinanceSchemasT["ClawbackResponse"][];
+  /** Tài khoản nhận tiền của người bán resale theo user_id (số đầy đủ giữ riêng cho Admin xem). */
+  sellerAccounts: Map<string, FinanceSchemasT["SellerAccountResponse"] & { full: string }>;
+  /** Payout resale (ADR-0025) theo id; `account_full` là số tài khoản đã chụp khi duyệt/trả lại. */
+  resalePayouts: Map<string, FinanceSchemasT["ResalePayoutResponse"] & { account_full?: string }>;
 }
 
 export const mockConfig = {
@@ -445,6 +449,8 @@ function initialState(): MockState {
       settlements: [],
       providerReceivable: null,
       clawbacks: [],
+      sellerAccounts: new Map(),
+      resalePayouts: new Map(),
     },
     dlq: [
       {

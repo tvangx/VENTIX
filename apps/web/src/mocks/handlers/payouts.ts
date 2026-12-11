@@ -520,6 +520,22 @@ export const payoutHandlers = [
           "payout_amount_vnd",
         ),
         organizer_clawback_vnd: "0",
+        seller_payable_vnd: String(
+          [...fin().resalePayouts.values()]
+            .filter(
+              (p) =>
+                p.status === "PENDING_APPROVAL" ||
+                p.status === "APPROVED" ||
+                p.status === "ON_HOLD",
+            )
+            .reduce((t, p) => t + Number(p.payout_amount_vnd), 0),
+        ),
+        unclaimed_seller_funds_vnd: String(
+          [...fin().resalePayouts.values()]
+            .filter((p) => p.status === "REJECTED" && !p.unclaimed_resolution)
+            .reduce((t, p) => t + Number(p.payout_amount_vnd), 0),
+        ),
+        platform_other_income_vnd: "0",
       },
       unsettled_revenue: {
         event_count: unsettledEvents.length,
