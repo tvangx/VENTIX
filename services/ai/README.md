@@ -143,6 +143,23 @@ pnpm --filter @ticketing/ai eval:rag -- --from ../../docs/test-reports/ai-rag-ev
 - Với `gemini-embedding-2`, phải đặt `EMBED_MAX_BATCH=1` khi seed. Lý do: SDK gộp mảng chuỗi thành một Content nên chỉ trả về một vector; xem `docs/agent/runs/AI-07.md`.
 - Kết quả và cách đọc: `docs/test-reports/ai-rag-eval.md`.
 
+## Tìm kiếm ngôn ngữ tự nhiên (AI-13)
+
+Module `src/modules/search/`, prompt có phiên bản ở `src/prompts/search-parse.v1.md`.
+
+`POST /v1/search/parse` nhận body `{ query (1–200 ký tự), k? (1–50, mặc định 10) }`. Khách vãng lai gọi được. Kong giới hạn route này 20 lượt/phút/IP, giống chat.
+
+1. **Tách bộ lọc bằng LLM.** Purpose là `search-parse`, temperature 0. `LlmClient` che PII trước khi gửi. Câu tìm kiếm được bọc trong `<query>` và đi qua `neutralizeDelimiters`. LLM chỉ trả JSON gồm `q`, `category`, `date_from`, `date_to` (ngày Việt Nam, bao gồm cả hai đầu), `min_price_vnd`, `max_price_vnd`.
+2. **Kiểm bằng zod** (`.strict()`, khóa lạ là sai), rồi **hậu kiểm chống bịa**:
+   - slug thể loại phải có trong bảng `categories`;
+   - `q` phải là chuỗi con của câu gốc (so không dấu);
+   - ngày phải có thật trên lịch;
+   - khoảng ngày và khoảng giá không được ngược.
+3. **Dự phòng tìm từ khóa.** Dùng khi LLM lỗi (timeout, 429, 5xx, breaker mở, hết ngân sách) hoặc đầu ra trượt bước 2. Cách làm: lấy thể loại theo luật từ khóa AI-03; nếu không ra thể loại thì `q` là nguyên câu. Phản hồi có `mode: "KEYWORD"` và mã `reason`.
+4. **Gọi catalog.** Gọi `GET /api/event/v1/events` qua Kong, sắp theo `start_at`. Chỉ lấy sự kiện chưa bắt đầu, hoặc từ `date_from` nếu có. Nếu có thể loại thì lấy 1 trang (tối đa 100 sự kiện) rồi giao với các sự kiện cùng thể loại trong `ai_db`. Catalog lỗi thì trả 503 `CATALOG_UNAVAILABLE`.
+
+Không lưu và không log câu tìm kiếm. Log chỉ ghi `mode`, `reason`, tên các trường có giá trị và độ trễ. Đánh giá độ khớp bộ lọc trên 30 câu tổng hợp: `pnpm --filter @ticketing/ai eval:search`, kết quả ở `docs/test-reports/ai-search-eval.md`.
+
 ## Chạy local
 
 ```bash
@@ -184,6 +201,7 @@ Lệnh này chỉ in model, số token, độ trễ và số chiều embedding. 
 | `kb:seed`                 | nạp tài liệu chính sách + FAQ vào kho tri thức (cần `DATABASE_URL`; `--reindex` embed lại tất cả) |
 | `eval:kb`                 | hit@k / MRR trên tập câu nháp (`--cases`, `--out`; AI-05)                                         |
 | `eval:rag`                | đánh giá RAG đầy đủ trên bộ câu AI-07 (`--out`, `--sheet-dir`, `--from --grades`)                 |
+| `eval:search`             | độ khớp bộ lọc tìm kiếm ngôn ngữ tự nhiên so với tìm từ khóa (`--out`, `--pause-ms`; AI-13)       |
 | `prisma:migrate:create`   | `prisma migrate dev --create-only --name <mô_tả>`, rồi sửa SQL                                    |
 
 ## Metric
@@ -196,6 +214,7 @@ Ngoài `http_server_request_duration_seconds`:
 - `ai_pii_masked_total{kind}`;
 - `ai_ingest_messages_total{consumer,result}`;
 - `ai_kb_search_total{mode}` (`lexical` tăng nghĩa là Embedder đang lỗi);
-- `ai_chat_answers_total{intent,mode,reason}`, `ai_chat_latency_seconds{mode}` (AI-06).
+- `ai_chat_answers_total{intent,mode,reason}`, `ai_chat_latency_seconds{mode}` (AI-06);
+- `ai_search_parse_total{mode,reason}`, `ai_search_latency_seconds{mode}` (AI-13). Tỷ lệ `mode="KEYWORD"` tăng nghĩa là LLM đang lỗi hoặc trả sai.
 
 Nhãn chỉ nhận giá trị hữu hạn. Không public `/metrics` (Kong đã chặn).

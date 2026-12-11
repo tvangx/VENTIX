@@ -646,6 +646,43 @@
         "summary": "Record a view/click signal (guests allowed; JWT optional)",
         "tags": ["interactions"]
       }
+    },
+    "/v1/search/parse": {
+      "post": {
+        "description": "The LLM only extracts filters; output is validated (zod, known category, keyword must appear in the query). On any LLM failure the keyword search is used instead.",
+        "operationId": "SearchController_parse",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body (problem+json)"
+          },
+          "503": {
+            "description": "AI_DEGRADED when AI_ENABLED=false; CATALOG_UNAVAILABLE when the catalog fails"
+          }
+        },
+        "summary": "Parse a natural-language query into catalog filters and run the search",
+        "tags": ["search"]
+      }
     }
   },
   "info": {
@@ -1313,6 +1350,135 @@
           }
         },
         "required": ["item_type", "ref_id", "kind"]
+      },
+      "SearchBody": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "nhạc rock ở Hà Nội cuối tuần này dưới 500k",
+            "description": "Free-text search; PII is masked before it reaches the LLM"
+          },
+          "k": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 10
+          }
+        },
+        "required": ["query"]
+      },
+      "SearchFiltersDto": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "nullable": true,
+            "description": "Keyword: artist/event, else city/venue"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "example": "rock",
+            "description": "Category slug"
+          },
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Inclusive, Vietnam date"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Inclusive, Vietnam date"
+          },
+          "min_price_vnd": {
+            "type": "number",
+            "nullable": true,
+            "description": "Min of the cheapest ticket price"
+          },
+          "max_price_vnd": {
+            "type": "number",
+            "nullable": true,
+            "description": "Max of the cheapest ticket price"
+          }
+        },
+        "required": ["q", "category", "date_from", "date_to", "min_price_vnd", "max_price_vnd"]
+      },
+      "SearchItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Event id (event-service)"
+          },
+          "title": {
+            "type": "string"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "venue_name": {
+            "type": "string"
+          },
+          "min_ticket_price_vnd": {
+            "type": "number",
+            "nullable": true
+          },
+          "category_slug": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start_at",
+          "venue_name",
+          "min_ticket_price_vnd",
+          "category_slug"
+        ]
+      },
+      "SearchResponseDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["LLM", "KEYWORD"],
+            "description": "LLM = filters parsed by the LLM; KEYWORD = keyword fallback (see reason)"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "example": "LLM_TIMEOUT",
+            "description": "Why the keyword fallback was used: LLM_* (provider failure/budget) or INVALID_JSON, SCHEMA_MISMATCH, UNKNOWN_CATEGORY, UNGROUNDED_KEYWORD, INVALID_RANGE (rejected LLM output)"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/SearchFiltersDto"
+          },
+          "items": {
+            "description": "Upcoming events, earliest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDto"
+            }
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "prompt_version": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": ["mode", "reason", "filters", "items", "model", "prompt_version"]
       }
     }
   }
