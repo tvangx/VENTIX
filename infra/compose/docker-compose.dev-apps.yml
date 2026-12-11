@@ -141,6 +141,7 @@ services:
       LOG_FILE_PATH: /var/log/ticketing/payment.log
       DATABASE_URL: postgresql://payment_user:${DB_PASSWORD_PAYMENT:-payment_dev}@postgres:5432/payment_db
       PAYMENT_WORKERS_ENABLED: "true"
+      TICKET_SERVICE_URL: http://ticket:3005
       MOCK_PAYMENT_ENABLED: ${MOCK_PAYMENT_ENABLED:-true}
       VNPAY_ENABLED: ${VNPAY_ENABLED:-false}
       VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html}
