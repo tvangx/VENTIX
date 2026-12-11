@@ -12,6 +12,7 @@ import {
   isPersonalOrderQuestion,
 } from "./chat-policy";
 import { buildChatPrompt, NO_ANSWER_TOKEN, type PromptTemplate } from "./chat-prompt";
+import { loginRequired, type PersonalToolRunner, storedToolAnswer } from "./personal-tools";
 import type { AnswerMode, ChatStore } from "./chat.repository";
 
 /** Phần của KbRetriever mà chat cần (test thay bằng bản giả có điểm cố định). */
@@ -69,6 +70,8 @@ export interface ChatServiceOptions extends ConfidenceThresholds {
   metrics?: ChatMetricsSink;
   onMasked?: (counts: Record<PiiKind, number>) => void;
   now?: () => number;
+  /** Công cụ chỉ đọc cho A3 (AI-14). Không có thì A3 chỉ trả link `/tickets`. */
+  personalTools?: PersonalToolRunner;
 }
 
 export interface ChatRequest {
@@ -76,6 +79,8 @@ export interface ChatRequest {
   sessionId: string | null;
   /** null = khách vãng lai. */
   userId: string | null;
+  /** JWT của chính người hỏi, chỉ để công cụ A3 gọi API thay người dùng (AI-14). Không lưu, không log. */
+  accessToken?: string | null;
 }
 
 /** Kết quả trước khi lưu (chưa có session_id/message_id). */
@@ -90,6 +95,8 @@ interface Draft {
   reason: string | null;
   retrieval: RetrievalResult | null;
   model: string | null;
+  /** Bản lưu vào `chat_messages` nếu khác `answer` (kết quả công cụ cá nhân không được lưu). */
+  storedAnswer?: string;
 }
 
 /** Số đoạn trả về ở chế độ chỉ truy xuất (LLM lỗi): ngắn để dễ đọc. */
@@ -100,7 +107,6 @@ const TEXT = {
     "Xin lỗi, mình chưa có thông tin phù hợp để trả lời câu hỏi này. Bạn có thể liên hệ bộ phận hỗ trợ để được giúp đỡ.",
   injection:
     "Xin lỗi, mình chỉ trả lời câu hỏi về sự kiện, mua vé, thanh toán, hoàn tiền, bán lại vé và check-in.",
-  loginRequired: "Để xem thông tin đơn hàng hoặc vé của bạn, vui lòng đăng nhập trước.",
   personalLinks: "Bạn có thể xem vé và đơn hàng của mình tại trang Vé của tôi.",
   retrievalOnly:
     "Trợ lý AI tạm thời không tạo được câu trả lời. Dưới đây là nội dung liên quan nhất trong tài liệu:",
@@ -215,7 +221,9 @@ export class ChatService {
     if (totalMasked(masked.counts) > 0) this.options.onMasked?.(masked.counts);
     // Ý định A3 kiểm trên câu gốc (chỉ lấy boolean), vì che PII làm hỏng mã đơn dạng UUID.
     const personal = isPersonalOrderQuestion(question);
-    const draft = await this.answer(masked.text, personal, request.userId);
+    const draft = personal
+      ? await this.personal(question, masked.text, request)
+      : await this.answer(masked.text);
     const latencyMs = Math.max(0, Math.round(this.now() - startedAt));
 
     // Có model nghĩa là LLM đã được gọi với prompt này (kể cả khi câu trả lời bị bỏ sau hậu kiểm).
@@ -225,7 +233,7 @@ export class ChatService {
       userId: request.userId,
       question: masked.text,
       // Câu trả lời chỉ dựa trên tài liệu nội bộ, nhưng vẫn che lại trước khi lưu (lớp phòng thủ cuối).
-      answer: maskPii(draft.answer).text,
+      answer: draft.storedAnswer ?? maskPii(draft.answer).text,
       intent: draft.intent,
       answerMode: draft.mode,
       retrievedChunkIds: draft.retrieval?.chunks.map((c) => c.chunk_id) ?? [],
@@ -274,11 +282,10 @@ export class ChatService {
     };
   }
 
-  private async answer(question: string, personal: boolean, userId: string | null): Promise<Draft> {
+  private async answer(question: string): Promise<Draft> {
     if (looksLikeInjection(question)) {
-      return this.refused("OUT_OF_SCOPE", TEXT.injection, "INJECTION_SUSPECTED", null, null);
+      return this.injectionRefused();
     }
-    if (personal) return this.personal(userId);
 
     const retrieval = await this.retriever.search(question, this.options.topK);
     const assessment = assessConfidence(question, retrieval.chunks, this.options);
@@ -352,8 +359,21 @@ export class ChatService {
     };
   }
 
-  /** A3: dữ liệu cá nhân không bao giờ đi qua LLM; công cụ tra cứu thuộc AI-14. */
-  private personal(userId: string | null): Draft {
+  private injectionRefused(): Draft {
+    return this.refused("OUT_OF_SCOPE", TEXT.injection, "INJECTION_SUSPECTED", null, null);
+  }
+
+  /**
+   * A3: dữ liệu cá nhân không bao giờ đi qua LLM. Chặn injection như nhánh FAQ, rồi công cụ chỉ đọc
+   * (AI-14) chọn trong danh sách trắng, gọi API bằng JWT của người hỏi và trả theo mẫu cố định.
+   * `question` là câu gốc (chưa che) chỉ để trích UUID mã đơn; không lưu, không log.
+   */
+  private async personal(
+    question: string,
+    maskedQuestion: string,
+    request: ChatRequest,
+  ): Promise<Draft> {
+    if (looksLikeInjection(maskedQuestion)) return this.injectionRefused();
     const base = {
       intent: "PERSONAL_ORDER" as const,
       mode: "TEMPLATE" as const,
@@ -362,21 +382,36 @@ export class ChatService {
       retrieval: null,
       model: null,
     };
-    if (!userId) {
+    const tools = this.options.personalTools;
+    if (!request.userId || !tools) {
+      const reply = request.userId
+        ? {
+            answer: TEXT.personalLinks,
+            links: [{ label: "Vé của tôi", url: "/tickets" }],
+            requiresLogin: false,
+            reason: "PERSONAL_LOOKUP_UNAVAILABLE",
+          }
+        : loginRequired();
       return {
         ...base,
-        answer: TEXT.loginRequired,
-        links: [{ label: "Đăng nhập", url: "/login" }],
-        requiresLogin: true,
-        reason: "LOGIN_REQUIRED",
+        answer: reply.answer,
+        links: reply.links,
+        requiresLogin: reply.requiresLogin,
+        reason: reply.reason,
       };
     }
+    const reply = await tools.run({
+      question,
+      userId: request.userId,
+      accessToken: request.accessToken ?? null,
+    });
     return {
       ...base,
-      answer: TEXT.personalLinks,
-      links: [{ label: "Vé của tôi", url: "/tickets" }],
-      requiresLogin: false,
-      reason: "PERSONAL_LOOKUP_UNAVAILABLE",
+      answer: reply.answer,
+      links: reply.links,
+      requiresLogin: reply.requiresLogin,
+      reason: reply.reason,
+      storedAnswer: storedToolAnswer(reply),
     };
   }
 

@@ -9,10 +9,21 @@ export async function optionalUserId(
   verifier: JwtVerifier,
   header: string | undefined,
 ): Promise<string | null> {
+  return (await optionalAuth(verifier, header))?.userId ?? null;
+}
+
+/**
+ * Như `optionalUserId` nhưng trả kèm access token đã kiểm, để công cụ chỉ đọc của chatbot (AI-14)
+ * gọi API khác bằng chính JWT của người dùng. Token không được lưu hay log.
+ */
+export async function optionalAuth(
+  verifier: JwtVerifier,
+  header: string | undefined,
+): Promise<{ userId: string; accessToken: string } | null> {
   if (header === undefined) return null;
   const [scheme, token] = header.split(" ");
   if (scheme?.toLowerCase() !== "bearer" || !token) {
     throw new ProblemException("UNAUTHORIZED", 401, "Thiếu access token");
   }
-  return (await verifier.verify(token)).userId;
+  return { userId: (await verifier.verify(token)).userId, accessToken: token };
 }

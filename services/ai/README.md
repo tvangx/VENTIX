@@ -103,7 +103,7 @@ Module `src/modules/chat/`, guardrail ở `src/modules/guardrail/{pii,injection,
 
 1. **Bỏ ký tự điều khiển** (NUL…; câu chỉ gồm khoảng trắng hoặc ký tự điều khiển trả 400), rồi **che PII một lần ở cửa vào.** Truy xuất, prompt, DB và log chỉ thấy bản đã che; `LlmClient` che thêm một lớp.
 2. **Chặn prompt injection bằng heuristic** (tiếng Việt, tiếng Anh, có dấu và không dấu). Khớp thì trả `REFUSED`/`INJECTION_SUSPECTED`, không truy xuất và không gọi LLM.
-3. **Ý định `PERSONAL_ORDER`** (A3), kiểm trên câu gốc vì che PII làm hỏng UUID. Nhận ra khi câu có UUID, hoặc "tôi + kiểm tra/tra cứu + đơn/vé", hoặc đủ từ sở hữu + đơn/vé + từ tra cứu. Trả `TEMPLATE`: khách thì `requires_login` kèm link `/login`, đã đăng nhập thì link `/tickets`. Dữ liệu cá nhân không bao giờ vào LLM.
+3. **Ý định `PERSONAL_ORDER`** (A3), kiểm trên câu gốc vì che PII làm hỏng UUID. Nhận ra khi câu có UUID, hoặc "tôi + kiểm tra/tra cứu + đơn/vé", hoặc đủ từ sở hữu + đơn/vé + từ tra cứu. Trả `TEMPLATE`: khách thì `requires_login` kèm link `/login`; đã đăng nhập thì dùng công cụ chỉ đọc (AI-14, xem mục dưới). Dữ liệu cá nhân không bao giờ vào LLM.
 4. **Truy xuất `CHAT_TOP_K` đoạn và kiểm ngưỡng.** Đạt khi cosine của nhánh vector ≥ `CHAT_MIN_VECTOR_SCORE` **hoặc** độ phủ từ khóa (bỏ hư từ) ≥ `CHAT_MIN_LEXICAL_COVERAGE`. Câu có ít hơn 2 từ nội dung chỉ qua được bằng cosine. Không đạt thì trả `REFUSED`/`LOW_CONFIDENCE` kèm link `CHAT_SUPPORT_URL` (mặc định `/about#lien-he`). `confidence` = max(vector/τv, lexical/τl); đạt khi ≥ 1. Ngưỡng mặc định chưa được hiệu chỉnh (AI-07).
 5. **Gọi LLM.**
    - Ngữ cảnh bọc trong `<context>`/`<source id="Sx">`, câu hỏi bọc trong `<question>`.
@@ -121,6 +121,22 @@ Module `src/modules/chat/`, guardrail ở `src/modules/guardrail/{pii,injection,
    - TTL 30 ngày tính từ lượt cuối. Job `ChatPurgeScheduler` xóa bản ghi hết hạn mỗi `CHAT_PURGE_INTERVAL_S` giây (mặc định 3600; 0 = tắt).
 
 Log và metric chỉ chứa mã (intent, mode, reason), không chứa văn bản hỏi hay đáp.
+
+## Công cụ chỉ đọc cho chatbot (AI-14)
+
+Code ở `src/modules/chat/personal-tools.ts`. Dùng cho câu hỏi A3 của người đã đăng nhập.
+
+- **Chọn công cụ bằng luật, không dùng LLM.** Danh sách trắng chỉ có 2 công cụ:
+  - Câu có UUID thì gọi `get_my_order`, tức `GET /api/booking/v1/orders/:id`.
+  - Câu nhắc "vé" thì gọi `list_my_tickets`, tức `GET /api/ticket/v1/tickets?limit=5`. Đây là trang đầu, theo thứ tự ticket-service sắp (`id` tăng dần, tức vé cũ trước), nên chat ghi "Một số vé của bạn" và trỏ về `/tickets` khi còn vé khác.
+  - Câu nhắc "đơn" mà không có mã thì trả mẫu `ORDER_ID_REQUIRED`.
+- **Gọi qua Kong bằng chính JWT của người hỏi.** Không dùng internal key. Gốc URL là `CHAT_TOOL_BASE_URL`; bỏ trống thì dùng `CATALOG_BASE_URL`. Timeout `CHAT_TOOL_TIMEOUT_MS`.
+- **Kết quả theo mẫu cố định** (`answer_mode: TEMPLATE`, reason `TOOL_TICKETS` / `TOOL_ORDER`). Kết quả **không vào LLM**. `chat_messages` chỉ lưu `[TOOL_RESULT:<tool>:<reason>]`, log không ghi mã đơn hay token.
+- **Lỗi không làm vỡ chat** (vẫn trả 200):
+  - 404 thành `ORDER_NOT_FOUND`. Booking lọc theo chủ đơn, nên đơn của người khác cũng ra 404.
+  - 401 thành `LOGIN_REQUIRED`.
+  - 5xx hoặc timeout thành `PERSONAL_LOOKUP_UNAVAILABLE`, kèm link `/tickets`.
+- **Rate limit** theo người dùng: `CHAT_TOOL_RATE_LIMIT_PER_MIN` lượt mỗi phút (mặc định 10), giữ trong bộ nhớ. Vượt thì trả `TOOL_RATE_LIMITED`.
 
 ## Đánh giá RAG (AI-07)
 

@@ -10,6 +10,12 @@ import { InMemoryUsageStore } from "../llm/usage-store";
 import { CHAT_PROMPT, loadPrompt } from "./chat-prompt";
 import type { ChatStore, ChatTurn } from "./chat.repository";
 import { ChatService } from "./chat.service";
+import {
+  FixedWindowRateLimiter,
+  type PersonalDataClient,
+  PersonalToolRunner,
+  type TicketPage,
+} from "./personal-tools";
 
 /**
  * Tiêu chí xong của AI-06 (AI_PLAN §4): injection, PII, từ chối, trích nguồn sai, vượt ngân sách,
@@ -55,7 +61,14 @@ class MemoryStore implements ChatStore {
   }
 }
 
-function setup(opts: { chunks?: RetrievedChunk[]; budget?: number; behavior?: MockBehavior } = {}) {
+function setup(
+  opts: {
+    chunks?: RetrievedChunk[];
+    budget?: number;
+    behavior?: MockBehavior;
+    tools?: PersonalToolRunner;
+  } = {},
+) {
   const lines: string[] = [];
   const logger = createLogger("ai-test", {
     level: "trace",
@@ -104,9 +117,10 @@ function setup(opts: { chunks?: RetrievedChunk[]; budget?: number; behavior?: Mo
     supportUrl: "/about",
     prompt: loadPrompt(CHAT_PROMPT.name, CHAT_PROMPT.version),
     logger,
+    personalTools: opts.tools,
   });
-  const ask = (question: string, userId: string | null = null) =>
-    service.ask({ question, sessionId: null, userId });
+  const ask = (question: string, userId: string | null = null, accessToken: string | null = null) =>
+    service.ask({ question, sessionId: null, userId, accessToken });
   return { ask, provider, store, queries, lines };
 }
 
@@ -225,5 +239,69 @@ describe("ChatService (AI-06)", () => {
     expect(res).toMatchObject({ intent: "PERSONAL_ORDER", requires_login: true });
     expect(queries).toHaveLength(0);
     expect(store.turns[0]?.question).not.toContain("\u0000");
+  });
+
+  describe("A3 read-only tools (AI-14)", () => {
+    const TICKET_ID = "5c6d7e8f-0a1b-4c2d-8e3f-405162738495";
+    const page: TicketPage = {
+      items: [
+        {
+          id: TICKET_ID,
+          event_id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          unit_price_vnd: "800000",
+          status: "ACTIVE",
+        },
+      ],
+      next_cursor: null,
+    };
+    function tools(limit = 10) {
+      const tokens: string[] = [];
+      const client: PersonalDataClient = {
+        listTickets: (token) => {
+          tokens.push(token);
+          return Promise.resolve(page);
+        },
+        getOrder: () => Promise.reject(new Error("not used")),
+      };
+      return {
+        runner: new PersonalToolRunner(client, new FixedWindowRateLimiter(limit, 60_000)),
+        tokens,
+      };
+    }
+
+    it("no JWT: asks to log in and never calls a tool", async () => {
+      const t = tools();
+      const { ask } = setup({ tools: t.runner });
+      const res = await ask("Vé của tôi đâu rồi?");
+      expect(res).toMatchObject({ reason: "LOGIN_REQUIRED", requires_login: true });
+      expect(t.tokens).toHaveLength(0);
+    });
+
+    it("JWT: fixed-template result, LLM not called, personal data not stored", async () => {
+      const t = tools();
+      const { ask, provider, store, lines } = setup({ tools: t.runner });
+      const res = await ask("Vé của tôi đâu rồi?", "user-a", "jwt-a");
+      expect(res).toMatchObject({
+        intent: "PERSONAL_ORDER",
+        answer_mode: "TEMPLATE",
+        reason: "TOOL_TICKETS",
+        model: null,
+      });
+      expect(res.answer).toContain("800.000 VND");
+      expect(t.tokens).toEqual(["jwt-a"]);
+      expect(provider.calls).toHaveLength(0);
+      expect(store.turns[0]?.answer).toBe("[TOOL_RESULT:list_my_tickets:TOOL_TICKETS]");
+      expect(lines.join("")).not.toContain(TICKET_ID.slice(0, 8));
+      expect(lines.join("")).not.toContain("jwt-a");
+    });
+
+    it("rate limit per user: over the limit → TOOL_RATE_LIMITED without calling the tool", async () => {
+      const t = tools(1);
+      const { ask } = setup({ tools: t.runner });
+      await ask("Vé của tôi đâu rồi?", "user-a", "jwt-a");
+      const res = await ask("Vé của tôi đâu rồi?", "user-a", "jwt-a");
+      expect(res).toMatchObject({ answer_mode: "TEMPLATE", reason: "TOOL_RATE_LIMITED" });
+      expect(t.tokens).toHaveLength(1);
+    });
   });
 });

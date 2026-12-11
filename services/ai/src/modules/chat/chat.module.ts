@@ -20,6 +20,11 @@ import { ChatFeedbackService } from "./chat-feedback.service";
 import { ChatController } from "./chat.controller";
 import { PgChatStore } from "./chat.repository";
 import { ChatService } from "./chat.service";
+import {
+  FixedWindowRateLimiter,
+  HttpPersonalDataClient,
+  PersonalToolRunner,
+} from "./personal-tools";
 
 /** Lượt xóa đầu chạy sau khi khởi động một chút, không tranh tài nguyên lúc service mới lên. */
 const FIRST_PURGE_DELAY_MS = 60_000;
@@ -98,6 +103,13 @@ export class ChatPurgeScheduler implements OnApplicationBootstrap, OnModuleDestr
           logger,
           metrics: metrics.chat,
           onMasked: (counts) => metrics.ai.countMasked(counts),
+          personalTools: new PersonalToolRunner(
+            new HttpPersonalDataClient(
+              env.CHAT_TOOL_BASE_URL ?? env.CATALOG_BASE_URL,
+              env.CHAT_TOOL_TIMEOUT_MS,
+            ),
+            new FixedWindowRateLimiter(env.CHAT_TOOL_RATE_LIMIT_PER_MIN, 60_000),
+          ),
         }),
     },
     {
