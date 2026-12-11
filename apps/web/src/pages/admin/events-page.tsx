@@ -1,3 +1,4 @@
+import { isSafeImageUrl } from "@/lib/catalog/sale";
 import { EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
 import { useMemo, useState, type FormEvent } from "react";
 import { SeatMapCanvas } from "@/components/seat-map/seat-map-canvas";
@@ -150,8 +151,17 @@ function EventSummary({ event }: { event: Review }) {
       ),
     ],
   ];
+  // EventResponse hiện chỉ có banner_key; hiện ảnh khi BE bổ sung banner_url (xem run report).
+  const bannerUrl = (event as { banner_url?: string | null }).banner_url;
   return (
     <Panel as="article" title={event.title} className="flex-[999_1_26.25rem]">
+      {bannerUrl && isSafeImageUrl(bannerUrl) ? (
+        <img
+          src={bannerUrl}
+          alt={`Banner của ${event.title}`}
+          className="aspect-[16/9] w-full rounded-[0.875rem] bg-field object-cover"
+        />
+      ) : null}
       <InfoGrid items={facts} />
       {rows.map(([name, lines]) => (
         <div key={name} className="flex flex-col gap-2">

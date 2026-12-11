@@ -10,6 +10,7 @@ export function BankAccountForm({
   submitLabel,
   pending,
   withTax = true,
+  withBranch = true,
   extra,
   onSubmit,
   onCancel,
@@ -17,6 +18,8 @@ export function BankAccountForm({
   submitLabel: string;
   pending: boolean;
   withTax?: boolean;
+  /** Ẩn ô chi nhánh (tài khoản người bán resale không có chi nhánh). */
+  withBranch?: boolean;
   /** Trường riêng của từng nơi dùng (ví dụ cổng thanh toán của tài khoản sàn). */
   extra?: ReactNode;
   onSubmit: (fields: BankFields) => void;
@@ -54,12 +57,14 @@ export function BankAccountForm({
           error={errors.bank_name}
         />
       </div>
-      <TextField
-        label="Chi nhánh (không bắt buộc)"
-        value={fields.branch_name}
-        maxLength={120}
-        onChange={(e) => set("branch_name")(e.target.value)}
-      />
+      {withBranch ? (
+        <TextField
+          label="Chi nhánh (không bắt buộc)"
+          value={fields.branch_name}
+          maxLength={120}
+          onChange={(e) => set("branch_name")(e.target.value)}
+        />
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           label="Chủ tài khoản"

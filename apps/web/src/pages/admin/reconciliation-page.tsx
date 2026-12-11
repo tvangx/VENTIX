@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Panel } from "@/components/ui/panel";
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
 import {
+  financeErrorCode,
   financeErrorMessage,
   useClawbacks,
+  useFinanceOverview,
   useRecordSettlement,
   useSettleClawback,
   useSettlements,
@@ -20,7 +23,19 @@ import { AdminPage } from "./admin-layout";
 // (hoàn tiền phát sinh sau khi đã quyết toán). Số tiền nhập là số nguyên VND dương.
 
 const AMOUNT_RE = /^[1-9]\d{0,17}$/;
-const digits = (value: string) => value.replace(/[.\s,]/g, "");
+const MIN_REFERENCE = 3;
+
+/**
+ * Số tiền nhập tay: chỉ chấp nhận chữ số, cho phép khoảng trắng. Dấu `.`/`,` bị từ chối thay vì âm
+ * thầm bỏ đi (nếu bỏ thì "1,5" thành 15, sai gấp 10 lần). Trả null khi không hợp lệ.
+ */
+export function parseVndInput(value: string): string | null {
+  const compact = value.replace(/\s+/g, "");
+  return AMOUNT_RE.test(compact) ? compact : null;
+}
+
+const AMOUNT_ERROR = "Số tiền là số nguyên VND lớn hơn 0, chỉ gồm chữ số (không dùng dấu . hoặc ,)";
+const REFERENCE_ERROR = `Mã giao dịch ngân hàng tối thiểu ${MIN_REFERENCE} ký tự`;
 
 export function AdminReconciliationPage() {
   return (
@@ -39,8 +54,10 @@ const PROVIDERS: SettlementInput["provider"][] = ["VNPAY", "MOMO", "MOCK"];
 
 function Settlements() {
   const list = useSettlements();
+  const overview = useFinanceOverview();
   const record = useRecordSettlement();
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const receivable = vnd(overview.data?.ledger.provider_receivable_vnd);
   const [provider, setProvider] = useState<SettlementInput["provider"]>("VNPAY");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
@@ -49,16 +66,17 @@ function Settlements() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    const parsed = parseVndInput(amount);
     const found: Record<string, string> = {};
-    if (!AMOUNT_RE.test(digits(amount))) found.amount = "Số tiền là số nguyên VND lớn hơn 0";
-    if (!reference.trim()) found.reference = "Nhập mã giao dịch ngân hàng";
+    if (!parsed) found.amount = AMOUNT_ERROR;
+    if (reference.trim().length < MIN_REFERENCE) found.reference = REFERENCE_ERROR;
     if (!periodEnd) found.periodEnd = "Chọn ngày cuối kỳ";
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0 || !parsed) return;
     record.mutate(
       {
         provider,
-        amount_vnd: digits(amount),
+        amount_vnd: parsed,
         bank_reference: reference.trim(),
         period_end: new Date(`${periodEnd}T23:59:59+07:00`).toISOString(),
       },
@@ -73,6 +91,7 @@ function Settlements() {
 
   return (
     <Panel title="Tiền cổng thanh toán về ngân hàng sàn">
+      <Prerequisites overview={overview} />
       <form noValidate onSubmit={submit} className="grid max-w-3xl gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Cổng thanh toán
@@ -88,13 +107,26 @@ function Settlements() {
             ))}
           </select>
         </label>
-        <TextField
-          label="Số tiền (VND)"
-          inputMode="numeric"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          error={errors.amount}
-        />
+        <div className="flex flex-col gap-1.5">
+          <TextField
+            label="Số tiền (VND)"
+            inputMode="numeric"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            error={errors.amount}
+          />
+          {receivable > 0 ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="self-start"
+              onClick={() => setAmount(String(receivable))}
+            >
+              Điền tối đa: {formatVnd(receivable)}
+            </Button>
+          ) : null}
+        </div>
         <TextField
           label="Mã giao dịch ngân hàng"
           value={reference}
@@ -110,13 +142,36 @@ function Settlements() {
           error={errors.periodEnd}
         />
         <div className="flex flex-col gap-3 sm:col-span-2">
-          {record.isError ? <Alert>{financeErrorMessage(record.error)}</Alert> : null}
+          {record.isError ? (
+            <Alert
+              action={
+                financeErrorCode(record.error) === "PLATFORM_ACCOUNT_NOT_CONFIGURED" ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/admin/finance">Sang Tài chính</Link>
+                  </Button>
+                ) : undefined
+              }
+            >
+              {financeErrorMessage(record.error)}
+            </Alert>
+          ) : null}
           <Button type="submit" className="self-start" disabled={record.isPending}>
             {record.isPending ? "Đang ghi…" : "Ghi nhận tiền đã về"}
           </Button>
         </div>
       </form>
-      {rows.length === 0 ? (
+      {list.isError ? (
+        <Alert
+          action={
+            <Button type="button" variant="paper" size="sm" onClick={() => void list.refetch()}>
+              Thử lại
+            </Button>
+          }
+        >
+          Lỗi: chưa tải được danh sách đợt đối soát. Danh sách trống bên dưới không có nghĩa là chưa
+          có đợt nào.
+        </Alert>
+      ) : rows.length === 0 ? (
         list.isPending ? null : (
           <EmptyState>Chưa có đợt đối soát nào.</EmptyState>
         )
@@ -140,7 +195,82 @@ function Settlements() {
           ))}
         </ul>
       )}
+      <LoadMore query={list} />
     </Panel>
+  );
+}
+
+/** Nút "Xem thêm" cho danh sách phân trang theo con trỏ. */
+function LoadMore({
+  query,
+}: {
+  query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown };
+}) {
+  if (!query.hasNextPage) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="self-center"
+      disabled={query.isFetchingNextPage}
+      onClick={() => void query.fetchNextPage()}
+    >
+      {query.isFetchingNextPage ? "Đang tải…" : "Xem thêm"}
+    </Button>
+  );
+}
+
+/** Điều kiện trước khi ghi nhận tiền về: tài khoản sàn, khóa mã hóa, công nợ phải thu, quỹ sàn. */
+function Prerequisites({ overview }: { overview: ReturnType<typeof useFinanceOverview> }) {
+  if (overview.isPending) return null;
+  if (overview.isError || !overview.data) {
+    return (
+      <Alert tone="warning">
+        Chưa tải được tình trạng quỹ sàn nên chưa kiểm tra được điều kiện ghi nhận. Bạn vẫn có thể
+        ghi nhận, máy chủ sẽ kiểm tra lại.
+      </Alert>
+    );
+  }
+  const { config, platform_account: account, ledger } = overview.data;
+  const receivable = vnd(ledger.provider_receivable_vnd);
+  return (
+    <div className="flex flex-col gap-3">
+      {!config.bank_encryption_configured ? (
+        <Alert tone="warning" title="Máy chủ chưa cấu hình khóa mã hóa số tài khoản">
+          Việc lưu tài khoản ngân hàng sẽ báo lỗi cho tới khi quản trị hệ thống đặt
+          FINANCE_BANK_ENCRYPTION_KEYS.
+        </Alert>
+      ) : null}
+      <ul
+        aria-label="Điều kiện ghi nhận tiền về"
+        className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm"
+      >
+        <li>
+          {account ? "✓" : "✗"} Tài khoản ngân hàng của sàn:{" "}
+          {account ? (
+            <b>{account.account_number_masked}</b>
+          ) : (
+            <>
+              <b>chưa cấu hình</b>.{" "}
+              <Link to="/admin/finance" className="font-bold text-link">
+                Cấu hình ở mục Tài chính
+              </Link>
+            </>
+          )}
+        </li>
+        <li>
+          {receivable > 0 ? "✓" : "✗"} Công nợ phải thu từ cổng thanh toán:{" "}
+          <b className="tabular-nums">{formatVnd(receivable)}</b>
+          {receivable > 0
+            ? " (số tiền ghi nhận tối đa)"
+            : ": không còn khoản nào chờ về, máy chủ sẽ từ chối ghi nhận thêm"}
+        </li>
+        <li>
+          Quỹ sàn hiện có:{" "}
+          <b className="tabular-nums">{formatVnd(vnd(ledger.platform_cash_vnd))}</b>
+        </li>
+      </ul>
+    </div>
   );
 }
 
@@ -162,6 +292,16 @@ function Clawbacks() {
         <p role="status" className="m-0">
           Đang tải…
         </p>
+      ) : list.isError && rows.length === 0 ? (
+        <Alert
+          action={
+            <Button type="button" variant="paper" size="sm" onClick={() => void list.refetch()}>
+              Thử lại
+            </Button>
+          }
+        >
+          Lỗi: chưa tải được danh sách công nợ. Danh sách trống không có nghĩa là không có công nợ.
+        </Alert>
       ) : rows.length === 0 ? (
         <EmptyState>Không có công nợ nào.</EmptyState>
       ) : (
@@ -171,6 +311,7 @@ function Clawbacks() {
           ))}
         </ul>
       )}
+      <LoadMore query={list} />
     </Panel>
   );
 }
@@ -185,13 +326,13 @@ function ClawbackRow({ clawback }: { clawback: Clawback }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const value = digits(amount);
-    if (!AMOUNT_RE.test(value) || Number(value) > available) {
-      setError(`Số tiền từ 1 tới ${formatVnd(available)}`);
+    const value = parseVndInput(amount);
+    if (!value || Number(value) > available) {
+      setError(`Số tiền từ 1 tới ${formatVnd(available)}, chỉ gồm chữ số`);
       return;
     }
-    if (!reference.trim()) {
-      setError("Nhập mã giao dịch ngân hàng");
+    if (reference.trim().length < MIN_REFERENCE) {
+      setError(REFERENCE_ERROR);
       return;
     }
     setError(undefined);

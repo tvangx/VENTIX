@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
 import { formatDayMonth, formatTime, formatVnd, vnParts } from "@/lib/catalog/format";
-import { bannerSrc, cardStatusLabel, type CatalogCard } from "@/lib/catalog/sale";
+import { thumbnailSrc, cardStatusLabel, type CatalogCard } from "@/lib/catalog/sale";
 
 // Thẻ sự kiện dạng tấm vé (V-105 "Thẻ sự kiện"): bìa ảnh hoặc poster chữ, đường xé có hai lỗ
 // khuyết, thẻ xoay nhẹ và thẳng lại khi rê chuột/focus.
@@ -27,7 +27,7 @@ function whenText(card: CatalogCard): string {
 }
 
 export function EventTicketCard({ card, index }: { card: CatalogCard; index: number }) {
-  const src = bannerSrc(card.banner_key, card.banner_url);
+  const src = thumbnailSrc(card);
   const cover = COVERS[index % COVERS.length];
   return (
     <Link

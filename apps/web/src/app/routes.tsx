@@ -7,6 +7,7 @@ import { Navigate, type RouteObject } from "react-router-dom";
 import { RootLayout } from "@/components/layout/root-layout";
 import { GuestOnly, RequireAuth } from "@/components/layout/route-guards";
 import { AccountPage } from "@/pages/account";
+import { AccountPayoutsPage } from "@/pages/account-payouts";
 import { AuthCallbackPage } from "@/pages/auth/auth-callback";
 import { AuthPage } from "@/pages/auth/auth-page";
 import { EventDetailPage } from "@/pages/event/event-detail-page";
@@ -59,6 +60,7 @@ export const routes: RouteObject[] = guarded([
           { path: "tickets", element: <TicketsPage /> },
           { path: "notifications", element: <NotificationsPage /> },
           { path: "account", element: <AccountPage /> },
+          { path: "account/payouts", element: <AccountPayoutsPage /> },
         ],
       },
       { path: "*", element: <NotFoundPage /> },
@@ -177,6 +179,12 @@ export const routes: RouteObject[] = guarded([
             path: "payouts/:id",
             lazy: async () => ({
               Component: (await import("@/pages/admin/payouts-page")).AdminPayoutDetailPage,
+            }),
+          },
+          {
+            path: "resale-payouts",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/resale-payouts-page")).AdminResalePayoutsPage,
             }),
           },
           {

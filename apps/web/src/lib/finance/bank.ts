@@ -21,6 +21,9 @@ export const EMPTY_BANK: BankFields = {
   note: "",
 };
 
+/** Số tài khoản như server chuẩn hóa: bỏ khoảng trắng và dấu gạch ngang (ví dụ "0011-0022 3344"). */
+export const normalizeAccountNumber = (value: string) => value.replace(/[\s-]+/g, "");
+
 /** Bỏ trường rỗng và khoảng trắng, đúng dạng body của API. */
 export function bankBody(fields: BankFields) {
   const clean = (value: string) => value.trim() || undefined;
@@ -29,7 +32,7 @@ export function bankBody(fields: BankFields) {
     bank_name: fields.bank_name.trim(),
     branch_name: clean(fields.branch_name),
     account_holder_name: fields.account_holder_name.trim(),
-    account_number: fields.account_number.replace(/\s+/g, ""),
+    account_number: normalizeAccountNumber(fields.account_number),
     tax_code: clean(fields.tax_code),
     note: clean(fields.note),
   };
