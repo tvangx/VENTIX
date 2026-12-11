@@ -168,7 +168,7 @@ export class RefundService {
       )[0];
     });
   }
-  // Đọc thuần không ghi audit: trước đây mỗi lần mở trang đẩy một AuditRecorded vào Outbox (ADR-0030).
+  // Đọc thuần không ghi audit: trước đây mỗi lần mở trang đẩy một AuditRecorded vào Outbox (ADR-0031).
   async batchProgress(user: AuthUser, id: string): Promise<View> {
     return this.repo.db.transaction(async (exec) => {
       const [batch] = await exec.query<{ event_id: string }>(

@@ -59,7 +59,7 @@ export const envSchema = z
     REFUND_LEASE_MS: z.coerce.number().int().min(1000).max(300000).default(30000),
     REFUND_BACKOFF_MS: z.coerce.number().int().min(1).max(3600000).default(1000),
     REFUND_BACKOFF_MAX_MS: z.coerce.number().int().min(1).max(86400000).default(60000),
-    /** Job đối soát payment PENDING với cổng (ADR-0030). Mặc định tắt; bật ở dev/demo hoặc khi đã xác minh sandbox. */
+    /** Job đối soát payment PENDING với cổng (ADR-0031). Mặc định tắt; bật ở dev/demo hoặc khi đã xác minh sandbox. */
     PAYMENT_RECONCILIATION_ENABLED: z
       .enum(["true", "false"])
       .default("false")

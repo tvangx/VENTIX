@@ -1,4 +1,4 @@
--- Gateway reconciliation (ADR-0030). Additive only; no existing data is rewritten.
+-- Gateway reconciliation (ADR-0031). Additive only; no existing data is rewritten.
 
 -- AlterTable
 ALTER TABLE "payments" ADD COLUMN "last_reconciled_at" TIMESTAMPTZ(6);

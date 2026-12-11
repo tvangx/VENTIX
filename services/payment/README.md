@@ -135,7 +135,7 @@ pnpm format:check && pnpm build
 Unit có vector Python hmac/hashlib độc lập. Integration/concurrency dùng PostgreSQL thật;
 luồng worker dùng Kafka thật trong Testcontainers. Cần Docker; dùng lại image có sẵn trong repo.
 DB có sáu bảng nghiệp vụ theo ERD cùng Outbox/Inbox. Payables giữ PK kép và thêm UUID unique.
-T-401 bổ sung refund toàn phần cho ORDER; đối soát payment với cổng nằm ở mục "Đối soát với cổng" bên dưới (ADR-0030).
+T-401 bổ sung refund toàn phần cho ORDER; đối soát payment với cổng nằm ở mục "Đối soát với cổng" bên dưới (ADR-0031).
 Resale dùng chung IPN, mock worker và Outbox với ORDER; sự kiện kết quả có
 `purpose=RESALE`, `resale_order_id` và không có `order_id`.
 Booking consumers, expiry sweeper, bù trừ thuộc T-303.
@@ -149,7 +149,7 @@ tiền nhầm order. Callback thất bại trùng cũng chỉ phát PaymentFaile
 Định dạng phản hồi giữ theo [tài liệu chính thức VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
 Booking xử lý success đến muộn và phát LATE_PAYMENT trong T-303; T-401 tự tạo refund khi nhận sự kiện này.
 
-## Đối soát với cổng (ADR-0030)
+## Đối soát với cổng (ADR-0031)
 
 Payment `PENDING` mà IPN không tới được hỏi lại cổng (VNPay `querydr`; MOCK đọc `mock_data`). Kết quả đi qua
 `PaymentService.receive` — cùng đường IPN (khóa dòng, cập nhật có điều kiện, Outbox cùng transaction),
@@ -174,7 +174,7 @@ Nhiều instance: khóa advisory `pg_try_advisory_lock` chọn một leader mỗ
 Metric: `payment_reconciliation_runs_total{trigger,result}`, `payment_reconciliation_payments_total{outcome}`,
 `payment_reconciliation_last_run_timestamp_seconds`, `payment_reconciliation_last_run_duration_seconds`.
 Log có `request_id` = id lần chạy. VNPay: `VNPAY_ENABLED=true` là đủ để query (dùng `VNPAY_REFUND_URL` làm endpoint
-`merchant_webapi`); phần chưa xác minh với sandbox thật nằm trong ADR-0030.
+`merchant_webapi`); phần chưa xác minh với sandbox thật nằm trong ADR-0031.
 
 API (chỉ ADMIN toàn hệ thống — ADMIN có `organizer_id` bị 403; số tiền là chuỗi VND nguyên):
 

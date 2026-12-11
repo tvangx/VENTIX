@@ -1,4 +1,4 @@
-# ADR-0030: Đối soát payment với cổng thanh toán
+# ADR-0031: Đối soát payment với cổng thanh toán
 
 - **Trạng thái:** Đã chấp nhận — chủ dự án cho phép tự quyết các chính sách bên dưới (phiên `feat/payment-gateway-reconcile`, 2026-12-11).
 - **Liên quan:** ADR-0005, ADR-0009, ADR-0020; `architecture-v2.md` mục "Reconciliation". Không đổi `event-contracts`.
