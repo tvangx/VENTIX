@@ -31,6 +31,24 @@ const MIN_REFERENCE = 3;
  * Số tiền nhập tay: chỉ chấp nhận chữ số, cho phép khoảng trắng. Dấu `.`/`,` bị từ chối thay vì âm
  * thầm bỏ đi (nếu bỏ thì "1,5" thành 15, sai gấp 10 lần). Trả null khi không hợp lệ.
  */
+const VN_OFFSET_MS = 7 * 3600_000;
+/** Lệch đồng hồ trình duyệt/server: lùi một chút để `period_end` không bị coi là tương lai. */
+const CLOCK_SKEW_MS = 60_000;
+
+/** Ngày hôm nay theo giờ Việt Nam (YYYY-MM-DD), dùng làm `max` của ô chọn ngày cuối kỳ. */
+export function todayInVietnam(now: Date = new Date()): string {
+  return new Date(now.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Cuối kỳ đối soát = hết ngày đã chọn (giờ VN), nhưng không vượt quá hiện tại: chọn hôm nay thì
+ * 23:59:59 còn ở tương lai và finance trả INVALID_PERIOD (period_end không được ở tương lai).
+ */
+export function periodEndIso(day: string, now: Date = new Date()): string {
+  const endOfDay = new Date(`${day}T23:59:59+07:00`).getTime();
+  return new Date(Math.min(endOfDay, now.getTime() - CLOCK_SKEW_MS)).toISOString();
+}
+
 export function parseVndInput(value: string): string | null {
   const compact = value.replace(/\s+/g, "");
   return AMOUNT_RE.test(compact) ? compact : null;
@@ -118,7 +136,7 @@ function Settlements() {
         amount_vnd: parsed,
         fee_amount_vnd: fee.replace(/\s+/g, "") || "0",
         bank_reference: reference.trim(),
-        period_end: new Date(`${periodEnd}T23:59:59+07:00`).toISOString(),
+        period_end: periodEndIso(periodEnd),
       },
       {
         onSuccess: () => {
@@ -186,6 +204,7 @@ function Settlements() {
         <TextField
           label="Cuối kỳ đối soát"
           type="date"
+          max={todayInVietnam()}
           value={periodEnd}
           onChange={(e) => setPeriodEnd(e.target.value)}
           error={errors.periodEnd}
