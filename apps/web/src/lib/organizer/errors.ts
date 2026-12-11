@@ -1,5 +1,6 @@
 import { isAxiosError } from "axios";
 import { toProblem } from "@/lib/api";
+import { ImageTooLargeError, StorageUploadError } from "./storage-error";
 
 // Mã lỗi của event-service (organizer) → câu tiếng Việt cho người tổ chức.
 const MESSAGES: Record<string, string> = {
@@ -33,6 +34,9 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function organizerErrorMessage(error: unknown): string {
+  if (error instanceof StorageUploadError || error instanceof ImageTooLargeError) {
+    return error.message;
+  }
   const problem = toProblem(error);
   const known = problem && MESSAGES[problem.code];
   if (known) return known;

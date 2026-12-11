@@ -1,5 +1,6 @@
 import type { SeatMapBackground, SeatMapCanvasSize } from "@/lib/seatmap/layout";
-import { putFile } from "./banner-upload";
+import { newUuid } from "@/lib/uuid";
+import { assertWithinServerLimit, putFile } from "./banner-upload";
 import { organizerApi } from "./tenant";
 
 // Ảnh nền sơ đồ ghế (#106 phần 3): presign → PUT thẳng MinIO → confirm. Server chuyển ảnh sang WebP
@@ -11,12 +12,17 @@ type ImageType = (typeof SEAT_MAP_IMAGE_TYPES)[number];
 const isImageType = (type: string): type is ImageType =>
   (SEAT_MAP_IMAGE_TYPES as readonly string[]).includes(type);
 
-const key = () => ({ "Idempotency-Key": crypto.randomUUID() });
+const key = () => ({ "Idempotency-Key": newUuid() });
 
-/** Địa chỉ công khai của ảnh đã lưu (bucket MinIO phục vụ prefix `public/`). */
-export function seatMapImageUrl(imageKey: string): string {
-  const base = import.meta.env.VITE_PUBLIC_ASSET_BASE_URL ?? "http://localhost:9000/event-banners";
-  return `${base.replace(/\/+$/, "")}/${imageKey}`;
+/**
+ * Địa chỉ công khai của ảnh nền đã lưu. Ưu tiên URL server đã trả (`background_url` của sơ đồ,
+ * `image_url` sau khi tải lên); chỉ khi thiếu mới dựng từ `VITE_PUBLIC_ASSET_BASE_URL` (nếu có cấu hình).
+ * Không còn mặc định `localhost:9000` vì trên môi trường thật nó trỏ nhầm về máy người dùng.
+ */
+export function seatMapImageUrl(imageKey: string, serverUrl?: string | null): string {
+  if (serverUrl) return serverUrl;
+  const base = import.meta.env.VITE_PUBLIC_ASSET_BASE_URL;
+  return base ? `${base.replace(/\/+$/, "")}/${imageKey}` : "";
 }
 
 export async function uploadSeatMapImage(eventId: string, file: File) {
@@ -26,6 +32,7 @@ export async function uploadSeatMapImage(eventId: string, file: File) {
     body: { content_type: file.type, size_bytes: file.size },
     headers: key(),
   });
+  assertWithinServerLimit(ticket, file);
   await putFile(ticket, file);
   return organizerApi.post("/v1/organizer/events/{eventId}/seat-map-image/confirm", {
     path: { eventId },
