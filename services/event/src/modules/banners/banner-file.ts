@@ -37,6 +37,11 @@ export function thumbnailKeyFor(bannerKey: string | null): string | null {
     : null;
 }
 
+/** Khóa banner công khai do confirm sinh cho đúng sự kiện này (không nhận khóa của sự kiện khác). */
+export function isBannerKeyOf(eventId: string, key: string): boolean {
+  return PUBLIC_BANNER.test(key) && key.startsWith(`public/events/${eventId.toLowerCase()}/`);
+}
+
 /** Nhận dạng định dạng theo byte đầu; không tin Content-Type do client gửi. */
 export function sniffContentType(head: Buffer): BannerContentType | null {
   return BANNER_CONTENT_TYPES.find((type) => matchesMagicBytes(type, head)) ?? null;

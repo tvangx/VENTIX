@@ -4005,6 +4005,18 @@
             "maxLength": 512,
             "nullable": true
           },
+          "banner_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "URL ảnh banner công khai; null khi chưa có ảnh hoặc chưa cấu hình kho ảnh"
+          },
+          "thumbnail_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "URL thumbnail WebP; null khi banner chưa qua xử lý ảnh (khóa seed/cũ)"
+          },
           "start_at": {
             "type": "string",
             "format": "date-time"
@@ -4025,6 +4037,8 @@
           "title",
           "description",
           "banner_key",
+          "banner_url",
+          "thumbnail_url",
           "start_at",
           "end_at"
         ]
@@ -4797,6 +4811,18 @@
             "maxLength": 512,
             "nullable": true
           },
+          "banner_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "URL ảnh banner công khai; null khi chưa có ảnh hoặc chưa cấu hình kho ảnh"
+          },
+          "thumbnail_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "URL thumbnail WebP; null khi banner chưa qua xử lý ảnh (khóa seed/cũ)"
+          },
           "start_at": {
             "type": "string",
             "format": "date-time"
@@ -4840,6 +4866,8 @@
           "title",
           "description",
           "banner_key",
+          "banner_url",
+          "thumbnail_url",
           "start_at",
           "end_at",
           "venue",
@@ -4911,14 +4939,6 @@
             "maxLength": 512,
             "nullable": true
           },
-          "start_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "end_at": {
-            "type": "string",
-            "format": "date-time"
-          },
           "banner_url": {
             "type": "string",
             "format": "uri",
@@ -4930,6 +4950,14 @@
             "format": "uri",
             "nullable": true,
             "description": "URL thumbnail WebP; null khi banner chưa qua xử lý ảnh (khóa seed/cũ)"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_at": {
+            "type": "string",
+            "format": "date-time"
           },
           "venue_name": {
             "type": "string"
@@ -4966,10 +4994,10 @@
           "title",
           "description",
           "banner_key",
-          "start_at",
-          "end_at",
           "banner_url",
           "thumbnail_url",
+          "start_at",
+          "end_at",
           "venue_name",
           "venue_address",
           "min_ticket_price_vnd",
@@ -5038,14 +5066,6 @@
             "maxLength": 512,
             "nullable": true
           },
-          "start_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "end_at": {
-            "type": "string",
-            "format": "date-time"
-          },
           "banner_url": {
             "type": "string",
             "format": "uri",
@@ -5057,6 +5077,14 @@
             "format": "uri",
             "nullable": true,
             "description": "URL thumbnail WebP; null khi banner chưa qua xử lý ảnh (khóa seed/cũ)"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_at": {
+            "type": "string",
+            "format": "date-time"
           },
           "venue": {
             "$ref": "#/components/schemas/VenueResponse"
@@ -5093,10 +5121,10 @@
           "title",
           "description",
           "banner_key",
-          "start_at",
-          "end_at",
           "banner_url",
           "thumbnail_url",
+          "start_at",
+          "end_at",
           "venue",
           "ticket_classes",
           "sale_phases",

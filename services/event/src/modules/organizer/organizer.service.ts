@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { Logger, ProblemException } from "@ticketing/common";
 import { ENV, LOGGER } from "../../app.tokens";
 import type { Env } from "../../config/env.schema";
+import { isBannerKeyOf } from "../banners/banner-file";
 import { BannerStorage } from "../banners/banner.storage";
 import { isSeatMapImageKeyOf } from "../seat-map-image/seat-map-image-file";
 import type {
@@ -38,6 +39,14 @@ function invalidBackgroundKey() {
     "INVALID_BACKGROUND",
     400,
     "image_key không thuộc sự kiện này; hãy dùng image_key do bước confirm trả về",
+  );
+}
+
+function invalidBannerKey() {
+  return new ProblemException(
+    "INVALID_BANNER_KEY",
+    422,
+    "banner_key phải là null hoặc khóa do bước confirm banner của chính sự kiện này trả về",
   );
 }
 
@@ -154,24 +163,45 @@ export class OrganizerService {
   }
 
   async listEvents(tenant: string, query: PageQuery) {
-    return page(await this.repo.listEvents(tenant, query), query, eventResponse);
+    return page(await this.repo.listEvents(tenant, query), query, (row) =>
+      eventResponse(row, this.env.PUBLIC_ASSET_BASE_URL),
+    );
   }
 
   async getEvent(tenant: string, id: string) {
-    return eventResponse(required(await this.repo.event(tenant, id)));
+    return eventResponse(
+      required(await this.repo.event(tenant, id)),
+      this.env.PUBLIC_ASSET_BASE_URL,
+    );
   }
 
   createEvent(tenant: string, dto: CreateEventDto, key: string | undefined) {
+    // Chưa có event id nên chưa thể có khóa banner hợp lệ; banner được gắn qua upload flow.
+    if (dto.banner_key) throw invalidBannerKey();
     return this.writes.run(tenant, key, "POST " + "events", dto, async (tx) =>
-      eventResponse(await this.repo.createEvent(tx, tenant, dto)),
+      eventResponse(await this.repo.createEvent(tx, tenant, dto), this.env.PUBLIC_ASSET_BASE_URL),
     );
   }
 
   updateEvent(tenant: string, id: string, dto: UpdateEventDto, key: string | undefined) {
     requireChanges(dto);
-    return this.writes.run(tenant, key, "PATCH " + "events" + "/" + id, dto, async (tx) =>
-      eventResponse(await this.repo.updateEvent(tx, tenant, id, dto)),
-    );
+    return this.writes.run(tenant, key, "PATCH " + "events" + "/" + id, dto, async (tx) => {
+      if (dto.banner_key) {
+        // Cho phép gửi lại khóa hiện tại (client echo nguyên đối tượng, kể cả khóa seed).
+        const current = await tx.event.findFirst({
+          where: { id, organizerId: tenant },
+          select: { bannerKey: true },
+        });
+        if (!current) throw notFound();
+        if (dto.banner_key !== current.bannerKey && !isBannerKeyOf(id, dto.banner_key)) {
+          throw invalidBannerKey();
+        }
+      }
+      return eventResponse(
+        await this.repo.updateEvent(tx, tenant, id, dto),
+        this.env.PUBLIC_ASSET_BASE_URL,
+      );
+    });
   }
 
   deleteEvent(tenant: string, id: string, version: number, key: string | undefined) {

@@ -83,7 +83,7 @@ export class PublicCatalogService {
     const load = async () => {
       const rows = await this.repo.list(query, now, cursor);
       const result = page(rows, query, (row) => ({
-        ...eventResponse(row),
+        ...eventResponse(row, undefined),
         venue_name: row.venueName,
         venue_address: row.venueAddress,
         min_ticket_price_vnd: row.minPrice === null ? null : Number(row.minPrice),
@@ -125,7 +125,7 @@ export class PublicCatalogService {
       const row = await this.repo.detail(id);
       if (!row) return null;
       return {
-        ...eventResponse(row),
+        ...eventResponse(row, undefined),
         venue: venueResponse(row.venue),
         ticket_classes: row.ticketClasses.map(ticketClassResponse),
         sale_phases: row.salePhases.map(salePhaseResponse),

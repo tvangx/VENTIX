@@ -592,6 +592,16 @@ export interface components {
             title: string;
             description: string;
             banner_key: string | null;
+            /**
+             * Format: uri
+             * @description URL ảnh banner công khai; null khi chưa có ảnh hoặc chưa cấu hình kho ảnh
+             */
+            banner_url: string | null;
+            /**
+             * Format: uri
+             * @description URL thumbnail WebP; null khi banner chưa qua xử lý ảnh (khóa seed/cũ)
+             */
+            thumbnail_url: string | null;
             /** Format: date-time */
             start_at: string;
             /** Format: date-time */
@@ -834,6 +844,16 @@ export interface components {
             title: string;
             description: string;
             banner_key: string | null;
+            /**
+             * Format: uri
+             * @description URL ảnh banner công khai; null khi chưa có ảnh hoặc chưa cấu hình kho ảnh
+             */
+            banner_url: string | null;
+            /**
+             * Format: uri
+             * @description URL thumbnail WebP; null khi banner chưa qua xử lý ảnh (khóa seed/cũ)
+             */
+            thumbnail_url: string | null;
             /** Format: date-time */
             start_at: string;
             /** Format: date-time */
@@ -866,10 +886,6 @@ export interface components {
             title: string;
             description: string;
             banner_key: string | null;
-            /** Format: date-time */
-            start_at: string;
-            /** Format: date-time */
-            end_at: string;
             /**
              * Format: uri
              * @description URL ảnh banner công khai; null khi chưa có ảnh hoặc chưa cấu hình kho ảnh
@@ -880,6 +896,10 @@ export interface components {
              * @description URL thumbnail WebP; null khi banner chưa qua xử lý ảnh (khóa seed/cũ)
              */
             thumbnail_url: string | null;
+            /** Format: date-time */
+            start_at: string;
+            /** Format: date-time */
+            end_at: string;
             venue_name: string;
             venue_address: string;
             min_ticket_price_vnd: number | null;
@@ -910,10 +930,6 @@ export interface components {
             title: string;
             description: string;
             banner_key: string | null;
-            /** Format: date-time */
-            start_at: string;
-            /** Format: date-time */
-            end_at: string;
             /**
              * Format: uri
              * @description URL ảnh banner công khai; null khi chưa có ảnh hoặc chưa cấu hình kho ảnh
@@ -924,6 +940,10 @@ export interface components {
              * @description URL thumbnail WebP; null khi banner chưa qua xử lý ảnh (khóa seed/cũ)
              */
             thumbnail_url: string | null;
+            /** Format: date-time */
+            start_at: string;
+            /** Format: date-time */
+            end_at: string;
             venue: components["schemas"]["VenueResponse"];
             ticket_classes: components["schemas"]["TicketClassResponse"][];
             sale_phases: components["schemas"]["SalePhaseResponse"][];

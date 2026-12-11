@@ -7,7 +7,7 @@ import type {
   TicketClass,
   Venue,
 } from "../../../generated/client";
-import { publicAssetUrl } from "../banners/banner-file";
+import { publicAssetUrl, thumbnailKeyFor } from "../banners/banner-file";
 import { MAX_DB_INT, type PageQuery } from "./organizer.dto";
 import { backgroundKeyOf } from "./seat-map.layout";
 
@@ -71,6 +71,20 @@ export class EventResponse extends ResourceResponse {
   @ApiProperty({ maxLength: 255 }) title!: string;
   @ApiProperty({ maxLength: 10000 }) description!: string;
   @ApiProperty({ type: String, maxLength: 512, nullable: true }) banner_key!: string | null;
+  @ApiProperty({
+    type: String,
+    format: "uri",
+    nullable: true,
+    description: "URL ảnh banner công khai; null khi chưa có ảnh hoặc chưa cấu hình kho ảnh",
+  })
+  banner_url!: string | null;
+  @ApiProperty({
+    type: String,
+    format: "uri",
+    nullable: true,
+    description: "URL thumbnail WebP; null khi banner chưa qua xử lý ảnh (khóa seed/cũ)",
+  })
+  thumbnail_url!: string | null;
   @ApiProperty({ format: "date-time" }) start_at!: string;
   @ApiProperty({ format: "date-time" }) end_at!: string;
 }
@@ -80,7 +94,8 @@ export class EventPage {
   @ApiProperty({ type: String, format: "uuid", nullable: true }) next_cursor!: string | null;
 }
 
-export function eventResponse(row: Event) {
+/** `assetBaseUrl` là PUBLIC_ASSET_BASE_URL; `undefined` cho đường có cache (URL tính sau cache). */
+export function eventResponse(row: Event, assetBaseUrl: string | undefined) {
   return {
     ...resource(row),
     organizer_id: row.organizerId,
@@ -88,6 +103,8 @@ export function eventResponse(row: Event) {
     title: row.title,
     description: row.description,
     banner_key: row.bannerKey,
+    banner_url: publicAssetUrl(assetBaseUrl, row.bannerKey),
+    thumbnail_url: publicAssetUrl(assetBaseUrl, thumbnailKeyFor(row.bannerKey)),
     status: row.status,
     start_at: row.startAt.toISOString(),
     end_at: row.endAt.toISOString(),

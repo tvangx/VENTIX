@@ -116,9 +116,66 @@ describe("S-605 banner upload (presign, PUT, confirm)", () => {
       expect(staged(event.id, uploadId)).toBe(false);
 
       const read = await app.http.get(`${EVENTS}/${event.id}`).auth(token, { type: "bearer" });
-      expect(read.body).toMatchObject({ banner_key, version: event.version + 1 });
+      expect(read.body).toMatchObject({
+        banner_key,
+        banner_url,
+        thumbnail_url,
+        version: event.version + 1,
+      });
+      const list = await app.http.get(EVENTS).auth(token, { type: "bearer" });
+      expect(list.body.items.find((item: { id: string }) => item.id === event.id)).toMatchObject({
+        banner_url,
+        thumbnail_url,
+      });
     },
   );
+
+  it("returns max_bytes equal to UPLOAD_MAX_BYTES from presign", async () => {
+    const { id } = await createEvent();
+    const png = await realImage("png");
+    const res = await presign(id, "image/png", png);
+    expect(res.status).toBe(201);
+    expect(res.body.max_bytes).toBe(MAX);
+  });
+
+  it("accepts only own-upload banner_key in PATCH and rejects others with 422", async () => {
+    const event = await createEvent();
+    const other = await createEvent();
+    const uploadId = await upload(event.id, await realImage("png"));
+    const ok = await confirm(event.id, uploadId, event.version);
+    const otherUpload = await upload(other.id, await realImage("png"));
+    const otherOk = await confirm(other.id, otherUpload, other.version);
+    const patch = (id: string, body: object) =>
+      app.http
+        .patch(`${EVENTS}/${id}`)
+        .auth(token, { type: "bearer" })
+        .set("Idempotency-Key", randomUUID())
+        .send(body);
+
+    for (const bad of [otherOk.body.banner_key, "seed/banners/a.jpg", "https://evil.test/x.webp"]) {
+      const res = await patch(event.id, { version: ok.body.version, banner_key: bad });
+      expect(res.status).toBe(422);
+      expect(res.type).toBe("application/problem+json");
+      expect(res.body.code).toBe("INVALID_BANNER_KEY");
+    }
+    // Gửi lại đúng khóa hiện tại (client echo) vẫn được.
+    const echo = await patch(event.id, {
+      version: ok.body.version,
+      banner_key: ok.body.banner_key,
+      title: "Echo",
+    });
+    expect(echo.status).toBe(200);
+    expect(echo.body.banner_url).toBe(ok.body.banner_url);
+    // Gỡ banner bằng null.
+    const cleared = await patch(event.id, { version: echo.body.version, banner_key: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body).toMatchObject({ banner_key: null, banner_url: null, thumbnail_url: null });
+    // Không cho gán banner_key tuỳ ý lúc tạo.
+    const venue = await post(VENUES, venueInput).expect(201);
+    await post(EVENTS, { ...eventInput(venue.body.id), banner_key: ok.body.banner_key }).expect(
+      422,
+    );
+  });
 
   it("validates presign input and hides other tenants' events", async () => {
     const { id } = await createEvent();
