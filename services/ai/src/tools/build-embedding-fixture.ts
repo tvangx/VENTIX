@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
 import { createLogger, loadEnv } from "@ticketing/common";
@@ -71,18 +71,43 @@ async function main(): Promise<void> {
   });
   try {
     const embedder = app.get<Embedder>(EMBEDDER);
+    const out = arg("out") ?? DEFAULT_FIXTURE_PATH;
+    const fresh = process.argv.includes("--fresh");
+    let reusedVectors: Record<string, string> = {};
+    if (!fresh && existsSync(out)) {
+      try {
+        const existing = JSON.parse(readFileSync(out, "utf8")) as Partial<EmbeddingFixtureFile>;
+        if (
+          existing.model === embedder.model &&
+          existing.dim === embedder.dim &&
+          existing.vectors &&
+          typeof existing.vectors === "object"
+        ) {
+          reusedVectors = existing.vectors;
+        }
+      } catch {
+        // File cũ hỏng thì embed lại toàn bộ.
+      }
+    }
     const vectors: Record<string, string> = {};
-    let done = 0;
-    // Tuần tự, mỗi lượt một đoạn, nghỉ giữa các lượt: không vượt giới hạn tốc độ bậc miễn phí.
+    let embeddedNow = 0;
+    let reusedCount = 0;
+    // Tuần tự, mỗi lượt một đoạn mới, nghỉ giữa các lượt: không vượt giới hạn tốc độ bậc miễn phí.
     for (const [key, { text, purpose }] of [...pending.entries()].sort(([a], [b]) =>
       a.localeCompare(b),
     )) {
-      if (done > 0 && pauseMs > 0) await sleep(pauseMs);
+      const existing = reusedVectors[key];
+      if (existing) {
+        vectors[key] = existing;
+        reusedCount += 1;
+        continue;
+      }
+      if (embeddedNow > 0 && pauseMs > 0) await sleep(pauseMs);
       const [vector] = await embedder.embed([text], purpose);
       if (!vector) throw new Error("embedder returned no vector");
       vectors[key] = encodeVector(vector);
-      done += 1;
-      if (done % 20 === 0) process.stdout.write(`embedded ${done}/${pending.size}\n`);
+      embeddedNow += 1;
+      if (embeddedNow % 20 === 0) process.stdout.write(`embedded ${embeddedNow} new\n`);
     }
     const fixture: EmbeddingFixtureFile = {
       model: embedder.model,
@@ -91,9 +116,10 @@ async function main(): Promise<void> {
       synthetic_questions: true,
       vectors,
     };
-    const out = arg("out") ?? DEFAULT_FIXTURE_PATH;
     writeFileSync(out, `${JSON.stringify(fixture, null, 2)}\n`);
-    process.stdout.write(`wrote ${done} vectors (${fixture.model}, ${fixture.dim}d) to ${out}\n`);
+    process.stdout.write(
+      `wrote ${Object.keys(vectors).length} vectors (${reusedCount} reused, ${embeddedNow} new; ${fixture.model}, ${fixture.dim}d) to ${out}\n`,
+    );
   } finally {
     await app.close();
   }
