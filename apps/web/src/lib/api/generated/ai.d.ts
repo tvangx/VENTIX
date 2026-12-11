@@ -546,6 +546,11 @@ export interface components {
              * @description Session from a previous answer. Unknown, expired or someone else's session starts a new one
              */
             session_id?: string;
+            /**
+             * Format: uuid
+             * @description Optional public event id currently viewed by the caller (AI-19); enables answering event schedule, venue, capacity, ticket classes and merch
+             */
+            event_id?: string;
         };
         ChatCitationDto: {
             /**
@@ -585,7 +590,7 @@ export interface components {
              */
             message_id: string;
             /** @enum {string} */
-            intent: "PUBLIC_FAQ" | "PERSONAL_ORDER" | "OUT_OF_SCOPE";
+            intent: "PUBLIC_FAQ" | "EVENT_INFO" | "PERSONAL_ORDER" | "OUT_OF_SCOPE";
             /**
              * @description LLM = grounded answer with valid citations; RETRIEVAL_ONLY = LLM unavailable or answer rejected, best passages returned; REFUSED = out of scope / low confidence; TEMPLATE = fixed text
              * @enum {string}

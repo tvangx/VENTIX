@@ -160,3 +160,36 @@ it("ô nhập là textarea: Shift+Enter xuống dòng, Enter để gửi và t�
   expect(textbox.value).toBe("");
   expect(scrollBox.scrollTop).toBe(420);
 });
+
+it("AI-19: trên trang sự kiện /events/:id tự gửi kèm event_id vào POST /v1/chat", async () => {
+  const bodies: unknown[] = [];
+  mockServer.use(
+    http.post(`*${API_BASE_URL}${AI_PREFIX}/v1/chat`, async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({
+        session_id: crypto.randomUUID(),
+        message_id: crypto.randomUUID(),
+        intent: "EVENT_INFO",
+        answer_mode: "LLM",
+        answer: "Sự kiện diễn ra lúc 19:30 tại Nhà hát Lớn.",
+        citations: [],
+        links: [],
+        requires_login: false,
+        confidence: 1,
+        reason: null,
+        retrieval_mode: null,
+        model: "mock-llm",
+        prompt_version: "chat-event-answer.v1+00000000",
+      });
+    }),
+  );
+  window.localStorage.setItem("ventix.ai.chat_notice.v1", "1");
+  const eventId = "11111111-1111-4111-8111-111111111111";
+  const user = userEvent.setup();
+  renderApp(`/events/${eventId}`);
+  await user.click(await screen.findByRole("button", { name: "Hỏi trợ lý" }));
+  await ask(user, "Sự kiện này diễn ra mấy giờ?");
+
+  expect(await screen.findByText(/19:30 tại Nhà hát Lớn/)).toBeTruthy();
+  expect(bodies).toEqual([{ question: "Sự kiện này diễn ra mấy giờ?", event_id: eventId }]);
+});
