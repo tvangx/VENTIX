@@ -46,8 +46,13 @@ export type ChatLink = components["schemas"]["ChatLinkDto"];
 export async function askAssistant(
   question: string,
   sessionId: string | null,
+  eventId?: string | null,
 ): Promise<ChatResponse> {
-  const body = { question, ...(sessionId ? { session_id: sessionId } : {}) };
+  const body = {
+    question,
+    ...(sessionId ? { session_id: sessionId } : {}),
+    ...(eventId ? { event_id: eventId } : {}),
+  };
   try {
     return await aiChatApi.post("/v1/chat", { body });
   } catch (error) {

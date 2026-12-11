@@ -64,6 +64,8 @@ export const envSchema = z
     ),
     /** Số đoạn tài liệu truy xuất cho mỗi câu hỏi chat (AI-06). */
     CHAT_TOP_K: z.coerce.number().int().min(1).max(20).default(5),
+    /** Số cặp hỏi-đáp gần nhất nạp cho hội thoại nhiều lượt (AI-19). 0 = tắt viết lại nhiều lượt. */
+    CHAT_HISTORY_TURNS: z.coerce.number().int().min(0).max(10).default(4),
     /**
      * Ngưỡng từ chối (AI-06): đạt khi cosine nhánh vector ≥ CHAT_MIN_VECTOR_SCORE HOẶC độ phủ từ khóa
      * ≥ CHAT_MIN_LEXICAL_COVERAGE. Giá trị khởi đầu, CHƯA hiệu chỉnh (AI-07 hiệu chỉnh trên tập riêng).

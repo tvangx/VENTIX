@@ -31,8 +31,21 @@ export interface SavedTurn {
   messageId: string;
 }
 
+/** Một tin nhắn gần đây trong phiên để viết lại câu hỏi nhiều lượt (AI-19). Đã che PII, không chứa kết quả công cụ cá nhân. */
+export interface HistoryTurn {
+  role: "USER" | "ASSISTANT";
+  content: string;
+  intent: ChatIntent | null;
+}
+
 export interface ChatStore {
   saveTurn(turn: ChatTurn): Promise<SavedTurn>;
+  /**
+   * Đọc tối đa `limit` tin nhắn gần nhất theo thứ tự thời gian tăng dần của một phiên còn hạn và
+   * đúng chủ (`user_id IS NOT DISTINCT FROM`). Lọc bỏ `[TOOL_RESULT:...]` để dữ liệu cá nhân không
+   * bao giờ đi vào LLM.
+   */
+  loadRecentTurns?(sessionId: string, userId: string | null, limit: number): Promise<HistoryTurn[]>;
   /** Xóa tin nhắn và phiên đã quá hạn; trả số hàng đã xóa. */
   purgeExpired(): Promise<{ messages: number; sessions: number }>;
 }
@@ -93,6 +106,40 @@ export class PgChatStore implements ChatStore {
       );
       return { sessionId, messageId };
     });
+  }
+
+  /**
+   * Đọc lịch sử gần nhất của phiên còn hạn và đúng chủ (AI-19). Bỏ qua tin nhắn `[TOOL_RESULT:%`
+   * (kết quả công cụ cá nhân) để dữ liệu cá nhân không bao giờ đi vào prompt router/LLM.
+   */
+  async loadRecentTurns(
+    sessionId: string,
+    userId: string | null,
+    limit: number,
+  ): Promise<HistoryTurn[]> {
+    if (limit <= 0) return [];
+    const { rows } = await this.pool.query<{
+      role: "USER" | "ASSISTANT";
+      content: string;
+      intent: ChatIntent | null;
+    }>(
+      `SELECT role, content, intent
+       FROM (
+         SELECT m.role, m.content, m.intent, m.created_at
+         FROM chat_messages m
+         JOIN chat_sessions s ON s.id = m.session_id
+         WHERE m.session_id = $1
+           AND s.expires_at > now()
+           AND m.expires_at > now()
+           AND s.user_id IS NOT DISTINCT FROM $2::uuid
+           AND m.content NOT LIKE '[TOOL_RESULT:%'
+         ORDER BY m.created_at DESC, CASE WHEN m.role = 'ASSISTANT' THEN 0 ELSE 1 END ASC
+         LIMIT $3
+       ) recent
+       ORDER BY created_at ASC, CASE WHEN role = 'USER' THEN 0 ELSE 1 END ASC`,
+      [sessionId, userId, limit],
+    );
+    return rows;
   }
 
   /**

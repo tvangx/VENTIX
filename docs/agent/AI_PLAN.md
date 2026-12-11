@@ -346,6 +346,20 @@ Mỗi task: mục tiêu · phụ thuộc · ước lượng · phạm vi · tiê
 - **Tiêu chí xong:** test cho đầu ra và kiểm số.
 - **Mục báo cáo:** 5.4 (hoặc chỉ đưa vào slide).
 
+### AI-19: Nâng cấp Chatbot — Hội thoại nhiều lượt, ngữ cảnh sự kiện và phân loại ý định lai
+
+- **Mục tiêu:** giải quyết 3 giới hạn thực tế của UC-16 phát hiện qua kiểm thử 51 câu hỏi (hội thoại nhiều lượt F13 không streaming, ngữ cảnh sự kiện `event_id`, và nhận diện ý định cá nhân tiếng Việt tự nhiên). Xem [ADR-0033](../adr/0033-ai-chat-multiturn-event-context.md).
+- **Phụ thuộc:** AI-06, AI-09, AI-13, AI-14.
+- **Ước lượng:** 0,75.
+- **Phạm vi:**
+  - Thêm `loadRecentTurns` trong `PgChatStore` (lọc bỏ `[TOOL_RESULT:%`, kiểm đúng chủ và TTL) + biến `CHAT_HISTORY_TURNS`.
+  - Prompt router/rewriter 1 lượt `chat-route.v1.md` (`purpose="intent"`, JSON kiểm bằng `zod.strict()`), có Smart Trigger để giữ 1 call LLM cho FAQ lượt 1.
+  - `CONTRACT CHANGE` (additive): thêm `event_id?: uuid` vào `POST /v1/chat` và `"EVENT_INFO"` vào enum `intent` của `ChatResponse`; FE `ChatWidget` tự gửi `event_id` khi ở trang `/events/:id`.
+  - Nhánh `EVENT_INFO` gọi REST catalog công khai (`getEvent` có `venue.capacity` + `listProducts`, hoặc `searchEvents` khi không có `event_id`), prompt `chat-event-answer.v1.md` tách `<event_facts>` và `<event_description>` (chống indirect prompt injection) + hậu kiểm số `UNGROUNDED_NUMBER` + hạ cấp `RETRIEVAL_ONLY`.
+  - Nhận diện câu hỏi cá nhân 2 tầng (mở rộng regex tiếng Việt tự nhiên trong `chat-policy.ts` + LLM Router), dữ liệu cá nhân vẫn đi qua `PersonalToolRunner` + `TEMPLATE`, không vào LLM.
+- **Tiêu chí xong:** unit + integration test xanh, OpenAPI & FE types đồng bộ, có bảng đánh giá so sánh Trước vs. Sau trên Gemini thật (`docs/test-reports/ai-chat-v2-eval.md`) và run report `docs/agent/runs/AI-19.md`.
+- **Mục báo cáo:** 5.3, 7.2, 8.
+
 ## 5. Lịch
 
 | Ngày           | Việc                                                                                                                |

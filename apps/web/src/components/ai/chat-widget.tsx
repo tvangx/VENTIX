@@ -34,6 +34,13 @@ const NOTICE_KEY = "ventix.ai.chat_notice.v1";
 const MAX_QUESTION_CHARS = 1000;
 /** Chiều cao tối đa ô nhập (~5 dòng) trước khi cuộn nội bộ. */
 const MAX_INPUT_HEIGHT_PX = 120;
+/** Tách event_id (UUID) khi người dùng đang xem trang sự kiện công khai (/events/:id, /seats, /buy…). */
+const EVENT_ROUTE_UUID =
+  /^\/events\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i;
+
+function currentEventId(pathname: string): string | null {
+  return EVENT_ROUTE_UUID.exec(pathname)?.[1]?.toLowerCase() ?? null;
+}
 
 const THIRD_PARTY_NOTICE =
   "Câu hỏi của bạn được gửi tới dịch vụ AI bên thứ ba (Google Gemini) để tạo câu trả lời; " +
@@ -253,8 +260,9 @@ function ChatWidgetInner() {
     setQuestion("");
     setPending(true);
     append({ id: nextId.current++, role: "user", text });
+    const eventId = currentEventId(pathname);
     try {
-      const reply = await askAssistant(text, sessionId.current);
+      const reply = await askAssistant(text, sessionId.current, eventId);
       sessionId.current = reply.session_id;
       append({ id: nextId.current++, role: "assistant", reply });
     } catch (error) {

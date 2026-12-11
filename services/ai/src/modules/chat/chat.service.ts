@@ -1,7 +1,8 @@
 import { type Logger, ProblemException } from "@ticketing/common";
 import { extractCitations } from "../guardrail/citations";
-import { looksLikeInjection } from "../guardrail/injection";
+import { foldVietnamese, looksLikeInjection } from "../guardrail/injection";
 import { maskPii, type PiiKind, totalMasked } from "../guardrail/pii";
+import type { CatalogEvent } from "../ingest/catalog-client";
 import type { RetrievalMode, RetrievalResult, RetrievedChunk } from "../kb/kb-retriever";
 import { AiDegradedError, AiInputTooLongError } from "../llm/llm.errors";
 import type { LlmClient } from "../llm/llm.types";
@@ -10,10 +11,19 @@ import {
   type ChatIntent,
   type ConfidenceThresholds,
   isPersonalOrderQuestion,
+  mightAskAboutEvent,
 } from "./chat-policy";
 import { buildChatPrompt, NO_ANSWER_TOKEN, type PromptTemplate } from "./chat-prompt";
+import { routeChatTurn } from "./chat-router";
+import {
+  buildEventPrompt,
+  type ChatEventCatalog,
+  formatEventFallback,
+  formatEventSearchList,
+  ungroundedEventNumbers,
+} from "./event-context";
 import { loginRequired, type PersonalToolRunner, storedToolAnswer } from "./personal-tools";
-import type { AnswerMode, ChatStore } from "./chat.repository";
+import type { AnswerMode, ChatStore, HistoryTurn } from "./chat.repository";
 
 /** Phần của KbRetriever mà chat cần (test thay bằng bản giả có điểm cố định). */
 export interface ChatRetriever {
@@ -72,6 +82,14 @@ export interface ChatServiceOptions extends ConfidenceThresholds {
   now?: () => number;
   /** Công cụ chỉ đọc cho A3 (AI-14). Không có thì A3 chỉ trả link `/tickets`. */
   personalTools?: PersonalToolRunner;
+  /** Prompt router/rewriter 1 lượt cho hội thoại nhiều lượt & ý định lai (AI-19). */
+  routePrompt?: PromptTemplate;
+  /** Prompt trả lời thông tin sự kiện từ catalog (AI-19). */
+  eventPrompt?: PromptTemplate;
+  /** Client REST catalog công khai (event + merch) cho nhánh EVENT_INFO (AI-19). */
+  catalog?: ChatEventCatalog;
+  /** Số cặp hỏi-đáp gần nhất đọc cho hội thoại nhiều lượt (0 = tắt). */
+  historyTurns?: number;
 }
 
 export interface ChatRequest {
@@ -81,6 +99,8 @@ export interface ChatRequest {
   userId: string | null;
   /** JWT của chính người hỏi, chỉ để công cụ A3 gọi API thay người dùng (AI-14). Không lưu, không log. */
   accessToken?: string | null;
+  /** ID sự kiện người dùng đang xem trên FE (tùy chọn, AI-19). */
+  eventId?: string | null;
 }
 
 /** Kết quả trước khi lưu (chưa có session_id/message_id). */
@@ -95,12 +115,15 @@ interface Draft {
   reason: string | null;
   retrieval: RetrievalResult | null;
   model: string | null;
+  /** Phiên bản prompt đã dùng nếu khác `options.prompt` (ví dụ `chat-event-answer.v1`). */
+  promptVersion?: string | null;
   /** Bản lưu vào `chat_messages` nếu khác `answer` (kết quả công cụ cá nhân không được lưu). */
   storedAnswer?: string;
 }
 
 /** Số đoạn trả về ở chế độ chỉ truy xuất (LLM lỗi): ngắn để dễ đọc. */
 const RETRIEVAL_ONLY_CHUNKS = 2;
+const FIRST_PERSON_PRONOUN = /\b(?:toi|minh|em|tui)\b/;
 
 const TEXT = {
   refused:
@@ -110,6 +133,10 @@ const TEXT = {
   personalLinks: "Bạn có thể xem vé và đơn hàng của mình tại trang Vé của tôi.",
   retrievalOnly:
     "Trợ lý AI tạm thời không tạo được câu trả lời. Dưới đây là nội dung liên quan nhất trong tài liệu:",
+  eventNotFound:
+    "Xin lỗi, mình không tìm thấy sự kiện công khai phù hợp để trả lời câu hỏi này. Bạn có thể kiểm tra lại danh sách sự kiện hoặc liên hệ hỗ trợ.",
+  eventUnavailable:
+    "Hiện chưa tải được dữ liệu sự kiện từ hệ thống. Bạn vui lòng thử lại sau ít phút.",
 } as const;
 
 /**
@@ -219,15 +246,16 @@ export class ChatService {
     // Che MỘT lần ở cửa vào: truy xuất, prompt, DB và log chỉ thấy bản đã che.
     const masked = maskPii(question);
     if (totalMasked(masked.counts) > 0) this.options.onMasked?.(masked.counts);
-    // Ý định A3 kiểm trên câu gốc (chỉ lấy boolean), vì che PII làm hỏng mã đơn dạng UUID.
-    const personal = isPersonalOrderQuestion(question);
-    const draft = personal
-      ? await this.personal(question, masked.text, request)
-      : await this.answer(masked.text);
+    const draft = await this.dispatch(question, masked.text, request);
     const latencyMs = Math.max(0, Math.round(this.now() - startedAt));
 
     // Có model nghĩa là LLM đã được gọi với prompt này (kể cả khi câu trả lời bị bỏ sau hậu kiểm).
-    const promptVersion = draft.model ? this.options.prompt.version : null;
+    const promptVersion =
+      draft.promptVersion !== undefined
+        ? draft.promptVersion
+        : draft.model
+          ? this.options.prompt.version
+          : null;
     const saved = await this.store.saveTurn({
       sessionId: request.sessionId,
       userId: request.userId,
@@ -279,6 +307,246 @@ export class ChatService {
       retrieval_mode: draft.retrieval?.mode ?? null,
       model: draft.model,
       prompt_version: promptVersion,
+    };
+  }
+
+  /**
+   * Điều phối câu hỏi (AI-06 + AI-14 + AI-19):
+   * 1. Chặn injection trên bản đã che PII.
+   * 2. Tầng 1 nhanh (0 token): regex nhận diện A3 (UUID, vé/đơn của tôi, "tôi đang có vé nào").
+   * 3. Nếu có lịch sử phiên, có event_id hoặc có dấu hiệu hỏi sự kiện: gọi 1-pass Router/Rewriter.
+   * 4. Ngược lại đi thẳng FAQ RAG; nếu trượt ngưỡng và có đại từ ngôi thứ nhất thì gọi Router dự phòng.
+   */
+  private async dispatch(
+    rawQuestion: string,
+    maskedQuestion: string,
+    request: ChatRequest,
+  ): Promise<Draft> {
+    if (looksLikeInjection(maskedQuestion)) {
+      return this.injectionRefused();
+    }
+    // Ý định A3 tầng 1 kiểm trên câu gốc (chỉ lấy boolean), vì che PII làm hỏng mã đơn dạng UUID.
+    if (isPersonalOrderQuestion(rawQuestion)) {
+      return this.personal(rawQuestion, maskedQuestion, request);
+    }
+
+    const history = await this.loadHistory(request);
+    const hasEventId = Boolean(request.eventId);
+    const canRoute = Boolean(this.options.routePrompt);
+    const shouldRouteNow =
+      canRoute && (history.length > 0 || hasEventId || mightAskAboutEvent(maskedQuestion));
+
+    if (shouldRouteNow && this.options.routePrompt) {
+      const route = await routeChatTurn(this.llm, this.options.routePrompt, {
+        question: maskedQuestion,
+        history,
+        hasCurrentEvent: hasEventId,
+      });
+      if (route) {
+        return this.executeRoute(route, rawQuestion, maskedQuestion, request);
+      }
+      // Router lỗi/timeout/JSON sai: hạ cấp êm — có event_id và dấu hiệu hỏi sự kiện thì vẫn trả lời sự kiện.
+      if (hasEventId && mightAskAboutEvent(maskedQuestion)) {
+        return this.answerEvent(maskedQuestion, request.eventId ?? null, null);
+      }
+      return this.answer(maskedQuestion);
+    }
+
+    if (hasEventId && mightAskAboutEvent(maskedQuestion)) {
+      return this.answerEvent(maskedQuestion, request.eventId ?? null, null);
+    }
+
+    const faqDraft = await this.answer(maskedQuestion);
+    // Tầng 2 dự phòng: câu lượt 1 trượt FAQ nhưng có ngôi thứ nhất ("tôi/mình/em") → thử Router để bắt câu hỏi cá nhân diễn đạt lạ.
+    if (
+      canRoute &&
+      this.options.routePrompt &&
+      faqDraft.mode === "REFUSED" &&
+      (faqDraft.reason === "LOW_CONFIDENCE" || faqDraft.reason === "NO_ANSWER_IN_CONTEXT") &&
+      FIRST_PERSON_PRONOUN.test(foldVietnamese(maskedQuestion))
+    ) {
+      const route = await routeChatTurn(this.llm, this.options.routePrompt, {
+        question: maskedQuestion,
+        history: [],
+        hasCurrentEvent: false,
+      });
+      if (
+        route &&
+        (route.intent === "PERSONAL_TICKETS" ||
+          route.intent === "PERSONAL_ORDER" ||
+          route.intent === "EVENT_INFO")
+      ) {
+        return this.executeRoute(route, rawQuestion, maskedQuestion, request);
+      }
+    }
+    return faqDraft;
+  }
+
+  private async loadHistory(request: ChatRequest): Promise<HistoryTurn[]> {
+    const turns = this.options.historyTurns ?? 0;
+    if (!request.sessionId || turns <= 0 || !this.store.loadRecentTurns) return [];
+    try {
+      return await this.store.loadRecentTurns(request.sessionId, request.userId, turns * 2);
+    } catch {
+      return [];
+    }
+  }
+
+  private async executeRoute(
+    route: {
+      intent: "PUBLIC_FAQ" | "EVENT_INFO" | "PERSONAL_TICKETS" | "PERSONAL_ORDER" | "OUT_OF_SCOPE";
+      standaloneQuestion: string;
+      eventQuery: string | null;
+    },
+    rawQuestion: string,
+    maskedQuestion: string,
+    request: ChatRequest,
+  ): Promise<Draft> {
+    if (route.intent === "PERSONAL_TICKETS") {
+      // Truyền câu có từ "vé" nếu câu gốc không có UUID để PersonalToolRunner luôn chọn list_my_tickets.
+      const toolQuestion = isPersonalOrderQuestion(rawQuestion) ? rawQuestion : "xem vé của tôi";
+      return this.personal(toolQuestion, maskedQuestion, request);
+    }
+    if (route.intent === "PERSONAL_ORDER") {
+      const toolQuestion = /\b(?:don|order|booking)\b/i.test(foldVietnamese(rawQuestion))
+        ? rawQuestion
+        : "kiểm tra đơn hàng của tôi";
+      return this.personal(toolQuestion, maskedQuestion, request);
+    }
+    if (route.intent === "OUT_OF_SCOPE") {
+      return this.refused("OUT_OF_SCOPE", TEXT.refused, "OUT_OF_SCOPE", null, null);
+    }
+    if (route.intent === "EVENT_INFO") {
+      return this.answerEvent(route.standaloneQuestion, request.eventId ?? null, route.eventQuery);
+    }
+    return this.answer(route.standaloneQuestion);
+  }
+
+  /**
+   * Trả lời thông tin sự kiện từ REST catalog công khai (AI-19).
+   * Tách `<event_facts>` và `<event_description>` (untrusted) + hậu kiểm số `UNGROUNDED_NUMBER`.
+   */
+  private async answerEvent(
+    question: string,
+    eventId: string | null,
+    eventQuery: string | null,
+  ): Promise<Draft> {
+    if (looksLikeInjection(question)) return this.injectionRefused();
+    const catalog = this.options.catalog;
+    const eventPrompt = this.options.eventPrompt;
+    if (!catalog || !eventPrompt) {
+      return this.answer(question);
+    }
+
+    let event: CatalogEvent | null = null;
+    try {
+      if (eventId && !eventQuery) {
+        event = await catalog.getEvent(eventId);
+      } else if (eventQuery) {
+        const cards = await catalog.searchEvents({ q: eventQuery, limit: 5 });
+        if (cards.length === 0) {
+          return this.refused("EVENT_INFO", TEXT.eventNotFound, "EVENT_NOT_FOUND", null, null);
+        }
+        if (cards.length > 1) {
+          const list = formatEventSearchList(eventQuery, cards);
+          return {
+            intent: "EVENT_INFO",
+            mode: "TEMPLATE",
+            answer: list.answer,
+            citations: [],
+            links: [...list.links, FAQ_LINK],
+            requiresLogin: false,
+            confidence: 1,
+            reason: "EVENT_SEARCH_LIST",
+            retrieval: null,
+            model: null,
+            promptVersion: null,
+          };
+        }
+        event = await catalog.getEvent(cards[0]!.id);
+      } else if (eventId) {
+        event = await catalog.getEvent(eventId);
+      } else {
+        return this.answer(question);
+      }
+    } catch {
+      return this.refused("EVENT_INFO", TEXT.eventUnavailable, "CATALOG_UNAVAILABLE", null, null);
+    }
+
+    if (!event) {
+      return this.refused("EVENT_INFO", TEXT.eventNotFound, "EVENT_NOT_FOUND", null, null);
+    }
+
+    const products = await catalog.listProducts(event.id).catch(() => []);
+    const bundle = buildEventPrompt(question, event, products);
+    const eventLinks: ChatLink[] = [{ label: event.title, url: `/events/${event.id}` }, FAQ_LINK];
+
+    let text: string;
+    let model: string;
+    try {
+      const result = await this.llm.generate({
+        purpose: "chat",
+        system: eventPrompt.system,
+        prompt: bundle.prompt,
+        temperature: 0.1,
+      });
+      text = result.text.trim();
+      model = result.model;
+    } catch (error: unknown) {
+      const reason = degradedReason(error);
+      if (reason === null) throw error;
+      return {
+        intent: "EVENT_INFO",
+        mode: "RETRIEVAL_ONLY",
+        answer: formatEventFallback(event, products),
+        citations: [],
+        links: eventLinks,
+        requiresLogin: false,
+        confidence: 1,
+        reason,
+        retrieval: null,
+        model: null,
+        promptVersion: null,
+      };
+    }
+
+    if (text.includes(NO_ANSWER_TOKEN)) {
+      return {
+        ...this.refused("EVENT_INFO", TEXT.refused, "NO_ANSWER_IN_CONTEXT", null, 1),
+        links: [eventLinks[0]!, { label: "Liên hệ hỗ trợ", url: this.options.supportUrl }],
+        model,
+        promptVersion: eventPrompt.version,
+      };
+    }
+
+    if (ungroundedEventNumbers(text, bundle.factsText, bundle.descriptionText).length > 0) {
+      return {
+        intent: "EVENT_INFO",
+        mode: "RETRIEVAL_ONLY",
+        answer: formatEventFallback(event, products),
+        citations: [],
+        links: eventLinks,
+        requiresLogin: false,
+        confidence: 1,
+        reason: "UNGROUNDED_NUMBER",
+        retrieval: null,
+        model,
+        promptVersion: eventPrompt.version,
+      };
+    }
+
+    return {
+      intent: "EVENT_INFO",
+      mode: "LLM",
+      answer: text,
+      citations: [],
+      links: eventLinks,
+      requiresLogin: false,
+      confidence: 1,
+      reason: null,
+      retrieval: null,
+      model,
+      promptVersion: eventPrompt.version,
     };
   }
 
