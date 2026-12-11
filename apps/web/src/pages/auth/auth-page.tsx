@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { LogoLink } from "@/components/brand/logo";
 import { StageBeams } from "@/components/brand/stage-beams";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { useGoogleEnabled } from "@/lib/auth/auth-api";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { cn } from "@/lib/utils";
 import { GoogleButton } from "./google-button";
@@ -68,6 +69,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const next = safeNextPath(params.get("next"));
   const nextQuery = next === "/" ? "" : `?next=${encodeURIComponent(next)}`;
   const copy = COPY[mode];
+  const googleEnabled = useGoogleEnabled();
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-stage text-stage-foreground">
@@ -118,7 +120,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
           <div className="rotate-1 bg-card text-card-foreground outline-2 outline-card-foreground md:rotate-[1.2deg] dark:outline-0">
             <div className="flex flex-col gap-3 px-[1.125rem] pt-5 pb-4 md:gap-[1.125rem] md:px-9 md:pt-8 md:pb-6">
               <ModeTabs mode={mode} nextQuery={nextQuery} />
-              <GoogleButton label={copy.google} next={next} />
+              {googleEnabled ? <GoogleButton label={copy.google} next={next} /> : null}
             </div>
             <Perforation />
             <div className="flex flex-col gap-3 px-[1.125rem] pt-[1.125rem] pb-[1.375rem] md:gap-[1.125rem] md:px-9 md:pt-[1.625rem] md:pb-9">

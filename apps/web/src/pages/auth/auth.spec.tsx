@@ -187,6 +187,29 @@ describe("đăng ký", () => {
 });
 
 describe("đăng nhập Google", () => {
+  it("identity báo Google tắt thì không hiện nút Google ở đăng nhập và đăng ký", async () => {
+    mockServer.use(
+      http.get(`*${API_BASE_URL}/identity/v1/auth/config`, () =>
+        HttpResponse.json({ google_enabled: false }),
+      ),
+    );
+    const login = renderApp("/login");
+    await screen.findByRole("button", { name: "Vào cửa →" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /google/i })).toBeNull());
+    login.unmount();
+    renderApp("/register");
+    await screen.findByRole("heading", { name: /hoặc dùng email/i });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /google/i })).toBeNull());
+  });
+
+  it("không lấy được cấu hình thì vẫn hiện nút Google", async () => {
+    mockServer.use(
+      http.get(`*${API_BASE_URL}/identity/v1/auth/config`, () => HttpResponse.error()),
+    );
+    renderApp("/login");
+    expect(await screen.findByRole("button", { name: /tiếp tục với google/i })).toBeTruthy();
+  });
+
   it("nút Google chuyển tới authorization_url và nhớ trang cần quay lại", async () => {
     const assign = vi.spyOn(browser, "assign").mockImplementation(() => undefined);
     renderApp("/login?next=%2Faccount");

@@ -1624,6 +1624,17 @@ export interface components {
             payment_id: string;
             /** Format: uuid */
             seller_id: string;
+            /** @description Tên chủ tài khoản nhận tiền mà người bán đã đăng ký tại finance (null nếu chưa đăng ký). Không phải tên hồ sơ identity: finance không giữ snapshot đó (ADR-0033) */
+            seller_name: string | null;
+            /** @description Luôn null cho tới khi identity phát snapshot người dùng (ADR-0033); FE dùng seller_id để tra cứu qua Admin Users */
+            seller_email: string | null;
+            /**
+             * Format: uuid
+             * @description Sự kiện của vé resale, từ ResaleOrderAwaitingPayment; null với payout tạo trước ADR-0033 hoặc khi chưa nhận sự kiện
+             */
+            event_id: string | null;
+            /** @description Tên sự kiện theo snapshot events_ref của finance; null nếu chưa có snapshot */
+            event_title: string | null;
             /** @enum {string} */
             reason: "BUYER_CHECKED_IN" | "EVENT_ENDED" | "ADMIN";
             /**
