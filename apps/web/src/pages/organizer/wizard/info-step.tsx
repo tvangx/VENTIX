@@ -182,6 +182,50 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
           onChange={(e) => set("title")(e.target.value)}
           error={errors.title}
         />
+        <div className="flex flex-wrap items-end gap-3">
+          <SelectField
+            label="Địa điểm"
+            className="flex-[1_1_17.5rem]"
+            value={form.venue_id}
+            onChange={(e) => set("venue_id")(e.target.value)}
+            error={errors.venue_id}
+            hint={
+              venue
+                ? `${venue.address} · sức chứa ${venue.capacity.toLocaleString("vi-VN")}`
+                : undefined
+            }
+          >
+            <option value="">{venues.isPending ? "Đang tải địa điểm…" : "Chọn địa điểm"}</option>
+            {venues.data?.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </SelectField>
+          {!addingVenue ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setAddingVenue(true)}>
+              + Địa điểm mới
+            </Button>
+          ) : null}
+        </div>
+        {venues.isError ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <FormAlert message="Lỗi: chưa tải được địa điểm." />
+            <Button type="button" variant="outline" size="sm" onClick={() => void venues.refetch()}>
+              Thử lại
+            </Button>
+          </div>
+        ) : null}
+        {addingVenue && !readOnly ? (
+          <NewVenue
+            organizerId={organizerId}
+            onCancel={() => setAddingVenue(false)}
+            onCreated={(venueId) => {
+              set("venue_id")(venueId);
+              setAddingVenue(false);
+            }}
+          />
+        ) : null}
         <TextAreaField
           label="Mô tả"
           value={form.description}
@@ -258,51 +302,7 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
             onChange={(on) => plan({ noEndTime: !on })}
           />
         </fieldset>
-        <div className="flex flex-wrap items-end gap-3">
-          <SelectField
-            label="Địa điểm"
-            className="flex-[1_1_17.5rem]"
-            value={form.venue_id}
-            onChange={(e) => set("venue_id")(e.target.value)}
-            error={errors.venue_id}
-            hint={
-              venue
-                ? `${venue.address} · sức chứa ${venue.capacity.toLocaleString("vi-VN")}`
-                : undefined
-            }
-          >
-            <option value="">{venues.isPending ? "Đang tải địa điểm…" : "Chọn địa điểm"}</option>
-            {venues.data?.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </SelectField>
-          {!addingVenue ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => setAddingVenue(true)}>
-              + Địa điểm mới
-            </Button>
-          ) : null}
-        </div>
       </fieldset>
-      {venues.isError ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <FormAlert message="Lỗi: chưa tải được địa điểm." />
-          <Button type="button" variant="outline" size="sm" onClick={() => void venues.refetch()}>
-            Thử lại
-          </Button>
-        </div>
-      ) : null}
-      {addingVenue && !readOnly ? (
-        <NewVenue
-          organizerId={organizerId}
-          onCancel={() => setAddingVenue(false)}
-          onCreated={(venueId) => {
-            set("venue_id")(venueId);
-            setAddingVenue(false);
-          }}
-        />
-      ) : null}
       <FormAlert message={apiError} />
       {readOnly ? null : (
         <div className="flex justify-end">

@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { MessageCircle, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -24,6 +32,8 @@ import { AiBoundary } from "./ai-boundary";
 const NOTICE_KEY = "ventix.ai.chat_notice.v1";
 /** Khớp CHAT_MAX_QUESTION_CHARS của ai-service. */
 const MAX_QUESTION_CHARS = 1000;
+/** Chiều cao tối đa ô nhập (~5 dòng) trước khi cuộn nội bộ. */
+const MAX_INPUT_HEIGHT_PX = 120;
 
 const THIRD_PARTY_NOTICE =
   "Câu hỏi của bạn được gửi tới dịch vụ AI bên thứ ba (Google Gemini) để tạo câu trả lời; " +
@@ -192,6 +202,8 @@ function ChatWidgetInner() {
   const sessionId = useRef<string | null>(null);
   const nextId = useRef(0);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const scrollContainer = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const titleId = useId();
   const inputId = useId();
   const { pathname, search } = useLocation();
@@ -207,6 +219,23 @@ function ChatWidgetInner() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // Tự kéo dãn ô nhập theo nội dung (tối đa ~5 dòng rồi cuộn bên trong).
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const nextHeight = Math.min(el.scrollHeight, MAX_INPUT_HEIGHT_PX);
+    if (nextHeight > 0) el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > MAX_INPUT_HEIGHT_PX ? "auto" : "hidden";
+  }, [question, open, accepted]);
+
+  // Tự cuộn xuống cuối khi có tin nhắn mới, đang trả lời hoặc mở lại khung chat.
+  useEffect(() => {
+    if (!open) return;
+    const el = scrollContainer.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [open, accepted, entries.length, pending]);
+
   const append = (entry: Entry) => setEntries((list) => [...list, entry]);
 
   const accept = () => {
@@ -218,8 +247,7 @@ function ChatWidgetInner() {
     }
   };
 
-  const ask = async (event: FormEvent) => {
-    event.preventDefault();
+  const submitQuestion = async () => {
     const text = question.trim();
     if (text === "" || pending) return;
     setQuestion("");
@@ -238,6 +266,18 @@ function ChatWidgetInner() {
       });
     } finally {
       setPending(false);
+    }
+  };
+
+  const ask = (event: FormEvent) => {
+    event.preventDefault();
+    void submitQuestion();
+  };
+
+  const onInputKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void submitQuestion();
     }
   };
 
@@ -275,20 +315,25 @@ function ChatWidgetInner() {
           <X aria-hidden="true" className="size-5" />
         </button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
-        <p className="m-0 text-[0.8125rem] leading-snug text-muted-foreground">
-          {THIRD_PARTY_NOTICE}
-        </p>
+      <div
+        ref={scrollContainer}
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3"
+      >
         {accepted ? (
           <ol
             aria-label="Hội thoại"
             aria-live="polite"
             className="m-0 flex list-none flex-col gap-3 p-0"
           >
+            {entries.length === 0 ? (
+              <li className="text-[0.875rem] text-muted-foreground">
+                Bạn cần hỏi gì về đặt vé, thanh toán, bán lại vé hay check-in?
+              </li>
+            ) : null}
             {entries.map((entry) => (
-              <li key={entry.id} className={cn(entry.role === "user" && "self-end")}>
+              <li key={entry.id} className={cn(entry.role === "user" && "self-end max-w-[85%]")}>
                 {entry.role === "user" ? (
-                  <p className="m-0 rounded-[1rem] bg-primary px-3.5 py-2 text-[0.9375rem] text-primary-foreground">
+                  <p className="m-0 break-words whitespace-pre-wrap rounded-[1rem] bg-primary px-3.5 py-2 text-[0.9375rem] text-primary-foreground">
                     {entry.text}
                   </p>
                 ) : entry.role === "assistant" ? (
@@ -305,27 +350,32 @@ function ChatWidgetInner() {
             ) : null}
           </ol>
         ) : (
-          <Button type="button" size="sm" className="self-start" onClick={accept}>
-            Tôi từ 18 tuổi, đã hiểu và đồng ý
-          </Button>
+          <>
+            <p className="m-0 text-[0.8125rem] leading-snug text-muted-foreground">
+              {THIRD_PARTY_NOTICE}
+            </p>
+            <Button type="button" size="sm" className="self-start" onClick={accept}>
+              Tôi từ 18 tuổi, đã hiểu và đồng ý
+            </Button>
+          </>
         )}
       </div>
       {accepted ? (
-        <form
-          onSubmit={(event) => void ask(event)}
-          className="flex items-center gap-2 border-t border-foreground/10 p-3"
-        >
+        <form onSubmit={ask} className="flex items-end gap-2 border-t border-foreground/10 p-3">
           <label htmlFor={inputId} className="sr-only">
             Câu hỏi cho trợ lý
           </label>
-          <input
+          <textarea
+            ref={inputRef}
             id={inputId}
+            rows={1}
             value={question}
             maxLength={MAX_QUESTION_CHARS}
             autoComplete="off"
             placeholder="Ví dụ: Giữ ghế được bao lâu?"
             onChange={(event) => setQuestion(event.target.value)}
-            className="h-11 min-w-0 flex-1 rounded-full border-2 border-foreground/15 bg-field px-4 text-[0.9375rem] outline-none focus-visible:border-ring"
+            onKeyDown={onInputKeyDown}
+            className="min-h-11 max-h-[7.5rem] min-w-0 flex-1 resize-none rounded-[1.25rem] border-2 border-foreground/15 bg-field px-4 py-2.5 text-[0.9375rem] leading-snug outline-none focus-visible:border-ring"
           />
           <Button type="submit" size="sm" disabled={pending || question.trim() === ""}>
             Gửi

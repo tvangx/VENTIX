@@ -155,13 +155,22 @@ describe("wizard tạo sự kiện", { timeout: 30_000 }, () => {
     });
   });
 
-  it("AI-15: gợi ý mô tả bằng AI là bản nháp, chỉ vào ô Mô tả khi organizer bấm dùng", async () => {
+  it("AI-15: gợi ý mô tả bằng AI là bản nháp, báo rõ khi thiếu tên/địa điểm và chỉ vào ô Mô tả khi bấm dùng", async () => {
     const user = userEvent.setup();
     asOrganizer("/organizer/events/new");
     const suggest = await screen.findByRole("button", { name: "Gợi ý mô tả bằng AI" });
-    expect((suggest as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByLabelText(/Thể loại/)).toBeNull();
+    expect(suggest.getAttribute("aria-disabled")).toBe("true");
+    await user.click(suggest);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Vui lòng nhập Tên sự kiện và chọn Địa điểm",
+    );
+
     await user.type(screen.getByLabelText("Tên sự kiện"), "Đêm nhạc");
+    expect(screen.getByRole("alert").textContent).toContain("Vui lòng chọn Địa điểm");
+
     await user.selectOptions(screen.getByLabelText("Địa điểm"), "Nhà thi đấu Ánh Sao");
+    expect(suggest.getAttribute("aria-disabled")).toBe("false");
     await user.click(suggest);
 
     expect(await screen.findByText("Bản nháp")).toBeTruthy();

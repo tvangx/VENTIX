@@ -34,6 +34,7 @@ it("phải đồng ý thông báo bên thứ ba trước khi hỏi; câu trả l
   expect(within(dialog).queryByRole("textbox")).toBeNull();
 
   await user.click(within(dialog).getByRole("button", { name: /từ 18 tuổi/ }));
+  expect(within(dialog).queryByText(/dịch vụ AI bên thứ ba/)).toBeNull();
   await ask(user, "Ghế được giữ cho tôi bao lâu?");
 
   const sources = await within(dialog).findByRole("list", { name: "Nguồn trích dẫn" });
@@ -135,4 +136,27 @@ it("AI-12: bấm 👍 gửi PUT feedback đúng message_id và session_id của 
   const [call] = sent;
   expect(call?.url).toMatch(/\/v1\/chat\/messages\/[0-9a-f-]{36}\/feedback$/);
   expect(call?.body).toEqual({ session_id: expect.any(String), rating: "up" });
+});
+
+it("ô nhập là textarea: Shift+Enter xuống dòng, Enter để gửi và tự cuộn xuống cuối", async () => {
+  window.localStorage.setItem("ventix.ai.chat_notice.v1", "1");
+  const user = userEvent.setup();
+  const dialog = await openChat(user);
+  const textbox = within(dialog).getByRole("textbox", {
+    name: "Câu hỏi cho trợ lý",
+  }) as HTMLTextAreaElement;
+  expect(textbox.tagName).toBe("TEXTAREA");
+
+  const list = within(dialog).getByRole("list", { name: "Hội thoại" });
+  const scrollBox = list.parentElement as HTMLDivElement;
+  Object.defineProperty(scrollBox, "scrollHeight", { configurable: true, value: 420 });
+
+  await user.type(textbox, "Giữ ghế{Shift>}{Enter}{/Shift}bao lâu?");
+  expect(textbox.value).toBe("Giữ ghế\nbao lâu?");
+  expect(within(dialog).queryByText("Nguồn:")).toBeNull();
+
+  await user.keyboard("{Enter}");
+  expect(await within(dialog).findByText(/Ghế được giữ riêng cho bạn trong 10 phút/)).toBeTruthy();
+  expect(textbox.value).toBe("");
+  expect(scrollBox.scrollTop).toBe(420);
 });
