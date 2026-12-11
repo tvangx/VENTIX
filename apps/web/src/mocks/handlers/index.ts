@@ -10,6 +10,7 @@ import { organizerHandlers } from "./organizer";
 import { paymentHandlers } from "./payment";
 import { payoutHandlers } from "./payouts";
 import { resaleHandlers } from "./resale";
+import { resalePayoutHandlers } from "./resale-payouts";
 import { ticketHandlers } from "./ticket";
 
 export const handlers = [
@@ -22,6 +23,7 @@ export const handlers = [
   ...ticketHandlers,
   ...financeHandlers,
   ...payoutHandlers,
+  ...resalePayoutHandlers,
   ...merchHandlers,
   ...notificationHandlers,
   ...resaleHandlers,

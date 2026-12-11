@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useDecideEvent, useEventReview, useOrganizerProfile, usePendingEvents } from "@/lib/admin";
 import type { EventSchemas } from "@/lib/api";
 import { formatDateTime, formatShortDateTime, formatVnd } from "@/lib/catalog/format";
-import { bannerSrc, tierTones } from "@/lib/catalog/sale";
+import { isSafeImageUrl, tierTones } from "@/lib/catalog/sale";
 import { TIER_COLORS } from "@/lib/seatmap/colors";
 import { buildGeometry } from "@/lib/seatmap/geometry";
 import { parseAnyLayout } from "@/lib/seatmap/layout";
@@ -113,7 +113,6 @@ function EventSummary({ event }: { event: Review }) {
       new Map([...tierTones(event.ticket_classes)].map(([id, tone]) => [id, TIER_COLORS[tone]])),
     [event],
   );
-  const banner = bannerSrc(event.banner_key, event.banner_url);
   const total = event.ticket_classes.reduce((sum, item) => sum + item.capacity, 0);
   const facts = [
     ["Ban tổ chức", organizer?.company_name ?? "…"],
@@ -151,17 +150,16 @@ function EventSummary({ event }: { event: Review }) {
       ),
     ],
   ];
+  const bannerUrl = event.banner_url;
   return (
     <Panel as="article" title={event.title} className="flex-[999_1_26.25rem]">
-      {banner ? (
+      {bannerUrl && isSafeImageUrl(bannerUrl) ? (
         <img
-          src={banner}
-          alt={`Banner sự kiện ${event.title}`}
-          className="aspect-[16/9] w-full rounded-[0.875rem] bg-card object-cover"
+          src={bannerUrl}
+          alt={`Banner của ${event.title}`}
+          className="aspect-[16/9] w-full rounded-[0.875rem] bg-field object-cover"
         />
-      ) : (
-        <p className="m-0 text-sm text-muted-foreground">Sự kiện chưa có banner.</p>
-      )}
+      ) : null}
       <InfoGrid items={facts} />
       {rows.map(([name, lines]) => (
         <div key={name} className="flex flex-col gap-2">

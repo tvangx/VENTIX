@@ -94,4 +94,18 @@ describe("envSchema", () => {
       }),
     ).toThrow(/AUTH_PUBLIC_KEY_PEM/);
   });
+
+  it("treats blank ticket key variables from compose as unset", () => {
+    const env = envSchema.parse({ ...base, TICKET_ACTIVE_KEY_ID: "", TICKET_ENCRYPTION_KEYS: "" });
+    expect(env.TICKET_ACTIVE_KEY_ID).toBeUndefined();
+    expect(env.TICKET_ENCRYPTION_KEYS).toBeUndefined();
+    expect(() =>
+      envSchema.parse({
+        ...base,
+        TICKET_WORKERS_ENABLED: "true",
+        TICKET_ACTIVE_KEY_ID: "",
+        TICKET_ENCRYPTION_KEYS: "",
+      }),
+    ).toThrow(/TICKET_ACTIVE_KEY_ID/);
+  });
 });

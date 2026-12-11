@@ -71,6 +71,16 @@ test("upgrade validates then migrates before app/gateway; preserves infra", () =
   assert.ok(result.calls.indexOf("ticket-migrate") < result.calls.indexOf("--force-recreate"));
   assert.doesNotMatch(result.calls, /reset|down|remove-orphans|volume rm|(?:^|\s)pull(?:\s|$)/);
   assert.match(result.calls, /--no-deps --pull never/);
+  // Finance/resale đi qua cùng cổng migration + validate; bucket tạo trước khi app chạy.
+  for (const job of ["resale-migrate", "finance-migrate"])
+    assert.ok(result.calls.indexOf(job) < result.calls.indexOf("up -d"), job);
+  for (const svc of ["resale", "finance"])
+    assert.match(result.calls, new RegExp(`${svc} validate`));
+  for (const bucket of ["event-banners", "merch-images", "organizer-docs"])
+    assert.ok(
+      result.calls.indexOf(`MINIO_BUCKET=${bucket}`) < result.calls.indexOf("up -d"),
+      bucket,
+    );
 });
 test("migration failure stops before daemon mutation", () => {
   const result = run("upgrade", "migration");
@@ -99,6 +109,9 @@ test("rollback skips migrations; infra-only stops apps and recreates only Kong",
   assert.doesNotMatch(rollback.calls, /-migrate/);
   const infra = run("infra-only");
   assert.equal(infra.status, 0, infra.stderr);
-  assert.match(infra.calls, /stop identity event booking payment ticket merch notification web/);
+  assert.match(
+    infra.calls,
+    /stop identity event booking payment ticket merch notification resale finance web/,
+  );
   assert.doesNotMatch(infra.calls, / load |run |up .*postgres|up .*cloudflared/);
 });

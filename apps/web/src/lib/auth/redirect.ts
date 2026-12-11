@@ -25,6 +25,13 @@ export function safeNextPath(raw: string | null | undefined): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/** Trang đầu tiên hợp lý sau đăng nhập khi không có `next`: Admin → /admin, ban tổ chức → /organizer. */
+export function homeForRoles(me: { roles: string[]; memberships: { role: string }[] }): string {
+  if (me.roles.includes("ADMIN")) return "/admin";
+  if (me.memberships.some((m) => m.role === "ORGANIZER")) return "/organizer";
+  return "/";
+}
+
 export function loginPathFor(next: string): string {
   const safe = safeNextPath(next);
   return safe === "/" ? "/login" : `/login?next=${encodeURIComponent(safe)}`;

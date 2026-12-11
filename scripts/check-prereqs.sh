@@ -18,4 +18,12 @@ chk k6          "k6 version"            "cần từ tuần 2 (Tuấn)"
 chk cloudflared "cloudflared --version" "cần để nhận IPN VNPay (Tuấn)"
 node_major=$(node -p "process.versions.node.split('.')[0]" 2>/dev/null || echo 0)
 [ "$node_major" -ge 20 ] 2>/dev/null || { echo "  [CẢNH BÁO] Node < 20"; ok=1; }
+# Cảnh báo cấu hình .env cho finance (khóa mã hóa tài khoản ngân hàng); không làm hỏng mã thoát
+if [ -f .env ]; then
+  for v in FINANCE_BANK_ENCRYPTION_KEYS FINANCE_BANK_ACTIVE_KEY_ID; do
+    grep -Eq "^${v}=.+" .env || echo "  [CẢNH BÁO] .env thiếu ${v}: API tài khoản ngân hàng (organizer, sàn, seller) sẽ trả 503 (xem .env.example)"
+  done
+else
+  echo "  [CẢNH BÁO] chưa có .env (cp .env.example .env); thiếu FINANCE_BANK_ENCRYPTION_KEYS/FINANCE_BANK_ACTIVE_KEY_ID thì API tài khoản ngân hàng trả 503"
+fi
 exit $ok

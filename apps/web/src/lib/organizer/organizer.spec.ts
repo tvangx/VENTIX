@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { formatCompactVnd } from "@/lib/catalog/format";
 import { parseLayout } from "@/lib/seatmap/layout";
 import type { EventBundle, TicketClass } from "./api";
-import { BANNER_MAX_BYTES, checkBannerFile } from "./banner-upload";
+import { BANNER_MAX_BYTES, BANNER_PRESIGN_LIMIT_BYTES, checkBannerFile } from "./banner-upload";
 import {
   EventInfoSchema,
   parseIntegerInput,
@@ -307,6 +307,9 @@ describe("ảnh banner (kiểm tra ở trình duyệt trước khi tải lên)",
     expect(checkBannerFile(file("image/webp", BANNER_MAX_BYTES))).toBeNull();
     expect(checkBannerFile(file("image/gif", 1000))).toBe("type");
     expect(checkBannerFile(file("image/png", 0))).toBe("empty");
-    expect(checkBannerFile(file("image/png", BANNER_MAX_BYTES + 1))).toBe("size");
+    // Giới hạn thật do server báo ở bước presign nên ngưỡng sơ bộ rộng hơn mặc định 5 MiB.
+    expect(checkBannerFile(file("image/png", BANNER_MAX_BYTES + 1))).toBeNull();
+    expect(checkBannerFile(file("image/png", BANNER_PRESIGN_LIMIT_BYTES))).toBeNull();
+    expect(checkBannerFile(file("image/png", BANNER_PRESIGN_LIMIT_BYTES + 1))).toBe("size");
   });
 });

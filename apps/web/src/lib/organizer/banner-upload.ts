@@ -1,5 +1,7 @@
 import axios from "axios";
 import type { EventSchemas } from "@/lib/api";
+import { newUuid } from "@/lib/uuid";
+import { ImageTooLargeError, StorageUploadError } from "./storage-error";
 import { organizerApi } from "./tenant";
 
 // Upload banner theo event-service (S-201b/S-605, PR #103), ba bước:
@@ -17,8 +19,13 @@ export const BANNER_TYPES = [
   "image/png",
   "image/webp",
 ] as const satisfies readonly BannerType[];
-/** Kiểm sớm ở trình duyệt; giới hạn thật là `UPLOAD_MAX_BYTES` của server (mặc định 5 MiB). */
+/** Giới hạn mặc định của server (`UPLOAD_MAX_BYTES`, 5 MiB); mock dùng làm giá trị trả về. */
 export const BANNER_MAX_BYTES = 5 * 1024 * 1024;
+/**
+ * Kiểm sơ bộ ở trình duyệt, cố ý rộng hơn mặc định: giới hạn thật do server báo ở bước presign
+ * (`max_bytes`) và được kiểm tra ngay sau đó, nên đổi `UPLOAD_MAX_BYTES` không cần sửa web.
+ */
+export const BANNER_PRESIGN_LIMIT_BYTES = 10 * 1024 * 1024;
 
 export type BannerFileError = "type" | "size" | "empty";
 
@@ -29,11 +36,11 @@ function isBannerType(type: string): type is BannerType {
 export function checkBannerFile(file: File): BannerFileError | null {
   if (!isBannerType(file.type)) return "type";
   if (file.size === 0) return "empty";
-  if (file.size > BANNER_MAX_BYTES) return "size";
+  if (file.size > BANNER_PRESIGN_LIMIT_BYTES) return "size";
   return null;
 }
 
-const idempotencyKey = () => ({ "Idempotency-Key": crypto.randomUUID() });
+const idempotencyKey = () => ({ "Idempotency-Key": newUuid() });
 
 /**
  * URL có chữ ký: gửi thẳng bằng axios gốc, không kèm Authorization hay cookie. Đọc thành
@@ -44,7 +51,16 @@ export async function putFile(
   file: File,
 ): Promise<void> {
   const { method, url, headers } = ticket;
-  await axios.request({ method, url, headers, data: await file.arrayBuffer() });
+  const data = await file.arrayBuffer();
+  try {
+    await axios.request({ method, url, headers, data });
+  } catch (error) {
+    // Lỗi mạng/403/5xx của kho ảnh không phải lỗi API: đừng để giao diện báo "không kết nối được máy chủ".
+    throw new StorageUploadError(
+      undefined,
+      axios.isAxiosError(error) ? error.response?.status : undefined,
+    );
+  }
 }
 
 /**
@@ -62,10 +78,18 @@ export async function uploadBanner(
     body: { content_type: file.type, size_bytes: file.size },
     headers: idempotencyKey(),
   });
+  assertWithinServerLimit(ticket, file);
   await putFile(ticket, file);
   return organizerApi.post("/v1/organizer/events/{eventId}/banner/confirm", {
     path: { eventId },
     body: { upload_id: ticket.upload_id, version },
     headers: idempotencyKey(),
   });
+}
+
+/** Giới hạn thật do server báo trong phản hồi presign. */
+export function assertWithinServerLimit(ticket: { max_bytes?: number }, file: File): void {
+  if (typeof ticket.max_bytes === "number" && file.size > ticket.max_bytes) {
+    throw new ImageTooLargeError(ticket.max_bytes);
+  }
 }

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
 import { formatDayMonth } from "@/lib/catalog/format";
-import { bannerSrc, type CatalogCard } from "@/lib/catalog/sale";
+import { thumbnailSrc, type CatalogCard } from "@/lib/catalog/sale";
 import { MIN_CHARS, useEventSuggestions } from "@/lib/catalog/suggestions";
 import { cn } from "@/lib/utils";
 
@@ -133,10 +133,7 @@ export function SearchBox({
               )}
             >
               <span className="size-12 shrink-0 overflow-hidden rounded-[0.625rem] bg-tier-2">
-                <Image
-                  src={bannerSrc(card.banner_key, card.banner_url)}
-                  className="size-full object-cover"
-                />
+                <Image src={thumbnailSrc(card)} className="size-full object-cover" />
               </span>
               <span className="flex min-w-0 flex-col">
                 <b className="truncate leading-snug">

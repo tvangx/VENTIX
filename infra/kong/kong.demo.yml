@@ -92,8 +92,8 @@ services:
     routes:
       - { name: event, paths: ["/api/event"], strip_path: true }
 
-  # T-209: chỉ đọc ảnh banner công khai (prefix public/) từ MinIO; không lộ bucket khác,
-  # không cho ghi, không cho liệt kê. Upload đi qua API Event bằng presigned URL nội bộ.
+  # T-209: đường đọc công khai qua origin chính, chỉ GET/HEAD prefix public/ của banner; không lộ
+  # bucket khác, không cho ghi, không cho liệt kê. Upload KHÔNG đi đường này: xem service minio-s3.
   - name: event-banner-assets
     url: http://minio:9000/event-banners/public
     read_timeout: 30000
@@ -217,6 +217,71 @@ services:
         plugins:
           - name: rate-limiting
             config: { minute: 60, policy: local, limit_by: ip }
+
+  # ADR-0032: resale (chợ vé lại) và finance (đối soát/quyết toán). JWT kiểm tại service.
+  - name: resale-service
+    url: http://resale:3006
+    plugins: *public-plugins
+    routes:
+      - { name: resale, paths: ["/api/resale"], strip_path: true }
+
+  - name: finance-service
+    url: http://finance:3009
+    plugins: *public-plugins
+    routes:
+      - { name: finance, paths: ["/api/finance"], strip_path: true }
+
+  # ADR-0032: host S3 riêng cho presigned URL của trình duyệt. SigV4 ký cả header Host nên Kong
+  # phải giữ nguyên Host (preserve_host) và đường dẫn (strip_path: false); không dùng prefix
+  # /assets/... vì đổi path làm chữ ký sai. Chỉ mở đúng những gì cần:
+  #   PUT  <bucket>/staging/...   (banner, ảnh sơ đồ, ảnh merch; URL ký 1 object, hết hạn ngắn)
+  #   GET  <bucket>/public/...    (ảnh công khai; policy MinIO chỉ mở public/*)
+  #   GET  organizer-docs/...     (giấy phép organizer; bucket private, chỉ presigned GET 60 giây)
+  # Mọi đường khác (console 9001 không có upstream, list bucket, bucket khác) không khớp route => 404.
+  # CORS: plugin cors toàn cục trả preflight và header (origin web, PUT, Content-Type); đã kiểm tra
+  # MinIO không thêm Access-Control-Allow-Origin thứ hai.
+  - name: minio-s3
+    url: http://minio:9000
+    read_timeout: 60000
+    write_timeout: 60000
+    routes:
+      - name: s3-upload-staging
+        hosts: ["s3.ventixxx.dpdns.org"]
+        paths: ["~/(?:event-banners|merch-images)/staging/"]
+        methods: [PUT, OPTIONS]
+        strip_path: false
+        preserve_host: true
+        request_buffering: true
+        plugins:
+          - name: request-size-limiting
+            config: { allowed_payload_size: 10 }
+      - name: s3-read-public
+        hosts: ["s3.ventixxx.dpdns.org"]
+        paths: ["~/(?:event-banners|merch-images)/public/"]
+        methods: [GET, HEAD, OPTIONS]
+        strip_path: false
+        preserve_host: true
+      - name: s3-read-organizer-docs
+        hosts: ["s3.ventixxx.dpdns.org"]
+        paths: ["~/organizer-docs/"]
+        methods: [GET, HEAD, OPTIONS]
+        strip_path: false
+        preserve_host: true
+      # Mọi thứ còn lại trên host S3 (list bucket, DELETE, bucket khác, console) dừng ở đây,
+      # không rơi xuống route "/" của SPA.
+      - name: s3-deny-rest
+        hosts: ["s3.ventixxx.dpdns.org"]
+        paths: ["/"]
+        strip_path: false
+        plugins:
+          - name: request-termination
+            config:
+              status_code: 404
+              content_type: application/json
+              body: '{"message":"Not found"}'
+    plugins:
+      - name: rate-limiting
+        config: { minute: 600, policy: local, limit_by: ip }
 
   - name: web-service
     url: http://web:8080

@@ -10,6 +10,8 @@ const hosts = {
   ticket: "postgres-ticket",
   merch: "postgres",
   notification: "postgres",
+  resale: "postgres",
+  finance: "postgres",
 };
 if (!Object.hasOwn(hosts, service) || !process.env.DB_PASSWORD) {
   process.stderr.write("Missing valid DEMO_SERVICE or DB_PASSWORD\n");

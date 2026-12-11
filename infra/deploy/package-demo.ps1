@@ -20,7 +20,7 @@ function Invoke-Docker([string[]]$Arguments) {
   if ($dockerCode -ne 0) { throw "Docker command failed" }
 }
 $images = @()
-foreach ($service in @("identity", "event", "booking", "payment", "ticket", "merch", "notification", "web")) {
+foreach ($service in @("identity", "event", "booking", "payment", "ticket", "merch", "notification", "resale", "finance", "web")) {
   $image = "ticketing-demo/${service}:$Release"
   $existingImage = & docker image ls -q $image
   if ($LASTEXITCODE -ne 0) { throw "Cannot inspect image inventory" }

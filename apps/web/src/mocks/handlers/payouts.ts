@@ -16,6 +16,17 @@ const ACCOUNT_RE = /^[A-Za-z0-9]{6,34}$/;
 const BANK_CODE_RE = /^[A-Za-z0-9_-]{2,32}$/;
 const fin = () => state.finance;
 
+/** Phân trang theo con trỏ là id của phần tử cuối trang trước (như finance thật). */
+function paginate<T extends { id: string }>(items: T[], request: Request) {
+  const query = new URL(request.url).searchParams;
+  const limit = Math.min(Math.max(Number(query.get("limit") ?? 50) || 50, 1), 200);
+  const cursor = query.get("cursor");
+  const start = cursor ? items.findIndex((item) => item.id === cursor) + 1 : 0;
+  const slice = items.slice(start, start + limit);
+  const last = slice[slice.length - 1];
+  return { items: slice, next_cursor: start + limit < items.length && last ? last.id : null };
+}
+
 const mask = (full: string) => `${"*".repeat(Math.max(full.length - 4, 2))}${full.slice(-4)}`;
 
 function organizerOf(request: Request) {
@@ -511,11 +522,16 @@ export const payoutHandlers = [
       },
       platform_account: fin().platformAccount,
       ledger: {
-        provider_receivable_vnd: String(providerReceivable.reduce((t, p) => t + p.total, 0)),
-        provider_receivable_by_provider: providerReceivable.map((p) => ({
-          provider: p.provider,
-          balance_vnd: String(p.total),
-        })),
+        provider_receivable_vnd: String(
+          fin().providerReceivable ?? providerReceivable.reduce((t, p) => t + p.total, 0),
+        ),
+        provider_receivable_by_provider:
+          fin().providerReceivable === null
+            ? providerReceivable.map((p) => ({
+                provider: p.provider,
+                balance_vnd: String(p.total),
+              }))
+            : [{ provider: "VNPAY" as const, balance_vnd: String(fin().providerReceivable) }],
         provider_receivable_unallocated_vnd: "0",
         payment_gateway_fee_expense_vnd: String(
           fin().settlements.reduce((t, s) => t + Number(s.fee_amount_vnd ?? 0), 0),
@@ -533,6 +549,22 @@ export const payoutHandlers = [
           "payout_amount_vnd",
         ),
         organizer_clawback_vnd: "0",
+        seller_payable_vnd: String(
+          [...fin().resalePayouts.values()]
+            .filter(
+              (p) =>
+                p.status === "PENDING_APPROVAL" ||
+                p.status === "APPROVED" ||
+                p.status === "ON_HOLD",
+            )
+            .reduce((t, p) => t + Number(p.payout_amount_vnd), 0),
+        ),
+        unclaimed_seller_funds_vnd: String(
+          [...fin().resalePayouts.values()]
+            .filter((p) => p.status === "REJECTED" && !p.unclaimed_resolution)
+            .reduce((t, p) => t + Number(p.payout_amount_vnd), 0),
+        ),
+        platform_other_income_vnd: "0",
       },
       unsettled_revenue: {
         event_count: unsettledEvents.length,
@@ -643,7 +675,7 @@ export const payoutHandlers = [
   api.get("/v1/admin/finance/settlements", ({ request }) => {
     const admin = adminOf(request);
     if (admin.error) return admin.error;
-    return HttpResponse.json({ items: [...fin().settlements].reverse(), next_cursor: null });
+    return HttpResponse.json(paginate([...fin().settlements].reverse(), request));
   }),
 
   api.get("/v1/admin/finance/discrepancies", ({ request }) => {
@@ -677,6 +709,18 @@ export const payoutHandlers = [
     if (body.fee_amount_vnd !== undefined && !/^(0|[1-9]\d{0,17})$/.test(body.fee_amount_vnd)) {
       return problem(400, "INVALID_AMOUNT", "Phí cổng");
     }
+    if (String(body.bank_reference ?? "").trim().length < 3) {
+      return problem(400, "INVALID_INPUT", "Mã giao dịch ngân hàng tối thiểu 3 ký tự");
+    }
+    if (fin().settlements.some((row) => row.bank_reference === body.bank_reference)) {
+      return problem(409, "DUPLICATE_BANK_REFERENCE", "Mã giao dịch đã được ghi nhận");
+    }
+    const receivable = fin().providerReceivable;
+    const settled = Number(body.amount_vnd) + Number(body.fee_amount_vnd ?? 0);
+    if (receivable !== null && settled > receivable) {
+      return problem(409, "EXCEEDS_PROVIDER_RECEIVABLE", "Vượt quá khoản cổng còn phải chuyển");
+    }
+    if (receivable !== null) fin().providerReceivable = receivable - settled;
     const row = {
       id: mockId("76000000"),
       provider: body.provider,
@@ -698,7 +742,7 @@ export const payoutHandlers = [
   api.get("/v1/admin/finance/clawbacks", ({ request }) => {
     const admin = adminOf(request);
     if (admin.error) return admin.error;
-    return HttpResponse.json({ items: fin().clawbacks, next_cursor: null });
+    return HttpResponse.json(paginate(fin().clawbacks, request));
   }),
 
   api.post("/v1/admin/finance/clawbacks/{id}/settle", async ({ request, params }) => {

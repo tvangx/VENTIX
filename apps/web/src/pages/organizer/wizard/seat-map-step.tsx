@@ -143,7 +143,7 @@ export function SeatMapStep({
   const [background, setBackgroundState] = useState<BackgroundImage | null>(() =>
     saved?.background
       ? {
-          url: seatMapImageUrl(saved.background.image_key),
+          url: seatMapImageUrl(saved.background.image_key, bundle.seatMap?.background_url),
           name: "Ảnh nền đã lưu",
           width: saved.background.width,
           height: saved.background.height,

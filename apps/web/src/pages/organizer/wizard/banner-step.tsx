@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { bannerSrc } from "@/lib/catalog/sale";
 import { useSaveEvent, useUploadBanner } from "@/lib/organizer/api";
 import {
-  BANNER_MAX_BYTES,
+  BANNER_PRESIGN_LIMIT_BYTES,
   BANNER_TYPES,
   checkBannerFile,
   type BannerFileError,
@@ -17,7 +17,7 @@ import type { StepProps } from "./wizard-page";
 
 const FILE_ERROR: Record<BannerFileError, string> = {
   type: "Chỉ nhận ảnh JPEG, PNG hoặc WebP.",
-  size: `Ảnh tối đa ${BANNER_MAX_BYTES / 1024 / 1024} MB.`,
+  size: `Ảnh tối đa ${BANNER_PRESIGN_LIMIT_BYTES / 1024 / 1024} MB.`,
   empty: "Tệp ảnh rỗng.",
 };
 
@@ -61,13 +61,22 @@ export function BannerStep({
     uploadBanner.mutate(
       { eventId: bundle.event.id, file, version: bundle.event.version },
       {
-        onSuccess: () => setFile(null),
+        onSuccess: () => {
+          setFile(null);
+          resetInput();
+        },
         onError: (error) => {
+          resetInput();
           if (isVersionConflict(error)) onConflict(organizerErrorMessage(error));
           else setApiError(organizerErrorMessage(error));
         },
       },
     );
+  };
+
+  /** Xóa lựa chọn của ô file: nếu không, chọn lại đúng tệp đó sẽ không phát sự kiện change. */
+  const resetInput = () => {
+    if (inputRef.current) inputRef.current.value = "";
   };
 
   const pick = (picked: File | undefined) => {
@@ -77,6 +86,7 @@ export function BannerStep({
     if (error) {
       setFile(null);
       setFileError(FILE_ERROR[error]);
+      resetInput();
       return;
     }
     setFileError(null);
@@ -91,7 +101,8 @@ export function BannerStep({
     <div className="flex flex-col gap-5">
       <StepHeading title="Banner">
         Ảnh ngang tỉ lệ 16:9 (ví dụ 1600×900), JPEG, PNG hoặc WebP, tối đa{" "}
-        {BANNER_MAX_BYTES / 1024 / 1024} MB. Không bắt buộc để gửi duyệt.
+        {BANNER_PRESIGN_LIMIT_BYTES / 1024 / 1024} MB (máy chủ có thể giới hạn thấp hơn và sẽ báo).
+        Không bắt buộc để gửi duyệt.
       </StepHeading>
 
       {preview ? (

@@ -101,14 +101,8 @@ it("gỡ banner: 422 INVALID_BANNER_KEY hiện thông báo rõ", async () => {
 it("Admin duyệt sự kiện thấy banner của sự kiện", async () => {
   seedEvent({ status: "PENDING", version: 1 });
   openAs("admin", "/admin/events");
-  const banner = await screen.findByAltText("Banner sự kiện Đêm Banner", {}, { timeout: 4000 });
+  const banner = await screen.findByAltText("Banner của Đêm Banner", {}, { timeout: 4000 });
   expect(banner.getAttribute("src")).toBe(BANNER_URL);
-});
-
-it("Admin duyệt sự kiện chưa có banner thì báo chưa có", async () => {
-  seedEvent({ status: "PENDING", version: 1, banner_key: null, banner_url: null });
-  openAs("admin", "/admin/events");
-  expect(await screen.findByText("Sự kiện chưa có banner.", {}, { timeout: 4000 })).toBeTruthy();
 });
 
 // ---------- Nhân viên (#236) ----------

@@ -26,6 +26,9 @@ const encryptionKeys = z.string().transform((value, context): Record<string, str
   }
 });
 
+/** Compose truyền biến chưa đặt dưới dạng chuỗi rỗng: coi như chưa cấu hình. */
+const blankAsUndefined = (value: unknown): unknown => (value === "" ? undefined : value);
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -56,11 +59,14 @@ export const envSchema = z
       .string()
       .regex(/^[^,\s]+(?::\d+)?(\s*,\s*[^,\s]+(?::\d+)?)*$/)
       .default("localhost:9092"),
-    TICKET_ENCRYPTION_KEYS: encryptionKeys.optional(),
-    TICKET_ACTIVE_KEY_ID: z
-      .string()
-      .regex(/^[A-Za-z0-9_-]{1,64}$/)
-      .optional(),
+    TICKET_ENCRYPTION_KEYS: z.preprocess(blankAsUndefined, encryptionKeys.optional()),
+    TICKET_ACTIVE_KEY_ID: z.preprocess(
+      blankAsUndefined,
+      z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,64}$/)
+        .optional(),
+    ),
     /** Đặt biến này mới bật OpenTelemetry. */
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
     ...authEnvShape,
