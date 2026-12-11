@@ -166,6 +166,68 @@ describe("S-501 payout cho người bán resale: ghi nhận, duyệt, chuyển k
     expect(JSON.stringify(audits)).not.toContain("9988776655");
   });
 
+  it("shows event and seller snapshots on payouts: from ResaleOrderAwaitingPayment, null when unknown (ADR-0033)", async () => {
+    const admin = await f.token(["ADMIN"]);
+    const seller = await f.token(["USER"]);
+    const eventId = randomUUID();
+    await f.repo.pool.query(
+      "INSERT INTO events_ref (id,event_id,organizer_id,title,event_version,ticket_classes) VALUES (gen_random_uuid(),$1,$2,$3,1,'[]'::jsonb)",
+      [eventId, randomUUID(), "Đêm nhạc ADR-0033"],
+    );
+    const known = released({ seller_id: subject(seller) });
+    const awaiting = newMessage("ResaleOrderAwaitingPayment", {
+      resale_order_id: known.data.resale_order_id,
+      listing_id: known.data.listing_id,
+      buyer_id: randomUUID(),
+      event_id: eventId,
+      amount_vnd: 120000,
+      expires_at: "2026-12-12T00:00:00.000Z",
+    });
+    expect(await f.deliver(awaiting)).toBe("processed");
+    expect(await f.deliver({ ...awaiting, message_id: randomUUID() })).toBe("processed");
+    expect(
+      (
+        await f.repo.pool.query("SELECT 1 FROM resale_order_events WHERE resale_order_id=$1", [
+          known.data.resale_order_id,
+        ])
+      ).rowCount,
+    ).toBe(1);
+    await f.deliver(known);
+    const unknown = released();
+    await f.deliver(unknown);
+    const get = async (escrowId: string) =>
+      (
+        await request(server())
+          .get(`/v1/admin/resale-payouts/${(await payoutOf(escrowId)).id}`)
+          .set("Authorization", `Bearer ${admin}`)
+          .expect(200)
+      ).body;
+    // Chưa đăng ký tài khoản: tên người bán null, sự kiện đã biết.
+    expect(await get(known.data.escrow_id)).toMatchObject({
+      event_id: eventId,
+      event_title: "Đêm nhạc ADR-0033",
+      seller_name: null,
+      seller_email: null,
+    });
+    await saveAccount(seller).expect(200);
+    expect(await get(known.data.escrow_id)).toMatchObject({ seller_name: "NGUYEN VAN A" });
+    // Payout không có snapshot đơn: các trường mới là null, không lỗi.
+    expect(await get(unknown.data.escrow_id)).toMatchObject({
+      event_id: null,
+      event_title: null,
+      seller_email: null,
+    });
+    // Người bán thấy chính các trường này trên payout của mình.
+    const mine = await request(server())
+      .get("/v1/me/resale-payouts")
+      .set("Authorization", `Bearer ${seller}`)
+      .expect(200);
+    expect(mine.body.items[0]).toMatchObject({
+      event_id: eventId,
+      event_title: "Đêm nhạc ADR-0033",
+    });
+  });
+
   it("approval needs an ADMIN, an Idempotency-Key and the seller's account; the bank snapshot survives later account edits", async () => {
     const seller = await f.token(["USER"]);
     const admin = await f.token(["ADMIN"]);

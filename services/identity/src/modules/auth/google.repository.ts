@@ -43,6 +43,14 @@ export class GoogleRepository {
         include: { user: true },
       });
       if (account) {
+        // Google đã xác thực người dùng ở bước trước nên báo rõ tài khoản bị khóa (khác đăng nhập
+        // mật khẩu, nơi chỉ lộ USER_LOCKED sau khi mật khẩu đúng).
+        if (account.user.status === "LOCKED")
+          throw new ProblemException(
+            "USER_LOCKED",
+            403,
+            "Tài khoản đã bị khóa, hãy liên hệ quản trị viên",
+          );
         if ((linkUserId && account.userId !== linkUserId) || account.user.status !== "ACTIVE")
           throw new ProblemException(
             "GOOGLE_ACCOUNT_UNAVAILABLE",

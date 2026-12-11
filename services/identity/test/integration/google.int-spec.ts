@@ -81,6 +81,42 @@ describe("S-103 Google OAuth state and account flow", () => {
     ).toBe(1);
   });
 
+  it("publishes google_enabled=true on the public auth config", async () => {
+    const res = await request(context.app.getHttpServer()).get("/v1/auth/config").expect(200);
+    expect(res.body).toEqual({ google_enabled: true });
+    expect(JSON.stringify(res.body)).not.toContain("test-secret");
+  });
+
+  it("returns USER_LOCKED (403) for a locked user's Google sign-in, then works again after unlock", async () => {
+    const locked = { ...identity, sub: "locked-subject", email: "locked-google@example.test" };
+    exchange.mockResolvedValue(locked);
+    const first = await start().expect(200);
+    await callback(
+      new URL(first.body.authorization_url).searchParams.get("state")!,
+      responseCookie(first, "ventix_oauth"),
+    ).expect(302);
+    await context.db.pool.query(
+      "UPDATE users SET status='LOCKED', locked_at=now(), lock_reason='test' WHERE email=$1",
+      [locked.email],
+    );
+    const second = await start().expect(200);
+    const denied = await callback(
+      new URL(second.body.authorization_url).searchParams.get("state")!,
+      responseCookie(second, "ventix_oauth"),
+    ).expect(403);
+    expect(denied.body.code).toBe("USER_LOCKED");
+    expect(String(denied.headers["set-cookie"] ?? "")).not.toMatch(/ventix_refresh=[^;]/);
+    await context.db.pool.query(
+      "UPDATE users SET status='ACTIVE', locked_at=NULL, lock_reason=NULL WHERE email=$1",
+      [locked.email],
+    );
+    const third = await start().expect(200);
+    await callback(
+      new URL(third.body.authorization_url).searchParams.get("state")!,
+      responseCookie(third, "ventix_oauth"),
+    ).expect(302);
+  });
+
   it("requires explicit authenticated linking for an existing email", async () => {
     const credentials = { email: "existing@example.test", password: "Existing-long-password-123!" };
     await request(context.app.getHttpServer())

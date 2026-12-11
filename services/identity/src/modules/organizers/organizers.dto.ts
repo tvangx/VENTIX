@@ -35,7 +35,7 @@ export class OrganizerListDto {
   @IsIn(["PENDING", "APPROVED", "REJECTED"])
   status?: string;
   @ApiPropertyOptional({ format: "uuid" }) @IsOptional() @IsUUID() cursor?: string;
-  @ApiPropertyOptional({ default: 20, maximum: 100 })
+  @ApiPropertyOptional({ type: "integer", minimum: 1, maximum: 100, default: 20 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

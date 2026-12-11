@@ -190,15 +190,18 @@ export class RefundService {
     status: string | undefined,
     cursor: string | undefined,
     orderId?: string,
+    sort: "created_at_desc" | "created_at_asc" = "created_at_desc",
   ): Promise<View> {
     return this.repo.db.transaction(async (exec) => {
       this.admin(user);
-      // Mới nhất trước (id là UUIDv7). Cursor là id của phần tử cuối trang: trang sau lấy id nhỏ hơn.
+      // Sắp theo id vì id là UUIDv7 (tăng theo thời gian tạo). Cursor là id của phần tử cuối trang:
+      // desc → trang sau lấy id nhỏ hơn; asc → lấy id lớn hơn. Chuỗi SQL chỉ nhận 2 giá trị cố định.
+      const asc = sort === "created_at_asc";
       const rows = await exec.query<View>(
         `SELECT ${viewColumns} FROM refunds r JOIN payments p ON p.id=r.payment_id
         LEFT JOIN refund_events e ON e.id=p.event_id WHERE ($1::text IS NULL OR r.status=$1)
-        AND ($2::uuid IS NULL OR e.organizer_id=$2::uuid) AND ($3::uuid IS NULL OR r.id<$3::uuid)
-        AND ($4::uuid IS NULL OR (p.purpose='ORDER' AND p.ref_id=$4::uuid)) ORDER BY r.id DESC LIMIT 51`,
+        AND ($2::uuid IS NULL OR e.organizer_id=$2::uuid) AND ($3::uuid IS NULL OR r.id${asc ? ">" : "<"}$3::uuid)
+        AND ($4::uuid IS NULL OR (p.purpose='ORDER' AND p.ref_id=$4::uuid)) ORDER BY r.id ${asc ? "ASC" : "DESC"} LIMIT 51`,
         [status ?? null, user.organizerId ?? null, cursor ?? null, orderId ?? null],
       );
       const items = rows.slice(0, 50);

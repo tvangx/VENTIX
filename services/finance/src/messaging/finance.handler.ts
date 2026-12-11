@@ -40,6 +40,15 @@ export class FinanceHandler {
   async handle(exec: SqlExecutor, message: ParsedMessage): Promise<void> {
     if (message.type === "AuditRecorded") return this.audit.append(exec, message);
     if (message.type === "ResaleEscrowReleased") return this.resalePayouts.accrue(exec, message);
+    if (message.type === "ResaleOrderAwaitingPayment") {
+      // ADR-0033: nhớ đơn resale thuộc sự kiện nào để payout hiển thị tên sự kiện. Bản gửi lại không đổi gì.
+      await exec.query(
+        `INSERT INTO resale_order_events (resale_order_id, listing_id, event_id)
+        VALUES ($1::uuid, $2::uuid, $3::uuid) ON CONFLICT (resale_order_id) DO NOTHING RETURNING resale_order_id`,
+        [message.data.resale_order_id, message.data.listing_id, message.data.event_id],
+      );
+      return;
+    }
     if (message.type === "PaymentSucceeded") {
       // ADR-0030: nhớ cổng của từng payment để PROVIDER_RECEIVABLE được ghi đúng cổng. Bản gửi lại không đổi gì.
       await exec.query(

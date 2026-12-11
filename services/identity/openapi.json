@@ -102,6 +102,36 @@
         "tags": ["whoami"]
       }
     },
+    "/v1/auth/config": {
+      "get": {
+        "operationId": "AuthController_config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfigDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cấu hình đăng nhập công khai (cờ Google), không chứa bí mật",
+        "tags": ["auth"]
+      }
+    },
     "/v1/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -847,7 +877,10 @@
             "required": false,
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/Object"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
             }
           }
         ],
@@ -982,7 +1015,10 @@
             "required": false,
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/Object"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
             }
           }
         ],
@@ -1677,6 +1713,16 @@
         },
         "required": ["userId", "roles"]
       },
+      "AuthConfigDto": {
+        "type": "object",
+        "properties": {
+          "google_enabled": {
+            "type": "boolean",
+            "description": "true khi identity có GOOGLE_CLIENT_ID/SECRET; FE dùng để ẩn/hiện nút đăng nhập Google"
+          }
+        },
+        "required": ["google_enabled"]
+      },
       "CredentialsDto": {
         "type": "object",
         "properties": {
@@ -1989,10 +2035,6 @@
           }
         },
         "required": ["url", "expires_in"]
-      },
-      "Object": {
-        "type": "object",
-        "properties": {}
       },
       "ApplicationListDto": {
         "type": "object",

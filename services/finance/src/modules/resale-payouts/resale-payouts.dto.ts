@@ -86,6 +86,34 @@ export class ResalePayoutResponse {
   @ApiProperty({ format: "uuid" }) listing_id!: string;
   @ApiProperty({ format: "uuid" }) payment_id!: string;
   @ApiProperty({ format: "uuid" }) seller_id!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "Tên chủ tài khoản nhận tiền mà người bán đã đăng ký tại finance (null nếu chưa đăng ký). Không phải tên hồ sơ identity: finance không giữ snapshot đó (ADR-0033)",
+  })
+  seller_name!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "Luôn null cho tới khi identity phát snapshot người dùng (ADR-0033); FE dùng seller_id để tra cứu qua Admin Users",
+  })
+  seller_email!: string | null;
+  @ApiProperty({
+    format: "uuid",
+    nullable: true,
+    type: String,
+    description:
+      "Sự kiện của vé resale, từ ResaleOrderAwaitingPayment; null với payout tạo trước ADR-0033 hoặc khi chưa nhận sự kiện",
+  })
+  event_id!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "Tên sự kiện theo snapshot events_ref của finance; null nếu chưa có snapshot",
+  })
+  event_title!: string | null;
   @ApiProperty({ enum: ["BUYER_CHECKED_IN", "EVENT_ENDED", "ADMIN"] }) reason!: string;
   @ApiProperty({ example: "120000", description: "Giá người mua đã trả" })
   gross_amount_vnd!: string;

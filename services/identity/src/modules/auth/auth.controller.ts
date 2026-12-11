@@ -16,7 +16,7 @@ import type { Env } from "../../config/env.schema";
 import { AuthKeys } from "./auth-keys";
 import { AccessTokenDto, CredentialsDto, RegisteredUserDto } from "./auth.dto";
 import { AuthService } from "./auth.service";
-import { JwksDto } from "./auth.responses";
+import { AuthConfigDto, JwksDto } from "./auth.responses";
 
 @Public()
 @ApiTags("auth")
@@ -54,6 +54,14 @@ export class AuthController {
       token_type: "Bearer",
       expires_in: this.env.ACCESS_TOKEN_TTL_SECONDS,
     };
+  }
+
+  @Get("config")
+  @ApiOperation({ summary: "Cấu hình đăng nhập công khai (cờ Google), không chứa bí mật" })
+  @ApiOkResponse({ type: AuthConfigDto })
+  config(@Res({ passthrough: true }) res: Response): AuthConfigDto {
+    res.setHeader("Cache-Control", "no-store");
+    return { google_enabled: Boolean(this.env.GOOGLE_CLIENT_ID && this.env.GOOGLE_CLIENT_SECRET) };
   }
 
   @Post("register")

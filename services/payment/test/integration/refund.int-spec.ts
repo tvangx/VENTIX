@@ -363,6 +363,27 @@ describe("T-401 durable refunds", () => {
     expect(second.items.every((r) => r.id < ids[49])).toBe(true);
     // Cursor cũ (kiểu tăng dần) vẫn hợp lệ, không lỗi.
     await get(`?cursor=${ids[0]}`);
+    // sort=created_at_asc: cũ nhất trước, cursor đi theo chiều tăng, đủ 55 phần tử không trùng.
+    const ascFirst = (await get("?sort=created_at_asc")).body as {
+      items: { id: string }[];
+      next_cursor: string;
+    };
+    expect(ascFirst.items).toHaveLength(50);
+    const ascIds = ascFirst.items.map((r) => r.id);
+    expect(ascIds).toEqual([...ascIds].sort());
+    const ascSecond = (await get(`?sort=created_at_asc&cursor=${ascFirst.next_cursor}`)).body as {
+      items: { id: string }[];
+      next_cursor: string | null;
+    };
+    expect(ascSecond.items).toHaveLength(5);
+    expect(ascSecond.next_cursor).toBeNull();
+    expect(ascSecond.items.every((r) => r.id > ascIds[49])).toBe(true);
+    expect(new Set([...ascIds, ...ascSecond.items.map((r) => r.id)]).size).toBe(55);
+    // Giá trị sort lạ bị từ chối; không truyền sort vẫn là mới nhất trước (đã kiểm ở trên).
+    await request(f.app.getHttpServer())
+      .get("/v1/admin/refunds?sort=bogus")
+      .set("Authorization", `Bearer ${admin}`)
+      .expect(400);
     // Không để 55 refund PENDING làm nhiễu các test claim phía sau.
     await f.repo.pool.query(
       "UPDATE refunds SET status='SUCCEEDED' WHERE payment_id IN (SELECT id FROM payments WHERE event_id=$1)",
