@@ -259,6 +259,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizer-applications/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hồ sơ Organizer của tôi (mọi trạng thái, kèm metadata giấy phép) */
+        get: operations["OrganizersController_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizer-applications/{organizerId}": {
         parameters: {
             query?: never;
@@ -342,6 +359,109 @@ export interface paths {
         head?: never;
         /** Admin duyệt/từ chối PENDING, version bắt buộc */
         patch: operations["AdminOrganizersController_decide"];
+        trace?: never;
+    };
+    "/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin tìm/lọc người dùng, phân trang cursor (mới nhất trước) */
+        get: operations["AdminUsersController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin xem chi tiết người dùng */
+        get: operations["AdminUsersController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{userId}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Khóa tài khoản: thu hồi mọi phiên, chặn đăng nhập (USER_LOCKED) */
+        post: operations["AdminUsersController_lock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{userId}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mở khóa tài khoản */
+        post: operations["AdminUsersController_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizers/{organizerId}/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách nhân viên soát vé của organizer */
+        get: operations["StaffController_list"];
+        put?: never;
+        /** Cấp STAFF cho user đã đăng ký theo email; idempotent (đã là staff thì trả lại bản ghi) */
+        post: operations["StaffController_grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizers/{organizerId}/staff/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Thu hồi STAFF; idempotent */
+        delete: operations["StaffController_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/kyc/me": {
@@ -529,6 +649,10 @@ export interface components {
             approved_at: string | null;
             documents: components["schemas"]["DocumentResponseDto"][];
         };
+        MyApplicationsDto: {
+            /** @description Mới nhất trước; tối đa 50 */
+            data: components["schemas"]["ApplicationDetailDto"][];
+        };
         DocumentDownloadDto: {
             /** Format: uri */
             url: string;
@@ -545,6 +669,88 @@ export interface components {
             /** @enum {string} */
             decision: "APPROVED" | "REJECTED";
             version: number;
+        };
+        AdminUserMembershipDto: {
+            /** Format: uuid */
+            organizer_id: string;
+            /** @enum {string} */
+            role: "ORGANIZER" | "STAFF";
+        };
+        AdminUserDto: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            /** @description Role toàn hệ thống (USER, ADMIN) */
+            roles: string[];
+            /** @description Role theo organizer (kể cả organizer chưa duyệt) */
+            memberships: components["schemas"]["AdminUserMembershipDto"][];
+            /** @enum {string} */
+            status: "ACTIVE" | "LOCKED";
+            providers: ("password" | "google")[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_login_at: string | null;
+            version: number;
+        };
+        AdminUserListDtoResponse: {
+            data: components["schemas"]["AdminUserDto"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
+        AdminUserApplicationDto: {
+            /** Format: uuid */
+            id: string;
+            company_name: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED";
+        };
+        AdminUserDetailDto: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            /** @description Role toàn hệ thống (USER, ADMIN) */
+            roles: string[];
+            /** @description Role theo organizer (kể cả organizer chưa duyệt) */
+            memberships: components["schemas"]["AdminUserMembershipDto"][];
+            /** @enum {string} */
+            status: "ACTIVE" | "LOCKED";
+            providers: ("password" | "google")[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_login_at: string | null;
+            version: number;
+            /** @enum {string} */
+            kyc_status: "NONE" | "PENDING" | "VERIFIED" | "REJECTED";
+            active_sessions: number;
+            organizer_applications: components["schemas"]["AdminUserApplicationDto"][];
+            /** Format: date-time */
+            locked_at: string | null;
+            lock_reason: string | null;
+        };
+        UserLockDto: {
+            reason: string;
+            /** @description Version hiện tại của user (khóa lạc quan) */
+            version: number;
+        };
+        StaffMemberDto: {
+            /** Format: uuid */
+            user_id: string;
+            email: string;
+            /** Format: uuid */
+            organizer_id: string;
+            /** @enum {string} */
+            role: "STAFF";
+            /** Format: date-time */
+            created_at: string;
+        };
+        StaffListDto: {
+            data: components["schemas"]["StaffMemberDto"][];
+        };
+        StaffGrantDto: {
+            /** Format: email */
+            email: string;
         };
         KycStatus: {
             verified: boolean;
@@ -1045,6 +1251,34 @@ export interface operations {
             };
         };
     };
+    OrganizersController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplicationsDto"];
+                };
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     OrganizersController_get: {
         parameters: {
             query?: never;
@@ -1202,6 +1436,239 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApplicationResponseDto"];
                 };
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    AdminUsersController_list: {
+        parameters: {
+            query?: {
+                /** @description Tìm theo email (chứa, không phân biệt hoa thường) */
+                q?: string;
+                role?: "USER" | "ORGANIZER" | "STAFF" | "ADMIN";
+                status?: "ACTIVE" | "LOCKED";
+                cursor?: string;
+                limit?: components["schemas"]["Object"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserListDtoResponse"];
+                };
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    AdminUsersController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetailDto"];
+                };
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    AdminUsersController_lock: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserLockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDto"];
+                };
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    AdminUsersController_unlock: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserLockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDto"];
+                };
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    StaffController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffListDto"];
+                };
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    StaffController_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffGrantDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberDto"];
+                };
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    StaffController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizerId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã thu hồi (hoặc user vốn không phải staff) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
             default: {

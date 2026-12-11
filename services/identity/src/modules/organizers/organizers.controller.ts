@@ -40,6 +40,7 @@ import {
   ApplicationResponseDto,
   DocumentDownloadDto,
   DocumentResponseDto,
+  MyApplicationsDto,
 } from "./organizers.responses";
 
 @ApiTags("organizer-applications")
@@ -61,6 +62,12 @@ export class OrganizersController {
     @Headers("idempotency-key") key?: string,
   ) {
     return this.organizers.apply(user.userId, dto, key);
+  }
+  @Get("me")
+  @ApiOkResponse({ type: MyApplicationsDto })
+  @ApiOperation({ summary: "Hồ sơ Organizer của tôi (mọi trạng thái, kèm metadata giấy phép)" })
+  mine(@CurrentUser() user: AuthUser) {
+    return this.organizers.mine(user.userId);
   }
   @Get(":organizerId")
   @ApiOkResponse({ type: ApplicationDetailDto })

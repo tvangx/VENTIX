@@ -14,6 +14,10 @@ model User {
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   version            Int                @default(0)
+  lastLoginAt        DateTime?          @map("last_login_at") @db.Timestamptz(6)
+  lockedAt           DateTime?          @map("locked_at") @db.Timestamptz(6)
+  lockedBy           String?            @map("locked_by") @db.Uuid
+  lockReason         String?            @map("lock_reason") @db.VarChar(500)
   oauthAccounts      OauthAccount[]
   refreshTokens      RefreshToken[]
   userRoles          UserRole[]
