@@ -17,7 +17,7 @@ export type ImageFetcher = (url: string) => Promise<Buffer>;
 export interface BannerImportResult {
   uploaded: number;
   skipped: number;
-  failed: { qid: string; reason: string }[];
+  failed: { qid: string; reason: string; url: string }[];
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -107,10 +107,20 @@ export async function importBanners(
       await Promise.all([deps.sink.remove(keys.banner), deps.sink.remove(keys.thumbnail)]);
       result.failed.push({
         qid: venue.qid,
+        url: venue.image.url,
         reason: error instanceof Error ? error.message.slice(0, 120) : "lỗi không rõ",
       });
     }
     if (deps.delayMs) await new Promise((resolve) => setTimeout(resolve, deps.delayMs));
   }
   return result;
+}
+
+/** Che mật khẩu trong URL kết nối (scheme://user:pass@host) và khóa MinIO nếu lỡ nằm trong message. */
+export function redactSecrets(text: string, secrets: (string | undefined)[]): string {
+  let out = text.replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]*):[^\s@/]*@/gi, "$1:***@");
+  for (const secret of secrets) {
+    if (secret) out = out.split(secret).join("***");
+  }
+  return out;
 }

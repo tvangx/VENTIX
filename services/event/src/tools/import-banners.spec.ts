@@ -1,4 +1,4 @@
-import { fetchCommonsImage, importBanners } from "./import-banners";
+import { fetchCommonsImage, importBanners, redactSecrets } from "./import-banners";
 
 const realFetch = global.fetch;
 afterEach(() => {
@@ -58,5 +58,16 @@ describe("T-209 import banner (không cần DB)", () => {
       fetchCommonsImage("https://upload.wikimedia.org/a.jpg", { sleepFn: async () => {} }),
     ).rejects.toThrow("HTTP 404");
     expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("redactSecrets", () => {
+  it("che mật khẩu trong URL kết nối và khóa MinIO, giữ nguyên phần chẩn đoán còn lại", () => {
+    const text =
+      "connect ECONNREFUSED postgresql://user:p%40ss@db:5432/event; key=AKIA123 secret=s3cr3t";
+    const out = redactSecrets(text, ["s3cr3t", "AKIA123", undefined, ""]);
+    expect(out).toBe(
+      "connect ECONNREFUSED postgresql://user:***@db:5432/event; key=*** secret=***",
+    );
   });
 });

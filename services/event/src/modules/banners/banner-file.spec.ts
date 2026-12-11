@@ -1,4 +1,5 @@
 import {
+  isBannerKeyOf,
   matchesMagicBytes,
   newPublicBannerKeys,
   publicAssetUrl,
@@ -32,6 +33,23 @@ describe("S-605 banner-file", () => {
       expect(thumbnailKeyFor(key)).toBeNull();
     },
   );
+
+  it("accepts only banner keys issued for the same event", () => {
+    const other = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+    const keys = newPublicBannerKeys(EVENT);
+    expect(isBannerKeyOf(EVENT, keys.banner)).toBe(true);
+    expect(isBannerKeyOf(EVENT.toUpperCase(), keys.banner)).toBe(true);
+    expect(isBannerKeyOf(other, keys.banner)).toBe(false);
+    expect(isBannerKeyOf(EVENT, keys.thumbnail)).toBe(false);
+    for (const key of [
+      "seed/banners/a.jpg",
+      `public/events/${EVENT}/../${other}/${UPLOAD}.webp`,
+      `public/events/${EVENT}/x.webp`,
+      `staging/events/${EVENT}/${UPLOAD}`,
+    ]) {
+      expect(isBannerKeyOf(EVENT, key)).toBe(false);
+    }
+  });
 
   it("recognises PNG, JPEG and WebP and rejects look-alikes", () => {
     expect(sniffContentType(PNG)).toBe("image/png");
