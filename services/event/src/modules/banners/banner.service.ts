@@ -17,6 +17,12 @@ import {
   thumbnailKeyFor,
 } from "./banner-file";
 
+/**
+ * Confirm xử lý ảnh (sharp) và ghi MinIO bên trong transaction để giữ idempotency + khóa phiên bản
+ * atomic; ngưỡng mặc định 15 giây không đủ cho ảnh lớn, nên dùng cùng mức với tạo sơ đồ chỗ ngồi.
+ */
+export const CONFIRM_TRANSACTION_TIMEOUT_MS = 60_000;
+
 @Injectable()
 export class BannerService {
   constructor(
@@ -126,6 +132,7 @@ export class BannerService {
           throw error;
         }
       },
+      CONFIRM_TRANSACTION_TIMEOUT_MS,
     );
   }
 }

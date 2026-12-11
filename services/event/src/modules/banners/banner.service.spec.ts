@@ -3,7 +3,7 @@ import { ProblemException } from "@ticketing/common";
 import type { Env } from "../../config/env.schema";
 import type { OrganizerRepository } from "../organizer/organizer.repository";
 import type { OrganizerWrites } from "../organizer/organizer-writes";
-import { BannerService } from "./banner.service";
+import { BannerService, CONFIRM_TRANSACTION_TIMEOUT_MS } from "./banner.service";
 import type { BannerStorage, StoredBanner } from "./banner.storage";
 
 const TENANT = "5a1f0c3e-7b2d-4c8e-9f10-a1b2c3d4e5f6";
@@ -188,7 +188,10 @@ describe("S-605 BannerService.confirm", () => {
       `POST events/${EVENT}/banner/confirm`,
       { upload_id: UPLOAD, version: 3 },
       expect.any(Function),
+      CONFIRM_TRANSACTION_TIMEOUT_MS,
     );
+    // Xử lý ảnh + ghi MinIO trong transaction: không được dùng ngưỡng mặc định 15 giây.
+    expect(CONFIRM_TRANSACTION_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
   });
 
   it("returns 404 for another tenant before probing storage", async () => {
