@@ -12,6 +12,7 @@ import {
   MockEmbeddingBackend,
   ResilientEmbedder,
 } from "../embedding/embedder";
+import { FixtureEmbeddingBackend, loadEmbeddingFixture } from "../embedding/embedding-fixture";
 import { BudgetLedger } from "../llm/budget-ledger";
 import { CircuitBreaker } from "../llm/circuit-breaker";
 import { ResilientLlmClient } from "../llm/llm-client";
@@ -114,8 +115,11 @@ function executor(
         metrics: MetricsService,
         ledger: BudgetLedger,
       ) => {
-        const backend: EmbeddingBackend =
-          env.LLM_PROVIDER === "gemini"
+        const backend: EmbeddingBackend = env.EMBEDDING_FIXTURE_PATH
+          ? new FixtureEmbeddingBackend(
+              loadEmbeddingFixture(env.EMBEDDING_FIXTURE_PATH, env.EMBEDDING_DIM),
+            )
+          : env.LLM_PROVIDER === "gemini"
             ? new GeminiEmbeddingBackend(
                 geminiClient(env).models,
                 env.EMBEDDING_MODEL,

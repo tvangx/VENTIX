@@ -1,9 +1,15 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { MessageCircle, X } from "lucide-react";
+import { MessageCircle, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { toProblem } from "@/lib/api";
-import { askAssistant, type ChatLink, type ChatResponse } from "@/lib/ai/client";
+import {
+  askAssistant,
+  rateAnswer,
+  type ChatLink,
+  type ChatResponse,
+  type FeedbackRating,
+} from "@/lib/ai/client";
 import { matchFaq } from "@/lib/ai/faq-fallback";
 import { loginPathFor } from "@/lib/auth/redirect";
 import { cn } from "@/lib/utils";
@@ -69,6 +75,43 @@ function SmartLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+/** 👍/👎 (AI-12): đánh dấu ngay trên giao diện; gửi lỗi thì bỏ qua, không làm phiền người dùng. */
+function AnswerFeedback({ reply }: { reply: ChatResponse }) {
+  const [rating, setRating] = useState<FeedbackRating | null>(null);
+  const rate = (value: FeedbackRating) => {
+    setRating(value);
+    rateAnswer(reply.message_id, reply.session_id, value).catch(() => undefined);
+  };
+  const button =
+    "inline-flex size-8 cursor-pointer items-center justify-center rounded-full outline-none hover:bg-foreground/10 focus-visible:ring-4 focus-visible:ring-ring";
+  return (
+    <div
+      role="group"
+      aria-label="Đánh giá câu trả lời"
+      className="flex items-center gap-1 self-end"
+    >
+      <button
+        type="button"
+        aria-label="Câu trả lời hữu ích"
+        aria-pressed={rating === "up"}
+        onClick={() => rate("up")}
+        className={cn(button, rating === "up" && "bg-foreground/15")}
+      >
+        <ThumbsUp aria-hidden="true" className="size-4" />
+      </button>
+      <button
+        type="button"
+        aria-label="Câu trả lời chưa tốt"
+        aria-pressed={rating === "down"}
+        onClick={() => rate("down")}
+        className={cn(button, rating === "down" && "bg-foreground/15")}
+      >
+        <ThumbsDown aria-hidden="true" className="size-4" />
+      </button>
+    </div>
+  );
+}
+
 function AssistantReply({ reply, here }: { reply: ChatResponse; here: string }) {
   // Đăng nhập xong thì quay lại trang đang xem.
   const linkUrl = (link: ChatLink) => (link.url === "/login" ? loginPathFor(here) : link.url);
@@ -106,6 +149,7 @@ function AssistantReply({ reply, here }: { reply: ChatResponse; here: string }) 
           ))}
         </ul>
       ) : null}
+      <AnswerFeedback reply={reply} />
     </div>
   );
 }

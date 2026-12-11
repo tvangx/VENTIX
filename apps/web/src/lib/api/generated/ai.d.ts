@@ -236,6 +236,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chat/messages/{message_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rate an assistant answer 👍/👎 (guests allowed; JWT optional)
+         * @description Sets the rating of one answer in the caller's own active session. Idempotent (PUT): sending the same rating again changes nothing, a different rating overwrites.
+         */
+        put: operations["ChatController_rate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/interactions": {
         parameters: {
             query?: never;
@@ -528,6 +548,18 @@ export interface components {
             model: string | null;
             /** @example chat-answer.v1+1a2b3c4d */
             prompt_version: string | null;
+        };
+        FeedbackBody: {
+            /**
+             * Format: uuid
+             * @description session_id returned with the answer
+             */
+            session_id: string;
+            /**
+             * @description up = 👍, down = 👎; sending again overwrites
+             * @enum {string}
+             */
+            rating: "up" | "down";
         };
         InteractionBody: {
             /** @enum {string} */
@@ -1019,6 +1051,58 @@ export interface operations {
             };
             /** @description Authorization header present but invalid */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI_DEGRADED when AI_ENABLED=false */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ChatController_rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackBody"];
+            };
+        };
+        responses: {
+            /** @description Rating stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (problem+json) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authorization header present but invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CHAT_MESSAGE_NOT_FOUND: unknown, expired, not an answer, or another user's session */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -171,6 +171,7 @@ Rollback cấu hình cùng phiên bản image: từ artifact obs trước, chạ
 
 ```powershell
 node infra/obs/config.test.cjs
+node --test infra/grafana/ai-dashboard.test.cjs   # AI-12: dashboard AI (metric có thật + promtool)
 node infra/postgres/monitoring-role.int.test.cjs
 pnpm build
 node infra/obs/smoke.cjs

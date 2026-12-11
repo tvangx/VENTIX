@@ -16,6 +16,7 @@ import { KbRetriever } from "../kb/kb-retriever";
 import { KbModule } from "../kb/kb.module";
 import type { LlmClient } from "../llm/llm.types";
 import { CHAT_PROMPT, loadPrompt } from "./chat-prompt";
+import { ChatFeedbackService } from "./chat-feedback.service";
 import { ChatController } from "./chat.controller";
 import { PgChatStore } from "./chat.repository";
 import { ChatService } from "./chat.service";
@@ -98,6 +99,12 @@ export class ChatPurgeScheduler implements OnApplicationBootstrap, OnModuleDestr
           metrics: metrics.chat,
           onMasked: (counts) => metrics.ai.countMasked(counts),
         }),
+    },
+    {
+      provide: ChatFeedbackService,
+      inject: [PgChatStore, MetricsService],
+      useFactory: (store: PgChatStore, metrics: MetricsService) =>
+        new ChatFeedbackService(store, metrics.chat),
     },
     ChatPurgeScheduler,
   ],

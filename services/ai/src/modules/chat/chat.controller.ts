@@ -1,7 +1,9 @@
-import { Body, Controller, HttpCode, Post, Req } from "@nestjs/common";
+import { Body, Controller, HttpCode, Param, ParseUUIDPipe, Post, Put, Req } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiProperty,
@@ -11,9 +13,14 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { JwtVerifier, Public } from "@ticketing/auth-guard";
-import { IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
+import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
 import type { Request } from "express";
 import { optionalUserId } from "../../common/optional-user";
+import {
+  ChatFeedbackService,
+  FEEDBACK_RATINGS,
+  type FeedbackRating,
+} from "./chat-feedback.service";
 import { ChatService } from "./chat.service";
 
 /** Trần độ dài câu hỏi: đủ cho câu hỏi tự nhiên, chặn prompt phình ăn ngân sách token. */
@@ -40,6 +47,19 @@ class ChatBody {
   @IsOptional()
   @IsUUID()
   session_id?: string;
+}
+
+class FeedbackBody {
+  @ApiProperty({ format: "uuid", description: "session_id returned with the answer" })
+  @IsUUID()
+  session_id!: string;
+
+  @ApiProperty({
+    enum: FEEDBACK_RATINGS,
+    description: "up = 👍, down = 👎; sending again overwrites",
+  })
+  @IsIn(FEEDBACK_RATINGS)
+  rating!: FeedbackRating;
 }
 
 class ChatCitationDto {
@@ -128,6 +148,7 @@ class ChatResponse {
 export class ChatController {
   constructor(
     private readonly chat: ChatService,
+    private readonly feedback: ChatFeedbackService,
     private readonly verifier: JwtVerifier,
   ) {}
 
@@ -150,6 +171,37 @@ export class ChatController {
       question: body.question,
       sessionId: body.session_id ?? null,
       userId,
+    });
+  }
+
+  @Put("messages/:message_id/feedback")
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Rate an assistant answer 👍/👎 (guests allowed; JWT optional)",
+    description:
+      "Sets the rating of one answer in the caller's own active session. Idempotent (PUT): " +
+      "sending the same rating again changes nothing, a different rating overwrites.",
+  })
+  @ApiNoContentResponse({ description: "Rating stored" })
+  @ApiBadRequestResponse({ description: "Validation error (problem+json)" })
+  @ApiUnauthorizedResponse({ description: "Authorization header present but invalid" })
+  @ApiNotFoundResponse({
+    description:
+      "CHAT_MESSAGE_NOT_FOUND: unknown, expired, not an answer, or another user's session",
+  })
+  @ApiServiceUnavailableResponse({ description: "AI_DEGRADED when AI_ENABLED=false" })
+  async rate(
+    @Param("message_id", new ParseUUIDPipe()) messageId: string,
+    @Body() body: FeedbackBody,
+    @Req() req: Request,
+  ): Promise<void> {
+    const userId = await optionalUserId(this.verifier, req.headers.authorization);
+    await this.feedback.rate({
+      messageId,
+      sessionId: body.session_id,
+      userId,
+      rating: body.rating,
     });
   }
 }
