@@ -71,7 +71,7 @@ services:
       EVENT_OUTBOX_ENABLED: "true"
       # T-209: kho banner trên MinIO nội bộ; ảnh công khai qua Kong /assets/event-banners.
       MINIO_ENDPOINT: http://minio:9000
-      # Presigned PUT do trình duyệt gọi: ký theo host S3 công khai (Kong giữ nguyên Host, ADR-0027).
+      # Presigned PUT do trình duyệt gọi: ký theo host S3 công khai (Kong giữ nguyên Host, ADR-0032).
       MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-https://s3.ventixxx.dpdns.org}
       MINIO_BUCKET: event-banners
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
@@ -254,7 +254,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
-  # ADR-0027: resale (chợ vé lại) và finance (đối soát, quyết toán, tài khoản nhận tiền).
+  # ADR-0032: resale (chợ vé lại) và finance (đối soát, quyết toán, tài khoản nhận tiền).
   resale:
     <<: *app
     image: ticketing-demo/resale:${DEMO_RELEASE:?Set DEMO_RELEASE}

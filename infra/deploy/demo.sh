@@ -49,7 +49,7 @@ if [[ "$action" = upgrade ]]; then
     echo "Migrating $job"
     "${app[@]}" run -T --interactive=false --rm --no-deps "$job" < /dev/null || { echo "Migration failed: $job. Gateway unchanged; stop and inspect before retry." >&2; exit 1; }
   done
-  # Bucket + policy idempotent (ADR-0027); công cụ của event dùng MINIO_BUCKET. organizer-docs vẫn private:
+  # Bucket + policy idempotent (ADR-0032); công cụ của event dùng MINIO_BUCKET. organizer-docs vẫn private:
   # policy chỉ mở đọc public/*, không có object nào ở đó.
   for bucket in event-banners merch-images organizer-docs; do
     echo "Ensuring bucket $bucket"

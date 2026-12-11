@@ -1,4 +1,4 @@
-# ADR-0027: Stack demo thêm finance/resale và host S3 riêng cho upload trình duyệt
+# ADR-0032: Stack demo thêm finance/resale và host S3 riêng cho upload trình duyệt
 
 - **Trạng thái:** Đã chấp nhận (chủ dự án ủy quyền tự quyết các điểm trước đây cần duyệt)
 - **Ngày:** 2026-12-11

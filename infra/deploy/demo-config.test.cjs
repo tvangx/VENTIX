@@ -171,7 +171,7 @@ check(
   eventEnv.PUBLIC_ASSET_BASE_URL === `${fixtures.DEMO_ORIGIN}/assets/event-banners`,
   "Public banner URL goes through Kong",
 );
-// ADR-0027: MinIO không publish port/console; trình duyệt chỉ chạm host S3 qua Kong, và các service
+// ADR-0032: MinIO không publish port/console; trình duyệt chỉ chạm host S3 qua Kong, và các service
 // ký presigned URL theo đúng host đó (SigV4 ký cả Host).
 check(!config.services.minio.ports?.length, "MinIO publishes no host port (console 9001 closed)");
 const s3Host = new URL(eventEnv.MINIO_PUBLIC_ENDPOINT).host;
@@ -190,7 +190,7 @@ check(
     identityEnv.MINIO_SECRET_KEY === eventEnv.MINIO_SECRET_KEY,
   "Identity has MinIO credentials",
 );
-// Finance + resale (ADR-0027): production finance cannot start without bank key ring.
+// Finance + resale (ADR-0032): production finance cannot start without bank key ring.
 const financeEnv = config.services.finance.environment;
 check(financeEnv.FINANCE_WORKERS_ENABLED === "true", "Finance workers enabled");
 check(financeEnv.EVENT_SERVICE_URL === "http://event:3002", "Finance reaches event");
@@ -249,7 +249,7 @@ for (const svc of ["merch", "notification", "resale", "finance"])
       merchAssets.includes("methods: [GET, HEAD]"),
     "Kong exposes only read-only public/ merch image prefix",
   );
-  // ADR-0027: host S3 riêng, giữ Host/path, chỉ đúng method + prefix cần thiết.
+  // ADR-0032: host S3 riêng, giữ Host/path, chỉ đúng method + prefix cần thiết.
   const s3 = kongConfig.slice(
     kongConfig.indexOf("name: minio-s3"),
     kongConfig.indexOf("name: web-service"),

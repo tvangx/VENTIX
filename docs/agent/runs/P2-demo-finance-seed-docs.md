@@ -2,7 +2,7 @@
 
 - **Ngày:** 2026-12-11 · **Agent/IDE:** Claude Code · **Nhánh:** `claude/fix-p2-demo-finance-seed-docs-3e85cb` · **PR:** xem mô tả PR
 - **Trạng thái:** Hoàn thành một phần (xem mục 5 "chưa kiểm chứng")
-- Không có ID task `T-xxx`; việc phát sinh từ đợt review end-to-end. Chủ dự án đã ủy quyền tự quyết các điểm trước đây cần Tuấn duyệt (ghi trong ADR-0027).
+- Không có ID task `T-xxx`; việc phát sinh từ đợt review end-to-end. Chủ dự án đã ủy quyền tự quyết các điểm trước đây cần Tuấn duyệt (ghi trong ADR-0032).
 
 ## 1. Kiểm tra điều kiện
 
@@ -12,8 +12,8 @@
 ## 2. Kế hoạch
 
 - Sửa: `docker-compose.apps.yml`, `kong.demo.yml`, `kong.yml` (dev), `app-entrypoint.cjs`, `demo.sh`, `package-demo.ps1`, `demo.env.example`, test `demo-config`/`demo-script`, README, `docs/ops/demo-deploy.md`, Makefile.
-- Tạo: `scripts/seed-roles.mjs`, `docs/manual-test-by-role.md`, `docs/adr/0027-demo-finance-resale-s3-host.md`.
-- Rủi ro: Makefile/README có thể conflict nhẹ với P0 nếu họ sửa cùng vùng; `docs/adr` số 0027 là số kế tiếp.
+- Tạo: `scripts/seed-roles.mjs`, `docs/manual-test-by-role.md`, `docs/adr/0032-demo-finance-resale-s3-host.md`.
+- Rủi ro: Makefile/README có thể conflict nhẹ với P0 nếu họ sửa cùng vùng; `docs/adr` số 0032 theo điều phối (0027 identity, 0030 finance, 0031 payment).
 
 ## 3. Đã làm
 
@@ -23,7 +23,7 @@
 - `kong.demo.yml`: `/api/resale`, `/api/finance` (plugin công khai như service khác, vẫn chặn `/internal`, `/metrics`, CORS có `Idempotency-Key`).
 - identity: thêm `MINIO_ENDPOINT/PUBLIC_ENDPOINT/BUCKET=organizer-docs/ACCESS/SECRET` và phụ thuộc minio.
 - Bucket: demo không có `minio-init`; `demo.sh upgrade` giờ tạo `event-banners`, `merch-images`, `organizer-docs` idempotent bằng công cụ event có sẵn (không thêm image `mc`). `minio` vào danh sách preflight.
-- Host S3 trên Kong (`minio-s3`): xem ADR-0027. Sửa comment sai ở route banner, sửa test "MinIO stays unpublished" thành kiểm tra thiết kế mới (không port, console không route, host S3 khớp `MINIO_PUBLIC_ENDPOINT`, PUT chỉ staging, đọc chỉ public/organizer-docs, mọi đường khác 404).
+- Host S3 trên Kong (`minio-s3`): xem ADR-0032. Sửa comment sai ở route banner, sửa test "MinIO stays unpublished" thành kiểm tra thiết kế mới (không port, console không route, host S3 khớp `MINIO_PUBLIC_ENDPOINT`, PUT chỉ staging, đọc chỉ public/organizer-docs, mọi đường khác 404).
 - `docker-compose.prod.yml`/`kong.prod.yml` **không đổi** có chủ đích (lớp hạ tầng T-207; service nghiệp vụ vào qua overlay). `ai-service` **chưa vào demo** (việc theo sau, mục 7).
 
 **B. Seed role** (`make seed-roles`): xem `docs/manual-test-by-role.md` mục 1 để biết bước nào qua API, bước nào đi tắt (INSERT STAFF, Kafka cho sự kiện + đơn). Bước thủ công còn lại: tài khoản ngân hàng organizer, duyệt payout, banner.
@@ -73,4 +73,4 @@
 - Nhập `FINANCE_BANK_ACTIVE_KEY_ID`/`FINANCE_BANK_ENCRYPTION_KEYS` vào `/etc/ticketing/.env.demo` trước `demo.sh upgrade` (thiếu thì `compose config` dừng).
 - ai-service vào demo: cần image + `postgres-ai` + khóa LLM, entrypoint host `postgres-ai`; route Kong đã có (đang 502).
 - Chạy `make seed-roles` lần đầu trên stack thật của chủ dự án và báo lại nếu lệch giả định.
-- PR chạm `infra/` (Tuấn), `services`: không. Cần Tuấn review phần `infra/`/ADR-0027.
+- PR chạm `infra/` (Tuấn), `services`: không. Cần Tuấn review phần `infra/`/ADR-0032.

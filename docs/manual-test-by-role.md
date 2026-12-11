@@ -34,7 +34,7 @@ Nếu `make seed-roles` báo hết thời gian chờ vé: kiểm tra `TICKET_WOR
 ## 3. ORGANIZER chờ duyệt (`organizer-pending@…`)
 
 1. Đăng nhập, mở trang hồ sơ organizer: trạng thái PENDING, chưa có quyền tạo sự kiện hay cổng.
-2. Tải giấy phép (PDF/PNG/JPEG, tối đa 1 MiB). Trên dev MinIO cục bộ đủ dùng; trên demo cần `MINIO_*` của identity (ADR-0027).
+2. Tải giấy phép (PDF/PNG/JPEG, tối đa 1 MiB). Trên dev MinIO cục bộ đủ dùng; trên demo cần `MINIO_*` của identity (ADR-0032).
 3. Đăng nhập ADMIN (mục 6), duyệt hoặc từ chối hồ sơ này; đăng nhập lại để nhận role.
 
 ## 4. ORGANIZER đã duyệt (`organizer@…`): đối soát, quyết toán, banner
@@ -47,7 +47,7 @@ Nếu `make seed-roles` báo hết thời gian chờ vé: kiểm tra `TICKET_WOR
 4. Theo dõi: `GET /api/finance/v1/organizer/payouts`.
 5. Để thử trường hợp **chưa đến hạn giữ tiền**: đặt `PAYOUT_HOLD_HOURS=48` cho service finance (override compose local), khởi động lại finance; ADMIN lập payout bằng `POST /api/finance/v1/admin/payouts` với `force_before_hold_end: true` (đường ngoại lệ, có audit).
 6. Cổng/vé: tạo thêm cổng cho sự kiện đang diễn ra bằng giao diện organizer hoặc `POST /api/ticket/v1/gates`.
-7. Banner: chọn một sự kiện của organizer, tải ảnh lên. Trên dev presigned URL trỏ vào MinIO local `http://localhost:9000` (đã mở sẵn). Trên demo dùng host S3 riêng (ADR-0027).
+7. Banner: chọn một sự kiện của organizer, tải ảnh lên. Trên dev presigned URL trỏ vào MinIO local `http://localhost:9000` (đã mở sẵn). Trên demo dùng host S3 riêng (ADR-0032).
 
 Sự kiện `[SEED]` không nằm trong catalog nên không sửa banner được ở đó; thử banner trên sự kiện tạo mới bằng chính tài khoản organizer này.
 

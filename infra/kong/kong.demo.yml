@@ -210,7 +210,7 @@ services:
           - name: rate-limiting
             config: { minute: 60, policy: local, limit_by: ip }
 
-  # ADR-0027: resale (chợ vé lại) và finance (đối soát/quyết toán). JWT kiểm tại service.
+  # ADR-0032: resale (chợ vé lại) và finance (đối soát/quyết toán). JWT kiểm tại service.
   - name: resale-service
     url: http://resale:3006
     plugins: *public-plugins
@@ -223,7 +223,7 @@ services:
     routes:
       - { name: finance, paths: ["/api/finance"], strip_path: true }
 
-  # ADR-0027: host S3 riêng cho presigned URL của trình duyệt. SigV4 ký cả header Host nên Kong
+  # ADR-0032: host S3 riêng cho presigned URL của trình duyệt. SigV4 ký cả header Host nên Kong
   # phải giữ nguyên Host (preserve_host) và đường dẫn (strip_path: false); không dùng prefix
   # /assets/... vì đổi path làm chữ ký sai. Chỉ mở đúng những gì cần:
   #   PUT  <bucket>/staging/...   (banner, ảnh sơ đồ, ảnh merch; URL ký 1 object, hết hạn ngắn)
