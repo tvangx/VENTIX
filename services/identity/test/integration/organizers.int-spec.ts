@@ -166,9 +166,8 @@ describe("S-105 organizer application API + PostgreSQL", () => {
       .expect(403);
   });
   it("admin listing uses a bounded cursor with no duplicate entries", async () => {
-    const user = await owner();
-    await apply(user.token).expect(201);
-    await apply(user.token).expect(201);
+    await apply((await owner()).token).expect(201);
+    await apply((await owner()).token).expect(201);
     const first = await request(http())
       .get("/v1/admin/organizer-applications")
       .query({ limit: 1 })

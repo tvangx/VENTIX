@@ -26,6 +26,14 @@ export class OrganizersRepository {
     if (!row) throw new ProblemException("ORGANIZER_NOT_FOUND", 404, "Không tìm thấy hồ sơ");
     return row;
   }
+  listByOwner(ownerUserId: string) {
+    return this.prisma.organizer.findMany({
+      where: { ownerUserId },
+      include: { documents: true },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 50,
+    });
+  }
   async lockOwned(tx: Prisma.TransactionClient, id: string, userId: string) {
     await tx.$queryRaw`SELECT id FROM organizers WHERE id=${id}::uuid FOR UPDATE`;
     const row = await tx.organizer.findUnique({ where: { id } });

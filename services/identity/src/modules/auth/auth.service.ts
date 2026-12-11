@@ -47,6 +47,13 @@ export class AuthService {
   async login(email: string, password: string) {
     const user = await this.repository.byEmail(email);
     const valid = await verify(user?.passwordHash ?? (await this.dummyHash), password);
+    // Chỉ lộ USER_LOCKED sau khi mật khẩu đúng, để không dò được email bị khóa.
+    if (user?.passwordHash && valid && user.status === "LOCKED")
+      throw new ProblemException(
+        "USER_LOCKED",
+        403,
+        "Tài khoản đã bị khóa, hãy liên hệ quản trị viên",
+      );
     if (!user?.passwordHash || !valid || user.status !== "ACTIVE")
       throw new ProblemException("INVALID_CREDENTIALS", 401, "Email hoặc mật khẩu không hợp lệ");
     return this.startSession(user.id);

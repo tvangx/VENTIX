@@ -29,6 +29,11 @@ import {
 import { OrganizersRepository } from "./modules/organizers/organizers.repository";
 import { OrganizersService } from "./modules/organizers/organizers.service";
 import { DocumentsStorage } from "./modules/organizers/documents.storage";
+import { AdminUsersController } from "./modules/admin-users/admin-users.controller";
+import { AdminUsersRepository } from "./modules/admin-users/admin-users.repository";
+import { AdminUsersService } from "./modules/admin-users/admin-users.service";
+import { StaffController } from "./modules/staff/staff.controller";
+import { StaffService } from "./modules/staff/staff.service";
 import { KycController, InternalKycController } from "./modules/kyc/kyc.controller";
 import { KycService } from "./modules/kyc/kyc.service";
 import { KycRepository } from "./modules/kyc/kyc.repository";
@@ -62,6 +67,8 @@ export class AppModule implements NestModule {
         TenantContextController,
         OrganizersController,
         AdminOrganizersController,
+        AdminUsersController,
+        StaffController,
         KycController,
         InternalKycController,
       ],
@@ -83,6 +90,9 @@ export class AppModule implements NestModule {
         OrganizersRepository,
         OrganizersService,
         DocumentsStorage,
+        AdminUsersRepository,
+        AdminUsersService,
+        StaffService,
         KycService,
         KycRepository,
         KycRuntime,
