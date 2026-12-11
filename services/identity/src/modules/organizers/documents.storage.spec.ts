@@ -63,4 +63,30 @@ describe("S-105 license files and storage failures", () => {
       storage.onModuleDestroy();
     }
   });
+  it("signs the download for MINIO_PUBLIC_ENDPOINT when set, else MINIO_ENDPOINT", async () => {
+    const base = {
+      DATABASE_URL: "postgresql://test@localhost/test",
+      AUTH_ISSUER: "test",
+      AUTH_AUDIENCE: "test",
+      AUTH_JWKS_URI: "http://localhost/jwks",
+      MINIO_ENDPOINT: "http://minio:9000",
+      MINIO_ACCESS_KEY: "test-key",
+      MINIO_SECRET_KEY: "test-secret",
+    };
+    const split = new DocumentsStorage(
+      envSchema.parse({ ...base, MINIO_PUBLIC_ENDPOINT: "http://localhost:9000" }),
+    );
+    const plain = new DocumentsStorage(envSchema.parse(base));
+    try {
+      expect(new URL(await split.download("organizers/test/license.pdf")).origin).toBe(
+        "http://localhost:9000",
+      );
+      expect(new URL(await plain.download("organizers/test/license.pdf")).origin).toBe(
+        "http://minio:9000",
+      );
+    } finally {
+      split.onModuleDestroy();
+      plain.onModuleDestroy();
+    }
+  });
 });

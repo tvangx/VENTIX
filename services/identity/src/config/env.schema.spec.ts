@@ -82,4 +82,20 @@ describe("envSchema", () => {
       /JWT_PRIVATE_KEY_PEM/,
     );
   });
+
+  it("treats blank admin seed variables from compose as unset", () => {
+    const env = envSchema.parse({ ...base, ADMIN_EMAIL: "", ADMIN_PASSWORD: "" });
+    expect(env.ADMIN_EMAIL).toBeUndefined();
+    expect(env.ADMIN_PASSWORD).toBeUndefined();
+    expect(() => envSchema.parse({ ...base, ADMIN_PASSWORD: "short" })).toThrow();
+  });
+
+  it("accepts an optional browser-facing MinIO endpoint", () => {
+    expect(envSchema.parse(base).MINIO_PUBLIC_ENDPOINT).toBeUndefined();
+    expect(
+      envSchema.parse({ ...base, MINIO_PUBLIC_ENDPOINT: "http://localhost:9000" })
+        .MINIO_PUBLIC_ENDPOINT,
+    ).toBe("http://localhost:9000");
+    expect(() => envSchema.parse({ ...base, MINIO_PUBLIC_ENDPOINT: "not-a-url" })).toThrow();
+  });
 });

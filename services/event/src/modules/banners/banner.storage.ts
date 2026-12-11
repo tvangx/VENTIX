@@ -35,22 +35,29 @@ function isMissing(error: unknown): boolean {
 @Injectable()
 export class BannerStorage implements OnModuleDestroy {
   private readonly client?: S3Client;
+  /** Chỉ để ký URL cho trình duyệt: chữ ký bao gồm host nên không thể đổi host sau khi ký. */
+  private readonly signer?: S3Client;
 
   constructor(@Inject(ENV) private readonly env: Env) {
     if (env.MINIO_ACCESS_KEY && env.MINIO_SECRET_KEY) {
-      this.client = new S3Client({
-        endpoint: env.MINIO_ENDPOINT,
+      const options = {
         region: "us-east-1",
         forcePathStyle: true,
         maxAttempts: 2,
         requestChecksumCalculation: "WHEN_REQUIRED",
         credentials: { accessKeyId: env.MINIO_ACCESS_KEY, secretAccessKey: env.MINIO_SECRET_KEY },
+      } as const;
+      this.client = new S3Client({ ...options, endpoint: env.MINIO_ENDPOINT });
+      this.signer = new S3Client({
+        ...options,
+        endpoint: env.MINIO_PUBLIC_ENDPOINT ?? env.MINIO_ENDPOINT,
       });
     }
   }
 
   onModuleDestroy(): void {
     this.client?.destroy();
+    this.signer?.destroy();
   }
 
   private configured(): S3Client {
@@ -66,10 +73,10 @@ export class BannerStorage implements OnModuleDestroy {
     contentType: BannerContentType,
     sizeBytes: number,
   ): Promise<PresignedUpload> {
-    const client = this.configured();
+    this.configured();
     try {
       const url = await getSignedUrl(
-        client,
+        this.signer!,
         new PutObjectCommand({
           Bucket: this.env.MINIO_BUCKET,
           Key: key,
