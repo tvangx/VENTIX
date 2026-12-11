@@ -183,6 +183,7 @@ function OrderRefund() {
 
 function RefundList() {
   const [status, setStatus] = useState<RefundStatus | "">("");
+  const [renderedAt] = useState(() => Date.now());
   const refunds = useRefunds(status);
   const retry = useRetryRefund();
   const rows = sortNewestFirst(refunds.data?.pages.flatMap((page) => page.items) ?? []);
@@ -190,7 +191,7 @@ function RefundList() {
     (item) =>
       item.status === "PENDING" &&
       item.created_at &&
-      Date.now() - Date.parse(item.created_at) > STALE_PENDING_MS,
+      renderedAt - Date.parse(item.created_at) > STALE_PENDING_MS,
   ).length;
   return (
     <Panel
