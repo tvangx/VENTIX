@@ -369,6 +369,88 @@ export class TreasuryService {
     });
   }
 
+  /** Bảng cân đối thử: tổng Nợ/Có theo tài khoản (và cổng với PROVIDER_RECEIVABLE). Đọc thuần. */
+  async getTrialBalance() {
+    return this.repo.db.transaction(async (exec) => {
+      await exec.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      const accounts = await exec.query<{
+        account: string;
+        provider: string | null;
+        debit_vnd: string;
+        credit_vnd: string;
+        net_vnd: string;
+      }>(
+        `SELECT account, provider,
+           COALESCE(sum(debit_vnd),0)::text AS debit_vnd,
+           COALESCE(sum(credit_vnd),0)::text AS credit_vnd,
+           COALESCE(sum(debit_vnd - credit_vnd),0)::text AS net_vnd
+         FROM ledger_entries GROUP BY account, provider ORDER BY account, provider NULLS FIRST`,
+      );
+      const [totals] = await exec.query<{
+        total_debit_vnd: string;
+        total_credit_vnd: string;
+        entry_count: number;
+        unbalanced_transactions: number;
+      }>(
+        `SELECT COALESCE(sum(debit_vnd),0)::text AS total_debit_vnd,
+           COALESCE(sum(credit_vnd),0)::text AS total_credit_vnd,
+           count(*)::int AS entry_count,
+           (SELECT count(*)::int FROM (
+              SELECT txn_id FROM ledger_entries GROUP BY txn_id HAVING sum(debit_vnd) <> sum(credit_vnd)) u) AS unbalanced_transactions
+         FROM ledger_entries`,
+      );
+      return {
+        accounts,
+        ...totals,
+        balanced: totals.total_debit_vnd === totals.total_credit_vnd,
+      };
+    });
+  }
+
+  /** Dòng sổ cái theo ref_id (đơn, payout, đợt đối soát...) hoặc toàn sổ, mới nhất trước. Đọc thuần. */
+  async listLedgerEntries(filters: {
+    refId?: string;
+    kind?: string;
+    cursor?: string;
+    limit: number;
+  }) {
+    if (filters.refId && !UUID_RE.test(filters.refId))
+      throw new ProblemException("INVALID_REF_ID", 400, "ref_id phải là UUID hợp lệ");
+    if (filters.cursor && !UUID_RE.test(filters.cursor))
+      throw new ProblemException("INVALID_CURSOR", 400, "Cursor phải là UUID hợp lệ");
+    if (filters.kind && !/^[A-Z_]{1,40}$/.test(filters.kind))
+      throw new ProblemException("INVALID_KIND", 400, "kind không hợp lệ");
+    const { rows } = await this.repo.pool.query<{
+      id: string;
+      txn_id: string;
+      kind: string;
+      account: string;
+      provider: string | null;
+      debit_vnd: string;
+      credit_vnd: string;
+      ref_type: string;
+      ref_id: string;
+      created_at: Date;
+    }>(
+      `SELECT e.id, e.txn_id, t.kind, e.account, e.provider, e.debit_vnd::text, e.credit_vnd::text, e.ref_type, e.ref_id, e.created_at
+       FROM ledger_entries e JOIN ledger_transactions t ON t.id = e.txn_id
+       WHERE ($1::uuid IS NULL OR e.ref_id = $1::uuid)
+         AND ($2::text IS NULL OR t.kind = $2)
+         AND ($3::uuid IS NULL OR (e.created_at, e.id) < (SELECT created_at, id FROM ledger_entries WHERE id = $3::uuid))
+       ORDER BY e.created_at DESC, e.id DESC
+       LIMIT $4::int`,
+      [filters.refId ?? null, filters.kind ?? null, filters.cursor ?? null, filters.limit + 1],
+    );
+    const page = rows.slice(0, filters.limit);
+    return {
+      items: page.map((r) => ({ ...r, created_at: r.created_at.toISOString() })),
+      next_cursor: rows.length > filters.limit ? page[page.length - 1].id : null,
+      page_net_vnd: page
+        .reduce((sum, r) => sum + BigInt(r.debit_vnd) - BigInt(r.credit_vnd), 0n)
+        .toString(),
+    };
+  }
+
   async listDiscrepancies(cursor: string | undefined, limit: number, kind?: string) {
     if (cursor && !UUID_RE.test(cursor)) {
       throw new ProblemException("INVALID_CURSOR", 400, "Cursor phải là UUID hợp lệ");
