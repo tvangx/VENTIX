@@ -53,6 +53,16 @@ export function loadEmbeddingFixture(path: string, dim: number): EmbeddingFixtur
   return parseEmbeddingFixture(JSON.parse(readFileSync(path, "utf8")) as unknown, dim);
 }
 
+/** Văn bản (chưa che) không có vector trong fixture, theo đúng khóa mà `ResilientEmbedder` sẽ tra. */
+export function missingFromFixture(
+  fixture: EmbeddingFixtureFile,
+  texts: readonly string[],
+): string[] {
+  return texts.filter(
+    (text) => !Object.hasOwn(fixture.vectors, fixtureKey(embeddingBackendInput(text))),
+  );
+}
+
 /**
  * Backend tra vector đã lưu. Văn bản không có trong fixture → lỗi (breaker/AI_DEGRADED như lỗi nhà
  * cung cấp), để gate CI fail rõ ràng thay vì âm thầm lùi về tsvector. `model` là model đã sinh

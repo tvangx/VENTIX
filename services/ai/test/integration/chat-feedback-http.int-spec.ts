@@ -38,11 +38,20 @@ describe("chat feedback over HTTP (integration)", () => {
       )
     ).rows[0]?.feedback ?? null;
 
-  const ratingCount = async (rating: "up" | "down"): Promise<number> => {
+  const count = async (rating: "up" | "down", change?: "new" | "switch"): Promise<number> => {
     const metric = app.get(MetricsService).registry.getSingleMetric("ai_chat_feedback_total");
     const values = (await metric?.get())?.values ?? [];
-    return values.find((v) => v.labels.rating === rating)?.value ?? 0;
+    return values
+      .filter((v) => v.labels.rating === rating && (!change || v.labels.change === change))
+      .reduce((sum, v) => sum + v.value, 0);
   };
+
+  /** Đúng công thức của dashboard: đánh giá ĐANG LƯU suy ra từ chuyển trạng thái. */
+  const stored = async (): Promise<{ up: number; down: number; total: number }> => ({
+    up: (await count("up")) - (await count("down", "switch")),
+    down: (await count("down")) - (await count("up", "switch")),
+    total: (await count("up", "new")) + (await count("down", "new")),
+  });
 
   beforeAll(async () => {
     db = await startAiDb();
@@ -86,11 +95,15 @@ describe("chat feedback over HTTP (integration)", () => {
     await request(server).put(url).send({ session_id: sessionId, rating: "up" }).expect(204);
     await request(server).put(url).send({ session_id: sessionId, rating: "up" }).expect(204);
     expect(await feedbackOf(messageId)).toBe(1);
-    expect(await ratingCount("up")).toBe(1); // gửi lặp cùng giá trị không đếm lần hai
+    expect(await stored()).toEqual({ up: 1, down: 0, total: 1 }); // gửi lặp không đếm lần hai
 
+    // Đổi ý 👍 → 👎 → 👍: số suy ra từ metric luôn khớp giá trị trong DB (không thổi phồng 👍).
     await request(server).put(url).send({ session_id: sessionId, rating: "down" }).expect(204);
     expect(await feedbackOf(messageId)).toBe(-1);
-    expect(await ratingCount("down")).toBe(1);
+    expect(await stored()).toEqual({ up: 0, down: 1, total: 1 });
+    await request(server).put(url).send({ session_id: sessionId, rating: "up" }).expect(204);
+    expect(await feedbackOf(messageId)).toBe(1);
+    expect(await stored()).toEqual({ up: 1, down: 0, total: 1 });
 
     // Phiên khách bị người đăng nhập khác dùng, hoặc sai session_id: 404, không đổi dữ liệu.
     const stranger = await sign(randomUUID());
@@ -102,7 +115,7 @@ describe("chat feedback over HTTP (integration)", () => {
     expect(notOwner.headers["content-type"]).toMatch(/application\/problem\+json/);
     expect(notOwner.body.code).toBe("CHAT_MESSAGE_NOT_FOUND");
     await request(server).put(url).send({ session_id: randomUUID(), rating: "up" }).expect(404);
-    expect(await feedbackOf(messageId)).toBe(-1);
-    expect(await ratingCount("up")).toBe(1);
+    expect(await feedbackOf(messageId)).toBe(1);
+    expect(await stored()).toEqual({ up: 1, down: 0, total: 1 });
   });
 });

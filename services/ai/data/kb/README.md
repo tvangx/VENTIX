@@ -28,7 +28,7 @@ Kho tri thức của trợ lý RAG (UC-16) **chỉ gồm tài liệu nội bộ 
   3. Chạy bộ `eval-rag.jsonl` với LLM Mock.
   4. So kết quả với `eval-gate.json`.
 - `eval-gate.json` **chỉ được nâng**. Muốn hạ ngưỡng thì phải có Tuấn duyệt (AGENTS luật 7).
-- **Sửa KB hoặc bộ câu eval thì phải sinh lại fixture.** Nếu không, gate fail với `KB_EMBED_FAILED:PROVIDER_ERROR` (chunk không có trong fixture) hoặc `retrieval.vector_unavailable > 0` (câu hỏi không có trong fixture). Lệnh sinh lại (gọi API thật khoảng 110 lượt, mất khoảng 3 phút; khóa nằm trong `.env`):
+- **Sửa KB hoặc bộ câu eval thì phải sinh lại fixture.** Nếu không, `eval:ci` dừng ngay từ đầu với `FIXTURE_STALE:<n>_texts_missing`: nó kiểm mọi chunk KB và **mọi** câu eval (cả ngoài phạm vi và injection) đều có vector trong fixture. Khi chạy, gate còn đếm mọi lượt truy xuất mất nhánh vector (`retrieval.all_questions_without_vector` phải bằng 0), và đòi tối thiểu 10 câu ngoài phạm vi và 5 câu injection. Lệnh sinh lại (gọi API thật khoảng 110 lượt, mất khoảng 3 phút; khóa nằm trong `.env`):
 
   ```bash
   DATABASE_URL=postgresql://ai_user:ai_dev@localhost:5433/ai_db \

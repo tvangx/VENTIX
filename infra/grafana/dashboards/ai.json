@@ -312,7 +312,7 @@
     },
     {
       "id": 11,
-      "title": "Feedback 👍/👎",
+      "title": "Đánh giá 👍/👎 đang lưu",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -327,8 +327,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (rating) (increase(ai_chat_feedback_total[$__range]))",
-          "legendFormat": "{{rating}}"
+          "expr": "(sum(increase(ai_chat_feedback_total{rating=\"up\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"down\",change=\"switch\"}[$__range])) or vector(0))",
+          "legendFormat": "👍"
+        },
+        {
+          "refId": "B",
+          "expr": "(sum(increase(ai_chat_feedback_total{rating=\"down\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"up\",change=\"switch\"}[$__range])) or vector(0))",
+          "legendFormat": "👎"
         }
       ],
       "fieldConfig": {
@@ -338,7 +343,7 @@
         },
         "overrides": []
       },
-      "description": "Đếm lượt đánh giá (kể cả đổi ý); gửi lại cùng giá trị không đếm lần hai."
+      "description": "Số đánh giá ĐANG LƯU suy ra từ chuyển trạng thái: 👍 = lượt chọn up − lượt đổi sang down (change=switch); đổi ý không bị đếm hai lần. Lượt đổi ý của đánh giá tạo trước khoảng thời gian đang xem làm số lệch nhẹ ở biên; nguồn sự thật là cột chat_messages.feedback."
     },
     {
       "id": 12,
@@ -357,8 +362,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(ai_chat_feedback_total{rating=\"up\"}[$__range])) / sum(increase(ai_chat_feedback_total[$__range]))",
-          "legendFormat": "up"
+          "expr": "((sum(increase(ai_chat_feedback_total{rating=\"up\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"down\",change=\"switch\"}[$__range])) or vector(0))) / sum(increase(ai_chat_feedback_total{change=\"new\"}[$__range]))",
+          "legendFormat": "👍"
         }
       ],
       "fieldConfig": {
@@ -367,7 +372,8 @@
           "unit": "percentunit"
         },
         "overrides": []
-      }
+      },
+      "description": "👍 đang lưu / số câu trả lời đã được đánh giá (change=new). Không bị kéo lệch khi người dùng bấm qua lại."
     },
     {
       "id": 13,

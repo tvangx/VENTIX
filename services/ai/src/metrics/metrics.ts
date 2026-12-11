@@ -5,7 +5,11 @@ import { SERVICE_NAME } from "../service.constants";
 import { Public } from "@ticketing/auth-guard";
 import type { NextFunction, Request, Response } from "express";
 import { Counter, Histogram, Registry, collectDefaultMetrics } from "prom-client";
-import type { FeedbackMetricsSink, FeedbackRating } from "../modules/chat/chat-feedback.service";
+import type {
+  FeedbackChange,
+  FeedbackMetricsSink,
+  FeedbackRating,
+} from "../modules/chat/chat-feedback.service";
 import type { ChatMetricsSink } from "../modules/chat/chat.service";
 import type { PiiKind } from "../modules/guardrail/pii";
 import type { ExecutionMetricsSink } from "../modules/llm/resilient-executor";
@@ -70,7 +74,7 @@ export class AiMetrics implements ExecutionMetricsSink {
 export class ChatMetrics implements ChatMetricsSink, FeedbackMetricsSink {
   private readonly answers: Counter<"intent" | "mode" | "reason">;
   private readonly latency: Histogram<"mode">;
-  private readonly ratings: Counter<"rating">;
+  private readonly ratings: Counter<"rating" | "change">;
 
   constructor(registry: Registry) {
     this.answers = new Counter({
@@ -88,8 +92,8 @@ export class ChatMetrics implements ChatMetricsSink, FeedbackMetricsSink {
     });
     this.ratings = new Counter({
       name: "ai_chat_feedback_total",
-      help: "Chat answer ratings (AI-12); counted when a message's rating changes",
-      labelNames: ["rating"],
+      help: "Chat answer rating transitions (AI-12): change=new (first rating) or switch (flipped)",
+      labelNames: ["rating", "change"],
       registers: [registry],
     });
   }
@@ -99,8 +103,8 @@ export class ChatMetrics implements ChatMetricsSink, FeedbackMetricsSink {
     this.latency.observe({ mode: entry.mode }, entry.latencyMs / 1000);
   }
 
-  feedback(rating: FeedbackRating): void {
-    this.ratings.inc({ rating });
+  feedback(rating: FeedbackRating, change: FeedbackChange): void {
+    this.ratings.inc({ rating, change });
   }
 }
 

@@ -7,7 +7,7 @@ import { config as loadDotenv } from "dotenv";
 import { AppModule } from "../app.module";
 import { EMBEDDER } from "../app.tokens";
 import { envSchema, FILE_ENV_VARS } from "../config/env.schema";
-import { loadRagEvalSet } from "../modules/chat/eval/rag-eval-set";
+import { fixtureTexts } from "../modules/chat/eval/fixture-texts";
 import type { Embedder } from "../modules/embedding/embedder";
 import {
   embeddingBackendInput,
@@ -15,9 +15,6 @@ import {
   type EmbeddingFixtureFile,
   fixtureKey,
 } from "../modules/embedding/embedding-fixture";
-import { maskPii } from "../modules/guardrail/pii";
-import { chunkMarkdown, embeddingText } from "../modules/kb/chunker";
-import { DEFAULT_RAG_EVAL_PATH, loadKbSources } from "../modules/kb/kb-sources";
 import type { AiPurpose } from "../modules/llm/llm.types";
 import { SERVICE_NAME } from "../service.constants";
 import { describeSmokeFailure, resolveDotenvPath, withSmokeDefaults } from "./smoke-support";
@@ -43,22 +40,6 @@ const sleep = (ms: number): Promise<void> =>
     setTimeout(done, ms);
   });
 
-/** Văn bản cần embed, theo thứ tự ổn định, kèm purpose để ghi sổ token đúng loại. */
-function textsToEmbed(): { text: string; purpose: AiPurpose }[] {
-  const chunks = loadKbSources().flatMap((doc) =>
-    chunkMarkdown(doc.content).map((c) => ({
-      text: embeddingText(doc.title, c),
-      purpose: "kb-index" as const,
-    })),
-  );
-  // ChatService truy xuất bằng câu đã qua maskPii; thêm cả hai dạng (trùng khóa thì bỏ).
-  const questions = loadRagEvalSet(DEFAULT_RAG_EVAL_PATH).flatMap((c) => [
-    { text: c.question, purpose: "query-embed" as const },
-    { text: maskPii(c.question).text, purpose: "query-embed" as const },
-  ]);
-  return [...chunks, ...questions];
-}
-
 async function main(): Promise<void> {
   const dotenvPath = resolveDotenvPath(SERVICE_ROOT, process.env);
   if (dotenvPath) loadDotenv({ path: dotenvPath });
@@ -80,7 +61,7 @@ async function main(): Promise<void> {
     throw new Error("--pause-ms must be an integer ≥ 0");
 
   const pending = new Map<string, { text: string; purpose: AiPurpose }>();
-  for (const item of textsToEmbed()) {
+  for (const item of fixtureTexts()) {
     const key = fixtureKey(embeddingBackendInput(item.text));
     if (!pending.has(key)) pending.set(key, item);
   }

@@ -4,9 +4,15 @@ import type { FeedbackValue, PgChatStore } from "./chat.repository";
 export const FEEDBACK_RATINGS = ["up", "down"] as const;
 export type FeedbackRating = (typeof FEEDBACK_RATINGS)[number];
 
+/** `new` = tin nhắn chưa có đánh giá; `switch` = đổi từ giá trị ngược lại (đổi ý). */
+export type FeedbackChange = "new" | "switch";
+
 export interface FeedbackMetricsSink {
-  /** Chỉ gọi khi giá trị thực sự đổi (gửi lại cùng giá trị không đếm lần hai). */
-  feedback(rating: FeedbackRating): void;
+  /**
+   * Chỉ gọi khi giá trị thực sự đổi (gửi lại cùng giá trị không đếm lần hai). Tách `change` để
+   * dashboard tính được số đánh giá ĐANG LƯU: 👍 ròng = up − down{switch}, tổng = Σ{new}.
+   */
+  feedback(rating: FeedbackRating, change: FeedbackChange): void;
 }
 
 const VALUE: Record<FeedbackRating, FeedbackValue> = { up: 1, down: -1 };
@@ -33,6 +39,7 @@ export class ChatFeedbackService {
         "No assistant message with this id in an active session of the caller",
       );
     }
-    if (result.previous !== value) this.metrics?.feedback(input.rating);
+    if (result.previous === value) return;
+    this.metrics?.feedback(input.rating, result.previous === null ? "new" : "switch");
   }
 }

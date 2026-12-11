@@ -8,8 +8,10 @@ import { LLM_CLIENT } from "../app.tokens";
 import { envSchema } from "../config/env.schema";
 import { CHAT_PROMPT, loadPrompt } from "../modules/chat/chat-prompt";
 import { checkGate, loadEvalGate, renderGateTable } from "../modules/chat/eval/eval-gate";
+import { fixtureTexts } from "../modules/chat/eval/fixture-texts";
 import { RagEvalAbort, runRagEval } from "../modules/chat/eval/rag-eval";
 import { loadRagEvalSet } from "../modules/chat/eval/rag-eval-set";
+import { loadEmbeddingFixture, missingFromFixture } from "../modules/embedding/embedding-fixture";
 import { DEFAULT_RAG_EVAL_PATH, loadKbSources } from "../modules/kb/kb-sources";
 import { KbRetriever } from "../modules/kb/kb-retriever";
 import { KbService } from "../modules/kb/kb.service";
@@ -51,6 +53,14 @@ async function main(): Promise<boolean> {
     LLM_DAILY_TOKEN_BUDGET: "1000000000",
   });
   const gate = loadEvalGate(arg("gate") ?? DEFAULT_GATE);
+  // Kiểm phủ TRƯỚC khi chạy: mọi chunk KB và mọi câu eval (mọi loại) phải có vector trong fixture.
+  // Thiếu thì fixture đã cũ so với KB/bộ câu: dừng, không để câu nào lặng lẽ lùi về tsvector.
+  const fixturePath = env.EMBEDDING_FIXTURE_PATH ?? DEFAULT_FIXTURE;
+  const missing = missingFromFixture(
+    loadEmbeddingFixture(fixturePath, env.EMBEDDING_DIM),
+    fixtureTexts().map((t) => t.text),
+  );
+  if (missing.length > 0) throw new RagEvalAbort(`FIXTURE_STALE:${missing.length}_texts_missing`);
   const cases = loadRagEvalSet(DEFAULT_RAG_EVAL_PATH);
   const sources = loadKbSources();
   const sourceKeys = new Map(sources.map((doc) => [doc.id, doc.key]));
@@ -71,9 +81,18 @@ async function main(): Promise<boolean> {
     }
     const llm = app.get<LlmClient>(LLM_CLIENT);
     const retriever = app.get(KbRetriever);
+    // Đếm MỌI lượt truy xuất (cả câu ngoài phạm vi/injection ở lượt trả lời) mất nhánh vector.
+    let retrievalsWithoutVector = 0;
     const { summary } = await runRagEval(
       cases,
-      { candidates: (q) => retriever.candidates(q), llm },
+      {
+        candidates: async (q) => {
+          const lists = await retriever.candidates(q);
+          if (lists.vector === null) retrievalsWithoutVector += 1;
+          return lists;
+        },
+        llm,
+      },
       {
         topK: env.CHAT_TOP_K,
         minVectorScore: env.CHAT_MIN_VECTOR_SCORE,
@@ -85,7 +104,7 @@ async function main(): Promise<boolean> {
         sourceKeyOf: (id) => sourceKeys.get(id),
       },
     );
-    const result = checkGate(summary, gate);
+    const result = checkGate(summary, gate, { retrievalsWithoutVector });
     const report = [
       `## Gate eval AI (AI-12): ${result.pass ? "ĐẠT" : "TRƯỢT"}`,
       "",

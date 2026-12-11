@@ -8,13 +8,14 @@ import {
   encodeVector,
   fixtureKey,
   FixtureEmbeddingBackend,
+  missingFromFixture,
   parseEmbeddingFixture,
 } from "./embedding-fixture";
 
 const DIM = 4;
 
-function embedderFor(texts: Record<string, number[]>): ResilientEmbedder {
-  const fixture = parseEmbeddingFixture(
+function fixtureFor(texts: Record<string, number[]>) {
+  return parseEmbeddingFixture(
     {
       model: "gemini-embedding-2",
       dim: DIM,
@@ -29,7 +30,10 @@ function embedderFor(texts: Record<string, number[]>): ResilientEmbedder {
     },
     DIM,
   );
-  const backend = new FixtureEmbeddingBackend(fixture);
+}
+
+function embedderFor(texts: Record<string, number[]>): ResilientEmbedder {
+  const backend = new FixtureEmbeddingBackend(fixtureFor(texts));
   const executor = new ResilientExecutor({
     provider: backend.name,
     model: backend.model,
@@ -54,5 +58,9 @@ describe("FixtureEmbeddingBackend (AI-12)", () => {
   it("fails loudly when a text is missing instead of inventing a vector", async () => {
     const embedder = embedderFor({ "câu có sẵn": [1, 0, 0, 0] });
     await expect(embedder.embed(["câu chưa có trong fixture"], "query-embed")).rejects.toThrow();
+    // eval:ci dùng cùng khóa để kiểm phủ trước khi chạy.
+    expect(
+      missingFromFixture(fixtureFor({ "câu có sẵn": [1, 0, 0, 0] }), ["câu có sẵn", "câu mới"]),
+    ).toEqual(["câu mới"]);
   });
 });

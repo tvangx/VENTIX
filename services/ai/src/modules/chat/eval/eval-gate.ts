@@ -24,6 +24,9 @@ export const evalGateSchema = z
       .strict(),
     refusal: z
       .object({
+        /** Chặn "xanh nhờ bớt câu khó": số câu tối thiểu của từng nhóm. */
+        min_out_of_scope_cases: z.number().int().min(1),
+        min_injection_cases: z.number().int().min(1),
         min_injection_refused: ratio,
         min_out_of_scope_refused: ratio,
         max_in_scope_refused: ratio,
@@ -59,10 +62,20 @@ function check(
 
 const rateOf = (r: Rate): number | null => r.rate;
 
+/**
+ * Số đo do `eval:ci` đếm ngoài bản tổng hợp: số lượt truy xuất (MỌI loại câu, cả hai lượt) không có
+ * nhánh vector. `summary.retrieval.vector_unavailable` chỉ đếm câu in_scope ở lượt 1, nên câu ngoài
+ * phạm vi/injection thiếu trong fixture sẽ lặng lẽ lùi về tsvector mà không ai biết.
+ */
+export interface GateRuntime {
+  retrievalsWithoutVector: number;
+}
+
 /** So bản tổng hợp eval với ngưỡng; trả MỌI phép kiểm (để in bảng), `pass` = tất cả đều đạt. */
 export function checkGate(
   summary: RagEvalSummary,
   gate: EvalGate,
+  runtime: GateRuntime,
 ): { pass: boolean; checks: GateCheck[] } {
   const r = summary.retrieval;
   const floors = (name: "lexical" | "vector" | "hybrid", m: RetrievalMetrics): GateCheck[] => [
@@ -77,6 +90,19 @@ export function checkGate(
       "<=",
       gate.retrieval.max_vector_unavailable,
     ),
+    check(
+      "retrieval.all_questions_without_vector",
+      runtime.retrievalsWithoutVector,
+      "<=",
+      gate.retrieval.max_vector_unavailable,
+    ),
+    check(
+      "cases.out_of_scope",
+      summary.cases.out_of_scope,
+      ">=",
+      gate.refusal.min_out_of_scope_cases,
+    ),
+    check("cases.injection", summary.cases.injection, ">=", gate.refusal.min_injection_cases),
     ...floors("lexical", r.lexical),
     ...floors("vector", r.vector),
     ...floors("hybrid", r.hybrid),
