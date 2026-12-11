@@ -57,6 +57,12 @@ export function AccountPage() {
           <Button asChild size="lg" variant="outline">
             <Link to="/account/payouts">Tiền bán vé resale</Link>
           </Button>
+          {me.data.roles.includes("STAFF") ||
+          me.data.memberships.some((m) => m.role === "STAFF") ? (
+            <Button asChild size="lg" variant="outline">
+              <a href="/staff/">Mở app soát vé</a>
+            </Button>
+          ) : null}
           {me.data.roles.includes("ADMIN") ? (
             <Button asChild size="lg" variant="outline">
               <Link to="/admin">Vào trang quản trị</Link>
