@@ -39,9 +39,16 @@ services:
       JWT_PRIVATE_KEY_PEM: ${JWT_PRIVATE_KEY_PEM:?Set persistent JWT_PRIVATE_KEY_PEM}
       WEB_ORIGIN: ${DEMO_ORIGIN:?Set DEMO_ORIGIN}
       IDENTITY_OUTBOX_ENABLED: "true"
+      # Giấy phép organizer: server ghi vào MinIO nội bộ; admin tải bằng presigned GET qua host S3 công khai.
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-https://s3.ventixxx.dpdns.org}
+      MINIO_BUCKET: organizer-docs
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
     depends_on:
       identity-migrate: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }
+      minio: { condition: service_started }
   identity-migrate:
     <<: *app
     image: ticketing-demo/identity:${DEMO_RELEASE:?Set DEMO_RELEASE}
@@ -64,6 +71,8 @@ services:
       EVENT_OUTBOX_ENABLED: "true"
       # T-209: kho banner trên MinIO nội bộ; ảnh công khai qua Kong /assets/event-banners.
       MINIO_ENDPOINT: http://minio:9000
+      # Presigned PUT do trình duyệt gọi: ký theo host S3 công khai (Kong giữ nguyên Host, ADR-0027).
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-https://s3.ventixxx.dpdns.org}
       MINIO_BUCKET: event-banners
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
@@ -192,6 +201,7 @@ services:
       MERCH_WORKERS_ENABLED: "true"
       EVENT_INTERNAL_URL: http://event:3002
       MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-https://s3.ventixxx.dpdns.org}
       MINIO_BUCKET: merch-images
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
@@ -240,6 +250,67 @@ services:
     restart: "no"
     healthcheck: { disable: true }
     environment: *notification-env
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # ADR-0027: resale (chợ vé lại) và finance (đối soát, quyết toán, tài khoản nhận tiền).
+  resale:
+    <<: *app
+    image: ticketing-demo/resale:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    environment: &resale-env
+      <<: *env
+      DEMO_SERVICE: resale
+      PORT: 3006
+      DB_PASSWORD: ${DB_PASSWORD_RESALE:?Set DB_PASSWORD_RESALE}
+      RESALE_WORKERS_ENABLED: "true"
+      RESALE_RECOVERY_ENABLED: "true"
+      TICKET_SERVICE_URL: http://ticket:3005
+    depends_on:
+      resale-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_healthy }
+      ticket: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+  resale-migrate:
+    <<: *app
+    image: ticketing-demo/resale:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    restart: "no"
+    healthcheck: { disable: true }
+    environment: *resale-env
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # NODE_ENV=production: thiếu khóa mã hóa tài khoản ngân hàng thì service không khởi động
+  # (FINANCE_BANK_* bắt buộc; lệnh sinh mẫu trong docs/ops/demo-deploy.md).
+  finance:
+    <<: *app
+    image: ticketing-demo/finance:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    environment: &finance-env
+      <<: *env
+      DEMO_SERVICE: finance
+      PORT: 3009
+      DB_PASSWORD: ${DB_PASSWORD_FINANCE:?Set DB_PASSWORD_FINANCE}
+      FINANCE_WORKERS_ENABLED: "true"
+      INVOICE_WORKER_ENABLED: "false"
+      EVENT_SERVICE_URL: http://event:3002
+      VAT_RATE_TICKET: "0.10"
+      VAT_RATE_MERCH: "0.10"
+      PRICES_INCLUDE_VAT: "true"
+      PAYOUT_HOLD_HOURS: ${PAYOUT_HOLD_HOURS:-0}
+      FINANCE_BANK_ACTIVE_KEY_ID: ${FINANCE_BANK_ACTIVE_KEY_ID:?Set FINANCE_BANK_ACTIVE_KEY_ID}
+      FINANCE_BANK_ENCRYPTION_KEYS: ${FINANCE_BANK_ENCRYPTION_KEYS:?Set persistent FINANCE_BANK_ENCRYPTION_KEYS}
+    depends_on:
+      finance-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_healthy }
+      event: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+  finance-migrate:
+    <<: *app
+    image: ticketing-demo/finance:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    restart: "no"
+    healthcheck: { disable: true }
+    environment: *finance-env
     command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     depends_on:
       postgres: { condition: service_healthy }

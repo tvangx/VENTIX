@@ -1,5 +1,9 @@
 # Kong DB-less. Sửa file này rồi chạy: make kong-reload
 # Dev: các service chạy trên máy host (pnpm dev) nên upstream là host.docker.internal:<port>.
+# Linux (chưa kiểm chứng trên máy Linux; Docker Desktop không bị): host.docker.internal trỏ vào gateway
+# bridge Docker (extra_hosts host-gateway), còn cổng publish `127.0.0.1:<port>` chỉ nghe ở loopback của host
+# nên Kong có thể báo 502. Cách xử lý: file override cục bộ (không commit) đổi các `ports` của service
+# sang `0.0.0.0:<port>:<port>` (chặn bằng tường lửa nếu máy có IP công cộng), hoặc chạy Kong network_mode host.
 # Quy ước cổng: identity 3001, event 3002, booking 3003, payment 3004, ticket 3005,
 #               resale 3006, merch 3007, notification 3008, finance 3009, ai 3010.
 #
@@ -77,7 +81,8 @@ services:
         name: request-size-limiting
         config: { allowed_payload_size: 2 }
       - name: rate-limiting
-        config: { minute: 120, policy: local, limit_by: ip }
+        # Dev: 600/phút/IP (demo/prod giữ 120) để đăng ký/đăng nhập nhiều tài khoản khi test dồn theo role.
+        config: { minute: 600, policy: local, limit_by: ip }
 
   - name: event-service
     url: http://host.docker.internal:3002

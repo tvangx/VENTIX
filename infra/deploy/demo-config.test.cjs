@@ -27,6 +27,10 @@ const fixtures = {
   JWT_PRIVATE_KEY_PEM: privateKey.export({ type: "pkcs8", format: "pem" }).replace(/\n/g, "\\n"),
   TICKET_ACTIVE_KEY_ID: "demo-v1",
   TICKET_ENCRYPTION_KEYS: JSON.stringify({ "demo-v1": Buffer.alloc(32, 7).toString("base64") }),
+  FINANCE_BANK_ACTIVE_KEY_ID: "bank-v1",
+  FINANCE_BANK_ENCRYPTION_KEYS: JSON.stringify({
+    "bank-v1": Buffer.alloc(32, 9).toString("base64"),
+  }),
   VNPAY_TMN_CODE: "TEST208X",
   VNPAY_HASH_SECRET: "t208-synthetic-test-not-a-merchant-secret",
   SMTP_HOST: "smtp.invalid",
@@ -137,7 +141,17 @@ check(
 );
 for (const [name, svc] of Object.entries(config.services))
   check(!svc.ports?.length, `${name}: no extra published ports in local test`);
-for (const svc of ["identity", "event", "booking", "payment", "ticket", "merch", "notification"]) {
+for (const svc of [
+  "identity",
+  "event",
+  "booking",
+  "payment",
+  "ticket",
+  "merch",
+  "notification",
+  "resale",
+  "finance",
+]) {
   check(
     config.services[svc].depends_on[`${svc}-migrate`].condition ===
       "service_completed_successfully",
@@ -157,7 +171,39 @@ check(
   eventEnv.PUBLIC_ASSET_BASE_URL === `${fixtures.DEMO_ORIGIN}/assets/event-banners`,
   "Public banner URL goes through Kong",
 );
-check(!config.services.minio.ports?.length, "MinIO stays unpublished");
+// ADR-0027: MinIO không publish port/console; trình duyệt chỉ chạm host S3 qua Kong, và các service
+// ký presigned URL theo đúng host đó (SigV4 ký cả Host).
+check(!config.services.minio.ports?.length, "MinIO publishes no host port (console 9001 closed)");
+const s3Host = new URL(eventEnv.MINIO_PUBLIC_ENDPOINT).host;
+check(new URL(eventEnv.MINIO_PUBLIC_ENDPOINT).protocol === "https:", "S3 public endpoint is https");
+check(s3Host !== new URL(fixtures.DEMO_ORIGIN).host, "S3 host differs from the web origin");
+for (const svc of ["identity", "event", "merch"])
+  check(
+    config.services[svc].environment.MINIO_PUBLIC_ENDPOINT === eventEnv.MINIO_PUBLIC_ENDPOINT,
+    `${svc} signs presigned URLs for the public S3 host`,
+  );
+const identityEnv = config.services.identity.environment;
+check(identityEnv.MINIO_BUCKET === "organizer-docs", "Identity organizer-docs bucket");
+check(identityEnv.MINIO_ENDPOINT === "http://minio:9000", "Identity uses internal MinIO");
+check(
+  identityEnv.MINIO_ACCESS_KEY === eventEnv.MINIO_ACCESS_KEY &&
+    identityEnv.MINIO_SECRET_KEY === eventEnv.MINIO_SECRET_KEY,
+  "Identity has MinIO credentials",
+);
+// Finance + resale (ADR-0027): production finance cannot start without bank key ring.
+const financeEnv = config.services.finance.environment;
+check(financeEnv.FINANCE_WORKERS_ENABLED === "true", "Finance workers enabled");
+check(financeEnv.EVENT_SERVICE_URL === "http://event:3002", "Finance reaches event");
+check(financeEnv.INTERNAL_API_KEY === eventEnv.INTERNAL_API_KEY, "Finance internal key matches");
+check(
+  financeEnv.FINANCE_BANK_ACTIVE_KEY_ID === fixtures.FINANCE_BANK_ACTIVE_KEY_ID &&
+    financeEnv.FINANCE_BANK_ENCRYPTION_KEYS === fixtures.FINANCE_BANK_ENCRYPTION_KEYS,
+  "Finance bank key ring comes from the env file",
+);
+const resaleEnv = config.services.resale.environment;
+check(resaleEnv.RESALE_WORKERS_ENABLED === "true", "Resale workers enabled");
+check(resaleEnv.TICKET_SERVICE_URL === "http://ticket:3005", "Resale reaches ticket");
+check(resaleEnv.INTERNAL_API_KEY === eventEnv.INTERNAL_API_KEY, "Resale internal key matches");
 // #137: merch giữ kho theo sự kiện đơn; ảnh sản phẩm cũng chỉ đọc công khai qua Kong.
 const merchEnv = config.services.merch.environment;
 check(merchEnv.MERCH_WORKERS_ENABLED === "true", "Merch stock workers enabled");
@@ -185,7 +231,7 @@ check(
   notificationEnv.IDENTITY_INTERNAL_URL === "http://identity:3001",
   "Notification reaches identity",
 );
-for (const svc of ["merch", "notification"])
+for (const svc of ["merch", "notification", "resale", "finance"])
   check(config.services[svc].environment.DEMO_SERVICE === svc, `${svc} entrypoint service name`);
 {
   const kongConfig = readFileSync(join(__dirname, "../kong/kong.demo.yml"), "utf8");
@@ -203,9 +249,42 @@ for (const svc of ["merch", "notification"])
       merchAssets.includes("methods: [GET, HEAD]"),
     "Kong exposes only read-only public/ merch image prefix",
   );
+  // ADR-0027: host S3 riêng, giữ Host/path, chỉ đúng method + prefix cần thiết.
+  const s3 = kongConfig.slice(
+    kongConfig.indexOf("name: minio-s3"),
+    kongConfig.indexOf("name: web-service"),
+  );
+  check(s3.includes(`hosts: ["${s3Host}"]`), "Kong S3 routes match the public S3 host");
+  check(
+    (s3.match(/hosts: \[/g) ?? []).length === (s3.match(/- name: s3-/g) ?? []).length,
+    "Every S3 route is host-scoped",
+  );
+  check(
+    (s3.match(/preserve_host: true/g) ?? []).length === 3 &&
+      (s3.match(/strip_path: false/g) ?? []).length === 4,
+    "S3 routes keep Host and path so SigV4 matches",
+  );
+  check(
+    s3.includes('paths: ["~/(?:event-banners|merch-images)/staging/"]') &&
+      s3.includes("methods: [PUT, OPTIONS]"),
+    "S3 PUT limited to staging/ of banner and merch buckets",
+  );
+  check(
+    s3.includes('paths: ["~/(?:event-banners|merch-images)/public/"]') &&
+      s3.includes('paths: ["~/organizer-docs/"]') &&
+      !/methods: \[[^\]]*(?:POST|DELETE|PATCH)/.test(s3),
+    "S3 reads limited to public/ and signed organizer-docs",
+  );
+  check(!s3.includes("9001") && !s3.includes("minio:9001"), "MinIO console is not routed");
+  check(
+    s3.includes("name: s3-deny-rest") && s3.includes("status_code: 404"),
+    "S3 host denies the rest",
+  );
   for (const [name, port] of [
     ["merch", 3007],
     ["notification", 3008],
+    ["resale", 3006],
+    ["finance", 3009],
   ])
     check(
       kongConfig.includes(`url: http://${name}:${port}`) &&
@@ -255,6 +334,8 @@ if (process.argv.includes("--up")) {
       "ticket",
       "merch",
       "notification",
+      "resale",
+      "finance",
       "web",
       "kong",
     ]),
