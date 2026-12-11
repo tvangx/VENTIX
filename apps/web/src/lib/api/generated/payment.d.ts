@@ -113,7 +113,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List refunds within JWT tenant scope, newest first, cursor pagination (50) */
+        /** List refunds within JWT tenant scope, newest first by default (sort), cursor pagination (50) */
         get: operations["RefundController_list"];
         put?: never;
         /** Request full refund for a succeeded ORDER payment */
@@ -505,6 +505,8 @@ export interface operations {
                 cursor?: string;
                 /** @description Only refunds of this ORDER */
                 order_id?: string;
+                /** @description Creation order of the list; the cursor follows the chosen direction */
+                sort?: "created_at_desc" | "created_at_asc";
             };
             header?: never;
             path?: never;

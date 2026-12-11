@@ -47,6 +47,20 @@ export async function startGoogleLogin(): Promise<void> {
   browser.assign(authorization_url);
 }
 
+/**
+ * Cấu hình đăng nhập công khai. Lỗi mạng thì coi như Google bật (không giấu nút oan);
+ * identity vẫn từ chối `/auth/google/start` nếu Google chưa cấu hình.
+ */
+export function useGoogleEnabled(): boolean {
+  const config = useQuery({
+    queryKey: ["identity", "auth-config"],
+    queryFn: () => identityApi.get("/v1/auth/config"),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  return config.data?.google_enabled !== false;
+}
+
 export function useMe() {
   const status = useAuthStore((state) => state.status);
   return useQuery({

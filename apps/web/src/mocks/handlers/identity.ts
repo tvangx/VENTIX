@@ -194,6 +194,8 @@ export const identityHandlers = [
     }),
   ),
 
+  api.get("/v1/auth/config", () => HttpResponse.json({ google_enabled: true })),
+
   // Không có Google thật: đặt sẵn phiên cho tài khoản Google demo rồi đưa thẳng về trang callback
   // của frontend, giống kết quả sau khi Google redirect và identity đặt refresh cookie.
   api.get("/v1/auth/google/start", ({ request }) => {

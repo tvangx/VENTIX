@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cấu hình đăng nhập công khai (cờ Google), không chứa bí mật */
+        get: operations["AuthController_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/register": {
         parameters: {
             query?: never;
@@ -551,6 +568,10 @@ export interface components {
             roles: string[];
             organizerId?: string;
         };
+        AuthConfigDto: {
+            /** @description true khi identity có GOOGLE_CLIENT_ID/SECRET; FE dùng để ẩn/hiện nút đăng nhập Google */
+            google_enabled: boolean;
+        };
         CredentialsDto: {
             /** @example son@example.test */
             email: string;
@@ -659,7 +680,6 @@ export interface components {
             /** @example 60 */
             expires_in: number;
         };
-        Object: Record<string, never>;
         ApplicationListDto: {
             data: components["schemas"]["ApplicationResponseDto"][];
             /** Format: uuid */
@@ -875,6 +895,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    AuthController_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfigDto"];
+                };
             };
             /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
             default: {
@@ -1387,7 +1435,7 @@ export interface operations {
             query?: {
                 status?: "PENDING" | "APPROVED" | "REJECTED";
                 cursor?: string;
-                limit?: components["schemas"]["Object"];
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -1456,7 +1504,7 @@ export interface operations {
                 role?: "USER" | "ORGANIZER" | "STAFF" | "ADMIN";
                 status?: "ACTIVE" | "LOCKED";
                 cursor?: string;
-                limit?: components["schemas"]["Object"];
+                limit?: number;
             };
             header?: never;
             path?: never;
