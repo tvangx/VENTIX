@@ -45,7 +45,12 @@ export class NotificationWorker implements OnApplicationBootstrap, BeforeApplica
       db,
       groupId: "notification-v1",
       consumerName: "notification-v1",
-      topics: [Topics.BOOKING_ORDERS, Topics.TICKET_EVENTS, Topics.RESALE_EVENTS],
+      topics: [
+        Topics.BOOKING_ORDERS,
+        Topics.TICKET_EVENTS,
+        Topics.RESALE_EVENTS,
+        Topics.PAYMENT_EVENTS,
+      ],
       logger: this.logger,
       handler: handleMessage,
     });

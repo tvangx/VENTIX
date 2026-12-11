@@ -486,6 +486,22 @@ export const ResalePayoutResumed = envelope(
   }),
 );
 
+/**
+ * CONTRACT CHANGE (additive, ADR-0030): escrow resale đã vào hàng chờ chi trả nhưng người bán chưa đăng ký tài khoản nhận
+ * tiền, nên Admin chưa duyệt được. Finance phát cùng transaction với việc tạo payout, đúng một lần cho mỗi payout.
+ * Notification nhắc người bán đăng ký tài khoản. Key Kafka: listing_id.
+ */
+export const ResalePayoutAccountRequired = envelope(
+  "ResalePayoutAccountRequired",
+  z.object({
+    payout_id: id,
+    resale_order_id: id,
+    listing_id: id,
+    seller_id: id,
+    amount_vnd: vnd,
+  }),
+);
+
 export const ResaleCompleted = envelope(
   "ResaleCompleted",
   z.object({
@@ -494,6 +510,53 @@ export const ResaleCompleted = envelope(
     ticket_id: id,
     seller_id: id,
     buyer_id: id,
+    amount_vnd: vnd,
+  }),
+);
+
+// ===================== finance → organizer (payment.events) =====================
+export const ORGANIZER_PAYOUT_TRANSITIONS = [
+  "APPROVED",
+  "HELD",
+  "HOLD_RELEASED",
+  "REJECTED",
+  "CANCELLED",
+  "PAID",
+] as const;
+
+/**
+ * CONTRACT CHANGE (additive, ADR-0030): payout của Ban tổ chức đổi trạng thái. Finance phát qua Outbox cùng transaction với
+ * lần chuyển, đúng một lần cho mỗi lần (`transition_id` riêng từng lần, Notification khử trùng theo đó). Cố ý không mang lý do
+ * (ghi chú nội bộ của Admin) và không mang thông tin tài khoản. `recipient_user_id` là người đã yêu cầu payout.
+ * Topic payment.events, key payout_id.
+ */
+export const OrganizerPayoutStatusChanged = envelope(
+  "OrganizerPayoutStatusChanged",
+  z.object({
+    transition_id: id,
+    transition: z.enum(ORGANIZER_PAYOUT_TRANSITIONS),
+    payout_id: id,
+    organizer_id: id,
+    event_id: id,
+    event_title: z.string().nullable(),
+    recipient_user_id: id,
+    payout_amount_vnd: vnd,
+  }),
+);
+
+/**
+ * CONTRACT CHANGE (additive, ADR-0030): phát sinh công nợ thu hồi (clawback) vì đơn đã trả trong payout bị hoàn tiền.
+ * Topic payment.events, key payout_id. Khử trùng theo clawback_id.
+ */
+export const OrganizerClawbackCreated = envelope(
+  "OrganizerClawbackCreated",
+  z.object({
+    clawback_id: id,
+    payout_id: id,
+    organizer_id: id,
+    event_id: id,
+    event_title: z.string().nullable(),
+    recipient_user_id: id,
     amount_vnd: vnd,
   }),
 );
@@ -544,6 +607,9 @@ export const eventSchemas = {
   ResalePayoutRejected,
   ResalePayoutHeld,
   ResalePayoutResumed,
+  ResalePayoutAccountRequired,
+  OrganizerPayoutStatusChanged,
+  OrganizerClawbackCreated,
   AuditRecorded,
 } as const;
 
@@ -582,6 +648,9 @@ export const topicOf: Record<EventType, string> = {
   ResalePayoutRejected: Topics.RESALE_EVENTS,
   ResalePayoutHeld: Topics.RESALE_EVENTS,
   ResalePayoutResumed: Topics.RESALE_EVENTS,
+  ResalePayoutAccountRequired: Topics.RESALE_EVENTS,
+  OrganizerPayoutStatusChanged: Topics.PAYMENT_EVENTS,
+  OrganizerClawbackCreated: Topics.PAYMENT_EVENTS,
   AuditRecorded: Topics.AUDIT_EVENTS,
 };
 

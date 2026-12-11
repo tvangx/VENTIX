@@ -10,7 +10,11 @@ import { BankAccountCrypto } from "../crypto/bank-account.crypto";
 import { FinanceRepository } from "../finance.repository";
 import { FinanceIdempotencyService } from "../idempotency/idempotency.service";
 import { splitPlatformFee } from "../ledger/fee";
-import { getLedgerBalances, postLedgerTransaction } from "../ledger/ledger.helper";
+import {
+  getLedgerBalances,
+  postLedgerTransaction,
+  providerOfPayment,
+} from "../ledger/ledger.helper";
 import {
   ForfeitResalePayoutDto,
   HoldResalePayoutDto,
@@ -22,6 +26,8 @@ import {
   SellerAccountResponse,
   UpsertSellerAccountDto,
 } from "./resale-payouts.dto";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 interface PayoutRow {
   id: string;
@@ -165,6 +171,7 @@ export class ResalePayoutsService {
       gross,
       this.env.RESALE_PLATFORM_FEE_RATE,
     );
+    const provider = await providerOfPayment(exec, d.payment_id);
     const id = randomUUID();
     await exec.query(
       `INSERT INTO resale_payouts (id,escrow_id,resale_order_id,listing_id,payment_id,seller_id,organizer_id,reason,
@@ -191,7 +198,8 @@ export class ResalePayoutsService {
       kind: "RESALE_ACCRUAL",
       refType: "RESALE_PAYOUT",
       entries: [
-        { account: "PROVIDER_RECEIVABLE", debitVnd: gross },
+        // Phải thu thuộc đúng cổng đã thu tiền của đơn resale; thiếu bản ghi thì ở phần chưa phân bổ (ADR-0030).
+        { account: "PROVIDER_RECEIVABLE", debitVnd: gross, provider },
         { account: "SELLER_PAYABLE", creditVnd: net },
         { account: "PLATFORM_FEE_REVENUE", creditVnd: platformFee },
       ],
@@ -211,6 +219,28 @@ export class ResalePayoutsService {
       message.trace_id,
       message.tenant_id,
     );
+    // Người bán chưa có tài khoản nhận tiền thì Admin chưa duyệt được: nhắc họ đăng ký (ADR-0030).
+    const [account] = await exec.query<{ user_id: string }>(
+      "SELECT user_id FROM seller_payout_accounts WHERE user_id=$1::uuid",
+      [d.seller_id],
+    );
+    if (!account) {
+      await this.outbox.add(
+        exec,
+        newMessage(
+          "ResalePayoutAccountRequired",
+          {
+            payout_id: id,
+            resale_order_id: d.resale_order_id,
+            listing_id: d.listing_id,
+            seller_id: d.seller_id,
+            amount_vnd: Number(net),
+          },
+          { trace_id: message.trace_id },
+        ),
+        d.listing_id,
+      );
+    }
   }
 
   // ---------------------------------------------------------------- tài khoản nhận tiền của người bán
@@ -220,6 +250,7 @@ export class ResalePayoutsService {
     input: UpsertSellerAccountDto,
     traceId?: string,
   ): Promise<SellerAccountResponse> {
+    const bankCode = input.bank_code.trim().toUpperCase();
     const normalized = this.crypto.normalizeAccountNumber(input.account_number);
     const { last4, masked } = this.crypto.maskAccountNumber(normalized);
     const encrypted = this.crypto.encrypt(["seller-account", user.userId], normalized);
@@ -235,7 +266,7 @@ export class ResalePayoutsService {
         [
           randomUUID(),
           user.userId,
-          input.bank_code,
+          bankCode,
           input.bank_name.trim(),
           input.account_holder_name.trim(),
           encrypted.ciphertext,
@@ -252,7 +283,7 @@ export class ResalePayoutsService {
         user.userId,
         "seller_payout_account",
         {
-          bank_code: input.bank_code,
+          bank_code: bankCode,
           account_number_last4: last4,
           version: row.version,
         },
@@ -260,7 +291,7 @@ export class ResalePayoutsService {
       );
       return {
         user_id: user.userId,
-        bank_code: input.bank_code,
+        bank_code: bankCode,
         bank_name: input.bank_name.trim(),
         account_holder_name: input.account_holder_name.trim(),
         account_number_masked: masked,
@@ -313,12 +344,15 @@ export class ResalePayoutsService {
     },
     internal = true,
   ): Promise<ResalePayoutPageResponse> {
+    if (query.cursor !== undefined && !UUID_RE.test(query.cursor)) {
+      throw new ProblemException("INVALID_CURSOR", 400, "Cursor phải là UUID hợp lệ");
+    }
     const rows = await this.repo.db.transaction((exec) =>
       exec.query<PayoutRow>(
         `SELECT ${COLUMNS} FROM resale_payouts WHERE ($1::text IS NULL OR status=$1) AND ($2::uuid IS NULL OR seller_id=$2::uuid)
-         AND ($3::uuid IS NULL OR id>$3::uuid)
+         AND ($3::uuid IS NULL OR (created_at, id) < (SELECT created_at, id FROM resale_payouts WHERE id=$3::uuid))
          AND ($5::text IS NULL OR ($5='UNRESOLVED' AND status='REJECTED' AND unclaimed_resolution IS NULL) OR unclaimed_resolution=$5)
-         ORDER BY id LIMIT $4`,
+         ORDER BY created_at DESC, id DESC LIMIT $4`,
         [
           query.status ?? null,
           query.sellerId ?? null,

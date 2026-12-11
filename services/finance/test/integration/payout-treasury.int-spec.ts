@@ -5,6 +5,9 @@ import { fixture } from "../support/finance";
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
+const subjectOf = (token: string): string =>
+  JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub;
+
 const TEST_KEY_1 = randomBytes(32).toString("base64");
 const TEST_KEY_2 = randomBytes(32).toString("base64");
 
@@ -314,6 +317,7 @@ describe("T-406 Tài khoản ngân hàng PII, đối soát quỹ sàn, Payout & 
       .expect(201);
     expect(created.body).toMatchObject({
       status: "PENDING_APPROVAL",
+      event_title: "Full Flow Show",
       gross_vnd: "660000",
       vat_vnd: "60000",
       net_vnd: "600000",
@@ -471,6 +475,21 @@ describe("T-406 Tài khoản ngân hàng PII, đối soát quỹ sàn, Payout & 
       bank_reference: "FT-VENTIX-0001",
       payout_amount_vnd: "570000",
     });
+
+    // ADR-0030: mỗi lần chuyển trạng thái phát đúng một OrganizerPayoutStatusChanged cho người yêu cầu, không kèm lý do/tài khoản.
+    const statusEvents = await f.repo.pool.query(
+      "SELECT payload->'data' AS data FROM outbox_events WHERE event_type='OrganizerPayoutStatusChanged' AND payload->'data'->>'payout_id'=$1 ORDER BY created_at",
+      [payoutId],
+    );
+    expect(
+      statusEvents.rows.map((r: { data: { transition: string } }) => r.data.transition),
+    ).toEqual(["APPROVED", "PAID"]);
+    expect(statusEvents.rows[1].data).toMatchObject({
+      event_title: "Full Flow Show",
+      payout_amount_vnd: 570000,
+      recipient_user_id: subjectOf(orgToken),
+    });
+    expect(JSON.stringify(statusEvents.rows)).not.toContain("reason");
 
     // Kiểm tra tổng quan sổ cái Admin
     const overview = await request(f.app.getHttpServer())

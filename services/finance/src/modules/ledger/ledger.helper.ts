@@ -28,7 +28,11 @@ export type LedgerAccount =
   | "ORGANIZER_CLAWBACK"
   | "SELLER_PAYABLE"
   | "UNCLAIMED_SELLER_FUNDS"
-  | "PLATFORM_OTHER_INCOME";
+  | "PLATFORM_OTHER_INCOME"
+  | "PAYMENT_GATEWAY_FEE_EXPENSE";
+
+export type PaymentProvider = "VNPAY" | "MOMO" | "MOCK";
+export const PAYMENT_PROVIDERS: readonly PaymentProvider[] = ["VNPAY", "MOMO", "MOCK"];
 
 export type LedgerRefType = "ORDER" | "SETTLEMENT" | "PAYOUT" | "CLAWBACK" | "RESALE_PAYOUT";
 
@@ -36,6 +40,8 @@ export interface LedgerEntryInput {
   account: LedgerAccount;
   debitVnd?: bigint;
   creditVnd?: bigint;
+  /** Chỉ dùng cho PROVIDER_RECEIVABLE; bỏ trống = chưa phân bổ cổng (số dư cũ). */
+  provider?: PaymentProvider | null;
 }
 
 export interface LedgerBalances {
@@ -51,6 +57,7 @@ export interface LedgerBalances {
   sellerPayable: bigint;
   unclaimedSellerFunds: bigint;
   platformOtherIncome: bigint;
+  gatewayFeeExpense: bigint;
 }
 
 /**
@@ -94,8 +101,8 @@ export async function postLedgerTransaction(
   );
   for (const e of nonZero) {
     await exec.query(
-      `INSERT INTO ledger_entries (id, txn_id, account, debit_vnd, credit_vnd, ref_type, ref_id)
-      VALUES ($1::uuid, $2::uuid, $3, $4::bigint, $5::bigint, $6, $7::uuid) RETURNING id`,
+      `INSERT INTO ledger_entries (id, txn_id, account, debit_vnd, credit_vnd, ref_type, ref_id, provider)
+      VALUES ($1::uuid, $2::uuid, $3, $4::bigint, $5::bigint, $6, $7::uuid, $8) RETURNING id`,
       [
         randomUUID(),
         txnId,
@@ -104,6 +111,7 @@ export async function postLedgerTransaction(
         (e.creditVnd ?? 0n).toString(),
         params.refType,
         params.referenceId,
+        e.provider ?? null,
       ],
     );
   }
@@ -143,5 +151,32 @@ export async function getLedgerBalances(exec: SqlExecutor): Promise<LedgerBalanc
     sellerPayable: cr("SELLER_PAYABLE"),
     unclaimedSellerFunds: cr("UNCLAIMED_SELLER_FUNDS"),
     platformOtherIncome: cr("PLATFORM_OTHER_INCOME"),
+    gatewayFeeExpense: dr("PAYMENT_GATEWAY_FEE_EXPENSE"),
   };
+}
+
+/**
+ * Số dư phải thu theo từng cổng. Khóa `null` là phần cũ chưa gán cổng (trước ADR-0030).
+ * Chỉ trả các khóa có dòng sổ cái; số có thể âm nếu hoàn tiền vượt quá phần đã ghi nhận cho cổng đó.
+ */
+export async function getProviderReceivables(
+  exec: SqlExecutor,
+): Promise<Map<PaymentProvider | null, bigint>> {
+  const rows = await exec.query<{ provider: PaymentProvider | null; balance: string }>(
+    `SELECT provider, (COALESCE(sum(debit_vnd),0) - COALESCE(sum(credit_vnd),0))::text AS balance
+    FROM ledger_entries WHERE account='PROVIDER_RECEIVABLE' GROUP BY provider`,
+  );
+  return new Map(rows.map((r) => [r.provider, BigInt(r.balance)]));
+}
+
+/** Cổng đã thu một payment (từ PaymentSucceeded); null nếu chưa có bản ghi. */
+export async function providerOfPayment(
+  exec: SqlExecutor,
+  paymentId: string,
+): Promise<PaymentProvider | null> {
+  const [row] = await exec.query<{ provider: PaymentProvider }>(
+    "SELECT provider FROM payment_providers WHERE payment_id=$1::uuid",
+    [paymentId],
+  );
+  return row?.provider ?? null;
 }

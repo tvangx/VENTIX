@@ -186,6 +186,7 @@ function createPayout(
   const payout = {
     id,
     organizer_id: organizerId,
+    event_title: null,
     event_id: eventId,
     status: "PENDING_APPROVAL",
     ledger_accrued: false,
