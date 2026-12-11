@@ -28,6 +28,7 @@ import { QueryState } from "../admin/admin-layout";
 import { CombosPanel } from "./combos-panel";
 import { EventScope } from "./event-scope";
 import { useOrganizer } from "./organizer-context";
+import { groupThousands } from "@/lib/organizer/forms";
 import { FormAlert, SelectField, TextAreaField, TextField } from "./wizard/form-parts";
 
 const INT32_MAX = 2147483647;
@@ -300,13 +301,16 @@ function VariantTable({
             <input
               aria-label={`Giá phân loại ${n}`}
               inputMode="numeric"
-              placeholder="150000"
-              value={row.price}
+              placeholder="150.000"
+              value={groupThousands(row.price)}
               onChange={(e) => onChange(row.key, { price: e.target.value.replace(/\D/g, "") })}
               className={cell}
             />
             <input
               aria-label={`Số lượng phân loại ${n}`}
+              type="number"
+              min={0}
+              step={1}
               inputMode="numeric"
               placeholder="100"
               value={row.stock}

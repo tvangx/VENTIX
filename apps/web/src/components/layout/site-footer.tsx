@@ -5,7 +5,7 @@ import { StageBeams } from "@/components/brand/stage-beams";
 import { CONTACT } from "@/lib/site/contact";
 
 // Footer đổi theo theme (V-105 "Theme sáng/tối"): lời chào và các nhóm link xếp cột ngang hàng, logo
-// cỡ lớn ở cuối. Bản quyền nằm ngay trong footer (không có dải màu riêng); về đầu trang dùng nút nổi
+// cùng cỡ lời chào ở cuối. Bản quyền nằm ngay trong footer (không có dải màu riêng); về đầu trang dùng nút nổi
 // `BackToTop` thay cho link ở cuối trang.
 
 const COLUMNS = [
@@ -75,7 +75,7 @@ export function SiteFooter() {
   return (
     <footer className="relative overflow-hidden border-t-2 border-stage-rule bg-stage text-stage-foreground dark:border-t">
       <StageBeams />
-      <div className="relative mx-auto max-w-[82rem] px-4 pt-14 md:px-8 md:pt-20 xl:px-16">
+      <div className="relative mx-auto max-w-[82rem] px-4 pt-10 md:px-8 md:pt-14 xl:px-16">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] lg:gap-8">
           <div className="flex flex-col gap-3">
             <p className="m-0 font-serif text-3xl leading-[1.1] text-stage-emphasis italic md:text-[2.5rem]">
@@ -105,10 +105,10 @@ export function SiteFooter() {
           ))}
           <ContactColumn />
         </div>
-        {/* Chữ "ventix." cỡ vừa theo bề ngang khung (≈ 40%, tối đa 12rem), thẳng mép trái với nội dung. */}
-        <div aria-hidden="true" className="mt-12 [container-type:inline-size] md:mt-16">
-          <div className="pb-[0.04em] text-[clamp(4rem,16cqw,12rem)] leading-[0.8] whitespace-nowrap">
-            <Wordmark className="tracking-[-0.065em]" />
+        {/* Chữ "ventix." cùng cỡ với lời chào "Hẹn gặp ở hàng ghế đầu.", thẳng mép trái với nội dung. */}
+        <div aria-hidden="true" className="mt-10 md:mt-12">
+          <div className="pb-[0.04em] text-3xl leading-[0.9] whitespace-nowrap md:text-[2.5rem]">
+            <Wordmark />
           </div>
         </div>
         <p className="relative m-0 border-t border-stage-foreground/15 py-5 text-sm opacity-70">

@@ -45,7 +45,7 @@ export function CheckoutLayout({
               </li>
             ))}
           </ol>
-          <h1 className="m-0 text-[3.5rem] leading-[0.88] font-extrabold tracking-[-0.055em] md:text-[5.5rem]">
+          <h1 className="m-0 text-[2.5rem] leading-[0.88] font-extrabold tracking-[-0.055em] md:text-[3.5rem]">
             {title}{" "}
             <span className="font-serif font-medium text-stage-emphasis italic">{emphasis}</span>
           </h1>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
 import { TimeField } from "./form-parts";
@@ -25,15 +25,15 @@ it("hiển thị giờ dạng 12 giờ có AM/PM, giá trị trả ra vẫn 24 g
   expect(valueOf()).toBe("19:30");
 });
 
-it("gõ được cả 24 giờ lẫn 12 giờ", () => {
-  render(<Harness />);
-  const input = screen.getByLabelText("Giờ bắt đầu");
-  fireEvent.change(input, { target: { value: "7:05 pm" } });
-  expect(valueOf()).toBe("19:05");
-  fireEvent.change(input, { target: { value: "09:00" } });
+it("ô giờ chỉ chọn, không gõ: bấm vào ô thì mở bảng chọn", async () => {
+  render(<Harness initial="09:00" />);
+  const user = userEvent.setup();
+  const input = screen.getByLabelText("Giờ bắt đầu") as HTMLInputElement;
+  expect(input.readOnly).toBe(true);
+  await user.type(input, "7:05 pm");
   expect(valueOf()).toBe("09:00");
-  fireEvent.change(input, { target: { value: "12 am" } });
-  expect(valueOf()).toBe("00:00");
+  await user.click(input);
+  expect(screen.getByRole("dialog", { name: "Chọn giờ bắt đầu" })).toBeTruthy();
 });
 
 it("bảng chọn có 3 cột giờ · phút · AM/PM, mỗi cột một hàng dọc", async () => {

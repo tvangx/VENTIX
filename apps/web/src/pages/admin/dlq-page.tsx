@@ -38,11 +38,7 @@ export function AdminDlqPage() {
   const [showAll, setShowAll] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
   return (
-    <AdminPage
-      title="Tin"
-      emphasis="lỗi"
-      description="Tin nhắn giữa các dịch vụ chưa xử lý được (DLQ)."
-    >
+    <AdminPage title="Tin" emphasis="lỗi">
       <label className="inline-flex w-fit cursor-pointer items-center gap-2 text-[0.9375rem] font-semibold">
         <input
           type="checkbox"

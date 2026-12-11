@@ -43,7 +43,7 @@ export function ResaleOrderPage() {
       >
         ← Sàn bán lại
       </Link>
-      <h1 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[4.5rem]">
+      <h1 className="m-0 text-[2.25rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[4.5rem]">
         Mua lại <span className="font-serif font-medium text-emphasis italic">vé</span>
       </h1>
       {order.isPending ? (

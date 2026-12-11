@@ -225,7 +225,7 @@ function SectionHeading({
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <h2 className="m-0 text-[2.25rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
+      <h2 className="m-0 text-[2.25rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
         {title}{" "}
         <span
           className={cn(

@@ -43,6 +43,14 @@ const TONE_CLASS: Record<TierTone, string> = {
 const TILTS = ["-rotate-2", "rotate-[1.5deg]", "rotate-1", "-rotate-[1.5deg]"] as const;
 const NUMBER_WORDS = ["Không", "Một", "Hai", "Ba", "Bốn", "Năm", "Sáu", "Bảy", "Tám", "Chín"];
 
+/** Tên sự kiện dài thì chữ nhỏ lại (tối đa 3 dòng, phần dư thành "…", tên đủ hiện khi rê chuột). */
+function titleSize(title: string): string {
+  if (title.length <= 24) return "text-[2.5rem] md:text-[4rem]";
+  if (title.length <= 48) return "text-[2rem] md:text-[3.25rem]";
+  if (title.length <= 80) return "text-[1.75rem] md:text-[2.5rem]";
+  return "text-[1.5rem] md:text-[2rem]";
+}
+
 function countWord(count: number): string {
   return NUMBER_WORDS[count] ?? String(count);
 }
@@ -64,7 +72,7 @@ export function EventDetailPage() {
     const missing = problem?.status === 404 || problem?.status === 400;
     return (
       <section className="mx-auto flex max-w-[82rem] flex-col items-start gap-5 px-4 py-16 md:px-8 md:py-24 xl:px-16">
-        <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.04em] md:text-7xl">
+        <h1 className="m-0 text-4xl leading-[0.9] font-extrabold tracking-[-0.04em] md:text-5xl">
           {missing ? "Không tìm thấy" : "Lỗi tải"}
           <br />
           <span className="font-serif font-medium text-emphasis italic">sự kiện này</span>
@@ -107,7 +115,7 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
     <article className="pb-6">
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
-        <div className="relative mx-auto grid max-w-[82rem] gap-8 px-4 pt-5 pb-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12 md:px-8 md:pt-8 md:pb-20 xl:px-16">
+        <div className="relative mx-auto grid max-w-[82rem] gap-8 px-4 pt-4 pb-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 md:px-8 md:pt-6 md:pb-12 xl:px-16">
           <div className="flex items-center justify-between md:col-span-2">
             <Link
               to="/explore"
@@ -120,7 +128,13 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
           </div>
 
           <div className="flex flex-col gap-6 md:order-2">
-            <h1 className="m-0 text-[3.25rem] leading-[0.88] font-extrabold tracking-[-0.055em] break-words md:text-[5.5rem]">
+            <h1
+              title={event.title}
+              className={cn(
+                "m-0 line-clamp-3 leading-[0.95] font-extrabold tracking-[-0.045em] break-words",
+                titleSize(event.title),
+              )}
+            >
               {event.title}
             </h1>
             <dl className="m-0 grid grid-cols-2 gap-4">
@@ -150,13 +164,9 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
         </div>
       </section>
 
-      <TicketClassesSection event={event} />
-      <SalePhasesSection event={event} sale={sale} now={now} />
-      <MerchSection eventId={event.id} />
-
-      <section className="mx-auto grid max-w-[82rem] gap-8 px-4 py-14 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:px-8 md:py-20 xl:px-16">
+      <section className="mx-auto grid max-w-[82rem] gap-6 px-4 py-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:px-8 md:py-12 xl:px-16">
         <div className="flex flex-col gap-4">
-          <h2 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
+          <h2 className="m-0 text-[2rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
             Về <span className="font-serif font-medium text-emphasis italic">đêm diễn</span>
           </h2>
           <p className="m-0 max-w-[65ch] text-[1.0625rem] leading-relaxed whitespace-pre-line">
@@ -177,6 +187,9 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
         </div>
       </section>
 
+      <TicketClassesSection event={event} />
+      <SalePhasesSection event={event} sale={sale} now={now} />
+      <MerchSection eventId={event.id} />
       <SimilarEvents eventId={event.id} />
 
       <div className="sticky bottom-4 z-30 mx-3 flex max-w-[45rem] md:mx-auto items-center gap-3 rounded-full bg-secondary py-2 pr-2 pl-6 text-secondary-foreground shadow-lg">
@@ -306,8 +319,8 @@ function TicketClassesSection({ event }: { event: CatalogDetail }) {
   const seated = classes.some((tc) => tc.kind === "SEATED") && event.seat_map !== null;
   return (
     <section className="bg-card text-card-foreground">
-      <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-14 md:px-8 md:py-20 xl:px-16">
-        <h2 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
+      <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+        <h2 className="m-0 text-[2rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
           {countWord(classes.length)} hạng vé
           {seated ? (
             <>
@@ -361,8 +374,8 @@ function SalePhasesSection({
   const phases = sortPhases(event.sale_phases);
   if (phases.length === 0) return null;
   return (
-    <section className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-14 md:px-8 md:py-20 xl:px-16">
-      <h2 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
+    <section className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+      <h2 className="m-0 text-[2rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
         {countWord(phases.length)} đợt{" "}
         <span className="font-serif font-medium text-emphasis italic">mở bán</span>
       </h2>
@@ -418,9 +431,9 @@ function MerchSection({ eventId }: { eventId: string }) {
       aria-label="Merch của sự kiện"
       className="scroll-mt-24 bg-stage text-stage-foreground"
     >
-      <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-14 md:px-8 md:py-20 xl:px-16">
+      <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
         <div className="flex flex-col gap-3">
-          <h2 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-6xl">
+          <h2 className="m-0 text-[2rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
             Merch <span className="font-serif font-medium text-stage-emphasis italic">đi kèm</span>
           </h2>
           <p className="m-0 max-w-[60ch] text-lg opacity-85">

@@ -51,12 +51,18 @@ export function ApplyOrganizer() {
         setReapply(false);
         return;
       }
-      form.set("doc_type", "BUSINESS_LICENSE");
-      await identityApi.post("/v1/organizer-applications/{organizerId}/documents", {
-        path: { organizerId: applicationId },
-        body: form,
-        headers: newKey(),
-      });
+      // API nhận một tệp mỗi lần: giấy phép nhiều trang/nhiều tệp thì gửi lần lượt từng tệp.
+      const files = form.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+      for (const file of files) {
+        const body = new FormData();
+        body.set("doc_type", "BUSINESS_LICENSE");
+        body.set("file", file);
+        await identityApi.post("/v1/organizer-applications/{organizerId}/documents", {
+          path: { organizerId: applicationId },
+          body,
+          headers: newKey(),
+        });
+      }
     },
     // Kể cả khi lỗi (ví dụ 409 đã có hồ sơ chờ duyệt) cũng tải lại để hiện đúng trạng thái.
     onSettled: refresh,
@@ -122,9 +128,10 @@ export function ApplyOrganizer() {
       ) : (
         <Field
           label="Giấy phép kinh doanh"
-          hint="PDF, PNG hoặc JPEG, tối đa 1 MB."
+          hint="Chọn được nhiều tệp (PDF, PNG hoặc JPEG), mỗi tệp tối đa 1 MB."
           name="file"
           type="file"
+          multiple
           accept="application/pdf,image/png,image/jpeg"
           required
         />

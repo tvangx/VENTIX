@@ -10,7 +10,7 @@ import {
   vnLocalToUtc,
   type SalePhaseForm,
 } from "@/lib/organizer/forms";
-import { CheckField, DateTimeField, FormAlert, StepHeading, TextField } from "./form-parts";
+import { CheckField, DateTimeField, FormAlert, NumberField, StepHeading } from "./form-parts";
 import type { StepProps } from "./wizard-page";
 
 // Đợt mở bán: giờ mở/đóng (giờ Việt Nam), giới hạn vé mỗi người, hàng chờ (admit_rate = số người
@@ -176,26 +176,30 @@ function PhaseRow({
         <div className="grid gap-3.5 @min-[40rem]:grid-cols-2">
           <DateTimeField
             label="Mở bán"
+            required
             value={form.starts_local}
             onChange={(v) => setForm({ ...form, starts_local: v })}
             error={errors.starts_local}
           />
           <DateTimeField
             label="Đóng bán"
+            required
+            min={form.starts_local || undefined}
             value={form.ends_local}
             onChange={(v) => setForm({ ...form, ends_local: v })}
             error={errors.ends_local}
           />
-          <TextField
+          <NumberField
             label="Số vé tối đa mỗi người"
-            inputMode="numeric"
+            required
+            min={1}
             value={form.per_user_limit}
             onChange={(e) => setForm({ ...form, per_user_limit: e.target.value })}
             error={errors.per_user_limit}
           />
-          <TextField
+          <NumberField
             label="Số người cho vào mỗi giây"
-            inputMode="numeric"
+            min={1}
             value={form.admit_rate}
             onChange={(e) => setForm({ ...form, admit_rate: e.target.value })}
             error={errors.admit_rate}

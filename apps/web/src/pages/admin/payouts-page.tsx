@@ -5,6 +5,7 @@ import { PayoutBreakdown, PayoutStatusBadge } from "@/components/finance/payout-
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Panel } from "@/components/ui/panel";
+import { Pager, ShortId, usePages } from "@/components/ui/pager";
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
 import {
   financeErrorCode,
@@ -36,13 +37,10 @@ export function AdminPayoutsPage() {
   const raw = params.get("status");
   const status = isStatus(raw) ? raw : "";
   const payouts = useAdminPayouts(status);
-  const rows = payouts.data?.pages.flatMap((page) => page.items) ?? [];
+  const pages = usePages(payouts, status);
+  const rows = pages.items;
   return (
-    <AdminPage
-      title="Quyết"
-      emphasis="toán"
-      description="Duyệt và chi trả doanh thu cho ban tổ chức."
-    >
+    <AdminPage title="Quyết" emphasis="toán">
       <label className="flex w-fit flex-col gap-1.5 text-sm font-semibold">
         Trạng thái
         <select
@@ -80,6 +78,7 @@ export function AdminPayoutsPage() {
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3.5 text-foreground no-underline outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 focus-visible:ring-inset lg:grid-cols-[minmax(0,1fr)_12rem_14rem_auto]"
               >
                 <span className="flex min-w-0 flex-col">
+                  <ShortId id={payout.id} />
                   <b className="truncate">{payout.event_title ?? "Sự kiện chưa rõ tên"}</b>
                   <span className="text-sm text-muted-foreground">
                     {payout.bank_snapshot.account_holder_name} · {formatDateTime(payout.created_at)}{" "}
@@ -99,16 +98,7 @@ export function AdminPayoutsPage() {
           ))}
         </ul>
       )}
-      {payouts.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-center"
-          onClick={() => void payouts.fetchNextPage()}
-        >
-          Xem thêm
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="quyết toán" />
     </AdminPage>
   );
 }

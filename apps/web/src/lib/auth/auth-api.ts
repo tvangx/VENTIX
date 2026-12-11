@@ -47,6 +47,19 @@ export async function startGoogleLogin(): Promise<void> {
   browser.assign(authorization_url);
 }
 
+/**
+ * Cấu hình đăng nhập công khai (ADR-0033): `google_enabled` cho biết identity đã cấu hình Google
+ * chưa, để ẩn nút Google thay vì bấm mới biết `GOOGLE_NOT_CONFIGURED`.
+ */
+export function useAuthConfig() {
+  return useQuery({
+    queryKey: ["identity", "auth-config"],
+    queryFn: () => identityApi.get("/v1/auth/config"),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
 export function useMe() {
   const status = useAuthStore((state) => state.status);
   return useQuery({

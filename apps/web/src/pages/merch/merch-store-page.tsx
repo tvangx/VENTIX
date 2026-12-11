@@ -128,7 +128,7 @@ export function MerchStorePage() {
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
         <div className="relative mx-auto flex max-w-[82rem] flex-col gap-5 px-4 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16 xl:px-16">
-          <h1 className="m-0 text-[3.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[6rem]">
+          <h1 className="m-0 text-[2.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
             Cửa hàng{" "}
             <span className="font-serif font-medium text-stage-emphasis italic">merch</span>
           </h1>

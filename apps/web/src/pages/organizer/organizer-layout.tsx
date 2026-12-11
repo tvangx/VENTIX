@@ -10,7 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { Outlet } from "react-router-dom";
-import { ConsoleShell } from "@/components/layout/console-shell";
+import { ConsoleShell, type ConsoleItem } from "@/components/layout/console-shell";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth/auth-api";
 import { exchangeTenantToken, useTenantStore } from "@/lib/organizer/tenant";
@@ -21,21 +21,25 @@ import type { OrganizerContext } from "./organizer-context";
 // Khu "hậu trường" của ban tổ chức (wireframe V-105 `Wizard-D`/`Wizard-M`). Trang con nhận
 // organizerId qua Outlet context sau khi đã có token tenant.
 
-function Shell({ children }: { children: React.ReactNode }) {
+const NAV: readonly ConsoleItem[] = [
+  ["/organizer/dashboard", "Tổng quan", LayoutDashboard],
+  ["/organizer/revenue", "Doanh thu", ChartColumn],
+  ["/organizer/payouts", "Quyết toán", Landmark],
+  ["/organizer/events", "Sự kiện", CalendarDays],
+  ["/organizer/venues", "Địa điểm", MapPin],
+  ["/organizer/merch", "Merch và kho", ShoppingBag],
+  ["/organizer/staff", "Nhân viên", Users],
+];
+
+/** Menu hậu trường chỉ hiện khi đã là ban tổ chức (hồ sơ đã được duyệt). */
+function Shell({ children, member = false }: { children: React.ReactNode; member?: boolean }) {
   return (
     <ConsoleShell
       label="Ban tổ chức"
       tagline="hậu trường"
       tone="bg-[#1c1c20]"
-      items={[
-        ["/organizer/dashboard", "Tổng quan", LayoutDashboard],
-        ["/organizer/revenue", "Doanh thu", ChartColumn],
-        ["/organizer/payouts", "Quyết toán", Landmark],
-        ["/organizer/events", "Sự kiện", CalendarDays],
-        ["/organizer/venues", "Địa điểm", MapPin],
-        ["/organizer/merch", "Merch và kho", ShoppingBag],
-        ["/organizer/staff", "Nhân viên", Users],
-      ]}
+      home={member ? "/organizer/dashboard" : "/organizer"}
+      items={member ? NAV : []}
     >
       {children}
     </ConsoleShell>
@@ -93,7 +97,7 @@ export function OrganizerLayout() {
     return (
       <Shell>
         <section className="flex max-w-2xl flex-col items-start gap-4">
-          <h1 className="m-0 text-4xl font-extrabold tracking-[-0.04em] md:text-6xl">
+          <h1 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-4xl">
             Chưa là ban tổ chức
           </h1>
           <ApplyOrganizer />
@@ -103,13 +107,13 @@ export function OrganizerLayout() {
   }
   if (!tenant) {
     return (
-      <Shell>
+      <Shell member>
         <p role="status">Đang mở hậu trường…</p>
       </Shell>
     );
   }
   return (
-    <Shell>
+    <Shell member>
       <Outlet context={{ organizerId } satisfies OrganizerContext} />
     </Shell>
   );

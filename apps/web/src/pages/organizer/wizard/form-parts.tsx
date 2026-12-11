@@ -10,6 +10,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { Clock } from "lucide-react";
+import { groupThousands, isGroupedInteger } from "@/lib/organizer/forms";
 import { cn } from "@/lib/utils";
 
 // Ô nhập dùng trong wizard: cùng kiểu với `Input` (V-105: gạch chân đậm, lỗi gạch chân nét đứt),
@@ -26,7 +27,12 @@ interface Shared {
   className?: string;
   /** Ẩn nhãn khỏi mắt (vẫn đọc được bằng trình đọc màn hình), khi nhãn nhóm đã nói đủ. */
   hideLabel?: boolean;
+  /** Ô bắt buộc: nhãn có dấu sao đỏ (vẽ bằng CSS, không vào tên đọc của ô). */
+  required?: boolean;
 }
+
+/** Dấu sao ô bắt buộc, vẽ bằng ::after để không lẫn vào chữ của nhãn. */
+const REQUIRED_MARK = "after:ml-0.5 after:font-bold after:text-destructive after:content-['*']";
 
 function Wrap({
   id,
@@ -35,11 +41,15 @@ function Wrap({
   hint,
   className,
   hideLabel,
+  required,
   children,
 }: Shared & { id: string; children: ReactNode }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-sm font-semibold"}>
+      <label
+        htmlFor={id}
+        className={cn(hideLabel ? "sr-only" : "text-sm font-semibold", required && REQUIRED_MARK)}
+      >
         {label}
       </label>
       {children}
@@ -65,13 +75,15 @@ export function TextField({
   error,
   hint,
   className,
+  required,
   ...props
 }: Shared & Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "className">) {
   const id = useId();
   return (
-    <Wrap id={id} label={label} error={error} hint={hint} className={className}>
+    <Wrap id={id} label={label} error={error} hint={hint} className={className} required={required}>
       <input
         id={id}
+        required={required}
         className={cn(control, "h-12")}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
@@ -87,13 +99,15 @@ export function SelectField({
   hint,
   className,
   children,
+  required,
   ...props
 }: Shared & Omit<SelectHTMLAttributes<HTMLSelectElement>, "id" | "className">) {
   const id = useId();
   return (
-    <Wrap id={id} label={label} error={error} hint={hint} className={className}>
+    <Wrap id={id} label={label} error={error} hint={hint} className={className} required={required}>
       <select
         id={id}
+        required={required}
         className={cn(control, "h-12 cursor-pointer truncate")}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
@@ -110,13 +124,15 @@ export function TextAreaField({
   error,
   hint,
   className,
+  required,
   ...props
 }: Shared & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id" | "className">) {
   const id = useId();
   return (
-    <Wrap id={id} label={label} error={error} hint={hint} className={className}>
+    <Wrap id={id} label={label} error={error} hint={hint} className={className} required={required}>
       <textarea
         id={id}
+        required={required}
         className={cn(control, "min-h-32 py-3 leading-relaxed")}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
@@ -196,9 +212,9 @@ function parseTime(text: string): string | null {
 }
 
 /**
- * Ô giờ: hiển thị dạng 12 giờ có AM/PM ("07:30 PM"), giá trị trả ra vẫn là "HH:mm" (24 giờ). Gõ trực
- * tiếp (nhận cả "19:30" lẫn "7:30 PM"), hoặc bấm đồng hồ để chọn trong bảng 3 cột: giờ · phút · AM/PM,
- * mỗi cột một hàng dọc, mở ra cuộn sẵn tới giá trị đang chọn.
+ * Ô giờ: chỉ chọn, không gõ (tránh kiểu "vừa gõ vừa chọn"). Hiển thị dạng 12 giờ có AM/PM ("07:30 PM"),
+ * giá trị trả ra vẫn là "HH:mm" (24 giờ). Bấm vào ô (hoặc Enter / mũi tên xuống) để mở bảng 3 cột:
+ * giờ · phút · AM/PM, mỗi cột một hàng dọc, mở ra cuộn sẵn tới giá trị đang chọn.
  */
 export function TimeField({
   label,
@@ -209,21 +225,13 @@ export function TimeField({
   className,
   hideLabel,
   disabled,
+  required,
 }: Shared & { value: string; onChange: (value: string) => void; disabled?: boolean }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState(() => format12h(value));
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const current = to12h(value);
-
-  // Giá trị đổi từ bên ngoài (chọn trong bảng, nạp bản nháp) thì ô hiển thị theo; đang gõ dở một
-  // giá trị tương đương ("19:30" so với "07:30 PM") thì giữ nguyên chữ người dùng gõ.
-  const [synced, setSynced] = useState(value);
-  if (synced !== value) {
-    setSynced(value);
-    if (parseTime(text) !== value) setText(format12h(value));
-  }
 
   useEffect(() => {
     if (!open) return;
@@ -276,24 +284,27 @@ export function TimeField({
       hint={hint}
       className={className}
       hideLabel={hideLabel}
+      required={required}
     >
       <div ref={rootRef} className="relative">
         <input
           id={id}
-          placeholder="hh:mm AM"
-          maxLength={8}
+          readOnly
+          placeholder="Chọn giờ"
           autoComplete="off"
-          value={text}
+          value={format12h(value)}
           disabled={disabled}
-          onChange={(e) => {
-            setText(e.target.value);
-            onChange(parseTime(e.target.value) ?? e.target.value);
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === "ArrowDown" || e.key === " ") {
+              e.preventDefault();
+              setOpen(true);
+            }
           }}
-          onBlur={() => {
-            const parsed = parseTime(text);
-            if (parsed) setText(format12h(parsed));
-          }}
-          className={cn(control, "h-12 pr-12 tabular-nums")}
+          // Ô chỉ đọc với người dùng; giá trị đặt bằng mã (nạp bản nháp, test) vẫn được nhận.
+          onChange={(e) => onChange(parseTime(e.target.value) ?? e.target.value)}
+          className={cn(control, "h-12 cursor-pointer pr-12 tabular-nums")}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, error, hint)}
         />
@@ -375,45 +386,36 @@ export function TimeField({
   );
 }
 
-/** Ngày + giờ tách hai ô, giá trị chung dạng "YYYY-MM-DDTHH:mm" như ô datetime-local. */
+/** Ngày và giờ trong một ô (datetime-local), giá trị dạng "YYYY-MM-DDTHH:mm". */
 export function DateTimeField({
   label,
   value,
   onChange,
   error,
+  required,
+  min,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   error?: string;
+  required?: boolean;
+  min?: string;
 }) {
-  const [date = "", time = ""] = value.split("T");
-  const join = (d: string, t: string) => (d || t ? `${d}T${t}` : "");
-  const lower = label.toLowerCase();
+  const id = useId();
   return (
-    <div role="group" aria-label={label} className="@container flex min-w-0 flex-col gap-1.5">
-      <span className="text-sm font-semibold">{label}</span>
-      {/* Khung hẹp: ngày và giờ xếp chồng. Đủ chỗ: nằm cạnh nhau, ô giờ giữ tối thiểu 9rem để
-          "hh:mm AM" và nút đồng hồ không bị cắt. */}
-      <div className="grid gap-2 @min-[19rem]:grid-cols-[minmax(0,1.3fr)_minmax(9rem,1fr)]">
-        <input
-          type="date"
-          aria-label={`Ngày ${lower}`}
-          value={date}
-          onChange={(e) => onChange(join(e.target.value, time))}
-          aria-invalid={error ? true : undefined}
-          className={cn(control, "h-12 cursor-pointer")}
-        />
-        {/* Nhãn nhóm ("Mở bán") đã nói đủ: ẩn nhãn riêng của ô giờ để hai ô thẳng hàng. */}
-        <TimeField
-          label={`Giờ ${lower}`}
-          hideLabel
-          value={time}
-          onChange={(t) => onChange(join(date, t))}
-        />
-      </div>
-      {error ? <FieldError>{error}</FieldError> : null}
-    </div>
+    <Wrap id={id} label={label} error={error} required={required}>
+      <input
+        id={id}
+        type="datetime-local"
+        value={value}
+        min={min}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, error)}
+        className={cn(control, "h-12 cursor-pointer")}
+      />
+    </Wrap>
   );
 }
 
@@ -486,5 +488,60 @@ export function StepHeading({ title, children }: { title: string; children?: Rea
       <h2 className="m-0 text-3xl font-extrabold tracking-[-0.04em] md:text-4xl">{title}</h2>
       {children ? <p className="m-0 max-w-[60ch] text-base leading-relaxed">{children}</p> : null}
     </div>
+  );
+}
+
+/** Ô số nguyên (input number): chỉ nhận số, không âm. Giá trị vẫn là chuỗi như các ô khác. */
+export function NumberField(
+  props: Shared & Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "className" | "type">,
+) {
+  return <TextField type="number" inputMode="numeric" min={0} step={1} {...props} />;
+}
+
+export const MONEY_SEPARATOR_ERROR = "Chỉ nhập chữ số, không dùng dấu . , hoặc -";
+
+/**
+ * Ô tiền (VND): gõ tới đâu tự chèn dấu chấm ngăn nghìn tới đó ("1000" hiện "1.000" ngay, không cần
+ * Enter); giá trị trả ra là chuỗi chữ số không dấu chấm ("1000"). Chữ cái bị bỏ qua.
+ *
+ * Người dùng tự gõ/dán dấu `.`, `,` hoặc `-` thì KHÔNG lọc âm thầm (lọc thì "1,5" thành 15, sai gấp 10;
+ * "-5" thành 5):
+ * ô giữ nguyên chữ đã gõ, báo lỗi, và trả chuỗi thô đó ra để form cha từ chối khi gửi.
+ */
+export function MoneyField({
+  value,
+  onChange,
+  error,
+  ...props
+}: Shared &
+  Omit<
+    InputHTMLAttributes<HTMLInputElement>,
+    "id" | "className" | "type" | "value" | "onChange"
+  > & {
+    value: string;
+    onChange: (digits: string) => void;
+  }) {
+  const raw = value !== "" && !isGroupedInteger(value);
+  return (
+    <TextField
+      inputMode="numeric"
+      autoComplete="off"
+      value={raw ? value : groupThousands(value.replace(/\D/g, ""))}
+      onChange={(e) => {
+        const next = e.target.value;
+        const native = e.nativeEvent as Partial<InputEvent>;
+        const inserted = native.data ?? (native.inputType === "insertFromPaste" ? next : "");
+        const typedSeparator = /[.,-]/.test(inserted ?? "") && !isGroupedInteger(next);
+        // Đang ở chế độ thô (đã có dấu sai) thì giữ nguyên tới khi người dùng xóa dấu đi.
+        if (raw || typedSeparator) {
+          const kept = next.replace(/[^\d.,-]/g, "");
+          onChange(isGroupedInteger(kept) ? kept.replace(/\./g, "") : kept);
+        } else {
+          onChange(next.replace(/\D/g, ""));
+        }
+      }}
+      error={error ?? (raw ? MONEY_SEPARATOR_ERROR : undefined)}
+      {...props}
+    />
   );
 }

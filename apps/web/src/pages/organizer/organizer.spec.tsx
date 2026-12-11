@@ -84,12 +84,9 @@ function setTime(label: string | RegExp, value: string, scope: HTMLElement = doc
   fireEvent.change(within(scope).getByLabelText(label), { target: { value } });
 }
 
-/** Ô ngày + giờ tách đôi (DateTimeField): đặt cả hai từ giá trị "YYYY-MM-DDTHH:mm". */
+/** Ô ngày giờ gộp một ô (DateTimeField, datetime-local): giá trị "YYYY-MM-DDTHH:mm". */
 function setDateTime(label: string, value: string, scope: HTMLElement = document.body) {
-  const [date = "", time = ""] = value.split("T");
-  const lower = label.toLowerCase();
-  setTime(`Ngày ${lower}`, date, scope);
-  setTime(`Giờ ${lower}`, time, scope);
+  setTime(label, value, scope);
 }
 
 async function addClass(
@@ -115,6 +112,9 @@ describe("hậu trường ban tổ chức", () => {
     // Test đầu tiên phải tải cả khu ban tổ chức (tải lười), máy CI chậm cần hơn 1 giây.
     const heading = { level: 1, name: "Chưa là ban tổ chức" };
     expect(await screen.findByRole("heading", heading, { timeout: 4000 })).toBeTruthy();
+    // Chưa được duyệt thì không thấy menu hậu trường (Tổng quan, Doanh thu…).
+    expect(screen.queryByRole("link", { name: "Tổng quan" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Sự kiện" })).toBeNull();
   });
 
   it("chưa đăng nhập → sang trang đăng nhập rồi quay lại", async () => {
@@ -1026,7 +1026,7 @@ describe("wizard tạo sự kiện", { timeout: 30_000 }, () => {
   it("danh sách sự kiện hiện trạng thái và mở lại wizard", async () => {
     const event = seedDraft();
     const user = userEvent.setup();
-    const { router } = asOrganizer("/organizer");
+    const { router } = asOrganizer("/organizer/events");
     const list = await screen.findByRole("list", { name: "Danh sách sự kiện" });
     expect(text(within(list).getByRole("listitem"))).toContain("Bản nháp");
     await user.click(within(list).getByRole("link", { name: `Tiếp tục ${event.title}` }));

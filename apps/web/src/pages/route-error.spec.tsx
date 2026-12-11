@@ -33,7 +33,7 @@ describe("Trang lỗi (V-504)", () => {
     renderApp("/admin/audit");
 
     expect(await screen.findByRole("heading", { name: /Lỗi hiển thị/ })).toBeTruthy();
-    expect(await screen.findByRole("link", { name: "Duyệt sự kiện" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Người dùng" })).toBeTruthy();
   });
 
   it("ảnh sự kiện tải lỗi: hiện ngày diễn thay cho ảnh vỡ", async () => {

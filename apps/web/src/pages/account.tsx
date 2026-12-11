@@ -17,7 +17,7 @@ export function AccountPage() {
   const me = useMe();
   return (
     <section className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-12 md:px-8 md:py-20 xl:px-16">
-      <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.04em] md:text-7xl">
+      <h1 className="m-0 text-4xl leading-[0.9] font-extrabold tracking-[-0.04em] md:text-5xl">
         Tài khoản <span className="font-serif font-medium text-emphasis italic">của bạn</span>
       </h1>
       {me.isPending ? <p role="status">Đang tải…</p> : null}

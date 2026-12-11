@@ -60,7 +60,7 @@ export function TicketsPage() {
         <StageBeams />
         <div className="relative mx-auto flex max-w-[82rem] flex-col gap-10 px-4 pt-6 pb-14 md:gap-14 md:px-8 md:pt-8 md:pb-24 xl:px-16">
           <div className="flex flex-wrap items-end justify-between gap-6">
-            <h1 className="m-0 text-[3.75rem] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[6.5rem]">
+            <h1 className="m-0 text-[2.75rem] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[4rem]">
               Vé <span className="font-serif font-medium text-stage-emphasis italic">của tôi</span>
             </h1>
             <div role="group" aria-label="Lọc vé" className="flex flex-wrap gap-2 md:gap-3">
@@ -115,7 +115,7 @@ export function TicketsPage() {
 
       {!loading && others.length > 0 ? (
         <section className="mx-auto flex max-w-[82rem] flex-col gap-7 px-4 py-12 md:px-8 md:py-20 xl:px-16">
-          <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
+          <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
             Vé <span className="font-serif font-medium text-emphasis italic">khác</span>
           </h2>
           <ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-2 md:gap-7 lg:grid-cols-3">

@@ -3,6 +3,7 @@ import { EventPicker } from "@/components/search/event-picker";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
+import { Pager, ShortId, usePages } from "@/components/ui/pager";
 import { toProblem } from "@/lib/api";
 import {
   useRefundBatch,
@@ -10,6 +11,7 @@ import {
   useRefundOrder,
   useRefunds,
   useRetryRefund,
+  type RefundSort,
   type RefundStatus,
 } from "@/lib/admin";
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
@@ -45,11 +47,7 @@ const ORDER_REFUND_ERRORS: Record<string, string> = {
 
 export function AdminRefundsPage() {
   return (
-    <AdminPage
-      title="Hoàn"
-      emphasis="tiền"
-      description="Hoàn tiền cả sự kiện khi sự kiện bị hủy, hoàn một đơn lẻ, và xử lý lại các khoản hoàn bị lỗi."
-    >
+    <AdminPage title="Hoàn" emphasis="tiền">
       <EventRefund />
       <OrderRefund />
       <RefundList />
@@ -184,12 +182,14 @@ function OrderRefund() {
 function RefundList() {
   const [status, setStatus] = useState<RefundStatus | "">("");
   const [renderedAt] = useState(() => Date.now());
+  const [sort, setSort] = useState<RefundSort>("created_at_desc");
   const [orderText, setOrderText] = useState("");
   const orderFilter = orderText.trim();
   const orderValid = orderFilter === "" || UUID_RE.test(orderFilter);
-  const refunds = useRefunds(status, orderValid ? orderFilter : "");
+  const refunds = useRefunds(status, orderValid ? orderFilter : "", sort);
   const retry = useRetryRefund();
-  const rows = sortNewestFirst(refunds.data?.pages.flatMap((page) => page.items) ?? []);
+  const pages = usePages(refunds, `${status}|${orderValid ? orderFilter : ""}|${sort}`);
+  const rows = pages.items;
   const stalePending = rows.filter(
     (item) =>
       item.status === "PENDING" &&
@@ -199,7 +199,7 @@ function RefundList() {
   return (
     <Panel
       title="Các khoản hoàn tiền"
-      description="Mới nhất ở trên. Khoản cần xử lý tay là khoản chưa xác nhận được kết quả với cổng thanh toán."
+      description="Khoản cần xử lý tay là khoản chưa xác nhận được kết quả với cổng thanh toán."
       actions={
         <div className="flex flex-wrap items-end gap-3">
           <TextField
@@ -223,6 +223,17 @@ function RefundList() {
                   {STATUS_LABELS[s]}
                 </option>
               ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            Sắp xếp
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as RefundSort)}
+              className="h-10 rounded-full border-2 border-foreground/15 bg-card px-4 text-[0.9375rem] font-semibold"
+            >
+              <option value="created_at_desc">Mới nhất trước</option>
+              <option value="created_at_asc">Cũ nhất trước</option>
             </select>
           </label>
         </div>
@@ -261,7 +272,17 @@ function RefundList() {
                 className="flex-[1_1_20rem]"
                 columns={4}
                 items={[
-                  ["Số tiền", formatVnd(Number(item.amount_vnd))],
+                  [
+                    "Số tiền",
+                    <>
+                      {formatVnd(Number(item.amount_vnd))}
+                      {item.id ? (
+                        <span className="block">
+                          <ShortId id={item.id} />
+                        </span>
+                      ) : null}
+                    </>,
+                  ],
                   item.purpose === "RESALE"
                     ? [
                         "Đơn resale",
@@ -300,16 +321,7 @@ function RefundList() {
           ))}
         </ul>
       )}
-      {refunds.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-center"
-          onClick={() => void refunds.fetchNextPage()}
-        >
-          Xem thêm
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="hoàn tiền" />
     </Panel>
   );
 }

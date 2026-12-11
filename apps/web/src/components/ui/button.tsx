@@ -12,7 +12,8 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow-[0_10px_24px_-12px_var(--primary)]",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/85",
-        outline: "border-2 border-current bg-transparent hover:bg-accent",
+        outline:
+          "border-2 border-current bg-transparent hover:bg-accent hover:text-accent-foreground",
         paper: "bg-stage-foreground text-stage hover:bg-stage-foreground/85",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",

@@ -179,7 +179,7 @@ function ProductView({
 
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
-          <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[3.5rem]">
+          <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.5rem]">
             {product.name}
           </h1>
           <Link

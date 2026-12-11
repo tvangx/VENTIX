@@ -244,7 +244,7 @@ function Frame({
           </div>
         ) : null}
         {title ? (
-          <h1 className="m-0 text-6xl leading-[0.88] font-extrabold tracking-[-0.055em] md:text-[7.5rem]">
+          <h1 className="m-0 text-5xl leading-[0.88] font-extrabold tracking-[-0.055em] md:text-[4.5rem]">
             {title}
             <br />
             <span className="font-serif font-medium text-[#2dc275] italic">{emphasis}</span>

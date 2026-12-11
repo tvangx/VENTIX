@@ -35,7 +35,7 @@ export function VerifyPage() {
   return (
     <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-10 md:px-8 md:py-16 xl:px-16">
       <div className="flex flex-col gap-3">
-        <h1 className="m-0 text-[2.75rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[4.5rem]">
+        <h1 className="m-0 text-[2.25rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[4.5rem]">
           Tra cứu <span className="font-serif font-medium text-emphasis italic">vé</span>
         </h1>
         <p className="m-0 max-w-[60ch] text-lg">

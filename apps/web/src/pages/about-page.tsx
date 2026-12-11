@@ -47,7 +47,7 @@ export function AboutPage() {
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
         <div className="relative mx-auto flex max-w-[82rem] flex-col gap-5 px-4 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16 xl:px-16">
-          <h1 className="m-0 text-[3.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[6rem]">
+          <h1 className="m-0 text-[2.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
             Về <span className="font-serif font-medium text-stage-emphasis italic">VENTIX</span>
           </h1>
           <p className="m-0 max-w-[60ch] text-lg">
@@ -75,7 +75,7 @@ export function AboutPage() {
         <section id="faq" aria-labelledby="faq-title" className="flex scroll-mt-24 flex-col gap-6">
           <h2
             id="faq-title"
-            className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[3.5rem]"
+            className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.5rem]"
           >
             Câu hỏi <span className="font-serif font-medium text-emphasis italic">thường gặp</span>
           </h2>
@@ -120,7 +120,7 @@ export function AboutPage() {
         >
           <h2
             id="contact-title"
-            className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[3.5rem]"
+            className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.5rem]"
           >
             Liên hệ{" "}
             <span className="font-serif font-medium text-stage-emphasis italic">ban quản trị</span>

@@ -213,7 +213,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
         <div className="flex flex-wrap gap-8 lg:gap-10">
           <div className="flex min-w-0 flex-[999_1_40rem] flex-col gap-4">
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <h1 className="m-0 text-5xl leading-[0.88] font-extrabold tracking-[-0.055em] md:text-7xl">
+              <h1 className="m-0 text-4xl leading-[0.88] font-extrabold tracking-[-0.055em] md:text-5xl">
                 Chọn <span className="font-serif font-medium text-[#2dc275] italic">chỗ ngồi</span>
               </h1>
               <div
@@ -607,7 +607,7 @@ function Notice({
 }) {
   return (
     <section className="mx-auto flex max-w-[82rem] flex-col items-start gap-5 px-4 py-16 md:px-8 md:py-24 xl:px-16">
-      <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.04em] md:text-7xl">
+      <h1 className="m-0 text-4xl leading-[0.9] font-extrabold tracking-[-0.04em] md:text-5xl">
         {title}
         <br />
         <span className="font-serif font-medium text-emphasis italic">{emphasis}</span>

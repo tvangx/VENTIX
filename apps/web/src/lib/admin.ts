@@ -67,16 +67,24 @@ export type RefundStatus = "PENDING" | "PROCESSING" | "SUCCEEDED" | "NEEDS_MANUA
  * Các khoản hoàn tiền theo trạng thái (rỗng = mọi trạng thái) và mã đơn (rỗng = mọi đơn), phân trang
  * cursor. Server đã sắp mới nhất trước nên không sắp lại ở đây.
  */
-export function useRefunds(status: RefundStatus | "", orderId = "") {
+export type RefundSort = "created_at_desc" | "created_at_asc";
+
+/** Server sắp theo thời gian tạo (ADR-0033); mặc định mới nhất trước. */
+export function useRefunds(
+  status: RefundStatus | "",
+  orderId = "",
+  sort: RefundSort = "created_at_desc",
+) {
   const account = useAccount();
   return useInfiniteQuery({
-    queryKey: ["admin", account, "refunds", status, orderId],
+    queryKey: ["admin", account, "refunds", status, orderId, sort],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const page = await paymentApi.get("/v1/admin/refunds", {
         query: {
           status: status || undefined,
           order_id: orderId || undefined,
+          sort,
           cursor: pageParam,
         },
       });

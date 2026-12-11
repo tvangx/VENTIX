@@ -80,19 +80,22 @@ export function Dropdown<T extends string>({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         className={cn(
-          "inline-flex h-11 min-w-[11.25rem] cursor-pointer items-center justify-between gap-3 rounded-full border-2 border-foreground/20 bg-card px-4 text-[0.9375rem] font-semibold text-card-foreground outline-none transition-colors hover:border-emphasis focus-visible:ring-4 focus-visible:ring-ring",
+          "inline-flex h-11 w-full max-w-[20rem] min-w-[11.25rem] cursor-pointer items-center justify-between gap-3 rounded-full border-2 border-foreground/20 bg-card px-4 text-[0.9375rem] font-semibold text-card-foreground outline-none transition-colors hover:border-emphasis focus-visible:ring-4 focus-visible:ring-ring",
           open && "border-emphasis",
         )}
       >
-        {options[selected]?.label}
-        <ChevronDown aria-hidden="true" className="size-4" />
+        {/* Tên dài: cắt bằng "…", tên đầy đủ hiện khi rê chuột. */}
+        <span className="min-w-0 truncate" title={options[selected]?.label}>
+          {options[selected]?.label}
+        </span>
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
       </button>
       <ul
         id={`${id}-list`}
         role="listbox"
         aria-labelledby={labelledBy}
         hidden={!open}
-        className="absolute top-full right-0 z-30 mt-2 max-h-80 min-w-full overflow-y-auto animate-[pop-in_140ms_ease-out] list-none rounded-[1.125rem] border-2 border-foreground/10 bg-card p-1.5 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
+        className="absolute top-full right-0 z-30 mt-2 max-h-80 w-max max-w-[min(24rem,90vw)] min-w-full overflow-y-auto animate-[pop-in_140ms_ease-out] list-none rounded-[1.125rem] border-2 border-foreground/10 bg-card p-1.5 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
       >
         {options.map((option, i) => (
           <li
@@ -107,10 +110,15 @@ export function Dropdown<T extends string>({
               i === active ? "bg-accent text-accent-foreground" : "",
             )}
           >
-            {option.label}
+            <span className="min-w-0 truncate" title={option.label}>
+              {option.label}
+            </span>
             <Check
               aria-hidden="true"
-              className={cn("size-4 text-emphasis", i === selected ? "opacity-100" : "opacity-0")}
+              className={cn(
+                "size-4 shrink-0 text-emphasis",
+                i === selected ? "opacity-100" : "opacity-0",
+              )}
             />
           </li>
         ))}

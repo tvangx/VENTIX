@@ -14,6 +14,7 @@ import {
 } from "@/lib/organizer/forms";
 import {
   FormAlert,
+  NumberField,
   SelectField,
   StepHeading,
   SwitchField,
@@ -177,6 +178,7 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
       <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
         <TextField
           label="Tên sự kiện"
+          required
           value={form.title}
           maxLength={255}
           onChange={(e) => set("title")(e.target.value)}
@@ -185,6 +187,7 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
         <div className="flex flex-wrap items-end gap-3">
           <SelectField
             label="Địa điểm"
+            required
             className="flex-[1_1_17.5rem]"
             value={form.venue_id}
             onChange={(e) => set("venue_id")(e.target.value)}
@@ -246,6 +249,7 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="Ngày bắt đầu"
+              required
               type="date"
               value={schedule.startDate}
               onChange={(e) => plan({ startDate: e.target.value })}
@@ -253,12 +257,14 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
             />
             <TimeField
               label="Giờ bắt đầu"
+              required
               value={schedule.startTime}
               onChange={(v) => plan({ startTime: v })}
               error={errors.start_time}
             />
             <TextField
               label="Ngày kết thúc"
+              required
               type="date"
               value={schedule.endDate}
               min={schedule.startDate || undefined}
@@ -354,19 +360,22 @@ function NewVenue({
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,0.8fr)]">
         <TextField
           label="Tên địa điểm"
+          required
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
           error={errors.name}
         />
         <TextField
           label="Địa chỉ"
+          required
           value={form.address}
           onChange={(e) => setForm({ ...form, address: e.target.value })}
           error={errors.address}
         />
-        <TextField
+        <NumberField
           label="Sức chứa"
-          inputMode="numeric"
+          required
+          min={1}
           value={form.capacity}
           onChange={(e) => setForm({ ...form, capacity: e.target.value })}
           error={errors.capacity}

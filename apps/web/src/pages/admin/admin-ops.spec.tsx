@@ -98,7 +98,8 @@ it("nhật ký: lọc theo thao tác và mở xem trạng thái trước / sau",
   expect(within(log).getByText(/"status": "PENDING"/)).toBeTruthy();
   expect(within(log).getByText(/"status": "APPROVED"/)).toBeTruthy();
 
-  await user.type(screen.getByRole("combobox", { name: "Thao tác" }), "USER_LOCKED");
+  // Ô lọc chỉ chọn trong danh sách, không gõ.
+  await user.selectOptions(screen.getByRole("combobox", { name: "Thao tác" }), "USER_LOCKED");
   await user.click(screen.getByRole("button", { name: "Lọc" }));
   await waitFor(() => expect(screen.getByText("Không có dòng nào khớp bộ lọc.")).toBeTruthy());
 });

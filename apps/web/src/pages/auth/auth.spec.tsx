@@ -216,6 +216,30 @@ describe("đăng nhập Google", () => {
     );
   });
 
+  it("callback có ?error=USER_LOCKED → báo tài khoản bị khóa, ở lại trang lỗi", async () => {
+    const { router } = renderApp("/auth/callback?provider=google&error=USER_LOCKED");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/đã bị khóa/);
+    expect(router.state.location.pathname).toBe("/auth/callback");
+  });
+
+  it("callback có mã lỗi lạ → câu chung, không hiện mã thô", async () => {
+    renderApp("/auth/callback?provider=google&error=%3Cscript%3E");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/không hoàn tất/);
+    expect(alert.textContent).not.toContain("script");
+  });
+
+  it("identity báo google_enabled=false → ẩn nút Google", async () => {
+    mockServer.use(
+      http.get(`*${API_BASE_URL}/identity/v1/auth/config`, () =>
+        HttpResponse.json({ google_enabled: false }),
+      ),
+    );
+    renderApp("/login");
+    expect(await screen.findByText("dùng email")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /tiếp tục với google/i })).toBeNull();
+  });
+
   it("callback chỉ gọi refresh một lần (refresh token xoay vòng)", async () => {
     const calls = recordRequests("/v1/auth/refresh");
     setRefreshSession(DEMO_USERS.google.id);

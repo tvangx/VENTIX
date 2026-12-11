@@ -15,7 +15,7 @@ import {
 import { organizerErrorMessage } from "@/lib/organizer/errors";
 import { QueryState } from "../admin/admin-layout";
 import { useOrganizer } from "./organizer-context";
-import { TextField } from "./wizard/form-parts";
+import { NumberField, TextField } from "./wizard/form-parts";
 
 // Địa điểm của ban tổ chức: xem, thêm, sửa (tên, địa chỉ, sức chứa) và xóa. Địa điểm đang có sự kiện
 // dùng thì không xóa được.
@@ -63,7 +63,7 @@ export function OrganizerVenuesPage() {
     <section className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-foreground/10 pb-5">
         <div className="flex flex-col gap-2">
-          <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
+          <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
             Địa <span className="font-serif font-medium text-emphasis italic">điểm</span>
           </h1>
           <p className="m-0 text-muted-foreground">
@@ -127,6 +127,7 @@ function VenueForm({
     <form noValidate onSubmit={submit} className="flex flex-col gap-3">
       <TextField
         label="Tên địa điểm"
+        required
         value={fields.name}
         maxLength={255}
         onChange={(e) => setFields({ ...fields, name: e.target.value })}
@@ -134,14 +135,16 @@ function VenueForm({
       />
       <TextField
         label="Địa chỉ"
+        required
         value={fields.address}
         maxLength={512}
         onChange={(e) => setFields({ ...fields, address: e.target.value })}
         error={errors.address}
       />
-      <TextField
+      <NumberField
         label="Sức chứa"
-        inputMode="numeric"
+        required
+        min={1}
         value={fields.capacity}
         onChange={(e) => setFields({ ...fields, capacity: e.target.value })}
         error={errors.capacity}

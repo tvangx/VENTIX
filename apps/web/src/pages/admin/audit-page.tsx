@@ -11,7 +11,7 @@ import { AdminPage, QueryState } from "./admin-layout";
 
 const PAGE = 100;
 
-/** Gợi ý cho ô lọc; vẫn gõ được giá trị khác. */
+/** Giá trị lọc: chỉ chọn trong danh sách (không vừa gõ vừa chọn). */
 const ACTIONS = [
   "ORGANIZER_APPROVED",
   "ORGANIZER_REJECTED",
@@ -41,11 +41,7 @@ export function AdminAuditPage() {
   };
 
   return (
-    <AdminPage
-      title="Nhật ký"
-      emphasis="thao tác"
-      description="Mọi thao tác quản trị được ghi thành chuỗi băm; sửa một dòng sẽ làm đứt chuỗi."
-    >
+    <AdminPage title="Nhật ký" emphasis="thao tác">
       <form
         role="search"
         aria-label="Lọc nhật ký"
@@ -54,33 +50,33 @@ export function AdminAuditPage() {
       >
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Thao tác
-          <input
-            list="audit-actions"
+          <select
             value={draft.action}
             onChange={(e) => setDraft({ ...draft, action: e.target.value })}
-            placeholder="Mọi thao tác"
-            className="h-11 w-full lg:w-auto lg:min-w-[16rem] rounded-full border-2 border-foreground/15 bg-card px-4 text-base outline-none focus-visible:border-emphasis"
-          />
-          <datalist id="audit-actions">
+            className="h-11 w-full max-w-full cursor-pointer truncate rounded-full border-2 border-foreground/15 bg-card px-4 text-base outline-none focus-visible:border-emphasis lg:w-auto lg:min-w-[16rem] lg:max-w-[20rem]"
+          >
+            <option value="">Mọi thao tác</option>
             {ACTIONS.map((a) => (
-              <option key={a} value={a} />
+              <option key={a} value={a}>
+                {a}
+              </option>
             ))}
-          </datalist>
+          </select>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Loại đối tượng
-          <input
-            list="audit-resources"
+          <select
             value={draft.resource_type}
             onChange={(e) => setDraft({ ...draft, resource_type: e.target.value })}
-            placeholder="Mọi loại"
-            className="h-11 w-full lg:w-auto lg:min-w-[12rem] rounded-full border-2 border-foreground/15 bg-card px-4 text-base outline-none focus-visible:border-emphasis"
-          />
-          <datalist id="audit-resources">
+            className="h-11 w-full max-w-full cursor-pointer truncate rounded-full border-2 border-foreground/15 bg-card px-4 text-base outline-none focus-visible:border-emphasis lg:w-auto lg:min-w-[12rem] lg:max-w-[20rem]"
+          >
+            <option value="">Mọi loại</option>
             {RESOURCES.map((r) => (
-              <option key={r} value={r} />
+              <option key={r} value={r}>
+                {r}
+              </option>
             ))}
-          </datalist>
+          </select>
         </label>
         <Button type="submit" size="sm" className="h-11 self-start lg:self-auto">
           Lọc

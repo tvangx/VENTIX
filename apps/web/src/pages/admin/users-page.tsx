@@ -62,11 +62,7 @@ export function AdminUsersPage() {
   const rows = users.data?.pages.flatMap((page) => page.data) ?? [];
 
   return (
-    <AdminPage
-      title="Người"
-      emphasis="dùng"
-      description="Tài khoản trên hệ thống: vai trò, trạng thái và lần đăng nhập gần nhất. Khóa tài khoản sẽ đăng xuất người đó khỏi mọi thiết bị."
-    >
+    <AdminPage title="Người" emphasis="dùng">
       <div
         role="group"
         aria-label="Bộ lọc người dùng"

@@ -157,13 +157,20 @@
   input::-ms-clear {
     display: none;
   }
-  /* Màn rộng (≥1440px): phóng cỡ chữ gốc theo bề ngang để toàn bộ giao diện (spacing, chữ, khung
-     nội dung tính bằng rem) to ra cân đối thay vì co cụm giữa màn. 1440px → 100%, 1920px ≈ 133%,
-     tối đa 137.5% (22px). Dùng % để vẫn tôn trọng cỡ chữ người dùng đặt trong trình duyệt. */
-  @media (min-width: 1440px) {
+  /* Màn rộng (≥1600px): phóng nhẹ cỡ chữ gốc theo bề ngang để giao diện (tính bằng rem) không co cụm
+     giữa màn, nhưng không to tới mức phải cuộn nhiều. 1600px → 100%, 1920px = 120% (tối đa).
+     Dùng % để vẫn tôn trọng cỡ chữ người dùng đặt trong trình duyệt. */
+  @media (min-width: 1600px) {
     html {
-      font-size: clamp(100%, calc(100vw / 90), 137.5%);
+      font-size: clamp(100%, calc(100vw / 100), 120%);
     }
+  }
+  /* Ô chọn có lựa chọn dài (tên sự kiện…): cắt bằng "…" thay vì tràn khung. */
+  select {
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;

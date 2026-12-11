@@ -15,7 +15,7 @@ import {
 import { useTicketClasses } from "@/lib/organizer/stats";
 import { QueryState } from "../admin/admin-layout";
 import { useOrganizer } from "./organizer-context";
-import { TextField } from "./wizard/form-parts";
+import { NumberField, TextField } from "./wizard/form-parts";
 
 // Combo vé + merch (V-406): khách mua hạng vé X kèm đủ các món merch trong combo thì được giảm % trên
 // phần merch (không giảm giá vé). Tối đa 20 món mỗi combo, mỗi món 1–100 cái.
@@ -223,9 +223,10 @@ function NewCombo({
             <span className="font-bold text-destructive">{errors.classId}</span>
           ) : null}
         </label>
-        <TextField
+        <NumberField
           label="Giảm (%)"
-          inputMode="numeric"
+          required
+          max={100}
           value={discount}
           onChange={(e) => setDiscount(e.target.value)}
           error={errors.discount}
@@ -251,6 +252,9 @@ function NewCombo({
             </select>
             <input
               aria-label={`Số lượng món ${i + 1}`}
+              type="number"
+              min={1}
+              step={1}
               inputMode="numeric"
               value={item.quantity}
               onChange={(e) => update(item.key, { quantity: e.target.value })}
