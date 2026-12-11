@@ -13,7 +13,7 @@ Mọi hạn mức theo IP/phút, policy `local`:
 | `/api/booking/v1/holds` (cả đường con)      |   60 |          600000 |
 | `/api/booking/v1/checkout` (cả đường con)   |   20 |          600000 |
 | `/api/booking/v1/queue/join` (cả đường con) |   30 |          600000 |
-| Identity                                    |  120 |          600000 |
+| Identity (demo/prod giữ 120)                |  600 |          600000 |
 | Mặc định từng service còn lại               | 1200 |          600000 |
 
 Đây là đề xuất khởi đầu, chưa phải năng lực đo được. Checkout chặt hơn vì ghi DB; holds cho phép đổi lựa chọn ghế; queue join cần ít lần thử hơn holds. Người dùng chung NAT chia sẻ quota. `local` dùng bộ đếm trong từng Kong node, không phải giới hạn toàn cụm; restart Kong xóa counter. Không tin `X-Forwarded-For` do client gửi và không bật trusted proxy trong task này.
