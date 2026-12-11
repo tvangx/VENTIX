@@ -27,7 +27,8 @@
     "eval:kb": "pnpm build && node dist/tools/eval-kb.js",
     "eval:rag": "pnpm build && node dist/tools/eval-rag.js",
     "eval:fixture": "pnpm build && node dist/tools/build-embedding-fixture.js",
-    "eval:ci": "pnpm build && node dist/tools/eval-ci.js"
+    "eval:ci": "pnpm build && node dist/tools/eval-ci.js",
+    "eval:search": "pnpm build && node dist/tools/eval-search.js"
   },
   "dependencies": {
     "@google/genai": "2.32.0",
