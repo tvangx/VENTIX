@@ -4,7 +4,7 @@
 # - Observability stack: Prometheus (9090), Grafana (3030), Loki (3100), Jaeger (16686), Alloy (4318), Exporters
 #
 # Kong định tuyến tới host.docker.internal:<port> nên mỗi service map cổng ra 127.0.0.1.
-# web (5173) và staff-pwa (5174) dùng chung network của kong để Vite proxy tới http://localhost:8000 hoạt động.
+# web chuyển tiếp localhost:8000 → kong và localhost:5174 → staff-pwa (dev-forward.cjs) cho Vite proxy.
 
 x-dev-service: &dev-service
   build:
@@ -31,12 +31,6 @@ x-common-env: &common-env
   OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
 
 services:
-  # Mở thêm cổng 5173 & 5174 trên Kong để web & staff-pwa dùng chung network_mode: service:kong
-  kong:
-    ports:
-      - "127.0.0.1:5173:5173"
-      - "127.0.0.1:5174:5174"
-
   # ---- Chạy Prisma migration cho các service có migration + seed role mặc định ----
   dev-migrate:
     <<: *dev-service
@@ -312,21 +306,27 @@ services:
       event: { condition: service_started }
       merch: { condition: service_started }
 
-  # ---- 2 Frontend Apps (dùng chung network của kong để Vite proxy localhost:8000 hoạt động) ----
+  # ---- 2 Frontend Apps (network riêng: Kong restart không làm mất mạng của chúng) ----
   web:
     <<: *dev-service
-    network_mode: "service:kong"
+    ports: ["127.0.0.1:5173:5173"]
+    volumes:
+      - ./dev-forward.cjs:/dev-forward.cjs:ro
     environment:
       VITE_API_MOCKING: "false"
       VITE_PAYMENT_PROVIDER: ${VITE_PAYMENT_PROVIDER:-MOCK}
     command:
-      ["pnpm", "--filter", "@ticketing/web", "exec", "vite", "--host", "0.0.0.0", "--port", "5173"]
+      - /bin/sh
+      - -ec
+      - |
+        node /dev-forward.cjs 8000:kong:8000 5174:staff-pwa:5174 &
+        exec pnpm --filter @ticketing/web exec vite --host 0.0.0.0 --port 5173
     depends_on:
       kong: { condition: service_started }
 
   staff-pwa:
     <<: *dev-service
-    network_mode: "service:kong"
+    ports: ["127.0.0.1:5174:5174"]
     command:
       [
         "pnpm",
@@ -339,8 +339,6 @@ services:
         "--port",
         "5174",
       ]
-    depends_on:
-      kong: { condition: service_started }
 
   # ---- Observability Stack (Prometheus, Grafana, Loki, Jaeger, Alloy, Exporters) ----
   prometheus:
