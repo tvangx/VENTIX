@@ -147,16 +147,44 @@ export class PaymentTransaction {
       ).length === 1
     );
   }
+  /** Từ PENDING, hoặc từ EXPIRED khi tiền đến muộn (caller quyết định). */
   async transition(p: PaymentRow, data: Notification): Promise<void> {
     const changed = await this.exec.query(
-      "UPDATE payments SET status=$2,paid_at=$3,updated_at=now(),version=version+1 WHERE id=$1::uuid AND status='PENDING' AND version=$4 RETURNING id",
+      "UPDATE payments SET status=$2,paid_at=$3,updated_at=now(),version=version+1 WHERE id=$1::uuid AND status=$5 AND version=$4 RETURNING id",
       [
         p.id,
         data.succeeded ? "SUCCEEDED" : "FAILED",
         data.succeeded ? data.paidAt : null,
         p.version,
+        p.status,
       ],
     );
     if (changed.length !== 1) throw new Error("Payment transition conflict");
+  }
+  /**
+   * PENDING → EXPIRED (ADR-0036). Điều kiện nằm trong một câu UPDATE: IPN chạy đua thắng thì không đổi gì.
+   * Payment đang chờ người xử lý (lệch tiền, đảo giao dịch/nghi gian lận) không bị đóng.
+   */
+  async expire(paymentId: string, graceSec: number): Promise<boolean> {
+    return (
+      (
+        await this.exec.query(
+          `UPDATE payments p SET status='EXPIRED',updated_at=now(),version=version+1
+           WHERE p.id=$1::uuid AND p.status='PENDING'
+             AND p.expires_at <= clock_timestamp() - ($2::int * interval '1 second')
+             AND NOT EXISTS (SELECT 1 FROM payment_reconciliation_discrepancies d
+               WHERE d.payment_id=p.id AND d.resolution='OPEN' AND d.kind IN ('AMOUNT_MISMATCH','GATEWAY_ATTENTION'))
+           RETURNING p.id`,
+          [paymentId, graceSec],
+        )
+      ).length === 1
+    );
+  }
+  /** EXPIRED → PENDING để đối soát xử lý tiếp một callback thành công nhưng sai số tiền. */
+  async reopen(p: PaymentRow): Promise<void> {
+    await this.exec.query(
+      "UPDATE payments SET status='PENDING',last_reconciled_at=NULL,updated_at=now(),version=version+1 WHERE id=$1::uuid AND status='EXPIRED' AND version=$2 RETURNING id",
+      [p.id, p.version],
+    );
   }
 }

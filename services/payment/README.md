@@ -153,7 +153,7 @@ Booking xử lý success đến muộn và phát LATE_PAYMENT trong T-303; T-401
 
 Payment `PENDING` mà IPN không tới được hỏi lại cổng (VNPay `querydr`; MOCK đọc `mock_data`). Kết quả đi qua
 `PaymentService.receive` — cùng đường IPN (khóa dòng, cập nhật có điều kiện, Outbox cùng transaction),
-nên IPN chạy đua với đối soát chỉ phát một event. Số tiền lệch / cổng không biết / trạng thái 04, 07 **không** tự
+nên IPN chạy đua với đối soát chỉ phát một event. Số tiền lệch / trạng thái 04, 07 **không** tự
 áp dụng mà ghi vào `payment_reconciliation_discrepancies` (UNIQUE `(payment_id, kind)`, lặp lại thì tăng `seen_count`).
 
 Cờ (mặc định **tắt**; bật ở dev/demo qua compose, prod chỉ bật sau khi xác minh sandbox):
@@ -168,6 +168,13 @@ Cờ (mặc định **tắt**; bật ở dev/demo qua compose, prod chỉ bật 
 | `PAYMENT_RECONCILIATION_BATCH_SIZE`          | 100      | Số payment tối đa mỗi lần chạy                   |
 | `PAYMENT_RECONCILIATION_RATE_PER_SEC`        | 2        | Giới hạn tốc độ gọi cổng                         |
 | `PAYMENT_RECONCILIATION_MANUAL_COOLDOWN_SEC` | 30       | Khoảng tối thiểu giữa hai lần kích hoạt thủ công |
+| `PAYMENT_RECONCILIATION_EXPIRY_GRACE_SEC`    | 1800     | Ân hạn sau `expires_at` trước khi đóng payment   |
+
+**Payment quá hạn (ADR-0036):** sau `expires_at` + ân hạn, nếu cổng trả lời chắc chắn chưa thu tiền (không có giao
+dịch, hoặc giao dịch chưa hoàn tất) thì payment `PENDING` → `EXPIRED`, chênh lệch `NOT_FOUND_AT_GATEWAY` thành
+`APPLIED` và không quét lại. Không phát event. Lỗi mạng/phản hồi không rõ giữ nguyên. IPN thành công đến muộn vẫn
+chuyển `EXPIRED` → `SUCCEEDED`, phát `PaymentSucceeded` (booking/resale tự hoàn tiền). Lệch số tiền và trạng thái
+04/07 vẫn để người xử lý.
 
 Nhiều instance: khóa advisory `pg_try_advisory_lock` chọn một leader mỗi lần chạy. Mỗi lần chạy một dòng
 `reconciliation_runs` (`scanned/matched/mismatched/applied/errored`, `status RUNNING|COMPLETED|ABORTED`, `trigger`).
