@@ -45,6 +45,8 @@ import {
   PlatformAccountEnvelopeResponse,
   PlatformBankAccountResponse,
   FinanceDiscrepancyPageResponse,
+  LedgerEntryPageResponse,
+  LedgerTrialBalanceResponse,
   ProviderSettlementPageResponse,
   ProviderSettlementResponse,
   RecordProviderSettlementDto,
@@ -307,6 +309,38 @@ export class PayoutTreasuryController {
   @ApiOkResponse({ type: AdminFinanceOverviewResponse })
   getAdminOverview() {
     return this.treasury.getAdminOverview();
+  }
+
+  @Get("admin/finance/ledger/trial-balance")
+  @Roles("ADMIN")
+  @ApiTags("finance-admin-treasury")
+  @ApiOperation({
+    summary:
+      "Bảng cân đối thử của sổ cái: tổng Nợ/Có theo tài khoản (và cổng), cờ balanced (tổng Nợ = tổng Có)",
+  })
+  @ApiOkResponse({ type: LedgerTrialBalanceResponse })
+  getTrialBalance() {
+    return this.treasury.getTrialBalance();
+  }
+
+  @Get("admin/finance/ledger/entries")
+  @Roles("ADMIN")
+  @ApiTags("finance-admin-treasury")
+  @ApiOperation({
+    summary: "Dòng sổ cái theo ref_id (đơn, payout, đợt đối soát…) hoặc toàn sổ, mới nhất trước",
+  })
+  @ApiQuery({ name: "ref_id", required: false })
+  @ApiQuery({ name: "kind", required: false })
+  @ApiQuery({ name: "cursor", required: false })
+  @ApiQuery({ name: "limit", required: false })
+  @ApiOkResponse({ type: LedgerEntryPageResponse })
+  listLedgerEntries(
+    @Query("ref_id") refId?: string,
+    @Query("kind") kind?: string,
+    @Query("cursor") cursor?: string,
+    @Query("limit") limit?: string,
+  ) {
+    return this.treasury.listLedgerEntries({ refId, kind, cursor, limit: parseLimit(limit) });
   }
 
   @Get("admin/finance/events")

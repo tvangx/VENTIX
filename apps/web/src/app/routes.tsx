@@ -201,6 +201,12 @@ export const routes: RouteObject[] = guarded([
             }),
           },
           {
+            path: "money-flow",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/money-flow-demo-page")).AdminMoneyFlowPage,
+            }),
+          },
+          {
             path: "refunds",
             lazy: async () => ({
               Component: (await import("@/pages/admin/refunds-page")).AdminRefundsPage,

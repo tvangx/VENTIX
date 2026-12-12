@@ -26,6 +26,7 @@ import { OfflineService } from "./modules/offline/offline.service";
 import { OfflineRepository } from "./modules/offline/offline.repository";
 import { OfflineKeys } from "./modules/offline/offline-keys";
 import { FreezeController } from "./modules/freezes/freeze.controller";
+import { OrderResaleController } from "./modules/freezes/order-resale.controller";
 import { FreezeService } from "./modules/freezes/freeze.service";
 import { FreezeRepository } from "./modules/freezes/freeze.repository";
 import { NftWorker } from "./modules/nft/nft-worker";
@@ -62,6 +63,7 @@ export class AppModule implements NestModule {
         CheckinController,
         OfflineController,
         FreezeController,
+        OrderResaleController,
         VerifyController,
         StatsController,
       ],

@@ -96,6 +96,24 @@ export const envSchema = z
       .min(0)
       .max(3600)
       .default(30),
+    /** API nội bộ của ticket-service: kiểm tra vé đã bán lại trước khi hoàn tiền đơn gốc (B-02). */
+    TICKET_SERVICE_URL: z
+      .string()
+      .url()
+      .refine((value) => {
+        const url = new URL(value);
+        return (
+          ["http:", "https:"].includes(url.protocol) &&
+          !url.username &&
+          !url.password &&
+          url.pathname === "/" &&
+          !url.search &&
+          !url.hash
+        );
+      })
+      .default("http://localhost:3005"),
+    INTERNAL_API_KEY: z.string().min(16).optional(),
+    TICKET_LOOKUP_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(3000),
     MOCK_REFUND_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0),
     MOCK_REFUND_OUTCOME: z
       .enum(["RANDOM", "SUCCESS", "FAILURE", "LOST_RESPONSE"])

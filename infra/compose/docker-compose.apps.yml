@@ -134,6 +134,7 @@ services:
       # Triển khai thật luôn dùng VNPay; cổng giả và công cụ demo bị cấm ở chế độ này (ADR-0035).
       PAYMENT_GATEWAY_MODE: vnpay
       DEMO_TOOLS_ENABLED: "false"
+      TICKET_SERVICE_URL: http://ticket:3005
       VNPAY_ENABLED: "true"
       VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html}
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:?Set sandbox VNPAY_TMN_CODE}

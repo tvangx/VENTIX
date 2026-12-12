@@ -7,6 +7,7 @@ import { newMessage } from "@ticketing/event-contracts";
 import { OutboxService, SqlExecutor } from "@ticketing/outbox-inbox";
 import { PaymentRepository } from "../payments/payment.repository";
 import { z } from "zod";
+import { ResaleRefundGuard } from "./resale-guard";
 import { createBatch, createRefunds, lockRefundEvent } from "./refund.handler";
 
 const columns =
@@ -18,7 +19,10 @@ const viewColumns = `${columns},p.purpose,
 type View = Record<string, unknown>;
 @Injectable()
 export class RefundService {
-  constructor(private readonly repo: PaymentRepository) {}
+  constructor(
+    private readonly repo: PaymentRepository,
+    private readonly resale: ResaleRefundGuard,
+  ) {}
   private admin(user: AuthUser): void {
     if (
       !user.roles.includes("ADMIN") ||
@@ -112,6 +116,12 @@ export class RefundService {
         throw new ProblemException("PAYMENT_NOT_REFUNDABLE", 409, "No succeeded ORDER payment");
       await lockRefundEvent(exec, payment.event_id);
       await this.tenant(exec, user, payment.event_id);
+      // Đã có refund cho đơn này (gọi lại bằng khóa khác) thì trả bản ghi cũ, không hỏi lại ticket-service.
+      const [existing] = await exec.query<{ id: string }>(
+        "SELECT r.id FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE p.purpose='ORDER' AND p.ref_id=$1::uuid",
+        [orderId],
+      );
+      if (!existing) await this.resale.assertRefundable(orderId);
       await createRefunds(exec, payment.event_id, reason, trace, null, orderId, user.userId);
       return (
         await exec.query<View>(
