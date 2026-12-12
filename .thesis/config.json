@@ -8,6 +8,7 @@
   "sources": [
     "docs/report/ai/ch1-theory-ai.md",
     "docs/report/ai/ch2-design-ai.md",
+    "docs/report/ai/ch3-impl-ai.md",
     "docs/report/ai/refs-ai.md"
   ],
   "pdf": "",
