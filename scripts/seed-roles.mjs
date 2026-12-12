@@ -68,6 +68,11 @@ const accounts = {
   staff: `staff@${domain}`,
 };
 
+// Đơn seed không đi qua cổng nào. Không ghi "MOCK": báo cáo đối soát của cổng giả không có các giao dịch này
+// nên /admin/money-flow sẽ luôn báo LỆCH. Hợp đồng chỉ cho VNPAY | MOMO | MOCK; chưa có tích hợp MoMo,
+// nên trên DB dev "MOMO" là ngăn riêng của tiền seed trong sổ cái.
+const SEED_PAYMENT_PROVIDER = "MOMO";
+
 /** UUID v5-kiểu từ tên: ID cố định giữa các lần chạy. */
 function detId(name) {
   const h = createHash("sha1").update(`ventix-seed-roles:${name}`).digest();
@@ -125,6 +130,16 @@ async function tenantToken(user, organizerId) {
 }
 
 async function ensureOrganizerApplication(user, companyName) {
+  // Identity (dev) sinh khóa ký mới mỗi lần khởi động và dấu vân tay Idempotency-Key phụ thuộc khóa đó,
+  // nên POST lại sau khi identity restart trả 409 IDEMPOTENCY_KEY_REUSED. Dùng hồ sơ đã có trước khi tạo.
+  const mine = await call(urls.identity, "GET", "/v1/organizer-applications/me", {
+    token: user.token,
+  });
+  const existing = (mine.status === 200 ? (mine.body?.data ?? []) : []).filter(
+    (a) => a.company_name === companyName,
+  );
+  const reuse = existing.find((a) => a.status === "APPROVED") ?? existing[0];
+  if (reuse) return reuse;
   const res = await call(urls.identity, "POST", "/v1/organizer-applications", {
     token: user.token,
     body: { company_name: companyName },
@@ -319,7 +334,7 @@ async function main() {
       purpose: "ORDER",
       order_id: detId(name),
       amount_vnd: amount,
-      provider: "MOCK",
+      provider: SEED_PAYMENT_PROVIDER,
       provider_txn_id: `SEED-${detId(`${name}:txn`).slice(0, 8)}`,
       paid_at: new Date(now - 2 * hour).toISOString(),
     },
