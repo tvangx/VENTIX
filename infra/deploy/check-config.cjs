@@ -48,8 +48,8 @@ try {
   checks++;
   const config = JSON.parse(result.stdout);
   check(
-    Object.keys(config.services).length === 9,
-    "Expected 8 daemons and 1 bootstrap job, no business service",
+    Object.keys(config.services).length === 10,
+    "Expected 9 daemons and 1 bootstrap job, no business service",
   );
   check(config.networks.backend.internal === true, "Backend must be internal");
   for (const [name, service] of Object.entries(config.services)) {
@@ -107,7 +107,10 @@ try {
   check(tunnel.status === 0, tunnel.stderr);
   const merged = JSON.parse(tunnel.stdout);
   const connector = merged.services.cloudflared;
-  check(Object.keys(merged.services).length === 10, "Overlay only adds connector");
+  check(
+    Object.keys(merged.services).length === Object.keys(config.services).length + 1,
+    "Overlay only adds connector",
+  );
   check(merged.name === config.name, "Project identity is unchanged");
   check(JSON.stringify(merged.volumes) === JSON.stringify(config.volumes), "Volumes unchanged");
   for (const [name, service] of Object.entries(config.services)) {
