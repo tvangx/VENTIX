@@ -205,3 +205,17 @@ describe("payment gateway mode (ADR-0035)", () => {
     expect(envSchema.parse(mock).DEMO_TOOLS_ENABLED).toBe(false);
   });
 });
+
+describe("payment expiry grace (ADR-0036)", () => {
+  it("defaults to 30 minutes and stays within the reconciliation window", () => {
+    expect(envSchema.parse(base).PAYMENT_RECONCILIATION_EXPIRY_GRACE_SEC).toBe(1800);
+    const bad = [
+      { PAYMENT_RECONCILIATION_EXPIRY_GRACE_SEC: "59" },
+      {
+        PAYMENT_RECONCILIATION_EXPIRY_GRACE_SEC: "3600",
+        PAYMENT_RECONCILIATION_MAX_AGE_HOURS: "1",
+      },
+    ];
+    for (const over of bad) expect(envSchema.safeParse({ ...base, ...over }).success).toBe(false);
+  });
+});

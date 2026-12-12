@@ -12,7 +12,7 @@ import { Env } from "../../config/env.schema";
 import { MetricsService } from "../../metrics/metrics";
 import { GatewayPaymentState } from "../payments/payment-adapter";
 import { PaymentService } from "../payments/payment.service";
-import { PaymentRepository } from "../payments/payment.repository";
+import { PaymentRepository, PaymentTransaction } from "../payments/payment.repository";
 
 export type RunTrigger = "SCHEDULED" | "MANUAL";
 export type DiscrepancyKind =
@@ -31,7 +31,8 @@ interface Candidate {
   amount_vnd: string;
   status: string;
   redirect_url: string;
-  expires_at: Date;
+  /** Đã quá `expires_at` + ân hạn (đồng hồ DB), tính trước khi hỏi cổng. */
+  past_grace: boolean;
   mock_data: unknown;
 }
 export interface RunHandle {
@@ -43,6 +44,10 @@ type View = Record<string, unknown>;
 /** Khóa advisory cố định: chỉ một instance chạy đối soát tại một thời điểm. */
 const LOCK_KEY = "payment-reconciliation";
 const runColumns = `id,trigger,status,run_at,finished_at,scanned,matched,mismatched,applied,errored,requested_by`;
+/** Phát hiện lại cùng (payment, kind) chỉ cập nhật dòng cũ. */
+const insertDiscrepancy = `INSERT INTO payment_reconciliation_discrepancies(id,run_id,payment_id,kind,resolution,local_status,gateway_status,local_amount_vnd,gateway_amount_vnd,detail)
+  VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10::jsonb)
+  ON CONFLICT(payment_id,kind) DO UPDATE SET seen_count=payment_reconciliation_discrepancies.seen_count+1,last_seen_at=now()`;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 @Injectable()
@@ -125,6 +130,7 @@ export class ReconciliationService implements BeforeApplicationShutdown {
       errored: 0,
     };
     const kinds: Record<string, number> = {};
+    const closed = { expired: 0 };
     const log = { request_id: runId, trace_id: trace, run_id: runId, trigger };
     let status: "COMPLETED" | "ABORTED" = "COMPLETED";
     try {
@@ -137,7 +143,7 @@ export class ReconciliationService implements BeforeApplicationShutdown {
         if (wait > 0) await sleep(wait);
         nextCall = Date.now() + gap;
         try {
-          const kind = await this.reconcile(client, runId, c, s, trace);
+          const kind = await this.reconcile(client, runId, c, s, closed, trace);
           if (kind) kinds[kind] = (kinds[kind] ?? 0) + 1;
         } catch (error) {
           s.errored++;
@@ -166,7 +172,7 @@ export class ReconciliationService implements BeforeApplicationShutdown {
           s.mismatched,
           s.applied,
           s.errored,
-          JSON.stringify({ by_kind: kinds }),
+          JSON.stringify({ by_kind: kinds, ...closed }),
         ],
       );
     } catch {
@@ -183,7 +189,7 @@ export class ReconciliationService implements BeforeApplicationShutdown {
     this.metrics.reconLastRun.set({ trigger }, Date.now() / 1000);
     this.metrics.reconLastDuration.set({ trigger }, seconds);
     this.logger.info(
-      { ...log, ...s, status, duration_s: seconds },
+      { ...log, ...s, ...closed, status, duration_s: seconds },
       "payment reconciliation finished",
     );
     return status === "COMPLETED" ? s : undefined;
@@ -204,7 +210,8 @@ export class ReconciliationService implements BeforeApplicationShutdown {
            ORDER BY last_reconciled_at NULLS FIRST, created_at, id
            LIMIT $4::int FOR UPDATE SKIP LOCKED)
          UPDATE payments p SET last_reconciled_at=now() FROM c WHERE p.id=c.id
-         RETURNING p.id,p.provider,p.amount_vnd::text,p.status,p.redirect_url,p.expires_at,p.mock_data`,
+         RETURNING p.id,p.provider,p.amount_vnd::text,p.status,p.redirect_url,p.mock_data,
+           p.expires_at <= now() - ($7::int * interval '1 second') AS past_grace`,
         [
           e.PAYMENT_RECONCILIATION_PENDING_AFTER_SEC,
           e.PAYMENT_RECONCILIATION_MAX_AGE_HOURS,
@@ -212,6 +219,7 @@ export class ReconciliationService implements BeforeApplicationShutdown {
           e.PAYMENT_RECONCILIATION_BATCH_SIZE,
           e.MOCK_PAYMENT_ENABLED,
           e.VNPAY_ENABLED,
+          e.PAYMENT_RECONCILIATION_EXPIRY_GRACE_SEC,
         ],
       )
       .then((r) => r.rows.sort((a, b) => a.id.localeCompare(b.id)));
@@ -233,12 +241,60 @@ export class ReconciliationService implements BeforeApplicationShutdown {
     }
   }
 
-  /** Trả loại chênh lệch đã ghi (nếu có). Mọi thay đổi trạng thái đi qua PaymentService.receive (IPN). */
+  /**
+   * Đóng payment quá hạn mà cổng xác nhận chưa thu tiền, và đóng chênh lệch NOT_FOUND tương ứng trong cùng
+   * transaction. Không phát event: đơn đã tự hết hạn ở booking/resale. Trả false nếu không còn đủ điều kiện.
+   */
+  private expire(
+    runId: string,
+    c: Candidate,
+    gateway: "NOT_FOUND" | "PENDING",
+    trace: string,
+  ): Promise<boolean> {
+    return this.repo.db.transaction(async (exec) => {
+      const tx = new PaymentTransaction(exec);
+      if (!(await tx.expire(c.id, this.env.PAYMENT_RECONCILIATION_EXPIRY_GRACE_SEC))) return false;
+      const detail = JSON.stringify({ applied_via: "expiry", gateway_answer: gateway });
+      if (gateway === "NOT_FOUND")
+        await exec.query(
+          `${insertDiscrepancy},resolution='APPLIED',detail=EXCLUDED.detail RETURNING id`,
+          [
+            uuidv7(),
+            runId,
+            c.id,
+            "NOT_FOUND_AT_GATEWAY",
+            "APPLIED",
+            c.status,
+            gateway,
+            Number(c.amount_vnd),
+            null,
+            detail,
+          ],
+        );
+      else
+        await exec.query(
+          `UPDATE payment_reconciliation_discrepancies SET resolution='APPLIED',detail=$2::jsonb,last_seen_at=now()
+           WHERE payment_id=$1::uuid AND kind='NOT_FOUND_AT_GATEWAY' AND resolution='OPEN' RETURNING id`,
+          [c.id, detail],
+        );
+      this.logger.info(
+        { request_id: runId, trace_id: trace, payment_id: c.id, gateway_answer: gateway },
+        "payment expired: gateway has not collected money",
+      );
+      return true;
+    });
+  }
+
+  /**
+   * Trả loại chênh lệch đã ghi (nếu có). Trạng thái chỉ đổi qua PaymentService.receive (IPN) hoặc expire()
+   * (quá hạn, chưa thu tiền).
+   */
   private async reconcile(
     client: PoolClient,
     runId: string,
     c: Candidate,
     s: RunSummary,
+    closed: { expired: number },
     trace: string,
   ): Promise<DiscrepancyKind | undefined> {
     const state = await this.query(c);
@@ -252,43 +308,38 @@ export class ReconciliationService implements BeforeApplicationShutdown {
       gatewayAmount: number | null,
       detail: View = {},
     ) => {
-      await client.query(
-        `INSERT INTO payment_reconciliation_discrepancies(id,run_id,payment_id,kind,resolution,local_status,gateway_status,local_amount_vnd,gateway_amount_vnd,detail)
-         VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10::jsonb)
-         ON CONFLICT(payment_id,kind) DO UPDATE SET seen_count=payment_reconciliation_discrepancies.seen_count+1,last_seen_at=now()`,
-        [
-          uuidv7(),
-          runId,
-          c.id,
-          kind,
-          resolution,
-          c.status,
-          gatewayStatus,
-          local,
-          gatewayAmount,
-          JSON.stringify(detail),
-        ],
-      );
+      await client.query(insertDiscrepancy, [
+        uuidv7(),
+        runId,
+        c.id,
+        kind,
+        resolution,
+        c.status,
+        gatewayStatus,
+        local,
+        gatewayAmount,
+        JSON.stringify(detail),
+      ]);
       s.mismatched++;
       outcome("mismatched");
       return kind;
     };
     switch (state.status) {
       case "PENDING":
+      case "NOT_FOUND":
+        // Cổng trả lời chắc chắn là chưa thu tiền. Còn trong hạn + ân hạn thì chờ (khách có thể đang thanh toán).
+        if (c.past_grace && (await this.expire(runId, c, state.status, trace))) {
+          closed.expired++;
+          if (state.status === "NOT_FOUND") {
+            s.mismatched++;
+            s.applied++;
+            outcome("mismatched");
+            return "NOT_FOUND_AT_GATEWAY";
+          }
+        }
         s.matched++;
         outcome("matched");
         return undefined;
-      case "NOT_FOUND":
-        // Payment chưa hết hạn: khách có thể chưa mở trang cổng. Chỉ khi hết hạn mà cổng vẫn không biết mới là lệch.
-        if (
-          c.expires_at.getTime() + this.env.PAYMENT_RECONCILIATION_PENDING_AFTER_SEC * 1000 >
-          Date.now()
-        ) {
-          s.matched++;
-          outcome("matched");
-          return undefined;
-        }
-        return record("NOT_FOUND_AT_GATEWAY", "OPEN", "NOT_FOUND", null);
       case "ATTENTION":
         return record("GATEWAY_ATTENTION", "OPEN", state.code, null, { code: state.code });
       case "UNKNOWN":

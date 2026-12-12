@@ -231,8 +231,14 @@ export class PaymentService {
       const tx = new PaymentTransaction(exec);
       const p = await tx.payment(data.paymentId);
       if (!p || p.provider !== provider) return "01";
-      if (BigInt(p.amount_vnd) !== BigInt(data.amountVnd)) return "04";
-      if (p.status !== "PENDING") return "02";
+      // Cổng báo đã thu tiền sau khi payment bị đóng vì hết hạn: vẫn phải ghi nhận (ADR-0036).
+      const lateSuccess = p.status === "EXPIRED" && data.succeeded;
+      if (BigInt(p.amount_vnd) !== BigInt(data.amountVnd)) {
+        // Số tiền lệch cần người xử lý: mở lại để đối soát ghi AMOUNT_MISMATCH.
+        if (lateSuccess) await tx.reopen(p);
+        return "04";
+      }
+      if (p.status !== "PENDING" && !lateSuccess) return "02";
       // Failed VNPay payments can use TransactionNo=0. Scope that sentinel to the payment.
       const txnId = `${provider}:${data.providerTxnId === "0" ? `${p.id}:0` : data.providerTxnId}`;
       if (!(await tx.record(p, data, txnId))) return "99";
