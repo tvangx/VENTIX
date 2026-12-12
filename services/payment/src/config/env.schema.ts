@@ -89,6 +89,16 @@ export const envSchema = z
     PAYMENT_RECONCILIATION_MAX_AGE_HOURS: z.coerce.number().int().min(1).max(720).default(72),
     PAYMENT_RECONCILIATION_BATCH_SIZE: z.coerce.number().int().min(1).max(1000).default(100),
     PAYMENT_RECONCILIATION_RATE_PER_SEC: z.coerce.number().int().min(1).max(100).default(2),
+    /**
+     * Ân hạn sau `expires_at` (ADR-0036): quá mốc này mà cổng trả lời chưa thu tiền thì payment PENDING → EXPIRED.
+     * IPN thành công đến muộn vẫn được ghi nhận.
+     */
+    PAYMENT_RECONCILIATION_EXPIRY_GRACE_SEC: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .max(86400)
+      .default(1800),
     /** Khoảng tối thiểu giữa hai lần kích hoạt thủ công (429 nếu nhanh hơn). */
     PAYMENT_RECONCILIATION_MANUAL_COOLDOWN_SEC: z.coerce
       .number()
@@ -176,6 +186,16 @@ export const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ["VNPAY_REFUND_ENABLED"],
         message: "requires VNPAY_ENABLED",
+      });
+    // Payment cũ hơn MAX_AGE không được quét nữa nên ân hạn dài hơn thì không bao giờ đóng được.
+    if (
+      env.PAYMENT_RECONCILIATION_EXPIRY_GRACE_SEC >=
+      env.PAYMENT_RECONCILIATION_MAX_AGE_HOURS * 3600
+    )
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PAYMENT_RECONCILIATION_EXPIRY_GRACE_SEC"],
+        message: "must be shorter than PAYMENT_RECONCILIATION_MAX_AGE_HOURS",
       });
     if (env.REFUND_LEASE_MS <= env.VNPAY_REFUND_TIMEOUT_MS)
       ctx.addIssue({
