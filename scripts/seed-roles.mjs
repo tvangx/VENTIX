@@ -125,6 +125,16 @@ async function tenantToken(user, organizerId) {
 }
 
 async function ensureOrganizerApplication(user, companyName) {
+  // Identity (dev) sinh khóa ký mới mỗi lần khởi động và dấu vân tay Idempotency-Key phụ thuộc khóa đó,
+  // nên POST lại sau khi identity restart trả 409 IDEMPOTENCY_KEY_REUSED. Dùng hồ sơ đã có trước khi tạo.
+  const mine = await call(urls.identity, "GET", "/v1/organizer-applications/me", {
+    token: user.token,
+  });
+  const existing = (mine.status === 200 ? (mine.body?.data ?? []) : []).filter(
+    (a) => a.company_name === companyName,
+  );
+  const reuse = existing.find((a) => a.status === "APPROVED") ?? existing[0];
+  if (reuse) return reuse;
   const res = await call(urls.identity, "POST", "/v1/organizer-applications", {
     token: user.token,
     body: { company_name: companyName },
