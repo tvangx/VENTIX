@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
+import { useDraftState } from "@/lib/draft";
 import { formatDateTime } from "@/lib/catalog/format";
 import { useSalePhaseMutations, type SalePhase } from "@/lib/organizer/api";
 import { isVersionConflict, organizerErrorMessage } from "@/lib/organizer/errors";
@@ -10,7 +12,7 @@ import {
   vnLocalToUtc,
   type SalePhaseForm,
 } from "@/lib/organizer/forms";
-import { CheckField, DateTimeField, FormAlert, StepHeading, TextField } from "./form-parts";
+import { CheckField, DateTimeField, FormAlert, NumberField, StepHeading } from "./form-parts";
 import type { StepProps } from "./wizard-page";
 
 // Đợt mở bán: giờ mở/đóng (giờ Việt Nam), giới hạn vé mỗi người, hàng chờ (admit_rate = số người
@@ -120,7 +122,10 @@ function PhaseRow({
   onDone?: () => void;
 }) {
   const { create, update, remove } = useSalePhaseMutations(organizerId, eventId);
-  const [form, setForm] = useState<SalePhaseForm>(current ? toForm(current) : EMPTY);
+  const [form, setForm, draft] = useDraftState<SalePhaseForm>(
+    readOnly ? null : `phase:${eventId}:${current ? `${current.id}:${current.version}` : "new"}`,
+    current ? toForm(current) : EMPTY,
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const busy = create.isPending || update.isPending || remove.isPending;
@@ -149,9 +154,18 @@ function PhaseRow({
       require_kyc: v.require_kyc,
     };
     if (current) {
-      update.mutate({ id: current.id, body: { ...body, version: current.version } }, { onError });
+      update.mutate(
+        { id: current.id, body: { ...body, version: current.version } },
+        { onSuccess: draft.clear, onError },
+      );
     } else {
-      create.mutate(body, { onSuccess: () => onDone?.(), onError });
+      create.mutate(body, {
+        onSuccess: () => {
+          draft.discard();
+          onDone?.();
+        },
+        onError,
+      });
     }
   };
 
@@ -173,29 +187,34 @@ function PhaseRow({
         <b aria-hidden="true" className="text-lg">
           {title}
         </b>
+        <DraftNotice drafts={[draft]} />
         <div className="grid gap-3.5 @min-[40rem]:grid-cols-2">
           <DateTimeField
             label="Mở bán"
+            required
             value={form.starts_local}
             onChange={(v) => setForm({ ...form, starts_local: v })}
             error={errors.starts_local}
           />
           <DateTimeField
             label="Đóng bán"
+            required
+            min={form.starts_local || undefined}
             value={form.ends_local}
             onChange={(v) => setForm({ ...form, ends_local: v })}
             error={errors.ends_local}
           />
-          <TextField
+          <NumberField
             label="Số vé tối đa mỗi người"
-            inputMode="numeric"
+            required
+            min={1}
             value={form.per_user_limit}
             onChange={(e) => setForm({ ...form, per_user_limit: e.target.value })}
             error={errors.per_user_limit}
           />
-          <TextField
+          <NumberField
             label="Số người cho vào mỗi giây"
-            inputMode="numeric"
+            min={1}
             value={form.admit_rate}
             onChange={(e) => setForm({ ...form, admit_rate: e.target.value })}
             error={errors.admit_rate}

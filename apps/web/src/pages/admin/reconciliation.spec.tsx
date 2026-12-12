@@ -127,7 +127,8 @@ describe("trang Đối soát", () => {
         .getAttribute("href"),
     ).toBe("/admin/finance");
     await user.click(await screen.findByRole("button", { name: /Điền tối đa/ }));
-    expect((screen.getByLabelText("Số tiền (VND)") as HTMLInputElement).value).toBe("2500000");
+    // Ô tiền hiện dấu chấm ngăn nghìn; giá trị gửi đi vẫn là chữ số liền.
+    expect((screen.getByLabelText("Số tiền (VND)") as HTMLInputElement).value).toBe("2.500.000");
   });
 
   it("form: từ chối '1,5' và mã giao dịch dưới 3 ký tự, không gọi API", async () => {

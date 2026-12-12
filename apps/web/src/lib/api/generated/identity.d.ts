@@ -1157,7 +1157,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Refresh cookie và redirect về frontend, không có token trong URL */
+            /** @description Thành công: đặt refresh cookie rồi redirect về `/auth/callback?provider=google`, không có token trong URL. Lỗi nghiệp vụ (4xx, ví dụ OAUTH_STATE_INVALID, USER_LOCKED, GOOGLE_ACCOUNT_UNAVAILABLE): redirect về `/auth/callback?provider=google&error=<CODE>`, không đặt refresh cookie. */
             302: {
                 headers: {
                     Location?: string;

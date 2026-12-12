@@ -1,10 +1,17 @@
 import { useId, useState, type ReactNode } from "react";
 import { RotateCcw, Search, X } from "lucide-react";
+import { RangeSlider } from "@/components/ui/range-slider";
+import { formatCompactVnd } from "@/lib/catalog/format";
 import { cn } from "@/lib/utils";
 import {
   DATE_LABELS,
   DATE_PRESETS,
   PRICE_BANDS,
+  PRICE_SLIDER_MAX,
+  PRICE_SLIDER_STEP,
+  priceFromSlider,
+  priceRange,
+  priceToSlider,
   SALE_STATUS_OPTIONS,
   type DatePreset,
   type ExploreFilters,
@@ -56,13 +63,24 @@ function dateValue(filters: ExploreFilters): string {
   return filters.from ? `Từ ${show(filters.from)}` : `Đến ${show(filters.to ?? "")}`;
 }
 
+function priceValue(price: string | null): string {
+  const range = priceRange(price);
+  if (!range) return "Mọi mức";
+  if (price !== null && Object.hasOwn(PRICE_BANDS, price)) {
+    return PRICE_BANDS[price as PriceBand].label;
+  }
+  if (range.min === undefined) return `Đến ${formatCompactVnd(range.max ?? 0)}`;
+  if (range.max === undefined) return `Từ ${formatCompactVnd(range.min)}`;
+  return `${formatCompactVnd(range.min)} – ${formatCompactVnd(range.max)}`;
+}
+
 export function FilterBar({ filters, onChange, onReset }: FilterBarProps) {
   const [open, setOpen] = useState<Panel | null>(null);
   const panelId = useId();
   const values: Record<Panel, string> = {
     province: (filters.province && PROVINCE_BY_SLUG.get(filters.province)?.name) || "Toàn quốc",
     date: dateValue(filters),
-    price: filters.price ? PRICE_BANDS[filters.price].label : "Mọi mức",
+    price: priceValue(filters.price),
     status: filters.status ? SALE_STATUS_OPTIONS[filters.status] : "Tất cả",
   };
 
@@ -144,17 +162,31 @@ export function FilterBar({ filters, onChange, onReset }: FilterBarProps) {
           ) : null}
           {open === "date" ? <DatePanel filters={filters} onChange={onChange} /> : null}
           {open === "price" ? (
-            <ChipGroup label="Giá vé">
-              {(Object.keys(PRICE_BANDS) as PriceBand[]).map((band) => (
-                <Chip
-                  key={band}
-                  on={filters.price === band}
-                  onClick={() => onChange({ price: filters.price === band ? null : band })}
-                >
-                  {PRICE_BANDS[band].label}
-                </Chip>
-              ))}
-            </ChipGroup>
+            <div className="flex flex-col gap-6">
+              <RangeSlider
+                value={priceToSlider(filters.price)}
+                max={PRICE_SLIDER_MAX}
+                step={PRICE_SLIDER_STEP}
+                labels={["Giá thấp nhất", "Giá cao nhất"]}
+                format={(price, end) =>
+                  end === 1 && price >= PRICE_SLIDER_MAX
+                    ? `${formatCompactVnd(price)} trở lên`
+                    : formatCompactVnd(price)
+                }
+                onCommit={(range) => onChange({ price: priceFromSlider(range) })}
+              />
+              <ChipGroup label="Giá vé">
+                {(Object.keys(PRICE_BANDS) as PriceBand[]).map((band) => (
+                  <Chip
+                    key={band}
+                    on={filters.price === band}
+                    onClick={() => onChange({ price: filters.price === band ? null : band })}
+                  >
+                    {PRICE_BANDS[band].label}
+                  </Chip>
+                ))}
+              </ChipGroup>
+            </div>
           ) : null}
           {open === "status" ? (
             <ChipGroup label="Tình trạng">

@@ -62,7 +62,8 @@ function useListingAction<T>(send: (input: T, key: string) => Promise<Listing>) 
       ]),
   });
   return {
-    run: (input: T) => action.mutate({ input, key: crypto.randomUUID() }),
+    run: (input: T, onSuccess?: () => void) =>
+      action.mutate({ input, key: crypto.randomUUID() }, { onSuccess }),
     isPending: action.isPending,
     isError: action.isError,
   };

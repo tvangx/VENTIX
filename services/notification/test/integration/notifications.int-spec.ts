@@ -99,6 +99,8 @@ describe("notifications (integration)", () => {
       list: async () =>
         (await http.get(path).set("Authorization", `Bearer ${token}`).expect(200)).body.items,
       read: () => http.post(`${path}/read`).set("Authorization", `Bearer ${token}`).expect(204),
+      readOne: (id: string) =>
+        http.post(`${path}/${id}/read`).set("Authorization", `Bearer ${token}`).expect(204),
     };
   }
 
@@ -149,6 +151,37 @@ describe("notifications (integration)", () => {
     await user.read();
     expect((await user.list())[0].read).toBe(true);
     expect(await (await as(randomUUID())).list()).toEqual([]);
+  });
+
+  it("marks only the clicked notification read, for its owner only, and repeats safely", async () => {
+    const userId = randomUUID();
+    const eventId = randomUUID();
+    for (const orderId of [randomUUID(), randomUUID()]) {
+      await emit(
+        newMessage("OrderCreated", {
+          order_id: orderId,
+          user_id: userId,
+          event_id: eventId,
+          items: [],
+          ticket_amount_vnd: 0,
+          merch_amount_vnd: 0,
+          total_amount_vnd: 0,
+          expires_at: new Date().toISOString(),
+        }),
+      );
+      await emit(newMessage("OrderExpired", { order_id: orderId, event_id: eventId }));
+    }
+    const user = await as(userId);
+    const [first, second] = await user.list();
+    // Người khác bấm vào id này: không đổi gì.
+    await (await as(randomUUID())).readOne(first.id);
+    expect((await user.list()).every((item: { read: boolean }) => !item.read)).toBe(true);
+
+    await user.readOne(first.id);
+    await user.readOne(first.id);
+    const after = await user.list();
+    expect(after.find((item: { id: string }) => item.id === first.id).read).toBe(true);
+    expect(after.find((item: { id: string }) => item.id === second.id).read).toBe(false);
   });
 
   it("tells the seller and the buyer when a resale completes, once each", async () => {

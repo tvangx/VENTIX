@@ -19,7 +19,7 @@ export function OrganizerPayoutDetailPage() {
         <ChevronLeft aria-hidden="true" className="size-4" />
         Quyết toán
       </Link>
-      <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
+      <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
         Đợt <span className="font-serif font-medium text-emphasis italic">quyết toán</span>
       </h1>
       <QueryState query={payout}>{(data) => <PayoutBreakdown payout={data} />}</QueryState>

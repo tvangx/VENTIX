@@ -44,11 +44,11 @@ const PAYMENT_TONE: Record<string, "neutral" | "positive" | "strong" | "muted"> 
 export function AdminMoneyFlowPage() {
   const info = useGatewayInfo();
   return (
-    <AdminPage
-      title="Luồng"
-      emphasis="tiền"
-      description="Màn trình diễn: mua vé với cổng thanh toán giả, theo dõi tiền đi qua sổ cái, hoàn tiền, đối soát và quyết toán."
-    >
+    <AdminPage title="Luồng" emphasis="tiền">
+      <p className="m-0 max-w-[65ch] text-muted-foreground">
+        Màn trình diễn: mua vé với cổng thanh toán giả, theo dõi tiền đi qua sổ cái, hoàn tiền, đối
+        soát và quyết toán.
+      </p>
       {info.isPending ? (
         <p role="status" className="m-0">
           Đang tải…

@@ -29,4 +29,12 @@ export const notificationHandlers = [
     for (const order of state.orders.values()) state.readNotifications.add(order.id);
     return noContent();
   }),
+
+  api.post("/v1/notifications/{id}/read", ({ request, params }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const order = state.orders.get(params.id);
+    if (order?.user_id === auth.grant.userId) state.readNotifications.add(order.id);
+    return noContent();
+  }),
 ];

@@ -28,7 +28,7 @@ export function OrganizerEventsPage() {
   return (
     <section className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-foreground/10 pb-5">
-        <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
+        <h1 className="m-0 text-4xl leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[2.75rem]">
           Sự kiện <span className="font-serif font-medium text-emphasis italic">của bạn</span>
         </h1>
         <Button asChild size="lg">

@@ -5,6 +5,7 @@
   "description": "merch service",
   "main": "dist/main.js",
   "files": [
+    "assets",
     "dist",
     "prisma",
     "scripts"

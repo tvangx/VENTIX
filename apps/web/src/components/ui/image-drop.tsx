@@ -12,9 +12,11 @@ export function ImageDrop({
   hint,
   value,
   currentUrl,
+  currentAlt = "",
   onChange,
   validate,
   accept,
+  aspect = "aspect-square",
   className,
 }: {
   label: string;
@@ -22,9 +24,13 @@ export function ImageDrop({
   value: File | null;
   /** Ảnh đang có trên server (khi sửa); bị thay bởi tệp mới chọn. */
   currentUrl?: string | null;
+  /** Mô tả ảnh đang có trên server cho trình đọc màn hình; ảnh vừa chọn vẫn là ảnh trang trí. */
+  currentAlt?: string;
   onChange: (file: File | null) => void;
   validate?: (file: File) => string | null;
   accept: string;
+  /** Tỉ lệ khung xem trước (lớp Tailwind), ví dụ "aspect-[16/9]" cho banner. */
+  aspect?: string;
   className?: string;
 }) {
   const id = useId();
@@ -68,14 +74,19 @@ export function ImageDrop({
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
         className={cn(
-          "group relative flex aspect-square w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] border-2 border-dashed text-center transition-colors",
+          "group relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] border-2 border-dashed text-center transition-colors",
+          aspect,
           over
             ? "border-emphasis bg-accent"
             : "border-foreground/25 bg-field hover:border-emphasis hover:bg-accent/60",
         )}
       >
         {shown ? (
-          <img src={shown} alt="" className="absolute inset-0 size-full object-cover" />
+          <img
+            src={shown}
+            alt={preview ? "" : currentAlt}
+            className="absolute inset-0 size-full object-cover"
+          />
         ) : (
           <>
             <ImagePlus aria-hidden="true" className="size-9 text-muted-foreground" />

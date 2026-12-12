@@ -69,12 +69,13 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const next = safeNextPath(params.get("next"));
   const nextQuery = next === "/" ? "" : `?next=${encodeURIComponent(next)}`;
   const copy = COPY[mode];
+  // Chỉ ẩn khi identity báo chắc chắn Google chưa bật; đang tải hoặc lỗi thì vẫn hiện nút.
   const googleEnabled = useGoogleEnabled();
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-stage text-stage-foreground">
       <StageBeams />
-      <div className="relative mx-auto flex min-h-screen max-w-[82rem] flex-wrap content-start items-center gap-x-14 gap-y-6 px-4 pt-[1.125rem] pb-10 md:px-8 md:pt-8 md:pb-16 xl:px-16">
+      <div className="relative mx-auto flex min-h-screen max-w-page flex-wrap content-start items-center gap-x-14 gap-y-6 px-4 pt-[1.125rem] pb-10 md:px-8 md:pt-8 md:pb-16 xl:px-16">
         <div className="flex w-full items-center justify-between gap-4">
           <LogoLink />
           <ThemeToggle />
@@ -124,7 +125,9 @@ export function AuthPage({ mode }: { mode: Mode }) {
             </div>
             <Perforation />
             <div className="flex flex-col gap-3 px-[1.125rem] pt-[1.125rem] pb-[1.375rem] md:gap-[1.125rem] md:px-9 md:pt-[1.625rem] md:pb-9">
-              <h2 className="m-0 font-serif text-lg font-medium italic">hoặc dùng email</h2>
+              <h2 className="m-0 font-serif text-lg font-medium italic">
+                {googleEnabled ? "hoặc dùng email" : "dùng email"}
+              </h2>
               {mode === "login" ? <LoginForm next={next} /> : <RegisterForm next={next} />}
             </div>
           </div>

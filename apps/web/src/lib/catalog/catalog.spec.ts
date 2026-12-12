@@ -3,6 +3,10 @@ import {
   dateRange,
   DEFAULT_FILTERS,
   filtersToSearch,
+  PRICE_SLIDER_MAX,
+  priceFromSlider,
+  priceRange,
+  priceToSlider,
   parseFilters,
   toCatalogQuery,
   vnDay,
@@ -69,6 +73,31 @@ describe("bộ lọc trên URL", () => {
 
   it("URL mặc định không có tham số thừa", () => {
     expect(filtersToSearch(DEFAULT_FILTERS).toString()).toBe("");
+  });
+});
+
+describe("khoảng giá tự kéo", () => {
+  it("đọc khoảng min-max trên URL, bỏ giá trị hỏng", () => {
+    expect(priceRange("450000-900000")).toEqual({ min: 450_000, max: 900_000 });
+    expect(priceRange("450000-")).toEqual({ min: 450_000 });
+    expect(priceRange("-900000")).toEqual({ max: 900_000 });
+    for (const bad of ["-", "900000-450000", "abc", "1-2-3", "toString"]) {
+      expect(priceRange(bad)).toBeNull();
+    }
+    expect(toCatalogQuery(filters({ price: "450000-900000" }), NOW)).toMatchObject({
+      min_price_vnd: 450_000,
+      max_price_vnd: 900_000,
+    });
+  });
+
+  it("thanh kéo đổi qua lại với giá trị lọc; kéo hết hai đầu là mọi mức", () => {
+    expect(priceFromSlider([0, PRICE_SLIDER_MAX])).toBeNull();
+    expect(priceFromSlider([300_000, 1_000_000])).toBe("300k-1m");
+    expect(priceFromSlider([450_000, PRICE_SLIDER_MAX])).toBe("450000-");
+    expect(priceFromSlider([0, 900_000])).toBe("-900000");
+    expect(priceToSlider("450000-900000")).toEqual([450_000, 900_000]);
+    expect(priceToSlider("over-2m")).toEqual([2_000_000, PRICE_SLIDER_MAX]);
+    expect(priceToSlider("5000000-9000000")).toEqual([2_950_000, PRICE_SLIDER_MAX]);
   });
 });
 

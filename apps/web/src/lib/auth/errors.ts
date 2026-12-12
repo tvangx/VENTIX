@@ -22,6 +22,11 @@ const MESSAGES: Record<string, string> = {
 export const NETWORK_ERROR_MESSAGE = "Không kết nối được máy chủ. Thử lại sau.";
 const FALLBACK_MESSAGE = "Có lỗi xảy ra. Thử lại sau.";
 
+/** Mã lỗi identity gắn vào redirect `/auth/callback?error=<CODE>` khi đăng nhập Google thất bại. */
+export function authCodeMessage(code: string): string | null {
+  return Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : null;
+}
+
 /**
  * Đổi lỗi API thành câu tiếng Việt cho người dùng. Không hiện `detail` của backend vì có thể
  * là thông tin kỹ thuật hoặc tiếng Anh.

@@ -1,12 +1,21 @@
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
+import { useDraftState } from "@/lib/draft";
 import { formatCompactVnd } from "@/lib/catalog/format";
 import { useTicketClassMutations, useVenues, type TicketClass } from "@/lib/organizer/api";
 import { isVersionConflict, organizerErrorMessage } from "@/lib/organizer/errors";
 import { fieldErrors, TicketClassSchema, type TicketClassForm } from "@/lib/organizer/forms";
 import { cn } from "@/lib/utils";
-import { FormAlert, SelectField, StepHeading, TextField } from "./form-parts";
+import {
+  FormAlert,
+  MoneyField,
+  NumberField,
+  SelectField,
+  StepHeading,
+  TextField,
+} from "./form-parts";
 import type { StepProps } from "./wizard-page";
 
 const EMPTY: TicketClassForm = { name: "", kind: "GA", price_vnd: "", capacity: "" };
@@ -150,7 +159,10 @@ function ClassRow({
   onDone?: () => void;
 }) {
   const { create, update, remove } = useTicketClassMutations(organizerId, eventId);
-  const [form, setForm] = useState<TicketClassForm>(current ? toForm(current) : EMPTY);
+  const [form, setForm, draft] = useDraftState<TicketClassForm>(
+    readOnly ? null : `class:${eventId}:${current ? `${current.id}:${current.version}` : "new"}`,
+    current ? toForm(current) : EMPTY,
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const parsed = TicketClassSchema.safeParse(form);
@@ -187,12 +199,12 @@ function ClassRow({
     if (current) {
       update.mutate(
         { id: current.id, body: { ...parsed.data, version: current.version } },
-        { onError },
+        { onSuccess: draft.clear, onError },
       );
     } else {
       create.mutate(parsed.data, {
         onSuccess: () => {
-          setForm(EMPTY);
+          draft.discard();
           onDone?.();
         },
         onError,
@@ -218,6 +230,11 @@ function ClassRow({
           : "rounded-[1.125rem] border-2 border-dashed border-foreground/30",
       )}
     >
+      {draft.restored ? (
+        <div className="px-4 pt-4 @min-[40rem]:px-5">
+          <DraftNotice drafts={[draft]} />
+        </div>
+      ) : null}
       <div className="flex">
         {current ? <div aria-hidden="true" className={cn("w-3.5 shrink-0", tone)} /> : null}
         <fieldset
@@ -226,6 +243,7 @@ function ClassRow({
         >
           <TextField
             label="Tên hạng"
+            required
             value={form.name}
             maxLength={128}
             placeholder="Ví dụ: VIP"
@@ -242,16 +260,16 @@ function ClassRow({
             <option value="GA">{KIND_LABEL.GA}</option>
             <option value="SEATED">{KIND_LABEL.SEATED}</option>
           </SelectField>
-          <TextField
+          <MoneyField
             label="Giá (VND)"
-            inputMode="numeric"
+            required
             value={form.price_vnd}
-            onChange={(e) => setForm({ ...form, price_vnd: e.target.value })}
+            onChange={(digits) => setForm({ ...form, price_vnd: digits })}
             error={errors.price_vnd}
           />
-          <TextField
+          <NumberField
             label="Số lượng"
-            inputMode="numeric"
+            required
             value={form.capacity}
             onChange={(e) => setForm({ ...form, capacity: e.target.value })}
             error={capacityError ?? errors.capacity}

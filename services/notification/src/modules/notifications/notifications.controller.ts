@@ -1,4 +1,13 @@
-import { Controller, Get, Headers, HttpCode, Inject, Post } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiNoContentResponse,
@@ -73,6 +82,21 @@ export class NotificationsController {
   async read(@CurrentUser() user: AuthUser): Promise<void> {
     await this.db.notification.updateMany({
       where: { userId: user.userId, channel: "INAPP", readAt: null },
+      data: { readAt: new Date() },
+    });
+  }
+
+  /** Bấm vào một thông báo: chỉ thông báo đó thành đã đọc. Gọi lại, hoặc id của người khác: vẫn 204. */
+  @Post(":id/read")
+  @HttpCode(204)
+  @ApiOperation({ summary: "Đánh dấu đã đọc một thông báo" })
+  @ApiNoContentResponse()
+  async readOne(
+    @CurrentUser() user: AuthUser,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.db.notification.updateMany({
+      where: { id, userId: user.userId, channel: "INAPP", readAt: null },
       data: { readAt: new Date() },
     });
   }

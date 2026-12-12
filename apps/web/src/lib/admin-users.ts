@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { identityApi, type IdentitySchemas } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
 
@@ -36,22 +36,23 @@ export interface UserFilters {
   status: UserStatus | "";
 }
 
-export function useAdminUsers(filters: UserFilters) {
+/** Một trang người dùng (phân trang cursor); giữ trang cũ trên màn trong lúc tải trang mới. */
+export function useAdminUsers(filters: UserFilters, page: { limit: number; cursor?: string }) {
   const account = useAccount();
-  return useInfiniteQuery({
-    queryKey: ["admin", account, "users", filters],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) =>
+  return useQuery({
+    queryKey: ["admin", account, "users", filters, page.limit, page.cursor ?? null],
+    queryFn: ({ signal }) =>
       identityApi.get("/v1/admin/users", {
         query: {
           q: filters.q || undefined,
           role: filters.role || undefined,
           status: filters.status || undefined,
-          cursor: pageParam,
+          limit: page.limit,
+          cursor: page.cursor,
         },
         signal,
       }),
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
   });
 }
 

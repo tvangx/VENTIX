@@ -115,7 +115,7 @@ export function SearchBox({
 
       <div
         hidden={!showList}
-        className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-40 animate-[pop-in_140ms_ease-out] overflow-hidden rounded-[1.25rem] border-2 border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
+        className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-50 animate-[pop-in_140ms_ease-out] overflow-hidden rounded-[1.25rem] border-2 border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
       >
         <ul id={listId} role="listbox" aria-label="Gợi ý sự kiện" className="m-0 list-none p-1.5">
           {items.map((card, i) => (

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { SeatMapCanvas } from "@/components/seat-map/seat-map-canvas";
 import { PlacementEditor, type PlacementItem } from "@/components/seat-map/placement-editor";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
+import { readDraft, removeDraft, useDraftKey, writeDraft } from "@/lib/draft";
 import { tierTones } from "@/lib/catalog/sale";
 import { useCreateSeatMap, type TicketClass } from "@/lib/organizer/api";
 import { isVersionConflict, organizerErrorMessage } from "@/lib/organizer/errors";
@@ -127,16 +129,34 @@ export function SeatMapStep({
   const create = useCreateSeatMap(organizerId, bundle.event.id);
   const [apiError, setApiError] = useState<string | null>(null);
   const saved = bundle.seatMap ? parseAnyLayout(bundle.seatMap.layout) : null;
-  const [draft, setDraft] = useState<Draft>(() =>
-    saved && (saved.zones.length > 0 || seated.length === 0)
-      ? draftFromLayout(saved)
-      : quickDraft(seated),
-  );
-  const [gaAreas, setGaAreas] = useState<DraftGaArea[]>(() => gaDraftFrom(saved, standing));
+  const fresh = (): PlacementState => ({
+    draft:
+      saved && (saved.zones.length > 0 || seated.length === 0)
+        ? draftFromLayout(saved)
+        : quickDraft(seated),
+    gaAreas: gaDraftFrom(saved, standing),
+    frame: frameFromLayout(saved),
+  });
+  // Nháp trên máy chỉ dùng lại khi hạng vé và sơ đồ đã lưu vẫn như lúc nhập dở.
+  const storageKey = useDraftKey(readOnly ? null : `seat-map:${bundle.event.id}`);
+  const draftBase = JSON.stringify([
+    bundle.seatMap?.id ?? null,
+    bundle.ticketClasses.map((c) => [c.id, c.kind, c.capacity]),
+  ]);
+  const [start, setStart] = useState(() => {
+    const stored = readDraft<{ base: string; state: PlacementState }>(storageKey);
+    return stored?.base === draftBase
+      ? { state: stored.state, restored: true }
+      : { state: fresh(), restored: false };
+  });
+  const [draft, setDraft] = useState<Draft>(start.state.draft);
+  const [gaAreas, setGaAreas] = useState<DraftGaArea[]>(start.state.gaAreas);
   // Khung + sân khấu của sơ đồ đã lưu (issue #106): giữ nguyên khi lưu lại.
-  const [frame, setFrame] = useState<DraftFrame>(() => frameFromLayout(saved));
+  const [frame, setFrame] = useState<DraftFrame>(start.state.frame);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => openKeys(draft));
   const [selectedPlace, setSelectedPlace] = useState<PlacementId | null>(null);
+  // Trình kéo thả mở trong popup toàn màn hình (không chiếm chỗ trong bước).
+  const [editorOpen, setEditorOpen] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(true);
   // Ảnh nền: bản đã lưu nạp từ layout; ảnh mới hiện ngay (object URL) và được tải lên server để lấy
   // image_key. Đổi/bỏ ảnh hoặc rời bước thì thu hồi object URL.
@@ -202,6 +222,7 @@ export function SeatMapStep({
     setGaAreas(next.gaAreas);
     setFrame({});
     setSelectedPlace(null);
+    setEditorOpen(false);
   };
   const placementState: PlacementState = { draft, gaAreas, frame };
   const applyPlacement = (next: PlacementState) => {
@@ -273,6 +294,22 @@ export function SeatMapStep({
       : check.layout;
   const unsaved =
     layoutToSave === null || !bundle.seatMap || !sameLayout(layoutToSave, bundle.seatMap.layout);
+  useEffect(() => {
+    const untouched =
+      draft === start.state.draft && gaAreas === start.state.gaAreas && frame === start.state.frame;
+    if (!unsaved) {
+      removeDraft(storageKey);
+    } else if (!untouched) {
+      writeDraft(storageKey, { base: draftBase, state: { draft, gaAreas, frame } });
+    }
+  }, [unsaved, storageKey, draftBase, draft, gaAreas, frame, start]);
+  const discardDraft = () => {
+    const state = fresh();
+    setStart({ state, restored: false });
+    applyPlacement(state);
+    setSelectedPlace(null);
+    removeDraft(storageKey);
+  };
   const matches = seatMapMatches(bundle);
   const fallbackClass = seated[0]?.id ?? "";
 
@@ -335,6 +372,7 @@ export function SeatMapStep({
     if (!layoutToSave) return;
     setApiError(null);
     create.mutate(layoutToSave, {
+      onSuccess: () => setStart((current) => ({ ...current, restored: false })),
       onError: (error) => {
         if (isVersionConflict(error)) onConflict(organizerErrorMessage(error));
         else setApiError(organizerErrorMessage(error));
@@ -358,6 +396,11 @@ export function SeatMapStep({
           ? "Vé đứng: mỗi hạng vé đứng là một khu đứng. Đặt tên khu nói rõ vị trí để khán giả biết khu nằm ở đâu."
           : ""}
       </StepHeading>
+      <DraftNotice
+        drafts={[
+          { restored: start.restored && unsaved, clear: discardDraft, discard: discardDraft },
+        ]}
+      />
 
       {readOnly ? null : (
         <ReuseSeatMap
@@ -597,87 +640,112 @@ export function SeatMapStep({
         </div>
         <div className="@container flex min-w-0 flex-col gap-5 @min-[60rem]:sticky @min-[60rem]:top-4">
           {placed && frame.canvas ? (
-            <section
-              aria-label="Vị trí trên sơ đồ"
-              data-testid="placement-note"
-              className="flex flex-col gap-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-[1.125rem]">
-                {readOnly ? (
-                  <p className="m-0 text-[0.9375rem]">
-                    Sơ đồ có vị trí và hình dạng riêng cho sân khấu và từng khu.
-                  </p>
-                ) : (
-                  // Hướng dẫn đầy đủ gập lại: không đẩy sơ đồ và công cụ xuống dưới.
-                  <details className="min-w-0 flex-[1_1_16rem] text-[0.9375rem]">
-                    <summary className="cursor-pointer">
-                      Kéo hình để dời, bấm một hình để đổi hình dạng trong bảng công cụ cạnh sơ đồ.{" "}
-                      <span className="font-semibold text-link">Cách dùng</span>
-                    </summary>
-                    <p className="m-0 mt-2">
-                      Bấm chọn một hình để đổi cỡ, xoay bằng tay nắm; với đa giác, kéo chấm ở đỉnh,
-                      bấm đúp vào chấm để bỏ đỉnh. Kéo tay nắm xanh ở cạnh phải, cạnh dưới hoặc góc
-                      khung để đổi kích thước nơi tổ chức. Lăn chuột để phóng to, kéo nền để dời
-                      khung nhìn.
-                    </p>
-                  </details>
-                )}
-                {readOnly ? null : (
-                  <div className="flex flex-wrap gap-2">
-                    {missingPlacement ? (
-                      <Button type="button" variant="secondary" onClick={placeMissing}>
-                        Đặt vị trí cho khu mới
+            <>
+              <section
+                aria-label="Vị trí trên sơ đồ"
+                data-testid="placement-note"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[1.125rem] bg-card p-4"
+              >
+                <p className="m-0 min-w-0 flex-[1_1_16rem] text-[0.9375rem]">
+                  Sơ đồ có vị trí và hình dạng riêng cho sân khấu và từng khu.
+                  {readOnly ? "" : " Mở trình kéo thả để dời, đổi cỡ, xoay hoặc đổi hình."}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" onClick={() => setEditorOpen(true)}>
+                    {readOnly ? "Xem vị trí trên sơ đồ" : "Mở trình kéo thả"}
+                  </Button>
+                  {readOnly ? null : (
+                    <>
+                      {missingPlacement ? (
+                        <Button type="button" variant="secondary" onClick={placeMissing}>
+                          Đặt vị trí cho khu mới
+                        </Button>
+                      ) : null}
+                      <Button type="button" variant="outline" onClick={clearPlacement}>
+                        Bỏ vị trí, tự xếp lại
                       </Button>
-                    ) : null}
-                    <Button type="button" variant="outline" onClick={clearPlacement}>
-                      Bỏ vị trí, tự xếp lại
-                    </Button>
-                  </div>
-                )}
-              </div>
-              {/* Đủ rộng: công cụ nằm cạnh sơ đồ (cao bằng sơ đồ, tự cuộn bên trong); hẹp: ngay dưới.
-                  Sơ đồ không cao quá màn hình để luôn thấy cả sơ đồ lẫn công cụ. */}
-              <div className="grid gap-3 @min-[36rem]:grid-cols-[minmax(0,1fr)_17rem]">
-                <div className="relative h-[min(26rem,calc(100dvh-22rem))] min-h-[16rem] overflow-hidden @min-[36rem]:h-[min(35rem,calc(100dvh-10rem))] @min-[36rem]:min-h-[20rem] rounded-[1.5rem]">
-                  <PlacementEditor
-                    canvas={frame.canvas}
-                    items={placementItems}
-                    geometry={geometry?.placed ? geometry : null}
+                    </>
+                  )}
+                </div>
+              </section>
+              {geometry?.placed ? (
+                <div className="relative h-[20rem] overflow-hidden rounded-[1.5rem] md:h-[26.25rem]">
+                  <SeatMapCanvas
+                    geometry={geometry}
                     classColors={classColors}
-                    selected={selectedPlace}
-                    onSelect={setSelectedPlace}
-                    onChange={(id, placement) =>
-                      applyPlacement(setPlacement(placementState, id, placement))
-                    }
-                    onCanvasChange={(size) => applyPlacement(resizeCanvas(placementState, size))}
-                    readOnly={readOnly}
-                    background={background}
-                    grid={snapToGrid ? gridStep(frame.canvas) : null}
-                    overlapping={overlapping}
-                    label={placementLabel(placementItems)}
+                    statuses={NO_STATUS}
+                    selected={NO_SELECTION}
+                    onSeatPress={noop}
+                    label={previewLabel(geometry)}
                     className="size-full"
                   />
                 </div>
-                <PlacementPanel
-                  className="@min-[36rem]:h-[min(35rem,calc(100dvh-10rem))] @min-[36rem]:min-h-[20rem] @min-[36rem]:overflow-y-auto"
-                  state={placementState}
-                  items={placementItems}
-                  selected={selectedPlace}
-                  readOnly={readOnly}
-                  onSelect={setSelectedPlace}
-                  onState={applyPlacement}
-                  background={background}
-                  onBackground={setBackground}
-                  snapToGrid={snapToGrid}
-                  onSnapToGrid={setSnapToGrid}
-                  overlaps={overlaps}
-                  onReset={() => {
-                    setSelectedPlace(null);
-                    applyPlacement(autoPlace({ ...withoutPlacement(draft, gaAreas), frame: {} }));
-                  }}
-                />
-              </div>
-            </section>
+              ) : null}
+              {editorOpen ? (
+                <PlacementDialog onClose={() => setEditorOpen(false)}>
+                  {readOnly ? null : (
+                    <details className="text-[0.9375rem]">
+                      <summary className="cursor-pointer">
+                        Kéo hình để dời, bấm một hình để đổi hình dạng trong bảng công cụ.{" "}
+                        <span className="font-semibold text-link">Cách dùng</span>
+                      </summary>
+                      <p className="m-0 mt-2">
+                        Bấm chọn một hình để đổi cỡ, xoay bằng tay nắm; với đa giác, kéo chấm ở
+                        đỉnh, bấm đúp vào chấm để bỏ đỉnh. Kéo tay nắm xanh ở cạnh phải, cạnh dưới
+                        hoặc góc khung để đổi kích thước nơi tổ chức. Lăn chuột hoặc dùng các nút ở
+                        góc để phóng to, dời khung nhìn.
+                      </p>
+                    </details>
+                  )}
+                  {/* Đủ rộng: công cụ nằm cạnh sơ đồ (cao bằng sơ đồ, tự cuộn bên trong); hẹp: ngay dưới. */}
+                  <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_18rem]">
+                    <div className="relative h-[55dvh] min-h-[16rem] overflow-hidden rounded-[1.5rem] md:h-full">
+                      <PlacementEditor
+                        canvas={frame.canvas}
+                        items={placementItems}
+                        geometry={geometry?.placed ? geometry : null}
+                        classColors={classColors}
+                        selected={selectedPlace}
+                        onSelect={setSelectedPlace}
+                        onChange={(id, placement) =>
+                          applyPlacement(setPlacement(placementState, id, placement))
+                        }
+                        onCanvasChange={(size) =>
+                          applyPlacement(resizeCanvas(placementState, size))
+                        }
+                        readOnly={readOnly}
+                        background={background}
+                        grid={snapToGrid ? gridStep(frame.canvas) : null}
+                        overlapping={overlapping}
+                        label={placementLabel(placementItems)}
+                        controls
+                        className="size-full"
+                      />
+                    </div>
+                    <PlacementPanel
+                      className="md:h-full md:overflow-y-auto"
+                      state={placementState}
+                      items={placementItems}
+                      selected={selectedPlace}
+                      readOnly={readOnly}
+                      onSelect={setSelectedPlace}
+                      onState={applyPlacement}
+                      background={background}
+                      onBackground={setBackground}
+                      snapToGrid={snapToGrid}
+                      onSnapToGrid={setSnapToGrid}
+                      overlaps={overlaps}
+                      onReset={() => {
+                        setSelectedPlace(null);
+                        applyPlacement(
+                          autoPlace({ ...withoutPlacement(draft, gaAreas), frame: {} }),
+                        );
+                      }}
+                    />
+                  </div>
+                </PlacementDialog>
+              ) : null}
+            </>
           ) : (
             <>
               {placed ? (
@@ -700,7 +768,14 @@ export function SeatMapStep({
                     Sơ đồ đang tự xếp vòng cung quanh sân khấu. Muốn tự đặt vị trí, hình dạng cho
                     sân khấu và từng khu thì bật chế độ kéo thả.
                   </p>
-                  <Button type="button" variant="outline" onClick={placeMissing}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      placeMissing();
+                      setEditorOpen(true);
+                    }}
+                  >
                     Tự đặt vị trí (kéo thả)
                   </Button>
                 </div>
@@ -817,6 +892,43 @@ function previewLabel(geometry: SeatMapGeometry): string {
     parts.push(`khu đứng ${geometry.gaAreas.map((area) => area.name).join(", ")}`);
   }
   return `Xem trước sơ đồ: ${parts.join("; ")}.`;
+}
+
+/** Popup toàn màn hình cho trình kéo thả vị trí: Esc hoặc nút "Xong" để đóng. */
+function PlacementDialog({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    // Khóa cuộn trang phía sau trong lúc mở popup.
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex bg-black/60 p-2 md:p-5">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Tự đặt vị trí (kéo thả)"
+        className="flex min-h-0 w-full flex-col gap-3 overflow-y-auto rounded-[1.5rem] bg-background p-3 text-foreground shadow-2xl md:overflow-hidden md:p-5"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="m-0 text-xl font-extrabold tracking-[-0.03em]">Tự đặt vị trí (kéo thả)</h3>
+          <Button ref={closeRef} type="button" size="sm" onClick={onClose}>
+            Xong
+          </Button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
 }
 
 function placementLabel(items: PlacementItem[]): string {

@@ -2,8 +2,10 @@ import { useState, type FormEvent } from "react";
 import { Trash2, UserPlus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
 import { EmptyState, Panel } from "@/components/ui/panel";
 import { formatDate } from "@/lib/catalog/format";
+import { useDraftState } from "@/lib/draft";
 import {
   staffErrorMessage,
   useGrantStaff,
@@ -58,7 +60,7 @@ export function OrganizerStaffPage() {
 
 function AddStaff({ organizerId }: { organizerId: string }) {
   const grant = useGrantStaff(organizerId);
-  const [email, setEmail] = useState("");
+  const [email, setEmail, draft] = useDraftState(`staff-new:${organizerId}`, "");
   const [error, setError] = useState<string>();
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -68,11 +70,12 @@ function AddStaff({ organizerId }: { organizerId: string }) {
       return;
     }
     setError(undefined);
-    grant.mutate(value, { onSuccess: () => setEmail("") });
+    grant.mutate(value, { onSuccess: draft.discard });
   };
   return (
     <Panel title="Thêm nhân viên">
       <form noValidate onSubmit={submit} className="flex max-w-xl flex-col gap-3">
+        <DraftNotice drafts={[draft]} />
         <TextField
           label="Email của nhân viên"
           type="email"

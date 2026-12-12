@@ -126,7 +126,40 @@ it("nhật ký: lọc theo thao tác và mở xem trạng thái trước / sau",
   expect(within(log).getByText(/"status": "PENDING"/)).toBeTruthy();
   expect(within(log).getByText(/"status": "APPROVED"/)).toBeTruthy();
 
-  await user.type(screen.getByRole("combobox", { name: "Thao tác" }), "USER_LOCKED");
+  // Ô lọc chỉ chọn trong danh sách, không gõ.
+  await user.selectOptions(screen.getByRole("combobox", { name: "Thao tác" }), "USER_LOCKED");
   await user.click(screen.getByRole("button", { name: "Lọc" }));
   await waitFor(() => expect(screen.getByText("Không có dòng nào khớp bộ lọc.")).toBeTruthy());
+});
+
+it("nhật ký: chia trang 10/20/50 dòng, mới nhất trước, sắp theo số", async () => {
+  const seed = state.audit[0]!;
+  // 1 dòng có sẵn + 24 dòng thêm = 25 dòng; id "2".."25" để thử sắp theo số ("10" sau "9").
+  for (let i = 2; i <= 25; i++)
+    state.audit.push({ ...seed, id: String(i), action: "PAYOUT_APPROVED", resource_id: `r-${i}` });
+  asAdmin("/admin/audit");
+  const user = userEvent.setup();
+  const log = await screen.findByRole("list", { name: "Nhật ký" }, { timeout: 4000 });
+  const pager = screen.getByRole("navigation", { name: "Phân trang nhật ký" });
+
+  // Mặc định 20 dòng: trang 1 là id 25..6, có 2 trang.
+  expect(within(log).getAllByRole("listitem")).toHaveLength(20);
+  expect(within(log).getByText("r-25")).toBeTruthy();
+  expect(within(pager).getByRole("button", { name: "Trang 2" })).toBeTruthy();
+
+  await user.click(within(pager).getByRole("button", { name: "Trang 2" }));
+  await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(5));
+  expect(within(log).getByText("ORGANIZER_APPROVED")).toBeTruthy();
+
+  // Đổi số dòng thì về trang 1.
+  await user.selectOptions(within(pager).getByRole("combobox", { name: "Mỗi trang" }), "10");
+  await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(10));
+  expect(within(log).getByText("r-25")).toBeTruthy();
+  expect(within(pager).getByRole("button", { name: "Trang 3" })).toBeTruthy();
+
+  await user.selectOptions(within(pager).getByRole("combobox", { name: "Mỗi trang" }), "50");
+  await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(25));
+  expect((within(pager).getByRole("button", { name: "Sau" }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
 });

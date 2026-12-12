@@ -1,6 +1,7 @@
 import {
   Building2,
   CalendarCheck,
+  ClipboardCheck,
   Inbox,
   Banknote,
   Landmark,
@@ -15,23 +16,36 @@ import { Alert } from "@/components/ui/alert";
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Outlet } from "react-router-dom";
-import { ConsoleShell } from "@/components/layout/console-shell";
+import { ConsoleShell, ConsoleTitle, type ConsoleItem } from "@/components/layout/console-shell";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth/auth-api";
 import { useDemoToolsEnabled } from "@/lib/money-flow-demo";
 
-const NAV = [
-  ["/admin/events", "Duyệt sự kiện", CalendarCheck],
-  ["/admin/organizers", "Duyệt ban tổ chức", Building2],
+// Duyệt và tiền gom thành nhóm thả xuống; mở nhóm này thì nhóm kia đóng.
+const NAV: readonly ConsoleItem[] = [
+  {
+    label: "Quản lý",
+    icon: ClipboardCheck,
+    items: [
+      ["/admin/events", "Duyệt sự kiện", CalendarCheck],
+      ["/admin/organizers", "Duyệt ban tổ chức", Building2],
+    ],
+  },
+  {
+    label: "Tài chính",
+    icon: Wallet,
+    items: [
+      ["/admin/finance", "Tổng quan tài chính", Wallet],
+      ["/admin/payouts", "Quyết toán", Landmark],
+      ["/admin/refunds", "Hoàn tiền", Undo2],
+      ["/admin/resale-payouts", "Payout resale", Ticket],
+    ],
+  },
   ["/admin/users", "Người dùng", Users],
-  ["/admin/finance", "Tài chính", Wallet],
-  ["/admin/payouts", "Quyết toán", Landmark],
-  ["/admin/resale-payouts", "Payout resale", Ticket],
   ["/admin/reconciliation", "Đối soát", Scale],
-  ["/admin/refunds", "Hoàn tiền", Undo2],
   ["/admin/audit", "Nhật ký", ScrollText],
   ["/admin/dlq", "Tin lỗi", Inbox],
-] as const;
+];
 
 /** Chỉ hiện khi payment chạy cổng giả và bật công cụ demo (ADR-0035); ẩn hẳn ở vnpay/production. */
 const DEMO_NAV = [["/admin/money-flow", "Luồng tiền (demo)", Banknote]] as const;
@@ -46,40 +60,35 @@ export function AdminLayout() {
       label="Quản trị"
       tagline="phòng điều hành"
       tone="bg-[#11804a]"
+      home="/admin"
       items={isAdmin ? (demoTools ? [...NAV, ...DEMO_NAV] : NAV) : []}
     >
       {isAdmin ? (
         <Outlet />
       ) : (
         <QueryState query={me}>
-          {() => <h1 className="m-0 text-4xl font-extrabold">Bạn không có quyền quản trị</h1>}
+          {() => <h1 className="m-0 text-3xl font-extrabold">Bạn không có quyền quản trị</h1>}
         </QueryState>
       )}
     </ConsoleShell>
   );
 }
 
+/** Trang quản trị: tiêu đề nằm ở góc phải header của khung, không có đoạn mô tả. */
 export function AdminPage({
   title,
   emphasis,
-  description,
   children,
 }: {
   title: string;
   emphasis: string;
-  description?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="flex w-full flex-col gap-6">
-      <div className="flex flex-col gap-2 border-b border-foreground/10 pb-5">
-        <h1 className="m-0 text-5xl leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
-          {title} <span className="font-serif font-medium text-emphasis italic">{emphasis}</span>
-        </h1>
-        {description ? (
-          <p className="m-0 max-w-[65ch] text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
+    <section className="flex w-full flex-col gap-5">
+      <ConsoleTitle>
+        {title} <span className="font-serif font-medium text-emphasis italic">{emphasis}</span>
+      </ConsoleTitle>
       {children}
     </section>
   );

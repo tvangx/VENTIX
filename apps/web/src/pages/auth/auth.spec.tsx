@@ -43,31 +43,20 @@ describe("đăng nhập bằng email", () => {
     expect(useAuthStore.getState().status).toBe("authenticated");
   });
 
-  it("không có next: Admin về /admin, ban tổ chức về /organizer, người dùng thường về /", async () => {
-    for (const [key, path] of [
-      ["admin", "/admin"],
-      ["organizer", "/organizer"],
-      ["user", "/"],
-    ] as const) {
+  it("không có next: Admin, ban tổ chức và người dùng thường đều về trang chủ", async () => {
+    for (const key of ["admin", "organizer", "user"] as const) {
       const { router, unmount } = renderApp("/login");
       await fillAndSubmit(DEMO_USERS[key].email, DEMO_PASSWORD, /vào cửa/i);
-      await waitFor(() => expect(router.state.location.pathname.startsWith(path)).toBe(true));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/"));
       unmount();
       useAuthStore.getState().clearSession();
     }
   }, 20_000);
 
-  it("không tra cứu được vai trò thì về trang chủ", async () => {
-    mockServer.use(
-      http.get(
-        `*${API_BASE_URL}/identity/v1/auth/me`,
-        () => new HttpResponse(null, { status: 500 }),
-      ),
-    );
-    const { router } = renderApp("/login");
+  it("Admin có next thì vẫn quay lại đúng trang quản trị đó", async () => {
+    const { router } = renderApp("/login?next=%2Fadmin%2Fusers");
     await fillAndSubmit(DEMO_USERS.admin.email, DEMO_PASSWORD, /vào cửa/i);
-    await waitFor(() => expect(useAuthStore.getState().status).toBe("authenticated"));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/users"));
   });
 
   it("khôi phục phiên chậm rồi thất bại → không làm mất phiên vừa đăng nhập", async () => {
@@ -237,6 +226,30 @@ describe("đăng nhập Google", () => {
     expect(screen.getByRole("link", { name: "Về trang đăng nhập" }).getAttribute("href")).toBe(
       "/login",
     );
+  });
+
+  it("callback có ?error=USER_LOCKED → báo tài khoản bị khóa, ở lại trang lỗi", async () => {
+    const { router } = renderApp("/auth/callback?provider=google&error=USER_LOCKED");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/đã bị khóa/);
+    expect(router.state.location.pathname).toBe("/auth/callback");
+  });
+
+  it("callback có mã lỗi lạ → câu chung, không hiện mã thô", async () => {
+    renderApp("/auth/callback?provider=google&error=%3Cscript%3E");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/không hoàn tất/);
+    expect(alert.textContent).not.toContain("script");
+  });
+
+  it("identity báo google_enabled=false → ẩn nút Google", async () => {
+    mockServer.use(
+      http.get(`*${API_BASE_URL}/identity/v1/auth/config`, () =>
+        HttpResponse.json({ google_enabled: false }),
+      ),
+    );
+    renderApp("/login");
+    expect(await screen.findByText("dùng email")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /tiếp tục với google/i })).toBeNull();
   });
 
   it("callback chỉ gọi refresh một lần (refresh token xoay vòng)", async () => {

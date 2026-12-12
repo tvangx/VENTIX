@@ -2,8 +2,10 @@ import { useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
 import { Badge, EmptyState, Panel } from "@/components/ui/panel";
 import { skuName } from "@/lib/booking/merch";
+import { useDraftState } from "@/lib/draft";
 import { organizerErrorMessage } from "@/lib/organizer/errors";
 import {
   useCreateCombo,
@@ -15,7 +17,7 @@ import {
 import { useTicketClasses } from "@/lib/organizer/stats";
 import { QueryState } from "../admin/admin-layout";
 import { useOrganizer } from "./organizer-context";
-import { TextField } from "./wizard/form-parts";
+import { NumberField, TextField } from "./wizard/form-parts";
 
 // Combo vé + merch (V-406): khách mua hạng vé X kèm đủ các món merch trong combo thì được giảm % trên
 // phần merch (không giảm giá vé). Tối đa 20 món mỗi combo, mỗi món 1–100 cái.
@@ -131,10 +133,14 @@ function NewCombo({
 }) {
   const { organizerId } = useOrganizer();
   const create = useCreateCombo(organizerId, eventId);
-  const [name, setName] = useState("");
-  const [classId, setClassId] = useState("");
-  const [discount, setDiscount] = useState("10");
-  const [items, setItems] = useState<ItemDraft[]>([blankItem()]);
+  const scope = `combo-new:${eventId}`;
+  const [name, setName, nameDraft] = useDraftState(`${scope}:name`, "");
+  const [classId, setClassId, classDraft] = useDraftState(`${scope}:class`, "");
+  const [discount, setDiscount, discountDraft] = useDraftState(`${scope}:discount`, "10");
+  const [items, setItems, itemsDraft] = useDraftState<ItemDraft[]>(`${scope}:items`, () => [
+    blankItem(),
+  ]);
+  const drafts = [nameDraft, classDraft, discountDraft, itemsDraft];
   const [errors, setErrors] = useState<Record<string, string>>({});
   const skus = products
     .filter((product) => product.status === "ACTIVE")
@@ -175,7 +181,12 @@ function NewCombo({
         discount_pct: pct,
         items: chosen.map((item) => ({ sku_id: item.skuId, quantity: Number(item.quantity) })),
       },
-      { onSuccess: onDone },
+      {
+        onSuccess: () => {
+          drafts.forEach((draft) => draft.clear());
+          onDone();
+        },
+      },
     );
   };
 
@@ -194,6 +205,7 @@ function NewCombo({
       aria-label="Combo mới"
       className="flex flex-col gap-4 rounded-[1rem] border-2 border-dashed border-foreground/25 p-4"
     >
+      <DraftNotice drafts={drafts} />
       <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,8rem)]">
         <TextField
           label="Tên combo"
@@ -223,9 +235,10 @@ function NewCombo({
             <span className="font-bold text-destructive">{errors.classId}</span>
           ) : null}
         </label>
-        <TextField
+        <NumberField
           label="Giảm (%)"
-          inputMode="numeric"
+          required
+          max={100}
           value={discount}
           onChange={(e) => setDiscount(e.target.value)}
           error={errors.discount}
@@ -251,6 +264,9 @@ function NewCombo({
             </select>
             <input
               aria-label={`Số lượng món ${i + 1}`}
+              type="number"
+              min={1}
+              step={1}
               inputMode="numeric"
               value={item.quantity}
               onChange={(e) => update(item.key, { quantity: e.target.value })}
