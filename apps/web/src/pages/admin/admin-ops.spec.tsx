@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { beforeAll, expect, it } from "vitest";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { DEMO_USERS, issueAccessToken, state, type MockOrder } from "@/mocks/db";
+import { mockServer } from "@/mocks/node";
 import { renderApp, setupAppHarness } from "@/test/app-harness";
 
 setupAppHarness();
@@ -70,6 +72,32 @@ it("hoàn tiền một đơn: kiểm tra mã đơn và xác nhận, xong thì th
   expect(
     await within(panel).findByText("Đơn này chưa thanh toán hoặc đã được hoàn tiền."),
   ).toBeTruthy();
+}, 20_000);
+
+it("hoàn tiền một đơn có vé đã bán lại: báo rõ lý do bị chặn thay vì lỗi chung", async () => {
+  mockServer.use(
+    http.post(/\/v1\/admin\/refunds$/, () =>
+      HttpResponse.json(
+        {
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          code: "REFUND_BLOCKED_RESOLD_TICKET",
+          detail: "1 vé đã được bán lại",
+        },
+        { status: 409, headers: { "content-type": "application/problem+json" } },
+      ),
+    ),
+  );
+  asAdmin("/admin/refunds");
+  const user = userEvent.setup();
+  const panel = await screen.findByRole("region", { name: "Hoàn tiền một đơn" }, { timeout: 4000 });
+  await user.type(within(panel).getByLabelText("Mã đơn hàng"), ORDER);
+  await user.type(within(panel).getByLabelText("Lý do hoàn"), "Khách khiếu nại");
+  await user.click(within(panel).getByRole("checkbox"));
+  await user.click(within(panel).getByRole("button", { name: "Hoàn tiền đơn này" }));
+  expect(await within(panel).findByText(/có vé đã được bán lại/)).toBeTruthy();
+  expect(within(panel).queryByText(/chưa hoàn được/)).toBeNull();
 }, 20_000);
 
 it("tin lỗi: xem nội dung đã giải mã, bỏ qua phải xác nhận, hiện lại khi bật xem tin đã xử lý", async () => {

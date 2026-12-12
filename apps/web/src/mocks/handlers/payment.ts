@@ -1,5 +1,6 @@
-import { HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import { SERVICE_PREFIX, type PaymentPaths } from "@/lib/api";
+import { API_BASE_URL } from "@/lib/http/client";
 import { mockId, state } from "../db";
 import { markOrderSeatsSold } from "./booking";
 import { issueTickets } from "./ticket";
@@ -43,6 +44,10 @@ function cursorPage<T extends { id: string }>(rows: T[], cursor: string | null, 
 }
 
 export const paymentHandlers = [
+  // Endpoint công khai ngoài OpenAPI (ADR-0035). Mặc định công cụ demo tắt; test màn "Luồng tiền" ghi đè.
+  http.get(`*${API_BASE_URL}${SERVICE_PREFIX.payment}/v1/gateway-info`, () =>
+    HttpResponse.json({ mode: "mock", mock_flow: "auto", demo_tools: false }),
+  ),
   api.get("/v1/whoami", ({ request }) => {
     const auth = authenticate(request);
     if (!auth.ok) return auth.response;

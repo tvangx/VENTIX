@@ -48,16 +48,17 @@ export async function startGoogleLogin(): Promise<void> {
 }
 
 /**
- * Cấu hình đăng nhập công khai (ADR-0033): `google_enabled` cho biết identity đã cấu hình Google
- * chưa, để ẩn nút Google thay vì bấm mới biết `GOOGLE_NOT_CONFIGURED`.
+ * Cấu hình đăng nhập công khai. Lỗi mạng thì coi như Google bật (không giấu nút oan);
+ * identity vẫn từ chối `/auth/google/start` nếu Google chưa cấu hình.
  */
-export function useAuthConfig() {
-  return useQuery({
+export function useGoogleEnabled(): boolean {
+  const config = useQuery({
     queryKey: ["identity", "auth-config"],
     queryFn: () => identityApi.get("/v1/auth/config"),
     staleTime: 5 * 60_000,
     retry: false,
   });
+  return config.data?.google_enabled !== false;
 }
 
 export function useMe() {

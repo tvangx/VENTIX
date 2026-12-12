@@ -156,16 +156,7 @@ export class PaymentController {
   @ApiOperation({ summary: "VNPay server callback; signature checked before processing" })
   @ApiResponse({ status: 200, type: IpnResponse })
   async ipn(@Query() query: Record<string, unknown>): Promise<IpnResponse> {
-    const notification = this.payments.vnpay.verifyIpn(query);
-    let code: IpnCode = "97";
-    if (notification) {
-      try {
-        code = await this.payments.receive("VNPAY", notification, trace());
-      } catch {
-        code = "99";
-      }
-    }
-    return { RspCode: code, Message: IPN_CODES[code] };
+    return this.payments.handleIpn(query, trace());
   }
   @Public()
   @Get("vnpay/return")
@@ -176,14 +167,6 @@ export class PaymentController {
   })
   @ApiResponse({ status: 200, type: ReturnResponse })
   async returnUrl(@Query() query: Record<string, unknown>): Promise<ReturnResponse> {
-    const result = this.payments.vnpay.verifyReturn(query);
-    if (result && this.payments.confirmOnReturnEnabled) {
-      try {
-        await this.payments.receive("VNPAY", result, trace());
-      } catch {
-        // Fallback confirmation is best-effort; IPN or retry remains authoritative.
-      }
-    }
-    return { signature_valid: result !== null, provider_succeeded: result?.succeeded ?? false };
+    return this.payments.handleReturn(query, trace());
   }
 }

@@ -8,7 +8,7 @@ import { mockServer } from "@/mocks/node";
 import { mockService, problem } from "@/mocks/handlers/typed";
 import { SERVICE_PREFIX, type FinancePaths } from "@/lib/api";
 import { renderApp, setupAppHarness } from "@/test/app-harness";
-import { parseVndInput } from "./reconciliation-page";
+import { parseVndInput, periodEndIso, todayInVietnam } from "./reconciliation-page";
 
 setupAppHarness();
 
@@ -57,6 +57,25 @@ function seedSettlements(count: number) {
     });
   }
 }
+
+describe("periodEndIso", () => {
+  const NOW = new Date("2026-12-11T13:30:00.000Z"); // 20:30 giờ VN, ngày 11/12
+
+  it("ngày đã qua thì lấy hết ngày đó theo giờ VN", () => {
+    expect(periodEndIso("2026-12-10", NOW)).toBe("2026-12-10T16:59:59.000Z");
+  });
+
+  it("chọn hôm nay thì không vượt quá hiện tại (finance từ chối period_end ở tương lai)", () => {
+    const iso = periodEndIso("2026-12-11", NOW);
+    expect(new Date(iso).getTime()).toBeLessThan(NOW.getTime());
+    expect(new Date(iso).getTime()).toBeGreaterThan(NOW.getTime() - 5 * 60_000);
+  });
+
+  it("todayInVietnam lấy ngày theo giờ VN, không phải UTC", () => {
+    expect(todayInVietnam(new Date("2026-12-11T18:00:00.000Z"))).toBe("2026-12-12");
+    expect(todayInVietnam(new Date("2026-12-11T13:30:00.000Z"))).toBe("2026-12-11");
+  });
+});
 
 describe("parseVndInput", () => {
   it("nhận chữ số và khoảng trắng, từ chối dấu . , và số không hợp lệ", () => {
@@ -147,6 +166,22 @@ describe("trang Đối soát", () => {
     await user.click(screen.getByRole("button", { name: "Ghi nhận tiền đã về" }));
     expect(await screen.findByText(/đã được ghi nhận trước đó/)).toBeTruthy();
     expect(state.finance.settlements).toHaveLength(1);
+  });
+
+  it("chọn hôm nay làm cuối kỳ: gửi period_end không ở tương lai", async () => {
+    configurePlatformAccount();
+    state.finance.providerReceivable = 1_000_000;
+    const user = userEvent.setup();
+    asAdmin();
+    await user.type(await screen.findByLabelText("Số tiền (VND)"), "1000");
+    await user.type(screen.getByLabelText("Mã giao dịch ngân hàng"), "VNP-TODAY");
+    const day = screen.getByLabelText("Cuối kỳ đối soát") as HTMLInputElement;
+    expect(day.max).toBe(todayInVietnam());
+    await user.type(day, todayInVietnam());
+    await user.click(screen.getByRole("button", { name: "Ghi nhận tiền đã về" }));
+    await waitFor(() => expect(state.finance.settlements).toHaveLength(1));
+    const sent = state.finance.settlements[0]?.period_end ?? "";
+    expect(new Date(sent).getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   it("báo khi chưa cấu hình tài khoản sàn và khi máy chủ thiếu khóa mã hóa", async () => {

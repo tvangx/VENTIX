@@ -117,7 +117,7 @@ export class PaymentTransaction {
         p.hash,
         p.link.redirect_url,
         p.payable.expires_at,
-        p.link.mock ? JSON.stringify(p.link.mock) : null,
+        p.link.mock || p.link.mockData ? JSON.stringify(p.link.mock ?? p.link.mockData) : null,
         p.trace,
         p.purpose,
       ],

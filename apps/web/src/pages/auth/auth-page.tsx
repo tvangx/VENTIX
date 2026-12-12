@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { LogoLink } from "@/components/brand/logo";
 import { StageBeams } from "@/components/brand/stage-beams";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { useAuthConfig } from "@/lib/auth/auth-api";
+import { useGoogleEnabled } from "@/lib/auth/auth-api";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { cn } from "@/lib/utils";
 import { GoogleButton } from "./google-button";
@@ -70,7 +70,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const nextQuery = next === "/" ? "" : `?next=${encodeURIComponent(next)}`;
   const copy = COPY[mode];
   // Chỉ ẩn khi identity báo chắc chắn Google chưa bật; đang tải hoặc lỗi thì vẫn hiện nút.
-  const google = useAuthConfig().data?.google_enabled !== false;
+  const googleEnabled = useGoogleEnabled();
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-stage text-stage-foreground">
@@ -121,12 +121,12 @@ export function AuthPage({ mode }: { mode: Mode }) {
           <div className="rotate-1 bg-card text-card-foreground outline-2 outline-card-foreground md:rotate-[1.2deg] dark:outline-0">
             <div className="flex flex-col gap-3 px-[1.125rem] pt-5 pb-4 md:gap-[1.125rem] md:px-9 md:pt-8 md:pb-6">
               <ModeTabs mode={mode} nextQuery={nextQuery} />
-              {google ? <GoogleButton label={copy.google} next={next} /> : null}
+              {googleEnabled ? <GoogleButton label={copy.google} next={next} /> : null}
             </div>
             <Perforation />
             <div className="flex flex-col gap-3 px-[1.125rem] pt-[1.125rem] pb-[1.375rem] md:gap-[1.125rem] md:px-9 md:pt-[1.625rem] md:pb-9">
               <h2 className="m-0 font-serif text-lg font-medium italic">
-                {google ? "hoặc dùng email" : "dùng email"}
+                {googleEnabled ? "hoặc dùng email" : "dùng email"}
               </h2>
               {mode === "login" ? <LoginForm next={next} /> : <RegisterForm next={next} />}
             </div>

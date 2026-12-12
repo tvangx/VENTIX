@@ -69,7 +69,8 @@ Snapshot theo dõi Sơn ngày 2026-11-12 (chưa đối chiếu lại trong lư�
 | AI-13 | COULD  | Tìm kiếm ngôn ngữ tự nhiên                            | AI-01, AI-03            | Done       | #231 | Đã merge #231; xem runs/AI-13.md             |
 | AI-14 | COULD  | Công cụ chỉ đọc cho chatbot                           | AI-06                   | Done       | #232 | Đã merge #232; xem runs/AI-14.md             |
 | AI-15 | COULD  | Nháp mô tả sự kiện (+ tóm tắt bán vé)                 | AI-01                   | In review  |     | Xem runs/AI-15.md; có FE; cần 2 người đọc (gọi finance bằng JWT, kiểm số) |
-| AI-18 | FIX    | Embedding item: lô Gemini, nghỉ giữa lô, lưu từng phần; seed có Idempotency-Key | AI-02, AI-03 | In review  |     | Xem runs/AI-18.md; phát hiện khi nạp dữ liệu test tay 2026-12-11 |
+| AI-18 | FIX    | Embedding item: lô Gemini, nghỉ giữa lô, lưu từng phần; seed có Idempotency-Key | AI-02, AI-03 | Done       | #241 | Đã merge #241; xem runs/AI-18.md |
+| AI-19 | SHOULD | Chatbot nhiều lượt (query rewrite), ngữ cảnh sự kiện (`event_id` + catalog) và phân loại ý định lai | AI-06, AI-09, AI-13, AI-14 | In review  |     | Xem runs/AI-19.md, ADR-0033, test-reports/ai-chat-v2-eval.md; CONTRACT CHANGE additive (`event_id?`, `EVENT_INFO`) |
 
 ## Task của Sơn/Vũ ảnh hưởng đến việc của Tuấn (theo dõi, không do agent làm)
 

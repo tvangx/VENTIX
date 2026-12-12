@@ -103,7 +103,12 @@ const trace = () =>
 @ApiResponse({ status: 404, description: "Refund or batch not found" })
 @ApiResponse({
   status: 409,
-  description: "Payment not refundable, snapshot not ready or invalid refund state",
+  description:
+    "Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale)",
+})
+@ApiResponse({
+  status: 503,
+  description: "REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified",
 })
 @ApiResponse({ status: 422, description: "Idempotency-Key reused for a different request" })
 @Controller("admin")

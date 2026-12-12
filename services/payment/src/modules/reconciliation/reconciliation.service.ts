@@ -218,11 +218,9 @@ export class ReconciliationService implements BeforeApplicationShutdown {
   }
 
   private async query(c: Candidate): Promise<GatewayPaymentState> {
-    const adapter = c.provider === "MOCK" ? this.payments.mock : this.payments.vnpay;
-    const date =
-      c.provider === "VNPAY"
-        ? (new URL(c.redirect_url).searchParams.get("vnp_CreateDate") ?? "")
-        : "";
+    const adapter = this.payments.adapterFor(c.provider);
+    // vnp_CreateDate nằm trong URL đã lưu; cổng giả kiểu cũ (auto) không có.
+    const date = new URL(c.redirect_url).searchParams.get("vnp_CreateDate") ?? "";
     try {
       return await adapter.queryPayment({
         paymentId: c.id,

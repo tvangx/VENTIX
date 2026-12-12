@@ -1,6 +1,8 @@
 import "reflect-metadata";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { readFileSync, readdirSync } from "node:fs";
+import { createServer, Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
@@ -16,6 +18,47 @@ import { PaymentService } from "../../src/modules/payments/payment.service";
 import { PaymentWorker } from "../../src/messaging/payment-worker";
 import { payableHandler } from "../../src/messaging/payable.handler";
 
+export const TEST_INTERNAL_KEY = "payment-test-internal-key";
+
+/** Giả lập API nội bộ của ticket-service: mặc định không vé nào bị bán lại; `block` đặt trạng thái theo đơn. */
+export async function ticketStub() {
+  const states = new Map<string, { ticket_id: string; state: "LISTED" | "TRANSFERRED" }[]>();
+  const calls: string[] = [];
+  let mode: "ok" | "down" | "bad" = "ok";
+  const server: Server = createServer((req, res) => {
+    const match = /^\/v1\/internal\/orders\/([0-9a-f-]{36})\/resale-state$/.exec(req.url ?? "");
+    calls.push(req.url ?? "");
+    if (!match || req.headers["x-internal-key"] !== TEST_INTERNAL_KEY) {
+      res.statusCode = 401;
+      res.end("{}");
+      return;
+    }
+    if (mode === "down") {
+      res.statusCode = 503;
+      res.end("{}");
+      return;
+    }
+    res.setHeader("content-type", "application/json");
+    res.end(
+      mode === "bad"
+        ? '{"unexpected":true}'
+        : JSON.stringify({ order_id: match[1], tickets: states.get(match[1]) ?? [] }),
+    );
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    calls,
+    block: (order: string, tickets: { ticket_id: string; state: "LISTED" | "TRANSFERRED" }[]) =>
+      states.set(order, tickets),
+    unblock: (order: string) => states.delete(order),
+    setMode: (next: "ok" | "down" | "bad") => {
+      mode = next;
+    },
+    close: () => new Promise<void>((done) => server.close(() => done())),
+  };
+}
+
 export async function fixture(overrides: Record<string, unknown> = {}) {
   const pg = await new PostgreSqlContainer("postgres:16")
     .withUsername("payment_user")
@@ -29,6 +72,7 @@ export async function fixture(overrides: Record<string, unknown> = {}) {
       await pool.query(readFileSync(resolve(migrations, dir, "migration.sql"), "utf8"));
   }
   await pool.end();
+  const ticket = await ticketStub();
   const pair = await generateKeyPair("RS256");
   const rawEnv = {
     NODE_ENV: "test",
@@ -37,6 +81,8 @@ export async function fixture(overrides: Record<string, unknown> = {}) {
     AUTH_ISSUER: "payment-test",
     AUTH_AUDIENCE: "api",
     AUTH_PUBLIC_KEY_PEM: await exportSPKI(pair.publicKey),
+    TICKET_SERVICE_URL: ticket.url,
+    INTERNAL_API_KEY: TEST_INTERNAL_KEY,
     MOCK_DELAY_MS: 0,
     MOCK_MAX_DELAY_MS: 0,
     MOCK_OUTCOME: "SUCCESS",
@@ -50,7 +96,10 @@ export async function fixture(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
   const env = envSchema.parse(rawEnv);
-  const app = await createApp(env, createLogger("payment-test", { level: "silent" }));
+  const app = await createApp(
+    env,
+    createLogger("payment-test", { level: process.env.TEST_LOG_LEVEL ?? "silent" }),
+  );
   await app.init();
   const repo = app.get(PaymentRepository);
   const service = app.get(PaymentService);
@@ -90,6 +139,7 @@ export async function fixture(overrides: Record<string, unknown> = {}) {
     dead,
     record,
     token,
+    ticket,
     seedResale: async (
       seconds = 900,
       refId: string = randomUUID(),
@@ -151,6 +201,7 @@ export async function fixture(overrides: Record<string, unknown> = {}) {
       ).rows[0],
     close: async () => {
       await app.close();
+      await ticket.close();
       await pg.stop();
     },
   };

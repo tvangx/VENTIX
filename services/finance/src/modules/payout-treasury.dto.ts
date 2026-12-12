@@ -653,3 +653,46 @@ export class AdminFinanceEventsPageResponse {
   @ApiProperty({ type: [AdminFinanceEventRowDto] }) items!: AdminFinanceEventRowDto[];
   @ApiProperty({ type: String, nullable: true, format: "uuid" }) next_cursor!: string | null;
 }
+
+export class LedgerAccountBalanceResponse {
+  @ApiProperty({ example: "PROVIDER_RECEIVABLE" }) account!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Chỉ có với PROVIDER_RECEIVABLE; null = chưa phân bổ cổng",
+  })
+  provider!: string | null;
+  @ApiProperty({ description: "Tổng Nợ (VND)" }) debit_vnd!: string;
+  @ApiProperty({ description: "Tổng Có (VND)" }) credit_vnd!: string;
+  @ApiProperty({ description: "Nợ − Có (VND, có thể âm)" }) net_vnd!: string;
+}
+export class LedgerTrialBalanceResponse {
+  @ApiProperty({ type: [LedgerAccountBalanceResponse] }) accounts!: LedgerAccountBalanceResponse[];
+  @ApiProperty() total_debit_vnd!: string;
+  @ApiProperty() total_credit_vnd!: string;
+  @ApiProperty({ description: "true khi tổng Nợ = tổng Có trên toàn sổ cái" }) balanced!: boolean;
+  @ApiProperty() entry_count!: number;
+  @ApiProperty({
+    type: Number,
+    description: "Số giao dịch sổ cái mất cân (luôn 0 nếu trigger hoạt động)",
+  })
+  unbalanced_transactions!: number;
+}
+export class LedgerEntryResponse {
+  @ApiProperty({ format: "uuid" }) id!: string;
+  @ApiProperty({ format: "uuid" }) txn_id!: string;
+  @ApiProperty({ example: "SALE" }) kind!: string;
+  @ApiProperty() account!: string;
+  @ApiProperty({ type: String, nullable: true }) provider!: string | null;
+  @ApiProperty() debit_vnd!: string;
+  @ApiProperty() credit_vnd!: string;
+  @ApiProperty({ example: "ORDER" }) ref_type!: string;
+  @ApiProperty({ format: "uuid" }) ref_id!: string;
+  @ApiProperty({ format: "date-time" }) created_at!: string;
+}
+export class LedgerEntryPageResponse {
+  @ApiProperty({ type: [LedgerEntryResponse] }) items!: LedgerEntryResponse[];
+  @ApiProperty({ type: String, nullable: true, format: "uuid" }) next_cursor!: string | null;
+  @ApiProperty({ description: "Tổng Nợ − tổng Có của các dòng trả về trong trang này" })
+  page_net_vnd!: string;
+}

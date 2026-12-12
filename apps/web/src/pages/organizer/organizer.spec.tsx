@@ -162,6 +162,7 @@ describe("wizard tạo sự kiện", { timeout: 30_000 }, () => {
     asOrganizer("/organizer/events/new");
     const suggest = await screen.findByRole("button", { name: "Gợi ý mô tả bằng AI" });
     expect(screen.queryByLabelText(/Thể loại/)).toBeNull();
+    expect(screen.queryByText(/dịch vụ AI bên thứ ba/)).toBeNull();
     expect(suggest.getAttribute("aria-disabled")).toBe("true");
     await user.click(suggest);
     expect(screen.getByRole("alert").textContent).toContain(

@@ -63,7 +63,7 @@ export class RefundWorker implements OnApplicationBootstrap, BeforeApplicationSh
     if (failure) throw failure;
   }
   async process(row: RefundClaim): Promise<void> {
-    const adapter = row.provider === "MOCK" ? this.payments.mock : this.payments.vnpay;
+    const adapter = this.payments.adapterFor(row.provider);
     let result: RefundResult;
     try {
       const input = this.repo.input(row);

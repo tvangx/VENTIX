@@ -232,4 +232,51 @@ describe("ADR-0030 đối soát quỹ sàn theo cổng, phí cổng, chênh lệ
     expect(await f.deliver({ ...s.order, message_id: randomUUID() })).toBe("processed");
     expect(await sum("PROVIDER_RECEIVABLE", "MOCK")).toBeGreaterThanOrEqual(220n);
   });
+
+  describe("ledger read APIs (demo money flow)", () => {
+    it("trial balance is balanced and lists the gateway receivable per provider", async () => {
+      const s = await confirmOrder("MOCK");
+      const res = await request(server())
+        .get("/v1/admin/finance/ledger/trial-balance")
+        .set("Authorization", `Bearer ${admin}`)
+        .expect(200);
+      expect(res.body.balanced).toBe(true);
+      expect(res.body.total_debit_vnd).toBe(res.body.total_credit_vnd);
+      expect(res.body.unbalanced_transactions).toBe(0);
+      const mockReceivable = res.body.accounts.find(
+        (a: { account: string; provider: string | null }) =>
+          a.account === "PROVIDER_RECEIVABLE" && a.provider === "MOCK",
+      );
+      expect(BigInt(mockReceivable.net_vnd)).toBeGreaterThanOrEqual(220n);
+      const debit = res.body.accounts.reduce(
+        (sum: bigint, a: { debit_vnd: string }) => sum + BigInt(a.debit_vnd),
+        0n,
+      );
+      expect(debit.toString()).toBe(res.body.total_debit_vnd);
+      void s;
+    });
+    it("lists entries of one order (net zero), supports kind filter and validates input", async () => {
+      const s = await confirmOrder("VNPAY");
+      const res = await request(server())
+        .get(`/v1/admin/finance/ledger/entries?ref_id=${s.order.data.order_id}`)
+        .set("Authorization", `Bearer ${admin}`)
+        .expect(200);
+      expect(res.body.items.length).toBeGreaterThanOrEqual(2);
+      expect(res.body.items.every((e: { kind: string }) => e.kind === "SALE")).toBe(true);
+      expect(res.body.page_net_vnd).toBe("0");
+      const none = await request(server())
+        .get(`/v1/admin/finance/ledger/entries?ref_id=${s.order.data.order_id}&kind=REFUND`)
+        .set("Authorization", `Bearer ${admin}`)
+        .expect(200);
+      expect(none.body.items).toEqual([]);
+      await request(server())
+        .get("/v1/admin/finance/ledger/entries?ref_id=not-a-uuid")
+        .set("Authorization", `Bearer ${admin}`)
+        .expect(400);
+      await request(server())
+        .get("/v1/admin/finance/ledger/trial-balance")
+        .set("Authorization", `Bearer ${await f.token(["USER"])}`)
+        .expect(403);
+    });
+  });
 });

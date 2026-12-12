@@ -3,6 +3,7 @@ import type { components, paths as AiPaths } from "@/lib/api/generated/ai";
 import { createServiceClient } from "@/lib/api/typed-client";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { API_BASE_URL } from "@/lib/http/client";
+import { exchangeTenantToken, useTenantStore } from "@/lib/organizer/tenant";
 
 // Client riêng cho ai-service (ADR-0026 quyết định 9): KHÔNG gắn interceptor refresh của apiClient,
 // để lỗi của AI (401, 503, timeout) không bao giờ xoay phiên hay đưa người dùng về trang đăng nhập.
@@ -26,11 +27,37 @@ function aiHttp(timeout: number, withAuth = true): AxiosInstance {
   return http;
 }
 
+/**
+ * Client cho công cụ AI của ban tổ chức (AI-15): ưu tiên token tenant (`useTenantStore`, mang role
+ * `ORGANIZER` và `organizer_id` mà ai-service và finance-service kiểm), dự phòng sang token toàn cục
+ * (cho ADMIN). Không gắn refresh phiên chính để lỗi AI không bao giờ chuyển trang đăng nhập.
+ */
+function aiOrganizerHttp(): AxiosInstance {
+  const http = axios.create({ baseURL: API_BASE_URL, timeout: AI_CHAT_TIMEOUT_MS });
+  http.interceptors.request.use((config) => {
+    const token = useTenantStore.getState().token ?? useAuthStore.getState().accessToken;
+    if (token) config.headers.set("Authorization", `Bearer ${token}`);
+    return config;
+  });
+  return http;
+}
+
 export const aiApi = createServiceClient<AiPaths>(aiHttp(AI_WIDGET_TIMEOUT_MS), AI_PREFIX);
 const aiChatApi = createServiceClient<AiPaths>(aiHttp(AI_CHAT_TIMEOUT_MS), AI_PREFIX);
 const aiChatGuestApi = createServiceClient<AiPaths>(aiHttp(AI_CHAT_TIMEOUT_MS, false), AI_PREFIX);
-/** Nháp mô tả / tóm tắt bán vé (AI-15): cùng thời gian chờ LLM với chat, luôn kèm token organizer. */
-const aiOrganizerApi = createServiceClient<AiPaths>(aiHttp(AI_CHAT_TIMEOUT_MS), AI_PREFIX);
+/** Nháp mô tả / tóm tắt bán vé (AI-15): cùng thời gian chờ LLM với chat, kèm token tenant organizer. */
+const aiOrganizerApi = createServiceClient<AiPaths>(aiOrganizerHttp(), AI_PREFIX);
+
+async function withTenantRetry<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    const organizerId = useTenantStore.getState().organizerId;
+    if (!isAxiosError(error) || error.response?.status !== 401 || !organizerId) throw error;
+    await exchangeTenantToken(organizerId);
+    return call();
+  }
+}
 
 export type RecommendationItem = components["schemas"]["RecommendationItem"];
 export type AiCategory = components["schemas"]["CategoryItem"];
@@ -46,8 +73,13 @@ export type ChatLink = components["schemas"]["ChatLinkDto"];
 export async function askAssistant(
   question: string,
   sessionId: string | null,
+  eventId?: string | null,
 ): Promise<ChatResponse> {
-  const body = { question, ...(sessionId ? { session_id: sessionId } : {}) };
+  const body = {
+    question,
+    ...(sessionId ? { session_id: sessionId } : {}),
+    ...(eventId ? { event_id: eventId } : {}),
+  };
   try {
     return await aiChatApi.post("/v1/chat", { body });
   } catch (error) {
@@ -91,12 +123,14 @@ export function draftEventDescription(body: {
   venue: string;
   category?: string;
 }): Promise<DescriptionDraft> {
-  return aiOrganizerApi.post("/v1/organizer/description-draft", { body });
+  return withTenantRetry(() => aiOrganizerApi.post("/v1/organizer/description-draft", { body }));
 }
 
-/** Tóm tắt bán vé của một sự kiện (AI-15): finance kiểm quyền bằng chính JWT của organizer. */
+/** Tóm tắt bán vé của một sự kiện (AI-15): finance kiểm quyền bằng chính JWT tenant của organizer. */
 export function summarizeEventSales(eventId: string): Promise<SalesSummary> {
-  return aiOrganizerApi.post("/v1/organizer/events/{id}/sales-summary", { path: { id: eventId } });
+  return withTenantRetry(() =>
+    aiOrganizerApi.post("/v1/organizer/events/{id}/sales-summary", { path: { id: eventId } }),
+  );
 }
 
 /** Thông báo gửi dữ liệu tới bên thứ ba cho công cụ của ban tổ chức (ADR-0026 quyết định 7). */

@@ -531,10 +531,13 @@
             "description": "Refund or batch not found"
           },
           "409": {
-            "description": "Payment not refundable, snapshot not ready or invalid refund state"
+            "description": "Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale)"
           },
           "422": {
             "description": "Idempotency-Key reused for a different request"
+          },
+          "503": {
+            "description": "REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified"
           }
         },
         "security": [
@@ -686,10 +689,13 @@
             "description": "Refund or batch not found"
           },
           "409": {
-            "description": "Payment not refundable, snapshot not ready or invalid refund state"
+            "description": "Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale)"
           },
           "422": {
             "description": "Idempotency-Key reused for a different request"
+          },
+          "503": {
+            "description": "REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified"
           }
         },
         "security": [
@@ -762,10 +768,13 @@
             "description": "Refund or batch not found"
           },
           "409": {
-            "description": "Payment not refundable, snapshot not ready or invalid refund state"
+            "description": "Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale)"
           },
           "422": {
             "description": "Idempotency-Key reused for a different request"
+          },
+          "503": {
+            "description": "REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified"
           }
         },
         "security": [
@@ -835,10 +844,13 @@
             "description": "Refund or batch not found"
           },
           "409": {
-            "description": "Payment not refundable, snapshot not ready or invalid refund state"
+            "description": "Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale)"
           },
           "422": {
             "description": "Idempotency-Key reused for a different request"
+          },
+          "503": {
+            "description": "REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified"
           }
         },
         "security": [
@@ -966,10 +978,13 @@
             "description": "Refund or batch not found"
           },
           "409": {
-            "description": "Payment not refundable, snapshot not ready or invalid refund state"
+            "description": "Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale)"
           },
           "422": {
             "description": "Idempotency-Key reused for a different request"
+          },
+          "503": {
+            "description": "REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified"
           }
         },
         "security": [

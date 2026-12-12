@@ -7,6 +7,108 @@ Nền tảng AI dùng chung cho gợi ý (UC-06) và trợ lý RAG (UC-16). Đ�
 
 Cổng dev **3010**. Qua Kong: `/api/ai`.
 
+> **Người mới kéo repo về chạy thử?** Xem ngay mục [Hướng dẫn chạy nhanh](#hướng-dẫn-chạy-nhanh) bên dưới.
+
+## Hướng dẫn chạy nhanh
+
+### Cách 1 — Chạy cùng toàn bộ hệ thống bằng Docker (khuyên dùng)
+
+Đây là cách nhanh nhất để đồng nghiệp kéo `main` về và chạy đủ 10 service + `postgres-ai` + Frontend.
+
+1. **Tạo và cấu hình `.env` ở thư mục gốc repo** (nếu chưa có):
+
+   ```bash
+   make env
+   ```
+
+   Mở `.env` (không commit file này):
+   - **Chạy không cần khóa API (mặc định — Mock):** giữ nguyên `AI_ENABLED=true`, `LLM_PROVIDER=mock`, `GEMINI_API_KEY=` để trống. Hệ thống vẫn hoạt động đầy đủ nhưng câu trả lời AI là chế độ giả lập/trích nguồn.
+   - **Chạy với Gemini thật:** cập nhật các biến sau trong `.env`:
+
+     ```env
+     AI_ENABLED=true
+     LLM_PROVIDER=gemini
+     GEMINI_API_KEY=<khóa-Gemini-API-của-bạn>
+     LLM_DAILY_TOKEN_BUDGET=500000
+     ```
+
+2. **Build và khởi động toàn bộ hệ thống** (tự dựng `postgres-ai`, chạy Prisma migration cho `ai_db` và bật container `ai` ở cổng `3010`):
+
+   ```bash
+   make up
+   ```
+
+3. **Seed dữ liệu mẫu và nạp kho tri thức (KB) vào `ai_db`**:
+
+   ```bash
+   make seed
+   ```
+
+   Lệnh `make seed` đã tự động chạy `seed-kb.js` để nạp toàn bộ **12 tài liệu chính sách + 12 FAQ** và tạo vector embedding trong `ai_db`.
+
+   - Nếu sau này chỉ muốn nạp lại kho tri thức AI (ví dụ sau khi `git pull` có thêm tài liệu KB mới):
+
+     ```bash
+     make seed-ai
+     ```
+
+   - **Quan trọng khi đổi từ `LLM_PROVIDER=mock` sang `LLM_PROVIDER=gemini`:** sau khi sửa `.env` và chạy `make up`, cần chạy kèm `--reindex` để thay toàn bộ vector mock cũ bằng vector Gemini thật:
+
+     ```bash
+     make seed-ai ARGS=--reindex
+     ```
+
+### Cách 2 — Chạy riêng `ai` service trên máy host (dev / watch mode)
+
+Dùng khi cần phát triển hoặc debug trực tiếp mã nguồn trong `services/ai/`:
+
+```bash
+# 1. Bật hạ tầng (gồm postgres-ai cổng 5433, Kafka, Kong...)
+make up-infra
+
+# 2. Tạo file cấu hình riêng của service (không commit)
+cp services/ai/.env.example services/ai/.env
+# Sửa LLM_PROVIDER=gemini và GEMINI_API_KEY (hoặc GEMINI_API_KEY_FILE) nếu muốn gọi Gemini thật
+
+# 3. Chạy migration & nạp kho tri thức vào ai_db
+pnpm --filter @ticketing/ai exec prisma migrate deploy
+pnpm --filter @ticketing/ai kb:seed
+
+# 4. Chạy service ở chế độ watch (cổng 3010)
+pnpm --filter @ticketing/ai dev
+```
+
+### Kiểm tra nhanh AI đã sẵn sàng và gọi được Gemini thật
+
+```bash
+# Kiểm tra service sống và kết nối được ai_db
+curl http://localhost:3010/health/ready
+
+# Kiểm tra trạng thái qua Kong (xem enabled, provider, model, circuit_state)
+curl http://localhost:8000/api/ai/v1/status
+
+# Gửi thử một câu hỏi tới chatbot
+curl -X POST http://localhost:8000/api/ai/v1/chat \
+  -H "Content-Type: application/json" \
+  -d '{"question":"Giữ ghế được tối đa bao lâu?"}'
+```
+
+Kiểm tra riêng khóa Gemini thật (không ghi DB, không in khóa hay nội dung):
+
+```bash
+LLM_PROVIDER=gemini GEMINI_API_KEY_FILE=/path/to/gemini.key pnpm --filter @ticketing/ai smoke:llm
+```
+
+### Xử lý sự cố thường gặp
+
+| Triệu chứng                                                                        | Nguyên nhân & cách khắc phục                                                                                                                                                              |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/ai/v1/status` báo `provider: "mock"` dù đã có key                            | Chưa đặt `LLM_PROVIDER=gemini` trong `.env` gốc hoặc chưa chạy lại `make up` để container nhận biến môi trường mới.                                                                       |
+| Chatbot trả `RETRIEVAL_ONLY` hoặc không tìm trúng tài liệu sau khi bật Gemini      | KB trước đó được seed lúc còn là `mock`. Chạy `make seed-ai ARGS=--reindex` để tạo lại vector bằng `gemini-embedding-2`.                                                                  |
+| Chatbot trả `RETRIEVAL_ONLY` kèm lý do `LLM_BUDGET_EXCEEDED`                       | Tổng token trong bảng `llm_usage` hôm nay (UTC) đã chạm `LLM_DAILY_TOKEN_BUDGET`. Tăng `LLM_DAILY_TOKEN_BUDGET` trong `.env` rồi `make up`, hoặc đợi qua ngày UTC mới.                    |
+| `/api/ai/v1/*` trả `503 AI_DEGRADED`                                               | `AI_ENABLED=false` trong `.env`, hoặc circuit breaker đang mở sau nhiều lỗi provider liên tiếp (tự thử lại sau `LLM_CB_COOLDOWN_MS`).                                                     |
+| Sửa/thêm file trong `data/kb/policies/*.md` nhưng CI `ai-eval` báo `FIXTURE_STALE` | Cần cập nhật lại fixture vector Gemini trước khi push: chạy `pnpm --filter @ticketing/ai eval:fixture` rồi kiểm lại bằng `pnpm --filter @ticketing/ai eval:ci` (xem `data/kb/README.md`). |
+
 ## Kiến trúc (AI-01)
 
 | Thành phần          | File                                    | Ghi chú                                                                                                                          |
@@ -79,7 +181,7 @@ Module `src/modules/recommend/`. Mọi API trả 503 `AI_DEGRADED` khi `AI_ENABL
 
 Module `src/modules/kb/`. Dữ liệu nguồn và giấy phép: [data/kb/README.md](data/kb/README.md).
 
-- **Nguồn:** 5 tài liệu chính sách viết lại từ ADR (`data/kb/policies/*.md`) và FAQ `apps/web/src/mocks/seed/faq.json` (chỉ đọc). Nạp bằng `kb:seed`; id tài liệu tất định nên chạy lại an toàn, tài liệu không đổi thì không embed lại.
+- **Nguồn:** 12 tài liệu chính sách (`data/kb/policies/*.md`) và 12 câu FAQ trong `apps/web/src/mocks/seed/faq.json` (chỉ đọc). Nạp bằng `make seed` / `make seed-ai` (hoặc `pnpm --filter @ticketing/ai kb:seed`); id tài liệu tất định nên chạy lại an toàn, tài liệu không đổi thì không embed lại.
 - **Chunk theo mục:** mỗi tiêu đề `##` là một chunk (mục dài quá 1.200 ký tự thì tách theo đoạn văn); nguồn (`source`, `source_url`) nằm ở tài liệu.
 - **Index:** embed theo lô `EMBED_MAX_BATCH`, nghỉ ít nhất `KB_EMBED_PAUSE_MS` giữa hai lượt gọi. Embedder lỗi thì chunk vẫn được lưu với embedding rỗng và tìm được bằng `tsvector`; `POST /v1/admin/kb/reindex` bổ sung vector sau.
 - **Truy xuất** (`KbRetriever`, dùng cho chat ở AI-06): `tsvector` (`to_tsquery('simple')` nối OR, `ts_rank_cd`) và vector (cosine, chỉ so vector cùng model), mỗi nhánh 20 ứng viên, gộp bằng RRF (k = 60). Chỉ tìm tài liệu `ACTIVE` và `trusted`. Embedder lỗi (timeout, 429, breaker mở, hết ngân sách) thì tự quay về chỉ `tsvector` (`mode: "lexical"`). Câu hỏi không được ghi log.
@@ -95,30 +197,21 @@ Module `src/modules/kb/`. Dữ liệu nguồn và giấy phép: [data/kb/README.
 
 - **Đánh giá nhanh:** `eval:kb` đo hit@1/3/5 và MRR@10 cho chỉ `tsvector`, chỉ vector và RRF trên `data/kb/eval-draft.jsonl` (20 câu nháp, tổng hợp). Cần chạy `kb:seed` trước. Với `LLM_PROVIDER=mock` thì chỉ cột `tsvector` có ý nghĩa. Số liệu chính thức thuộc AI-07.
 
-## Chat RAG (AI-06)
+## Chat RAG (AI-06, AI-19)
 
-Module `src/modules/chat/`, guardrail ở `src/modules/guardrail/{pii,injection,citations}.ts`, prompt có phiên bản ở `src/prompts/chat-answer.v1.md` (nest-cli copy sang `dist/prompts`).
+Module `src/modules/chat/`, guardrail ở `src/modules/guardrail/{pii,injection,citations}.ts`, prompt có phiên bản ở `src/prompts/{chat-answer,chat-route,chat-event-answer}.v1.md` (nest-cli copy sang `dist/prompts`). Thiết kế mở rộng AI-19: [ADR-0033](../../docs/adr/0033-ai-chat-multiturn-event-context.md).
 
-`POST /v1/chat` với body `{ question, session_id? }`. Khách vãng lai gọi được; nếu có header `Authorization: Bearer` thì JWT phải hợp lệ (sai → 401). Luồng xử lý:
+`POST /v1/chat` với body `{ question, session_id?, event_id? }`. Khách vãng lai gọi được; nếu có header `Authorization: Bearer` thì JWT phải hợp lệ (sai → 401). Luồng xử lý:
 
 1. **Bỏ ký tự điều khiển** (NUL…; câu chỉ gồm khoảng trắng hoặc ký tự điều khiển trả 400), rồi **che PII một lần ở cửa vào.** Truy xuất, prompt, DB và log chỉ thấy bản đã che; `LlmClient` che thêm một lớp.
 2. **Chặn prompt injection bằng heuristic** (tiếng Việt, tiếng Anh, có dấu và không dấu). Khớp thì trả `REFUSED`/`INJECTION_SUSPECTED`, không truy xuất và không gọi LLM.
-3. **Ý định `PERSONAL_ORDER`** (A3), kiểm trên câu gốc vì che PII làm hỏng UUID. Nhận ra khi câu có UUID, hoặc "tôi + kiểm tra/tra cứu + đơn/vé", hoặc đủ từ sở hữu + đơn/vé + từ tra cứu. Trả `TEMPLATE`: khách thì `requires_login` kèm link `/login`; đã đăng nhập thì dùng công cụ chỉ đọc (AI-14, xem mục dưới). Dữ liệu cá nhân không bao giờ vào LLM.
-4. **Truy xuất `CHAT_TOP_K` đoạn và kiểm ngưỡng.** Đạt khi cosine của nhánh vector ≥ `CHAT_MIN_VECTOR_SCORE` **hoặc** độ phủ từ khóa (bỏ hư từ) ≥ `CHAT_MIN_LEXICAL_COVERAGE`. Câu có ít hơn 2 từ nội dung chỉ qua được bằng cosine. Không đạt thì trả `REFUSED`/`LOW_CONFIDENCE` kèm link `CHAT_SUPPORT_URL` (mặc định `/about#lien-he`). `confidence` = max(vector/τv, lexical/τl); đạt khi ≥ 1. Ngưỡng mặc định chưa được hiệu chỉnh (AI-07).
-5. **Gọi LLM.**
-   - Ngữ cảnh bọc trong `<context>`/`<source id="Sx">`, câu hỏi bọc trong `<question>`.
-   - `<` và `>` trong dữ liệu được đổi thành `‹` và `›`, nên dữ liệu không đóng được thẻ.
-   - LLM không được dùng tool. `temperature` = 0,1.
-6. **Hậu kiểm.**
-   - Câu trả lời trích nhãn ngoài tập đã truy xuất → `RETRIEVAL_ONLY`/`CITATION_INVALID`.
-   - Câu trả lời không có trích nguồn → `CITATION_MISSING`.
-   - Model trả `KHONG_CO_THONG_TIN` → `REFUSED`/`NO_ANSWER_IN_CONTEXT`.
-   - Có con số trong câu trả lời mà không có trong các đoạn được trích → `RETRIEVAL_ONLY`/`UNGROUNDED_NUMBER`.
-   - `links`: trang sự kiện (tài liệu có `event_id`), trang theo nguồn (`adr-0017` → `/resale`, `adr-0007` → `/tickets`) và luôn có `/about#faq`. `citations[].source_url` chỉ trả link công khai (`/…` hoặc http(s)); đường dẫn ADR nội bộ thành `null`.
-7. **LLM lỗi** (timeout, 5xx, 429, breaker mở, hết ngân sách, input quá dài) → 200 `RETRIEVAL_ONLY`, `reason` = mã lỗi, trả 2 đoạn khớp nhất kèm nguồn. AI tắt thì middleware trả 503 `AI_DEGRADED` như các API khác.
-8. **Lưu** `chat_sessions` và `chat_messages` trong một transaction. Nội dung đã che PII; lưu kèm `model` và `prompt_version` (`chat-answer.v1+<sha8>`).
-   - Session chỉ được dùng lại khi còn hạn và đúng chủ; nếu không thì tạo session mới.
-   - TTL 30 ngày tính từ lượt cuối. Job `ChatPurgeScheduler` xóa bản ghi hết hạn mỗi `CHAT_PURGE_INTERVAL_S` giây (mặc định 3600; 0 = tắt).
+3. **Ý định cá nhân tầng 1 (`PERSONAL_ORDER`, A3)** kiểm trên câu gốc (vì che PII làm hỏng UUID). Nhận ra khi có UUID, mẫu _"tôi + kiểm tra/tra cứu + đơn/vé"_, mẫu tiếng Việt tự nhiên (_"tôi đang có vé nào"_, _"liệt kê vé của tôi"_), hoặc đủ sở hữu + bản ghi + tra cứu (trừ câu hỏi hướng dẫn vị trí hiển thị vé điện tử chung). Khách thì `LOGIN_REQUIRED` kèm `/login`; đã đăng nhập thì gọi công cụ chỉ đọc AI-14, kết quả không vào LLM.
+4. **Hội thoại nhiều lượt & Router 1 lượt (AI-19):** khi phiên có lịch sử (`CHAT_HISTORY_TURNS`, mặc định 4 cặp, lọc bỏ `[TOOL_RESULT:%`), hoặc có `event_id`, hoặc câu có dấu hiệu hỏi sự kiện, hoặc lượt 1 trượt FAQ có ngôi thứ nhất → gọi `chat-route.v1.md` (`purpose="intent"`, `temperature=0`, JSON kiểm `zod.strict()`) để phân loại `PUBLIC_FAQ | EVENT_INFO | PERSONAL_TICKETS | PERSONAL_ORDER | OUT_OF_SCOPE` và viết lại câu hỏi độc lập. Router lỗi/timeout/injection thì hạ cấp êm về câu hỏi gốc.
+5. **Nhánh sự kiện (`EVENT_INFO`, AI-19):** gọi REST catalog công khai (`getEvent` kèm `venue.capacity` + `listProducts`, hoặc `searchEvents` khi không có `event_id`). Prompt `chat-event-answer.v1.md` tách `<event_facts>` và `<event_description>` (untrusted); hậu kiểm số `UNGROUNDED_NUMBER`, LLM lỗi thì trả `RETRIEVAL_ONLY` có cấu trúc kèm link `/events/:id`.
+6. **Nhánh FAQ — Truy xuất `CHAT_TOP_K` đoạn và kiểm ngưỡng.** Đạt khi cosine nhánh vector ≥ `CHAT_MIN_VECTOR_SCORE` **hoặc** độ phủ từ khóa ≥ `CHAT_MIN_LEXICAL_COVERAGE`. Không đạt thì trả `REFUSED`/`LOW_CONFIDENCE` kèm `CHAT_SUPPORT_URL`.
+7. **Gọi LLM (FAQ):** ngữ cảnh bọc `<context>`/`<source id="Sx">`, câu hỏi bọc `<question>` (neutralize `<`/`>`), `temperature = 0,1`, không dùng tool. Hậu kiểm trích nguồn (`CITATION_INVALID`/`CITATION_MISSING`), `KHONG_CO_THONG_TIN` (`NO_ANSWER_IN_CONTEXT`), và số liệu (`UNGROUNDED_NUMBER`).
+8. **LLM lỗi** (timeout, 5xx, 429, breaker mở, hết ngân sách, input quá dài) → 200 `RETRIEVAL_ONLY` kèm nguồn/tóm tắt sự kiện. AI tắt thì middleware trả 503 `AI_DEGRADED`.
+9. **Lưu** `chat_sessions` và `chat_messages` (đã che PII, TTL 30 ngày, `ChatPurgeScheduler` dọn định kỳ). Session chỉ dùng lại khi còn hạn và đúng chủ.
 
 Log và metric chỉ chứa mã (intent, mode, reason), không chứa văn bản hỏi hay đáp.
 
@@ -176,49 +269,26 @@ Module `src/modules/search/`, prompt có phiên bản ở `src/prompts/search-pa
 
 Không lưu và không log câu tìm kiếm. Log chỉ ghi `mode`, `reason`, tên các trường có giá trị và độ trễ. Đánh giá độ khớp bộ lọc trên 30 câu tổng hợp: `pnpm --filter @ticketing/ai eval:search`, kết quả ở `docs/test-reports/ai-search-eval.md`.
 
-## Chạy local
-
-```bash
-make up                                        # từ thư mục gốc; gồm postgres-ai + migrate ai_db
-cp services/ai/.env.example services/ai/.env   # không commit .env
-pnpm --filter @ticketing/ai dev
-curl localhost:3010/health/ready
-curl localhost:8000/api/ai/v1/status           # qua Kong
-```
-
-**Chế độ provider:**
-
-- Mặc định `LLM_PROVIDER=mock`: không gọi mạng, không cần khóa. Test, CI và load test luôn dùng mock; khi `NODE_ENV=test` mà chọn provider khác, env schema từ chối.
-- Dùng Gemini thật: đặt `LLM_PROVIDER=gemini` và **một** trong hai biến sau trong `.env` (không commit):
-  - `GEMINI_API_KEY`;
-  - `GEMINI_API_KEY_FILE`: đường dẫn tới file chứa khóa.
-
-Kiểm tra khóa thật (người giữ khóa tự chạy):
-
-```bash
-LLM_PROVIDER=gemini GEMINI_API_KEY_FILE=/path/to/gemini.key pnpm --filter @ticketing/ai smoke:llm
-```
-
-Lệnh này chỉ in model, số token, độ trễ và số chiều embedding. Nó không in khóa, prompt hay câu trả lời, và không ghi DB.
-
 ## Lệnh
 
-| Lệnh                      | Việc                                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------------- |
-| `dev` / `build` / `start` | chạy watch / biên dịch / chạy bản build                                                           |
-| `lint` / `typecheck`      | ESLint / tsc                                                                                      |
-| `test`                    | unit (`src/**/*.spec.ts`), chỉ dùng Mock                                                          |
-| `test:int`                | integration, Testcontainers với image pgvector đã ghim (cần Docker)                               |
-| `test:conc`               | concurrency (`test/concurrency/*.conc-spec.ts`)                                                   |
-| `openapi:export`          | ghi `openapi.json` (commit file này)                                                              |
-| `smoke:llm`               | gọi Gemini thật một lần (cần khóa; không chạy trong CI)                                           |
-| `reco:rebuild`            | chạy một lượt job tính sẵn gợi ý (cần `DATABASE_URL`)                                             |
-| `eval:reco`               | đánh giá recommender offline (`--dataset synthetic\|uci`, AI-04)                                  |
-| `kb:seed`                 | nạp tài liệu chính sách + FAQ vào kho tri thức (cần `DATABASE_URL`; `--reindex` embed lại tất cả) |
-| `eval:kb`                 | hit@k / MRR trên tập câu nháp (`--cases`, `--out`; AI-05)                                         |
-| `eval:rag`                | đánh giá RAG đầy đủ trên bộ câu AI-07 (`--out`, `--sheet-dir`, `--from --grades`)                 |
-| `eval:search`             | độ khớp bộ lọc tìm kiếm ngôn ngữ tự nhiên so với tìm từ khóa (`--out`, `--pause-ms`; AI-13)       |
-| `prisma:migrate:create`   | `prisma migrate dev --create-only --name <mô_tả>`, rồi sửa SQL                                    |
+| Lệnh                      | Việc                                                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `dev` / `build` / `start` | chạy watch / biên dịch / chạy bản build                                                                    |
+| `lint` / `typecheck`      | ESLint / tsc                                                                                               |
+| `test`                    | unit (`src/**/*.spec.ts`), chỉ dùng Mock                                                                   |
+| `test:int`                | integration, Testcontainers với image pgvector đã ghim (cần Docker)                                        |
+| `test:conc`               | concurrency (`test/concurrency/*.conc-spec.ts`)                                                            |
+| `openapi:export`          | ghi `openapi.json` (commit file này)                                                                       |
+| `smoke:llm`               | gọi Gemini thật một lần (cần khóa; không chạy trong CI)                                                    |
+| `reco:rebuild`            | chạy một lượt job tính sẵn gợi ý (cần `DATABASE_URL`)                                                      |
+| `eval:reco`               | đánh giá recommender offline (`--dataset synthetic\|uci`, AI-04)                                           |
+| `kb:seed`                 | nạp tài liệu chính sách + FAQ vào kho tri thức (cần `DATABASE_URL`; `--reindex` embed lại tất cả)          |
+| `eval:kb`                 | hit@k / MRR trên tập câu nháp (`--cases`, `--out`; AI-05)                                                  |
+| `eval:rag`                | đánh giá RAG đầy đủ trên bộ câu AI-07 (`--out`, `--sheet-dir`, `--from --grades`)                          |
+| `eval:fixture`            | sinh/cập nhật `data/kb/embeddings.fixture.json` (tái sử dụng vector cũ; `--fresh` để tạo lại toàn bộ)      |
+| `eval:ci`                 | chạy gate đánh giá RAG trong CI bằng fixture vector + LLM Mock, đối chiếu `data/kb/eval-gate.json` (AI-12) |
+| `eval:search`             | độ khớp bộ lọc tìm kiếm ngôn ngữ tự nhiên so với tìm từ khóa (`--out`, `--pause-ms`; AI-13)                |
+| `prisma:migrate:create`   | `prisma migrate dev --create-only --name <mô_tả>`, rồi sửa SQL                                             |
 
 ## Metric
 

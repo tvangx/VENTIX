@@ -133,6 +133,29 @@ async function ensureOrganizerApplication(user, companyName) {
   return expect(res, [200, 201], `hồ sơ ${companyName}`);
 }
 
+/** PNG 1x1 hợp lệ (đúng magic bytes) dùng làm giấy phép mẫu; identity bắt buộc có giấy phép trước khi duyệt. */
+const LICENSE_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "base64",
+);
+async function ensureLicense(user, application) {
+  const form = new FormData();
+  form.set("doc_type", "BUSINESS_LICENSE");
+  form.set("file", new Blob([LICENSE_PNG], { type: "image/png" }), "seed-license.png");
+  const response = await fetch(
+    `${urls.identity}/v1/organizer-applications/${application.id}/documents`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${user.token}`,
+        "idempotency-key": detId(`license:${application.id}`),
+      },
+      body: form,
+    },
+  );
+  if (![200, 201].includes(response.status)) fail(`tải giấy phép mẫu: HTTP ${response.status}`);
+}
+
 function psqlIdentity(sql) {
   const base = (
     env.SEED_COMPOSE_ARGS ??
@@ -181,7 +204,11 @@ async function publishEvents(messages) {
   await producer.connect();
   try {
     for (const m of messages) {
-      const message = newMessage(m.type, m.data, { tenant_id: m.tenant, trace_id: "seed-roles" });
+      const message = newMessage(m.type, m.data, {
+        tenant_id: m.tenant,
+        trace_id: "seed-roles",
+        version: m.version,
+      });
       parseMessage(message); // fail-fast nếu lệch hợp đồng
       await producer.send({
         topic: topicOf[m.type],
@@ -193,6 +220,8 @@ async function publishEvents(messages) {
     await producer.disconnect();
   }
 }
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function waitFor(label, fn, ms = 45000) {
   const end = Date.now() + ms;
@@ -213,8 +242,18 @@ async function main() {
   const staff = await ensureUser(accounts.staff);
 
   console.log("2) Organizer: một đã duyệt, một chờ duyệt");
-  const application = await ensureOrganizerApplication(orgUser, "Ventix Demo Organizer");
+  const created = await ensureOrganizerApplication(orgUser, "Ventix Demo Organizer");
+  // Idempotency-Key trả lại bản ghi cũ (status/version lúc tạo), nên đọc trạng thái hiện tại trước khi duyệt.
+  const application = expect(
+    await call(urls.identity, "GET", `/v1/organizer-applications/${created.id}`, {
+      token: orgUser.token,
+    }),
+    [200],
+    "đọc hồ sơ organizer",
+  );
   if (application.status === "PENDING") {
+    if (!application.documents?.some((d) => d.doc_type === "BUSINESS_LICENSE"))
+      await ensureLicense(orgUser, application); // duyệt cần giấy phép (LICENSE_REQUIRED)
     expect(
       await call(urls.identity, "PATCH", `/v1/admin/organizer-applications/${application.id}`, {
         token: admin.token,
@@ -271,6 +310,20 @@ async function main() {
       confirmed_at: new Date(now - 2 * hour).toISOString(),
     },
   });
+  const paymentOf = (name, amount) => ({
+    type: "PaymentSucceeded",
+    key: detId(`${name}:payment`),
+    tenant: organizerId,
+    data: {
+      payment_id: detId(`${name}:payment`),
+      purpose: "ORDER",
+      order_id: detId(name),
+      amount_vnd: amount,
+      provider: "MOCK",
+      provider_txn_id: `SEED-${detId(`${name}:txn`).slice(0, 8)}`,
+      paid_at: new Date(now - 2 * hour).toISOString(),
+    },
+  });
   const ticketsOf = async (eventId) => {
     const res = await call(urls.ticket, "GET", "/v1/tickets?limit=100", { token: buyer.token });
     expect(res, [200], "danh sách vé của buyer");
@@ -281,6 +334,7 @@ async function main() {
     await publishEvents([
       {
         type: "EventApproved",
+        version: 2, // booking/payment chỉ nhận snapshot v2 (T-203)
         key: liveEvent,
         tenant: organizerId,
         data: {
@@ -299,6 +353,7 @@ async function main() {
       },
       {
         type: "EventApproved",
+        version: 2,
         key: endedEvent,
         tenant: organizerId,
         data: {
@@ -315,6 +370,17 @@ async function main() {
           sale_phases: phases(now - 72 * hour, now - 48 * hour),
         },
       },
+    ]);
+    // Finance cần snapshot sự kiện (EventApproved) và nhà cung cấp thanh toán (PaymentSucceeded) TRƯỚC OrderConfirmed;
+    // phát liền nhau thì finance retry hết lượt rồi vào DLQ. Booking-payment-saga sẽ đưa PaymentSucceeded của đơn
+    // seed vào DLQ ("Payment order not visible yet") vì đơn không tồn tại trong booking_db: bỏ qua mục đó ở /admin/dlq.
+    await sleep(3000);
+    await publishEvents([
+      paymentOf("order:live", 3 * 100000),
+      paymentOf("order:ended", 2 * 200000),
+    ]);
+    await sleep(3000);
+    await publishEvents([
       orderOf("order:live", liveEvent, classId, 3, 100000),
       orderOf("order:ended", endedEvent, endedClass, 2, 200000),
     ]);

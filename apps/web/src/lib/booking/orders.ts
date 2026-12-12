@@ -93,7 +93,8 @@ export function lastResaleOrderId(): string | null {
 type PaymentTarget = { order_id: string } | { resale_order_id: string };
 
 /**
- * Mở cổng thanh toán, trả về địa chỉ cần chuyển tới (null với MockAdapter: kết quả tự về sau vài giây).
+ * Mở cổng thanh toán, trả về địa chỉ cần chuyển tới (null với MockAdapter cũ: kết quả tự về sau vài giây;
+ * với cổng giả tương tác của ADR-0035 là trang thanh toán giả để người trình bày chọn kết quả).
  * Lượt trước còn dang dở thì mở lại đúng lượt đó; lượt trước thất bại thì tạo lượt mới.
  */
 async function openPayment(target: PaymentTarget, id: string): Promise<string | null> {
@@ -118,7 +119,7 @@ async function openPayment(target: PaymentTarget, id: string): Promise<string | 
     if (toProblem(error)?.code !== "PAYMENT_ALREADY_ACTIVE" || !opened) throw error;
     url = await post(opened);
   }
-  return provider === "MOCK" ? null : gatewayUrl(url);
+  return provider === "MOCK" ? mockGatewayUrl(url) : gatewayUrl(url);
 }
 
 /** Thanh toán đơn mua vé/merch. */
@@ -132,6 +133,19 @@ export function startResalePayment(resaleOrderId: string): Promise<string | null
   sessionStorage.setItem(LAST_PAYMENT_KIND_KEY, "resale");
   sessionStorage.setItem(LAST_RESALE_ORDER_KEY, resaleOrderId);
   return openPayment({ resale_order_id: resaleOrderId }, resaleOrderId);
+}
+
+const MOCK_GATEWAY_PATH = "/v1/mock-gateway/paymentv2/vpcpay.html";
+
+/** Trang thanh toán của cổng giả (ADR-0035); địa chỉ khác (MockAdapter cũ dùng mock.invalid) thì không chuyển trang. */
+export function mockGatewayUrl(value: string): string | null {
+  const url = new URL(value);
+  const ok =
+    (url.protocol === "http:" || url.protocol === "https:") &&
+    url.pathname.endsWith(MOCK_GATEWAY_PATH) &&
+    !url.username &&
+    !url.password;
+  return ok ? url.href : null;
 }
 
 const GATEWAYS = ["https://sandbox.vnpaytest.vn", "https://sandbox.vnpayment.vn"];

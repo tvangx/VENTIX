@@ -582,7 +582,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Payment not refundable, snapshot not ready or invalid refund state */
+            /** @description Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -591,6 +591,13 @@ export interface operations {
             };
             /** @description Idempotency-Key reused for a different request */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -679,7 +686,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Payment not refundable, snapshot not ready or invalid refund state */
+            /** @description Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -688,6 +695,13 @@ export interface operations {
             };
             /** @description Idempotency-Key reused for a different request */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -750,7 +764,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Payment not refundable, snapshot not ready or invalid refund state */
+            /** @description Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -759,6 +773,13 @@ export interface operations {
             };
             /** @description Idempotency-Key reused for a different request */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -820,7 +841,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Payment not refundable, snapshot not ready or invalid refund state */
+            /** @description Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -829,6 +850,13 @@ export interface operations {
             };
             /** @description Idempotency-Key reused for a different request */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -915,7 +943,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Payment not refundable, snapshot not ready or invalid refund state */
+            /** @description Payment not refundable, snapshot not ready, invalid refund state, or REFUND_BLOCKED_RESOLD_TICKET (a ticket of the order was resold or is listed for resale) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -924,6 +952,13 @@ export interface operations {
             };
             /** @description Idempotency-Key reused for a different request */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REFUND_CHECK_UNAVAILABLE: resale state of the order could not be verified */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -47,6 +47,15 @@ class ChatBody {
   @IsOptional()
   @IsUUID()
   session_id?: string;
+
+  @ApiPropertyOptional({
+    format: "uuid",
+    description:
+      "Optional public event id currently viewed by the caller (AI-19); enables answering event schedule, venue, capacity, ticket classes and merch",
+  })
+  @IsOptional()
+  @IsUUID()
+  event_id?: string;
 }
 
 class FeedbackBody {
@@ -95,7 +104,7 @@ class ChatResponse {
   session_id!: string;
   @ApiProperty({ format: "uuid", description: "Stored assistant message id" })
   message_id!: string;
-  @ApiProperty({ enum: ["PUBLIC_FAQ", "PERSONAL_ORDER", "OUT_OF_SCOPE"] })
+  @ApiProperty({ enum: ["PUBLIC_FAQ", "EVENT_INFO", "PERSONAL_ORDER", "OUT_OF_SCOPE"] })
   intent!: string;
   @ApiProperty({
     enum: ["LLM", "RETRIEVAL_ONLY", "REFUSED", "TEMPLATE"],
@@ -176,6 +185,7 @@ export class ChatController {
       sessionId: body.session_id ?? null,
       userId: auth?.userId ?? null,
       accessToken: auth?.accessToken ?? null,
+      eventId: body.event_id ?? null,
     });
   }
 

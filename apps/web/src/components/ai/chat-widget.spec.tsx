@@ -160,3 +160,97 @@ it("ô nhập là textarea: Shift+Enter xuống dòng, Enter để gửi và t�
   expect(textbox.value).toBe("");
   expect(scrollBox.scrollTop).toBe(420);
 });
+
+it("AI-19: trên trang sự kiện /events/:id tự gửi kèm event_id vào POST /v1/chat", async () => {
+  const bodies: unknown[] = [];
+  mockServer.use(
+    http.post(`*${API_BASE_URL}${AI_PREFIX}/v1/chat`, async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({
+        session_id: crypto.randomUUID(),
+        message_id: crypto.randomUUID(),
+        intent: "EVENT_INFO",
+        answer_mode: "LLM",
+        answer: "Sự kiện diễn ra lúc 19:30 tại Nhà hát Lớn.",
+        citations: [],
+        links: [],
+        requires_login: false,
+        confidence: 1,
+        reason: null,
+        retrieval_mode: null,
+        model: "mock-llm",
+        prompt_version: "chat-event-answer.v1+00000000",
+      });
+    }),
+  );
+  window.localStorage.setItem("ventix.ai.chat_notice.v1", "1");
+  const eventId = "11111111-1111-4111-8111-111111111111";
+  const user = userEvent.setup();
+  renderApp(`/events/${eventId}`);
+  await user.click(await screen.findByRole("button", { name: "Hỏi trợ lý" }));
+  await ask(user, "Sự kiện này diễn ra mấy giờ?");
+
+  expect(await screen.findByText(/19:30 tại Nhà hát Lớn/)).toBeTruthy();
+  expect(bodies).toEqual([{ question: "Sự kiện này diễn ra mấy giờ?", event_id: eventId }]);
+});
+
+it("ẩn nhãn [S1][S2], dọn khoảng trắng thừa và không lặp tiêu đề FAQ trong danh sách Nguồn", async () => {
+  mockServer.use(
+    http.post(`*${API_BASE_URL}${AI_PREFIX}/v1/chat`, () =>
+      HttpResponse.json({
+        session_id: crypto.randomUUID(),
+        message_id: crypto.randomUUID(),
+        intent: "PUBLIC_FAQ",
+        answer_mode: "LLM",
+        answer:
+          "Bạn có thể bán lại vé trên nền tảng VENTIX [S1][S2]. Trần giá 120% [S1, S4], phí sàn 5% [S3].",
+        citations: [
+          {
+            label: "S1",
+            chunk_id: "00000000-0000-4000-8000-000000000001",
+            document_id: "00000000-0000-4000-9000-000000000001",
+            title: "Chính sách sàn bán lại vé",
+            heading: "Đăng bán lại vé",
+            source: "adr-0017",
+            source_url: null,
+          },
+          {
+            label: "S2",
+            chunk_id: "00000000-0000-4000-8000-000000000002",
+            document_id: "00000000-0000-4000-9000-000000000002",
+            title: "Tôi không đi được, có bán lại vé được không?",
+            heading: "Tôi không đi được, có bán lại vé được không?",
+            source: "faq",
+            source_url: "/about#faq",
+          },
+        ],
+        links: [],
+        requires_login: false,
+        confidence: 2,
+        reason: null,
+        retrieval_mode: "hybrid",
+        model: "mock-llm",
+        prompt_version: "chat-answer.v1+00000000",
+      }),
+    ),
+  );
+  window.localStorage.setItem("ventix.ai.chat_notice.v1", "1");
+  const user = userEvent.setup();
+  const dialog = await openChat(user);
+  await ask(user, "Tôi muốn bán lại vé");
+
+  expect(
+    await within(dialog).findByText(
+      "Bạn có thể bán lại vé trên nền tảng VENTIX. Trần giá 120%, phí sàn 5%.",
+    ),
+  ).toBeTruthy();
+  const sources = within(dialog).getByRole("list", { name: "Nguồn trích dẫn" });
+  const items = within(sources)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+  expect(items).toEqual([
+    "•Chính sách sàn bán lại vé: Đăng bán lại vé",
+    "•Tôi không đi được, có bán lại vé được không?",
+  ]);
+  expect(dialog.textContent).not.toMatch(/\[S\d+/);
+});

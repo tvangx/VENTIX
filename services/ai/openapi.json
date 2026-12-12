@@ -1274,6 +1274,11 @@
             "type": "string",
             "format": "uuid",
             "description": "Session from a previous answer. Unknown, expired or someone else's session starts a new one"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional public event id currently viewed by the caller (AI-19); enables answering event schedule, venue, capacity, ticket classes and merch"
           }
         },
         "required": ["question"]
@@ -1343,7 +1348,7 @@
           },
           "intent": {
             "type": "string",
-            "enum": ["PUBLIC_FAQ", "PERSONAL_ORDER", "OUT_OF_SCOPE"]
+            "enum": ["PUBLIC_FAQ", "EVENT_INFO", "PERSONAL_ORDER", "OUT_OF_SCOPE"]
           },
           "answer_mode": {
             "type": "string",
