@@ -132,3 +132,5 @@ Tạo thanh toán ngay sau checkout có thể trả `409 ORDER_NOT_READY` trong 
 | `409 ORDER_NOT_READY` khi tạo payment            | Đơn chưa sang `AWAITING_PAYMENT`; thử lại sau 1–2 giây.                                                                            |
 | Tạo payout báo `503 BANK_ENCRYPTION_UNAVAILABLE` | Container finance thiếu `FINANCE_BANK_ENCRYPTION_KEYS`/`FINANCE_BANK_ACTIVE_KEY_ID`: chạy compose với đúng `--env-file` của stack. |
 | Màn "Luồng tiền" không thấy trong menu           | `demo_tools:false`, hoặc tài khoản không phải ADMIN toàn nền tảng.                                                                 |
+| Sổ cái có `PROVIDER_RECEIVABLE (MOMO)`           | Tiền của đơn `make seed-roles` (không qua cổng); không tính vào đối soát `MOCK`. Xem [hướng dẫn thử tay](manual-test-by-role.md).  |
+| DB mới seed đã báo "LỆCH: sổ cái còn phải thu"   | DB được seed bằng `seed-roles` cũ (1.400.000đ ghi ở `MOCK`). Sổ cái không sửa được; chỉ DB mới hết lệch.                           |
