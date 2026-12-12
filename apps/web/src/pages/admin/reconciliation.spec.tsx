@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { DEMO_USERS, issueAccessToken, state } from "@/mocks/db";
@@ -181,6 +182,47 @@ describe("trang Đối soát", () => {
     await waitFor(() => expect(state.finance.settlements).toHaveLength(1));
     const sent = state.finance.settlements[0]?.period_end ?? "";
     expect(new Date(sent).getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  function gatewayMode(mode: "mock" | "vnpay") {
+    mockServer.use(
+      http.get("*/payment/v1/gateway-info", () =>
+        HttpResponse.json({ mode, mock_flow: null, demo_tools: false }),
+      ),
+    );
+  }
+  const providerSelect = async () =>
+    (await screen.findByLabelText("Cổng thanh toán")) as HTMLSelectElement;
+
+  it("cổng đang chạy mock thì mặc định chọn MOCK và ghi nhận đúng cổng đó", async () => {
+    gatewayMode("mock");
+    configurePlatformAccount();
+    state.finance.providerReceivable = 1_000_000;
+    const user = userEvent.setup();
+    asAdmin();
+    const select = await providerSelect();
+    await waitFor(() => expect(select.value).toBe("MOCK"));
+    await user.type(screen.getByLabelText("Số tiền (VND)"), "1000");
+    await user.type(screen.getByLabelText("Mã giao dịch ngân hàng"), "MOCK-1");
+    await user.type(screen.getByLabelText("Cuối kỳ đối soát"), "2026-11-30");
+    await user.click(screen.getByRole("button", { name: "Ghi nhận tiền đã về" }));
+    await waitFor(() => expect(state.finance.settlements).toHaveLength(1));
+    expect(state.finance.settlements[0]?.provider).toBe("MOCK");
+  });
+
+  it("cổng VNPay thì mặc định VNPAY; lựa chọn tay được giữ nguyên", async () => {
+    gatewayMode("vnpay");
+    const user = userEvent.setup();
+    asAdmin();
+    const select = await providerSelect();
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Ghi nhận tiền đã về" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    expect(select.value).toBe("VNPAY");
+    await user.selectOptions(select, "MOMO");
+    expect(select.value).toBe("MOMO");
   });
 
   it("báo khi chưa cấu hình tài khoản sàn và khi máy chủ thiếu khóa mã hóa", async () => {

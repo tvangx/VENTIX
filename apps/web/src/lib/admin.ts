@@ -207,6 +207,70 @@ export function useReconciliationDiscrepancies(runId: string) {
   });
 }
 
+export type ReconciliationDiscrepancy = NonNullable<
+  Awaited<
+    ReturnType<typeof paymentApi.get<"/v1/admin/payment-reconciliation/runs/{id}/discrepancies">>
+  >["items"]
+>[number];
+
+/** Số request chi tiết đợt chạy song song khi gom chênh lệch. */
+const RUN_FETCH_CONCURRENCY = 6;
+
+/**
+ * Mọi chênh lệch payment còn `OPEN`, mới phát hiện trước. API chỉ liệt kê theo đợt (đợt phát hiện lần đầu),
+ * nên phải đi hết các trang đợt rồi hỏi từng đợt có lệch. Chênh lệch của đợt đã xong không đổi loại hay
+ * trạng thái xử lý (quét lại chỉ tăng `seen_count`), nên cache theo đợt: lần sau chỉ hỏi đợt mới.
+ */
+export function useOpenPaymentDiscrepancies() {
+  const account = useAccount();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: ["admin", account, "gateway-reconciliation", "open-discrepancies"],
+    queryFn: async () => {
+      const runs = await allPages(async (cursor) => {
+        const page = await paymentApi.get("/v1/admin/payment-reconciliation/runs", {
+          query: { cursor, limit: 100 },
+        });
+        return { items: page.items ?? [], next_cursor: page.next_cursor ?? null };
+      });
+      // Đợt đang chạy hoặc bị hủy giữa chừng có thể đã ghi chênh lệch mà bộ đếm `mismatched` còn 0.
+      const pending = runs.filter((run) => run.status !== "COMPLETED" || (run.mismatched ?? 0) > 0);
+      const found: ReconciliationDiscrepancy[][] = [];
+      let next = 0;
+      const worker = async () => {
+        while (next < pending.length) {
+          const index = next++;
+          const run = pending[index]!;
+          found[index] = await queryClient.fetchQuery({
+            // Ngoài tiền tố "admin" để thao tác admin không xóa hiệu lực cache của các đợt đã xong.
+            queryKey: ["reconciliation-run-rows", account, run.id],
+            queryFn: () =>
+              allPages(async (cursor) => {
+                const page = await paymentApi.get(
+                  "/v1/admin/payment-reconciliation/runs/{id}/discrepancies",
+                  { path: { id: run.id! }, query: { cursor, limit: 100 } },
+                );
+                return { items: page.items ?? [], next_cursor: page.next_cursor ?? null };
+              }),
+            staleTime: run.status === "RUNNING" ? 0 : Infinity,
+            gcTime: Infinity,
+          });
+        }
+      };
+      await Promise.all(Array.from({ length: RUN_FETCH_CONCURRENCY }, worker));
+      // Mỗi (giao dịch, loại lệch) chỉ tính một lần dù xuất hiện ở nhiều đợt.
+      const unique = new Map<string, ReconciliationDiscrepancy>();
+      for (const row of found.flat()) {
+        if (row.resolution === "OPEN") unique.set(`${row.payment_id}:${row.kind}`, row);
+      }
+      return [...unique.values()].sort((a, b) =>
+        (b.created_at ?? "").localeCompare(a.created_at ?? ""),
+      );
+    },
+    refetchInterval: 30_000,
+  });
+}
+
 /** Chạy đối soát ngay (bất đồng bộ, 202). Mỗi lần bấm một Idempotency-Key mới. */
 export const useRunReconciliation = () =>
   useAdminAction(() =>

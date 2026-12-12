@@ -16,9 +16,14 @@ import {
   type Clawback,
   type SettlementInput,
 } from "@/lib/finance/payouts";
+import { useGatewayInfo } from "@/lib/money-flow-demo";
 import { TextField } from "../organizer/wizard/form-parts";
 import { AdminPage } from "./admin-layout";
-import { FinanceDiscrepancies, GatewayReconciliation } from "./gateway-reconciliation";
+import {
+  FinanceDiscrepancies,
+  GatewayReconciliation,
+  OpenPaymentDiscrepancies,
+} from "./gateway-reconciliation";
 
 // Đối soát (T-406): ghi nhận tiền cổng thanh toán đã về ngân hàng sàn, và thu công nợ từ ban tổ chức
 // (hoàn tiền phát sinh sau khi đã quyết toán). Số tiền nhập là số nguyên VND dương.
@@ -96,7 +101,10 @@ export function AdminReconciliationPage() {
         ) : tab === "gateway" ? (
           <GatewayReconciliation />
         ) : (
-          <FinanceDiscrepancies />
+          <>
+            <OpenPaymentDiscrepancies />
+            <FinanceDiscrepancies />
+          </>
         )}
       </div>
     </AdminPage>
@@ -111,7 +119,12 @@ function Settlements() {
   const record = useRecordSettlement();
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
   const receivable = vnd(overview.data?.ledger.provider_receivable_vnd);
-  const [provider, setProvider] = useState<SettlementInput["provider"]>("VNPAY");
+  // Mặc định theo chế độ cổng của payment-service (ADR-0035); người dùng đã chọn thì giữ lựa chọn đó.
+  const gateway = useGatewayInfo();
+  const [chosen, setProvider] = useState<SettlementInput["provider"]>();
+  const provider = chosen ?? (gateway.data?.mode === "mock" ? "MOCK" : "VNPAY");
+  // Chưa biết chế độ cổng thì chưa cho ghi, tránh ghi nhầm cổng mặc định.
+  const providerUnknown = chosen === undefined && gateway.isPending;
   const [amount, setAmount] = useState("");
   const [fee, setFee] = useState("");
   const [reference, setReference] = useState("");
@@ -120,6 +133,7 @@ function Settlements() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (providerUnknown) return;
     const parsed = parseVndInput(amount);
     const found: Record<string, string> = {};
     if (!parsed) found.amount = AMOUNT_ERROR;
@@ -223,7 +237,11 @@ function Settlements() {
               {financeErrorMessage(record.error)}
             </Alert>
           ) : null}
-          <Button type="submit" className="self-start" disabled={record.isPending}>
+          <Button
+            type="submit"
+            className="self-start"
+            disabled={record.isPending || providerUnknown}
+          >
             {record.isPending ? "Đang ghi…" : "Ghi nhận tiền đã về"}
           </Button>
         </div>
