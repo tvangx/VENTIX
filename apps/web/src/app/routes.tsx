@@ -83,7 +83,7 @@ export const routes: RouteObject[] = guarded([
           Component: (await import("@/pages/organizer/organizer-layout")).OrganizerLayout,
         }),
         children: guarded([
-          { index: true, element: <Navigate to="events" replace /> },
+          { index: true, element: <Navigate to="dashboard" replace /> },
           {
             path: "events",
             lazy: async () => ({

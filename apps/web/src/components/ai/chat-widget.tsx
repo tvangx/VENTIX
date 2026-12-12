@@ -20,6 +20,7 @@ import {
 } from "@/lib/ai/client";
 import { matchFaq } from "@/lib/ai/faq-fallback";
 import { loginPathFor } from "@/lib/auth/redirect";
+import { useDraftState } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 import type { SeedFaqItem } from "@/mocks/seed";
 import { AiBoundary } from "./ai-boundary";
@@ -240,7 +241,7 @@ function ChatWidgetInner() {
   const [open, setOpen] = useState(false);
   const [accepted, setAccepted] = useState(readAccepted);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useDraftState("chat", "");
   const [pending, setPending] = useState(false);
   const sessionId = useRef<string | null>(null);
   const nextId = useRef(0);
@@ -331,7 +332,7 @@ function ChatWidgetInner() {
         type="button"
         aria-expanded={false}
         onClick={() => setOpen(true)}
-        className="fixed bottom-24 left-4 z-40 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-secondary px-5 font-bold text-secondary-foreground shadow-[0_14px_30px_-12px_rgb(0_0_0/0.55)] outline-none transition-transform hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-ring md:left-8"
+        className="pointer-events-auto inline-flex shrink-0 h-12 cursor-pointer items-center gap-2 rounded-full bg-secondary px-5 font-bold text-secondary-foreground shadow-[0_14px_30px_-12px_rgb(0_0_0/0.55)] outline-none transition-transform hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-ring"
       >
         <MessageCircle aria-hidden="true" className="size-5" />
         Hỏi trợ lý
@@ -343,7 +344,8 @@ function ChatWidgetInner() {
     <section
       role="dialog"
       aria-labelledby={titleId}
-      className="fixed bottom-4 left-4 z-50 flex max-h-[min(36rem,calc(100vh-2rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.25rem] border border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)] md:bottom-8 md:left-8"
+      data-chat="panel"
+      className="pointer-events-auto flex max-h-[36rem] min-h-0 w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.25rem] border border-foreground/10 bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)]"
     >
       <header className="flex items-center justify-between gap-3 bg-secondary px-4 py-3 text-secondary-foreground">
         <h2 id={titleId} className="m-0 text-lg font-extrabold">
@@ -430,7 +432,7 @@ function ChatWidgetInner() {
   );
 }
 
-/** Nút mở trợ lý + khung chat, gắn ở layout chung. */
+/** Nút mở trợ lý + khung chat, gắn trong cột nút nổi của layout chung. */
 export function ChatWidget() {
   return (
     <AiBoundary>

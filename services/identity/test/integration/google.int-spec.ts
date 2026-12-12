@@ -24,6 +24,13 @@ describe("S-103 Google OAuth state and account flow", () => {
       .get("/v1/auth/google/callback")
       .query({ state, code: "test-code" })
       .set("Cookie", cookie);
+  const failedWith = (code: string) =>
+    `http://localhost:5173/auth/callback?provider=google&error=${code}`;
+  const expectFailure = async (res: request.Test, code: string) => {
+    const failed = await res.expect(302);
+    expect(failed.headers.location).toBe(failedWith(code));
+    expect(String(failed.headers["set-cookie"] ?? "")).not.toMatch(/ventix_refresh=[^;]/);
+  };
   const identity = {
     sub: "google-user",
     email: "google@example.test",
@@ -48,21 +55,28 @@ describe("S-103 Google OAuth state and account flow", () => {
       (await context.db.pool.query("SELECT count(*)::int AS count FROM oauth_accounts")).rows[0]
         .count,
     ).toBe(1);
-    await callback(url.searchParams.get("state")!, responseCookie(begin, "ventix_oauth")).expect(
-      401,
+    await expectFailure(
+      callback(url.searchParams.get("state")!, responseCookie(begin, "ventix_oauth")),
+      "OAUTH_STATE_INVALID",
     );
   });
 
   it("rejects a missing/wrong browser cookie, expired state and altered state", async () => {
     const begin = await start().expect(200);
     const state = new URL(begin.body.authorization_url).searchParams.get("state")!;
-    await callback(state, "ventix_oauth=wrong").expect(401);
-    await callback("wrong", responseCookie(begin, "ventix_oauth")).expect(401);
+    await expectFailure(callback(state, "ventix_oauth=wrong"), "OAUTH_STATE_INVALID");
+    await expectFailure(
+      callback("wrong", responseCookie(begin, "ventix_oauth")),
+      "OAUTH_STATE_INVALID",
+    );
     await context.db.pool.query(
       "UPDATE google_oauth_states SET expires_at=$1 WHERE used_at IS NULL",
       [new Date(Date.now() - 1000)],
     );
-    await callback(state, responseCookie(begin, "ventix_oauth")).expect(401);
+    await expectFailure(
+      callback(state, responseCookie(begin, "ventix_oauth")),
+      "OAUTH_STATE_INVALID",
+    );
   });
 
   it("repeated sign-in to the same Google subject keeps one user", async () => {
@@ -87,7 +101,7 @@ describe("S-103 Google OAuth state and account flow", () => {
     expect(JSON.stringify(res.body)).not.toContain("test-secret");
   });
 
-  it("returns USER_LOCKED (403) for a locked user's Google sign-in, then works again after unlock", async () => {
+  it("redirects with error=USER_LOCKED for a locked user's Google sign-in, then works again after unlock", async () => {
     const locked = { ...identity, sub: "locked-subject", email: "locked-google@example.test" };
     exchange.mockResolvedValue(locked);
     const first = await start().expect(200);
@@ -100,12 +114,13 @@ describe("S-103 Google OAuth state and account flow", () => {
       [locked.email],
     );
     const second = await start().expect(200);
-    const denied = await callback(
-      new URL(second.body.authorization_url).searchParams.get("state")!,
-      responseCookie(second, "ventix_oauth"),
-    ).expect(403);
-    expect(denied.body.code).toBe("USER_LOCKED");
-    expect(String(denied.headers["set-cookie"] ?? "")).not.toMatch(/ventix_refresh=[^;]/);
+    await expectFailure(
+      callback(
+        new URL(second.body.authorization_url).searchParams.get("state")!,
+        responseCookie(second, "ventix_oauth"),
+      ),
+      "USER_LOCKED",
+    );
     await context.db.pool.query(
       "UPDATE users SET status='ACTIVE', locked_at=NULL, lock_reason=NULL WHERE email=$1",
       [locked.email],
@@ -126,10 +141,13 @@ describe("S-103 Google OAuth state and account flow", () => {
       .expect(201);
     exchange.mockResolvedValue({ ...identity, sub: "link-subject", email: credentials.email });
     const begin = await start().expect(200);
-    await callback(
-      new URL(begin.body.authorization_url).searchParams.get("state")!,
-      responseCookie(begin, "ventix_oauth"),
-    ).expect(409);
+    await expectFailure(
+      callback(
+        new URL(begin.body.authorization_url).searchParams.get("state")!,
+        responseCookie(begin, "ventix_oauth"),
+      ),
+      "ACCOUNT_LINK_REQUIRED",
+    );
     await request(context.app.getHttpServer()).get("/v1/auth/google/link").expect(401);
     const login = await request(context.app.getHttpServer())
       .post("/v1/auth/login")

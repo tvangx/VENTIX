@@ -8,6 +8,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { CurrentUser, Public } from "@ticketing/auth-guard";
+import { ProblemException } from "@ticketing/common";
 import type { AuthUser } from "@ticketing/auth-guard";
 import type { Request, Response } from "express";
 import { ENV } from "../../app.tokens";
@@ -55,7 +56,10 @@ export class GoogleController {
   @ApiQuery({ name: "code", required: true, type: String })
   @ApiResponse({
     status: 302,
-    description: "Refresh cookie và redirect về frontend, không có token trong URL",
+    description:
+      "Thành công: đặt refresh cookie rồi redirect về `/auth/callback?provider=google`, không có token trong URL. " +
+      "Lỗi nghiệp vụ (4xx, ví dụ OAUTH_STATE_INVALID, USER_LOCKED, GOOGLE_ACCOUNT_UNAVAILABLE): " +
+      "redirect về `/auth/callback?provider=google&error=<CODE>`, không đặt refresh cookie.",
     headers: { Location: { schema: { type: "string" } } },
   })
   @Public()
@@ -75,6 +79,18 @@ export class GoogleController {
     let session: Awaited<ReturnType<GoogleService["complete"]>>;
     try {
       session = await this.google.complete(state, code, cookie);
+    } catch (error) {
+      // Trình duyệt đang ở trang Google redirect về: trả JSON lỗi thì người dùng thấy JSON thô.
+      // Lỗi nghiệp vụ đưa về frontend kèm mã để hiện thông báo; lỗi 5xx vẫn đi qua filter chung.
+      if (error instanceof ProblemException && error.getStatus() < 500) {
+        res.setHeader("Cache-Control", "no-store");
+        res.redirect(
+          302,
+          `${this.env.WEB_ORIGIN}/auth/callback?provider=google&error=${encodeURIComponent(error.code)}`,
+        );
+        return;
+      }
+      throw error;
     } finally {
       res.clearCookie("ventix_oauth", {
         path: "/",

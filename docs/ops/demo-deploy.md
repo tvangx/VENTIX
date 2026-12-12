@@ -111,6 +111,7 @@ Merch mẫu cho 62 sự kiện T-209 (3 sản phẩm/sự kiện, 186 sản ph�
 ```bash
 "${APP[@]}" run --rm --no-deps merch node dist/tools/import-sample-merch-cli.js
 "${APP[@]}" run --rm --no-deps merch node dist/tools/import-sample-merch-cli.js --apply
+"${APP[@]}" run --rm --no-deps merch node dist/tools/import-sample-images-cli.js --apply
 ```
 
 Kiểm tra: `GET https://<origin>/api/merch/v1/products?event_id=<eventId>` trả 3 sản phẩm kèm SKU. Chưa có ảnh sản phẩm hay combo vé + merch.

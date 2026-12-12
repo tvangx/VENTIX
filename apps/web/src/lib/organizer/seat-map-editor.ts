@@ -85,10 +85,12 @@ export function withoutPlacement(
   };
 }
 
+// Nháp lưu trên máy giữ key cũ: thêm tiền tố theo lần tải trang để key mới không trùng.
+const session = Math.random().toString(36).slice(2, 8);
 let counter = 0;
 export const newKey = () => {
   counter += 1;
-  return `k${counter}`;
+  return `k${session}-${counter}`;
 };
 
 export function draftFromLayout(layout: SeatMapLayout): Draft {

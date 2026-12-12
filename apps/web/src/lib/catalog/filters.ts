@@ -20,6 +20,55 @@ export const PRICE_BANDS = {
 } as const satisfies Record<string, { label: string; min?: number; max?: number }>;
 export type PriceBand = keyof typeof PRICE_BANDS;
 
+/** Thanh kéo giá: đầu phải ở mức cao nhất nghĩa là không giới hạn trên. */
+export const PRICE_SLIDER_MAX = 3_000_000;
+export const PRICE_SLIDER_STEP = 50_000;
+
+export interface PriceRange {
+  min?: number;
+  max?: number;
+}
+
+const PRICE_RE = /^(\d{0,10})-(\d{0,10})$/;
+
+/** Khoảng giá của giá trị `price` trên URL: tên mức có sẵn hoặc "min-max" (bỏ trống một đầu được). */
+export function priceRange(value: string | null): PriceRange | null {
+  if (!value) return null;
+  if (Object.hasOwn(PRICE_BANDS, value)) {
+    const band: PriceRange = PRICE_BANDS[value as PriceBand];
+    return {
+      ...(band.min !== undefined ? { min: band.min } : {}),
+      ...(band.max !== undefined ? { max: band.max } : {}),
+    };
+  }
+  const [, min, max] = PRICE_RE.exec(value) ?? [];
+  const range = { ...(min ? { min: Number(min) } : {}), ...(max ? { max: Number(max) } : {}) };
+  if (range.min === undefined && range.max === undefined) return null;
+  return range.min !== undefined && range.max !== undefined && range.min > range.max ? null : range;
+}
+
+/** Vị trí hai đầu thanh kéo → giá trị `price`; trùng một mức có sẵn thì dùng tên mức đó. */
+export function priceFromSlider([low, high]: readonly [number, number]): string | null {
+  const min = low > 0 ? low : undefined;
+  const max = high < PRICE_SLIDER_MAX ? high : undefined;
+  if (min === undefined && max === undefined) return null;
+  const band = (Object.keys(PRICE_BANDS) as PriceBand[]).find((key) => {
+    const range = priceRange(key);
+    return range?.min === min && range?.max === max;
+  });
+  return band ?? `${min ?? ""}-${max ?? ""}`;
+}
+
+/** Ngược lại với `priceFromSlider`; mức lẻ (299.999, 1.000.001) làm tròn về nấc gần nhất. */
+export function priceToSlider(value: string | null): [number, number] {
+  const range = priceRange(value);
+  const snap = (n: number) =>
+    Math.min(PRICE_SLIDER_MAX, Math.round(n / PRICE_SLIDER_STEP) * PRICE_SLIDER_STEP);
+  const high = range?.max === undefined ? PRICE_SLIDER_MAX : snap(range.max);
+  const low = Math.min(snap(range?.min ?? 0), PRICE_SLIDER_MAX - PRICE_SLIDER_STEP);
+  return [low, Math.max(high, low + PRICE_SLIDER_STEP)];
+}
+
 /** `price_desc` event-service chưa hỗ trợ: sắp ở trình duyệt (xem `useCatalogList`). */
 export const SORTS = {
   start_at: "Sắp diễn ra",
@@ -47,7 +96,8 @@ export interface ExploreFilters {
   /** YYYY-MM-DD theo giờ Việt Nam; chỉ dùng khi date = "range". */
   from: string | null;
   to: string | null;
-  price: PriceBand | null;
+  /** Tên mức giá có sẵn hoặc khoảng "min-max"; đọc bằng `priceRange`. */
+  price: string | null;
   status: SaleStatus | null;
   /** Slug tỉnh/thành (34 đơn vị mới); lọc ở trình duyệt, xem `provinces.ts`. */
   province: string | null;
@@ -99,7 +149,7 @@ export function parseFilters(params: URLSearchParams): ExploreFilters {
     date,
     from,
     to: from && to && to < from ? from : to,
-    price: pick(params.get("price"), Object.keys(PRICE_BANDS) as PriceBand[]),
+    price: priceRange(params.get("price")) ? params.get("price") : null,
     status: pick(params.get("status"), Object.keys(SALE_STATUS_OPTIONS) as SaleStatus[]),
     province: PROVINCE_BY_SLUG.has(params.get("province") ?? "") ? params.get("province") : null,
     category: validCategory(params.get("category")),
@@ -185,13 +235,13 @@ export function dateRange(
 
 /** Query gửi GET /v1/events. `cursor` thêm khi tải trang sau. */
 export function toCatalogQuery(filters: ExploreFilters, now: number): CatalogQuery {
-  const band = filters.price ? PRICE_BANDS[filters.price] : null;
+  const price = priceRange(filters.price);
   return {
     sort: filters.sort === "price_desc" ? "price_asc" : filters.sort,
     ...(filters.q ? { q: filters.q } : {}),
     ...dateRange(filters, now),
-    ...(band && "min" in band ? { min_price_vnd: band.min } : {}),
-    ...(band && "max" in band ? { max_price_vnd: band.max } : {}),
+    ...(price?.min !== undefined ? { min_price_vnd: price.min } : {}),
+    ...(price?.max !== undefined ? { max_price_vnd: price.max } : {}),
     ...(filters.status ? { sale_status: filters.status } : {}),
   };
 }

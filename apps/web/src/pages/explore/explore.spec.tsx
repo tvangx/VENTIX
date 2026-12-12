@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -115,6 +115,25 @@ describe("trang Khám phá", () => {
     expect(router.state.location.search).toBe("?price=300k-1m&sort=price_desc");
   });
 
+  it("kéo thanh giá: chỉ lọc khi thả tay, hai đầu không vượt nhau", async () => {
+    const { router } = renderApp("/explore");
+    await shownTitles();
+    await userEvent.setup().click(screen.getByRole("button", { name: /Giá vé/ }));
+    const low = screen.getByRole<HTMLInputElement>("slider", { name: "Giá thấp nhất" });
+    const high = screen.getByRole<HTMLInputElement>("slider", { name: "Giá cao nhất" });
+
+    fireEvent.input(low, { target: { value: "500000" } });
+    expect(low.getAttribute("aria-valuetext")).toBe("500.000đ");
+    expect(router.state.location.search).toBe("");
+    low.dispatchEvent(new Event("change", { bubbles: true }));
+    await waitFor(() => expect(router.state.location.search).toBe("?price=500000-"));
+    await screen.findByRole("button", { name: /Giá vé.*Từ 500\.000đ/ });
+
+    fireEvent.input(high, { target: { value: "100000" } });
+    high.dispatchEvent(new Event("change", { bubbles: true }));
+    await waitFor(() => expect(router.state.location.search).toBe("?price=500000-550000"));
+  });
+
   it("đọc bộ lọc từ URL và gửi khoảng ngày theo giờ Việt Nam", async () => {
     const requests = recordCatalogRequests();
     renderApp("/explore?date=range&from=2026-12-01&to=2026-12-31");
@@ -158,6 +177,70 @@ describe("trang Khám phá", () => {
       "start_at|30000000-0000-4000-8000-000000000001|2026-12-19T12:00:00.000000Z",
     ]);
   });
+
+  it("dạng danh sách phân trang; đổi số dòng hoặc bộ lọc thì về trang 1", async () => {
+    // 45 sự kiện, mỗi lượt cursor 20 như event-service.
+    const base = (
+      (await (await fetch(`${API_BASE_URL}${SERVICE_PREFIX.event}/v1/events?limit=1`)).json()) as {
+        items: Record<string, unknown>[];
+      }
+    ).items[0];
+    const all = Array.from({ length: 45 }, (_, i) => ({
+      ...base,
+      id: `30000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+      title: `Đêm ${i + 1}`,
+    }));
+    let failCursor: string | null = "20";
+    mockServer.use(
+      http.get(EVENTS_URL, ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        if (cursor !== null && cursor === failCursor)
+          return HttpResponse.json({ message: "down" }, { status: 503 });
+        const from = Number(cursor ?? 0);
+        const next = from + 20 < all.length ? String(from + 20) : null;
+        return HttpResponse.json({ items: all.slice(from, from + 20), next_cursor: next });
+      }),
+    );
+    renderApp("/explore");
+    await shownTitles();
+    expect(screen.queryByRole("navigation", { name: "Phân trang sự kiện" })).toBeNull();
+
+    // Dòng danh sách không có heading như thẻ lưới.
+    const shownRows = async () =>
+      within(await screen.findByTestId("catalog-results"))
+        .getAllByText(/^Đêm \d+$/)
+        .map((title) => title.textContent);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Danh sách" }));
+    const pager = within(screen.getByRole("navigation", { name: "Phân trang sự kiện" }));
+    expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
+    expect(await shownRows()).toHaveLength(20);
+
+    await user.click(pager.getByRole("button", { name: "Sau" }));
+    await screen.findByText(/chưa tải được trang này/, {}, { timeout: 4000 });
+    failCursor = null;
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(async () => expect((await shownRows())[0]).toBe("Đêm 21"));
+
+    await user.click(pager.getByRole("button", { name: "Sau" }));
+    await waitFor(async () =>
+      expect(await shownRows()).toEqual(["Đêm 41", "Đêm 42", "Đêm 43", "Đêm 44", "Đêm 45"]),
+    );
+    expect(pager.getByRole("button", { name: "Sau" }).hasAttribute("disabled")).toBe(true);
+    await user.click(pager.getByRole("button", { name: "Trang 1" }));
+    expect((await shownRows())[0]).toBe("Đêm 1");
+
+    await user.click(pager.getByRole("button", { name: "Trang 3" }));
+    await user.selectOptions(pager.getByRole("combobox"), "50");
+    await waitFor(async () => expect(await shownRows()).toHaveLength(45));
+
+    // Bộ lọc mới vẫn tự tải đủ 50 dòng của trang 1.
+    await user.click(screen.getByRole("button", { name: /Tình trạng/ }));
+    await user.click(screen.getByRole("button", { name: "Sắp mở bán" }));
+    await waitFor(async () => expect(await shownRows()).toHaveLength(45));
+    // Bước lỗi phải chờ react-query tự thử lại (backoff vài giây).
+  }, 15_000);
 
   it("lỗi API → thông báo lỗi và thử lại được", async () => {
     let fail = true;

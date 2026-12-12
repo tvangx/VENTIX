@@ -1,0 +1,67 @@
+@startuml
+!include _style.puml
+left to right direction
+
+skinparam usecase {
+  BackgroundColor #E8F1FA
+  BorderColor #2B6CB0
+  FontColor #1A202C
+}
+skinparam actor {
+  BackgroundColor #E6F4EA
+  BorderColor #2F855A
+}
+
+actor "Khách vãng lai" as Guest
+actor "Người dùng\n(USER)" as User
+actor "Ban tổ chức\n(ORGANIZER)" as Org
+actor "Quản trị viên\n(ADMIN)" as Admin
+
+User -up-|> Guest
+
+rectangle "Phân hệ Trí tuệ nhân tạo — VENTIX (services/ai)" {
+  package "UC-06: Khám phá, tìm kiếm & gợi ý" {
+    usecase "Xem gợi ý sự kiện tương tự\nvà sự kiện thịnh hành" as UC_Sim
+    usecase "Lọc theo 8 thể loại\nvà tìm kiếm ngôn ngữ tự nhiên" as UC_Search
+    usecase "Nhận gợi ý vật phẩm\nliên quan (ưu tiên còn hàng)" as UC_Merch
+    usecase "Nhận gợi ý cá nhân hóa\n(Dành cho bạn + lý do)" as UC_Me
+    usecase "Ghi nhận hành vi\nxem / nhấp (VIEW/CLICK)" as UC_Interact
+  }
+
+  package "UC-16: Trợ lý hỏi đáp RAG" {
+    usecase "Hỏi đáp chính sách\nvà thông tin sự kiện" as UC_ChatPub
+    usecase "Tra cứu vé và đơn hàng\ncá nhân (công cụ chỉ đọc)" as UC_ChatPers
+    usecase "Phân tích ý định 2 tầng\nvà che PII / chống injection" as UC_Route
+    usecase "Chấm phản hồi\n(hài lòng / không hài lòng)" as UC_Fb
+    usecase "Chuyển hướng hỗ trợ\nkhi thiếu căn cứ" as UC_Sup
+    usecase "Quản lý kho tri thức\nvà lập lại chỉ mục vector" as UC_KB
+  }
+
+  package "Mở rộng cho Ban tổ chức" {
+    usecase "Tạo bản nháp mô tả\nsự kiện bằng AI" as UC_Draft
+    usecase "Tóm tắt số liệu bán vé\ntừ dịch vụ tài chính" as UC_Sum
+  }
+}
+
+Guest --> UC_Sim
+Guest --> UC_Search
+Guest --> UC_Merch
+Guest --> UC_ChatPub
+
+User --> UC_Me
+User --> UC_ChatPers
+User --> UC_Fb
+
+Org --> UC_Draft
+Org --> UC_Sum
+
+Admin --> UC_KB
+Admin --> UC_Draft
+Admin --> UC_Sum
+
+UC_Sim ..> UC_Interact : <<include>>
+UC_Me ..> UC_Interact : <<include>>
+UC_ChatPub ..> UC_Route : <<include>>
+UC_ChatPers ..> UC_Route : <<include>>
+UC_Sup ..> UC_ChatPub : <<extend>>
+@enduml

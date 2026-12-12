@@ -17,7 +17,7 @@ import {
   type SettlementInput,
 } from "@/lib/finance/payouts";
 import { useGatewayInfo } from "@/lib/money-flow-demo";
-import { TextField } from "../organizer/wizard/form-parts";
+import { MoneyField, TextField } from "../organizer/wizard/form-parts";
 import { AdminPage } from "./admin-layout";
 import {
   FinanceDiscrepancies,
@@ -72,11 +72,7 @@ type Tab = (typeof TABS)[number][0];
 export function AdminReconciliationPage() {
   const [tab, setTab] = useState<Tab>("bank");
   return (
-    <AdminPage
-      title="Đối"
-      emphasis="soát"
-      description="Khớp tiền cổng thanh toán chuyển về ngân hàng sàn, đối soát giao dịch với cổng, và thu lại công nợ từ ban tổ chức."
-    >
+    <AdminPage title="Đối" emphasis="soát">
       <div role="tablist" aria-label="Đối soát" className="flex flex-wrap gap-2">
         {TABS.map(([id, label]) => (
           <Button
@@ -181,11 +177,11 @@ function Settlements() {
           </select>
         </label>
         <div className="flex flex-col gap-1.5">
-          <TextField
+          <MoneyField
             label="Số tiền (VND)"
-            inputMode="numeric"
+            required
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={setAmount}
             error={errors.amount}
           />
           {receivable > 0 ? (
@@ -200,12 +196,11 @@ function Settlements() {
             </Button>
           ) : null}
         </div>
-        <TextField
+        <MoneyField
           label="Phí cổng thanh toán (VND)"
-          inputMode="numeric"
           value={fee}
           hint="Phí cổng bị trừ khỏi khoản chuyển về. Để trống nếu không có."
-          onChange={(e) => setFee(e.target.value)}
+          onChange={setFee}
           error={errors.fee}
         />
         <TextField
@@ -454,12 +449,7 @@ function ClawbackRow({ clawback }: { clawback: Clawback }) {
       </div>
       {open ? (
         <form noValidate onSubmit={submit} className="grid max-w-2xl gap-3 sm:grid-cols-2">
-          <TextField
-            label="Số tiền (VND)"
-            inputMode="numeric"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
+          <MoneyField label="Số tiền (VND)" required value={amount} onChange={setAmount} />
           <TextField
             label="Mã giao dịch ngân hàng"
             value={reference}

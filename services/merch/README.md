@@ -84,6 +84,10 @@ Nạp 3 sản phẩm mẫu (áo thun 4 size, poster A3, túi tote) cho mỗi s�
 make seed-real   # local: gồm cả địa điểm, banner và merch
 # hoặc riêng merch (không có --apply là dry-run):
 docker compose exec merch node services/merch/dist/tools/import-sample-merch-cli.js --apply
+# gắn ảnh cho merch mẫu còn thiếu ảnh (cần MINIO_* và bucket merch-images):
+docker compose exec merch node services/merch/dist/tools/import-sample-images-cli.js --apply
 ```
+
+Ảnh nằm trong `assets/sample-images/` (nguồn và giấy phép: README trong thư mục đó), là ảnh minh họa theo loại sản phẩm; mỗi sự kiện lấy một ảnh xoay vòng. Công cụ ảnh chỉ ghi khi `image_key` còn trống nên không đè ảnh Organizer đã tải.
 
 Công cụ dùng ID cố định theo mã Wikidata của địa điểm; sản phẩm đã có thì bỏ qua cả SKU/tồn kho, nên chạy lại không đổi dữ liệu. Merch không đọc DB của Event: danh sách `eventId` nằm trong `src/tools/sample-merch.data.ts` (sinh từ cùng công thức `stableId("event", qid)` của Event; test kiểm tra khớp). Cần import sự kiện (Event) trước để merch hiện ra theo sự kiện.

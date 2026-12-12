@@ -22,3 +22,22 @@ export function useMarkAllRead() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
   });
 }
+
+/**
+ * Bấm vào một thông báo: đánh dấu đã đọc ngay trên danh sách đang hiển thị (không chờ server), rồi
+ * tải lại. Lỗi thì lần tải sau trả về trạng thái thật.
+ */
+export function useMarkRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      notificationApi.post("/v1/notifications/{id}/read", { path: { id } }),
+    onMutate: (id: string) => {
+      queryClient.setQueriesData<{ id: string; read: boolean }[]>(
+        { queryKey: ["notifications"] },
+        (items) => items?.map((item) => (item.id === id ? { ...item, read: true } : item)),
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}

@@ -1,5 +1,6 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { identityApi } from "@/lib/api";
+import { clearDrafts } from "@/lib/draft";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { restoreSession } from "./session";
 import type { Credentials } from "./validation";
@@ -37,6 +38,7 @@ export async function logout(queryClient: QueryClient): Promise<void> {
   } finally {
     // Dù server lỗi vẫn xóa phiên ở trình duyệt; cookie hết hạn sẽ tự vô hiệu.
     useAuthStore.getState().clearSession();
+    clearDrafts();
     queryClient.removeQueries({ queryKey: ME_QUERY_KEY });
   }
 }

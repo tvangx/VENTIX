@@ -39,6 +39,7 @@ seed-real: env ## Nạp 62 địa điểm thật + sự kiện mẫu + ảnh ban
 	$(COMPOSE) exec event node services/event/dist/tools/import-venues-cli.js --apply
 	$(COMPOSE) exec event node services/event/dist/tools/import-banners-cli.js --apply
 	$(COMPOSE) exec merch node services/merch/dist/tools/import-sample-merch-cli.js --apply
+	$(COMPOSE) exec merch node services/merch/dist/tools/import-sample-images-cli.js --apply
 
 down: ## Tắt hạ tầng (giữ dữ liệu)
 	$(COMPOSE) down

@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Check, Copy, Eye } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState } from "@/components/ui/panel";
+import { Pager, ShortId, usePages } from "@/components/ui/pager";
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
 import { financeErrorCode, financeErrorMessage, vnd } from "@/lib/finance/payouts";
 import {
@@ -22,7 +23,6 @@ import {
 } from "@/lib/finance/resale-payouts";
 import { TextField } from "../organizer/wizard/form-parts";
 import { AdminPage } from "./admin-layout";
-import { Link } from "react-router-dom";
 
 // Payout cho người bán resale (ADR-0025): duyệt → xem tài khoản → chuyển khoản thủ công → xác nhận;
 // tạm giữ / tiếp tục / từ chối; payout bị từ chối thì trả lại người bán hoặc sung công (đúng một lần).
@@ -80,7 +80,8 @@ export function AdminResalePayoutsPage() {
   const status = isStatus(rawStatus) ? rawStatus : "";
   const resolution = isResolution(rawResolution) ? rawResolution : "";
   const list = useAdminResalePayouts(status, resolution);
-  const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const pages = usePages(list, `${status}|${resolution}`);
+  const rows = pages.items;
   const setFilter = (key: "status" | "resolution", value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
@@ -90,11 +91,7 @@ export function AdminResalePayoutsPage() {
   const selectClass =
     "h-11 min-w-[14rem] rounded-full border-2 border-foreground/15 bg-card px-4 text-base font-semibold";
   return (
-    <AdminPage
-      title="Payout"
-      emphasis="resale"
-      description="Duyệt và chuyển tiền cho người bán vé resale, xử lý các khoản bị từ chối."
-    >
+    <AdminPage title="Payout" emphasis="resale">
       <div className="flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Trạng thái
@@ -150,17 +147,7 @@ export function AdminResalePayoutsPage() {
           ))}
         </ul>
       )}
-      {list.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-center"
-          disabled={list.isFetchingNextPage}
-          onClick={() => void list.fetchNextPage()}
-        >
-          Xem thêm
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="payout resale" />
     </AdminPage>
   );
 }
@@ -207,7 +194,9 @@ function PayoutCard({ payout }: { payout: ResalePayout }) {
   return (
     <li className="flex flex-col gap-3 rounded-[1rem] border border-foreground/12 bg-card p-4 text-card-foreground">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <span className="flex flex-col">
+        <span className="flex min-w-0 flex-col">
+          <ShortId id={payout.id} />
+          <b className="truncate">{payout.event_title ?? "Sự kiện chưa rõ tên"}</b>
           <b className="text-lg tabular-nums">{formatVnd(vnd(payout.payout_amount_vnd))}</b>
           <span className="text-sm text-muted-foreground">
             Giá bán {formatVnd(vnd(payout.gross_amount_vnd))} − phí{" "}
@@ -215,7 +204,11 @@ function PayoutCard({ payout }: { payout: ResalePayout }) {
             {formatDateTime(payout.created_at)}
           </span>
           <span className="text-sm text-muted-foreground">
-            Người bán {payout.seller_id.slice(0, 8)} · đơn {payout.resale_order_id.slice(0, 8)}
+            Người bán{" "}
+            <Link to={`/admin/users/${payout.seller_id}`}>
+              {payout.seller_name ?? `#${payout.seller_id.slice(0, 8)}`}
+            </Link>{" "}
+            · đơn {payout.resale_order_id.slice(0, 8)}
           </span>
         </span>
         <Badge

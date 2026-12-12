@@ -5,7 +5,7 @@ import { SellerAccountPanel, SellerPayoutList } from "@/components/finance/selle
 /** Tiền bán vé resale của tôi: tài khoản nhận tiền và các khoản chờ nhận. Cần đăng nhập. */
 export function AccountPayoutsPage() {
   return (
-    <section className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-12 md:px-8 md:py-20 xl:px-16">
+    <section className="mx-auto flex max-w-page flex-col gap-6 px-4 py-12 md:px-8 md:py-20 xl:px-16">
       <Link
         to="/account"
         className="inline-flex w-fit items-center gap-1 rounded-full text-[0.9375rem] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"

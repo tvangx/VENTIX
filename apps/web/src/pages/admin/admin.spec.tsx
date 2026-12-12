@@ -79,7 +79,10 @@ it("UC-02: gửi hồ sơ kèm giấy phép, Admin duyệt, người gửi thàn
   const admin = open("/admin/organizers");
   await screen.findByRole("button", { name: "Xem giấy phép" });
   await press("Duyệt");
-  await screen.findByText("Không có hồ sơ nào chờ duyệt.");
+  // Duyệt xong: báo kết quả, hồ sơ vẫn ở lại với trạng thái mới, không còn nút quyết định.
+  await screen.findByText("Đã duyệt ban tổ chức “Công ty Ánh Sao”.");
+  expect(screen.getByText("Đã duyệt")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Duyệt" })).toBeNull();
   admin.unmount();
 
   open("/organizer/events", "staff");
@@ -93,7 +96,10 @@ it("UC-05: từ chối phải có lý do; duyệt xong ban tổ chức công kha
   await press("Từ chối");
   expect(statusOf(id)).toBe("PENDING");
   await press("Duyệt");
-  await screen.findByText("Không có sự kiện nào chờ duyệt.");
+  // Duyệt xong: sự kiện vẫn ở lại, đổi trạng thái, kèm thông báo.
+  await screen.findByText(/Đã duyệt sự kiện “Neon Pulse 2027”/);
+  expect(screen.getByRole("heading", { name: "Neon Pulse 2027" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Duyệt" })).toBeNull();
   expect(statusOf(id)).toBe("APPROVED");
   admin.unmount();
 

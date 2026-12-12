@@ -41,7 +41,7 @@ export function OrganizerPayoutsPage() {
     <div className="flex w-full flex-col gap-12">
       <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 border-b border-foreground/10 pb-5">
-          <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
+          <h1 className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
             Quyết <span className="font-serif font-medium text-emphasis italic">toán</span>
           </h1>
           <p className="m-0 max-w-[70ch] text-muted-foreground">

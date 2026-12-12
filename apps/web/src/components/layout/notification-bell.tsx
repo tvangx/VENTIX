@@ -2,7 +2,7 @@ import { Bell, CheckCheck, ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { formatDateTime } from "@/lib/catalog/format";
-import { useMarkAllRead, useNotifications } from "@/lib/notifications";
+import { useMarkAllRead, useMarkRead, useNotifications } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
 
@@ -15,6 +15,7 @@ const PREVIEW = 6;
 export function NotificationBell() {
   const notifications = useNotifications();
   const markAllRead = useMarkAllRead();
+  const markRead = useMarkRead();
   const items = notifications.data ?? [];
   const unread = items.filter((item) => !item.read).length;
   const location = useLocation();
@@ -120,6 +121,9 @@ export function NotificationBell() {
               <li key={item.id}>
                 <Link
                   to={item.link}
+                  onClick={() => {
+                    if (!item.read) markRead.mutate(item.id);
+                  }}
                   className="group/item flex items-start gap-3 rounded-[0.875rem] px-3 py-3 text-inherit no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
                 >
                   <span
