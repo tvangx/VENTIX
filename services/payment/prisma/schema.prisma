@@ -219,3 +219,67 @@ model ProcessedEvent {
   @@id([messageId, consumer])
   @@map("processed_events")
 }
+
+// Sổ riêng của CỔNG GIẢ (ADR-0035): chỉ dùng khi PAYMENT_GATEWAY_MODE=mock; không phải dữ liệu của merchant.
+model MockGatewayTransaction {
+  txnRef            String    @id @map("txn_ref") @db.VarChar(100)
+  paymentId         String    @unique @map("payment_id") @db.Uuid
+  amountVnd         BigInt    @map("amount_vnd")
+  paidAmountVnd     BigInt?   @map("paid_amount_vnd")
+  orderInfo         String    @map("order_info") @db.VarChar(255)
+  createDate        String    @map("create_date") @db.VarChar(14)
+  expireAt          DateTime  @map("expire_at") @db.Timestamptz(6)
+  returnUrl         String    @map("return_url") @db.VarChar(255)
+  status            String    @default("CREATED") @db.VarChar
+  scenario          String?   @db.VarChar
+  responseCode      String?   @map("response_code") @db.VarChar(2)
+  transactionStatus String?   @map("transaction_status") @db.VarChar(2)
+  transactionNo     BigInt?   @map("transaction_no")
+  bankCode          String?   @map("bank_code") @db.VarChar(20)
+  payDate           DateTime? @map("pay_date") @db.Timestamptz(6)
+  ipnMode           String    @default("NONE") @map("ipn_mode") @db.VarChar
+  ipnDueAt          DateTime? @map("ipn_due_at") @db.Timestamptz(6)
+  ipnAttempts       Int       @default(0) @map("ipn_attempts")
+  ipnLastRsp        String?   @map("ipn_last_rsp") @db.VarChar
+  ipnLastAt         DateTime? @map("ipn_last_at") @db.Timestamptz(6)
+  ipnDeliveredAt    DateTime? @map("ipn_delivered_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  ipnLog            MockGatewayIpnLog[]
+  refunds           MockGatewayRefund[]
+
+  @@map("mock_gateway_transactions")
+}
+
+model MockGatewayIpnLog {
+  id      String                 @id @db.Uuid
+  txnRef  String                 @map("txn_ref") @db.VarChar(100)
+  attempt Int
+  rspCode String                 @map("rsp_code") @db.VarChar
+  message String                 @db.VarChar
+  at      DateTime               @default(now()) @db.Timestamptz(6)
+  txn     MockGatewayTransaction @relation(fields: [txnRef], references: [txnRef], onDelete: Restrict)
+
+  @@index([txnRef, at])
+  @@map("mock_gateway_ipn_log")
+}
+
+model MockGatewayRefund {
+  requestId    String                 @id @map("request_id") @db.VarChar(32)
+  txnRef       String                 @map("txn_ref") @db.VarChar(100)
+  amountVnd    BigInt                 @map("amount_vnd")
+  refundTxnNo  BigInt?                @map("refund_txn_no")
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  txn          MockGatewayTransaction @relation(fields: [txnRef], references: [txnRef], onDelete: Restrict)
+
+  @@unique([txnRef])
+  @@map("mock_gateway_refunds")
+}
+
+model MockGatewaySetting {
+  key       String   @id @db.VarChar
+  value     String   @db.VarChar
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("mock_gateway_settings")
+}

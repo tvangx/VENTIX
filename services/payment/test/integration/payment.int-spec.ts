@@ -7,6 +7,7 @@ import { createLogger } from "@ticketing/common";
 import { createApp } from "../../src/bootstrap";
 import { envSchema } from "../../src/config/env.schema";
 import { PaymentService } from "../../src/modules/payments/payment.service";
+import { MockGatewayCore } from "../../src/modules/mock-gateway/mock-gateway.core";
 import { PaymentWorker } from "../../src/messaging/payment-worker";
 import { MockAdapter } from "../../src/modules/payments/mock-adapter";
 import { fixture, Fixture } from "../support/payment";
@@ -279,6 +280,7 @@ describe("payment PostgreSQL + HTTP", () => {
       env,
       createLogger("test", { level: "silent" }),
       f.app.get(MetricsService),
+      new MockGatewayCore(f.repo, env),
     );
     await expect(
       svc.create(s.user, randomUUID(), s.order, "VNPAY", "127.0.0.1", "test"),
@@ -295,6 +297,7 @@ describe("payment PostgreSQL + HTTP", () => {
         env,
         createLogger("test", { level: "silent" }),
         f.app.get(MetricsService),
+        new MockGatewayCore(f.repo, env),
       );
       await expect(
         svc.create(s.user, randomUUID(), s.order, "MOCK", "127.0.0.1", "test", purpose),

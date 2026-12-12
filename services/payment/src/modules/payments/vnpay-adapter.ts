@@ -22,7 +22,7 @@ export function canonicalQuery(params: Record<string, string>): string {
 export function gmt7(date: Date): string {
   return new Date(date.getTime() + 7 * 3600000).toISOString().slice(0, 19).replace(/[-:T]/g, "");
 }
-function parsePayDate(value: string): Date | null {
+export function parseGmt7(value: string): Date | null {
   if (!/^\d{14}$/.test(value)) return null;
   const date = new Date(
     `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}T${value.slice(8, 10)}:${value.slice(10, 12)}:${value.slice(12, 14)}+07:00`,
@@ -30,6 +30,27 @@ function parsePayDate(value: string): Date | null {
   return Number.isFinite(date.getTime()) && gmt7(date) === value ? date : null;
 }
 const fields = z.record(z.string().max(2048));
+/** Chỉ các tham số vnp_* được ký (tài liệu VNPay); tham số lạ do proxy/trình duyệt thêm vào bị bỏ qua. */
+function vnpFields(input: unknown): Record<string, string> | null {
+  const parsed = fields.safeParse(input);
+  if (!parsed.success) return null;
+  return Object.fromEntries(Object.entries(parsed.data).filter(([key]) => key.startsWith("vnp_")));
+}
+/** Endpoint querydr/refund: chỉ HTTPS tới đúng đường dẫn merchant_webapi của host VNPay đã biết (chống SSRF). */
+export const MERCHANT_API_ENDPOINTS: readonly string[] = [
+  "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction",
+  "https://pay.vnpay.vn/merchant_webapi/api/transaction",
+];
+/** Chữ ký cho API querydr/refund: HMAC-SHA512 của các trường nối bằng "|" theo thứ tự tài liệu (trường thiếu = rỗng). */
+export function pipeSignature(
+  secret: string,
+  params: Record<string, string>,
+  order: readonly string[],
+): string {
+  return createHmac("sha512", secret)
+    .update(order.map((k) => params[k] ?? "").join("|"), "utf8")
+    .digest("hex");
+}
 export class VnpayAdapter implements IPaymentAdapter {
   constructor(
     private readonly config: {
@@ -47,6 +68,7 @@ export class VnpayAdapter implements IPaymentAdapter {
     private readonly now: () => Date = () => new Date(),
     private readonly transport: typeof fetch = fetch,
   ) {}
+  /** Chữ ký HMAC-SHA512 của chuỗi tham số đã sắp xếp + URL-encode (VNPay 2.1.0). */
   sign(params: Record<string, string>): string {
     return createHmac("sha512", this.config.secret)
       .update(canonicalQuery(params), "utf8")
@@ -78,17 +100,21 @@ export class VnpayAdapter implements IPaymentAdapter {
       redirect_url: `${this.config.paymentUrl ?? "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"}?${canonicalQuery(params)}&vnp_SecureHash=${this.sign(params)}`,
     };
   }
-  verifyIpn(input: unknown): Notification | null {
-    const parsed = fields.safeParse(input);
-    if (!parsed.success) return null;
-    const params = { ...parsed.data };
+  /** Trả các tham số vnp_* (đã bỏ vnp_SecureHash) nếu chữ ký đúng; ngược lại null. Dùng cho URL thanh toán, return và IPN. */
+  verifySigned(input: unknown): Record<string, string> | null {
+    const params = vnpFields(input);
+    if (!params) return null;
     const hash = params.vnp_SecureHash;
     delete params.vnp_SecureHash;
     delete params.vnp_SecureHashType;
     if (!hash || !/^[a-f\d]{128}$/i.test(hash) || !this.config.secret) return null;
     if (!timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(this.sign(params), "hex")))
       return null;
-    const p = params;
+    return params;
+  }
+  verifyIpn(input: unknown): Notification | null {
+    const p = this.verifySigned(input);
+    if (!p) return null;
     const succeeded = p.vnp_ResponseCode === "00" && p.vnp_TransactionStatus === "00";
     if (
       p.vnp_TmnCode !== this.config.tmnCode ||
@@ -104,7 +130,7 @@ export class VnpayAdapter implements IPaymentAdapter {
     )
       return null;
     const amount = Number(p.vnp_Amount);
-    const paidAt = p.vnp_PayDate ? parsePayDate(p.vnp_PayDate) : this.now();
+    const paidAt = p.vnp_PayDate ? parseGmt7(p.vnp_PayDate) : this.now();
     if (!paidAt || amount % 100 !== 0 || amount <= 0) return null;
     const ref = p.vnp_TxnRef.toLowerCase();
     const paymentId = `${ref.slice(0, 8)}-${ref.slice(8, 12)}-${ref.slice(12, 16)}-${ref.slice(16, 20)}-${ref.slice(20)}`;
@@ -121,9 +147,7 @@ export class VnpayAdapter implements IPaymentAdapter {
     return this.verifyIpn(input);
   }
   private pipeSign(params: Record<string, string>, order: readonly string[]): string {
-    return createHmac("sha512", this.config.secret)
-      .update(order.map((k) => params[k] ?? "").join("|"), "utf8")
-      .digest("hex");
+    return pipeSignature(this.config.secret, params, order);
   }
   private async post(
     params: Record<string, string>,
@@ -134,7 +158,8 @@ export class VnpayAdapter implements IPaymentAdapter {
     const endpoint = this.config.refundUrl;
     if (
       !(this.config.refundEnabled || (queryOnly && this.config.queryEnabled)) ||
-      endpoint !== "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction" ||
+      !endpoint ||
+      !MERCHANT_API_ENDPOINTS.includes(endpoint) ||
       !this.config.secret
     )
       return null;
@@ -257,7 +282,7 @@ export class VnpayAdapter implements IPaymentAdapter {
     const amount = Number(p.vnp_Amount);
     if (!/^\d{1,12}$/.test(p.vnp_Amount ?? "") || amount % 100 !== 0 || amount <= 0)
       return { status: "UNKNOWN", code: "VNPAY_QUERY_BAD_AMOUNT" };
-    const paidAt = p.vnp_PayDate ? parsePayDate(p.vnp_PayDate) : this.now();
+    const paidAt = p.vnp_PayDate ? parseGmt7(p.vnp_PayDate) : this.now();
     if (!paidAt) return { status: "UNKNOWN", code: "VNPAY_QUERY_BAD_PAYDATE" };
     const txn = /^\d{1,15}$/.test(p.vnp_TransactionNo ?? "") ? (p.vnp_TransactionNo as string) : "";
     if (status === "00" && (!txn || txn === "0"))

@@ -5,12 +5,14 @@ import { newMessage } from "@ticketing/event-contracts";
 import { OutboxService } from "@ticketing/outbox-inbox";
 import { uuidv7 } from "uuidv7";
 import { ENV, LOGGER } from "../../app.tokens";
-import { Env } from "../../config/env.schema";
+import { Env, MOCK_GATEWAY_TMN_CODE } from "../../config/env.schema";
 import { PaymentPurpose, PaymentRepository, PaymentTransaction } from "./payment.repository";
 import { MockAdapter } from "./mock-adapter";
 import { VnpayAdapter } from "./vnpay-adapter";
 import { MetricsService } from "../../metrics/metrics";
-import { Notification, Provider } from "./payment-adapter";
+import { IPaymentAdapter, Notification, Provider } from "./payment-adapter";
+import { MockGatewayCore } from "../mock-gateway/mock-gateway.core";
+import { MockGatewayAdapter } from "../mock-gateway/mock-gateway.adapter";
 import { lockRefundEvent, refundCancelledPayment } from "../refunds/refund.handler";
 
 export const IPN_CODES = {
@@ -24,7 +26,10 @@ export const IPN_CODES = {
 export type IpnCode = keyof typeof IPN_CODES;
 @Injectable()
 export class PaymentService {
+  /** Cổng giả kiểu cũ: tự trả kết quả sau độ trễ (MOCK_GATEWAY_FLOW=auto). */
   readonly mock: MockAdapter;
+  /** Cổng giả mô phỏng VNPay đầy đủ (MOCK_GATEWAY_FLOW=interactive). */
+  readonly mockGateway: MockGatewayAdapter;
   readonly vnpay: VnpayAdapter;
   readonly confirmOnReturnEnabled: boolean;
   constructor(
@@ -32,7 +37,9 @@ export class PaymentService {
     @Inject(ENV) private readonly env: Env,
     @Inject(LOGGER) private readonly logger: Logger,
     private readonly metrics: MetricsService,
+    private readonly gateway: MockGatewayCore,
   ) {
+    this.mockGateway = new MockGatewayAdapter(env, gateway);
     this.confirmOnReturnEnabled = env.VNPAY_CONFIRM_ON_RETURN;
     this.mock = new MockAdapter(
       {
@@ -77,6 +84,55 @@ export class PaymentService {
       refundIp: env.VNPAY_REFUND_IP,
       refundTimeoutMs: env.VNPAY_REFUND_TIMEOUT_MS,
     });
+  }
+  /** Adapter của một provider theo chế độ hiện hành (dùng cho tạo link, đối soát, hoàn tiền). */
+  adapterFor(provider: Provider): IPaymentAdapter {
+    if (provider === "VNPAY") return this.vnpay;
+    return this.env.MOCK_GATEWAY_FLOW === "interactive" ? this.mockGateway : this.mock;
+  }
+  /** Return/IPN: cổng giả và VNPay thật dùng chung đường dẫn; phân biệt bằng vnp_TmnCode (chữ ký vẫn phải đúng khóa của bên đó). */
+  private callbackTarget(query: unknown): { provider: Provider; adapter: VnpayAdapter } {
+    const tmn =
+      typeof query === "object" && query !== null
+        ? (query as Record<string, unknown>).vnp_TmnCode
+        : undefined;
+    if (
+      tmn === MOCK_GATEWAY_TMN_CODE &&
+      this.env.MOCK_PAYMENT_ENABLED &&
+      this.env.MOCK_GATEWAY_FLOW === "interactive"
+    )
+      return { provider: "MOCK", adapter: this.mockGateway };
+    return { provider: "VNPAY", adapter: this.vnpay };
+  }
+  /** Xử lý IPN (GET từ cổng): xác thực chữ ký rồi ghi nhận qua receive(); trả mã theo tài liệu VNPay. */
+  async handleIpn(query: unknown, traceId: string): Promise<{ RspCode: IpnCode; Message: string }> {
+    const target = this.callbackTarget(query);
+    const notification = target.adapter.verifyIpn(query);
+    let code: IpnCode = "97";
+    if (notification) {
+      try {
+        code = await this.receive(target.provider, notification, traceId);
+      } catch {
+        code = "99";
+      }
+    }
+    return { RspCode: code, Message: IPN_CODES[code] };
+  }
+  /** Return URL: xác thực chữ ký; chỉ ghi nhận khi VNPAY_CONFIRM_ON_RETURN=true (dự phòng khi IPN chưa tới). */
+  async handleReturn(
+    query: unknown,
+    traceId: string,
+  ): Promise<{ signature_valid: boolean; provider_succeeded: boolean }> {
+    const target = this.callbackTarget(query);
+    const result = target.adapter.verifyReturn(query);
+    if (result && this.confirmOnReturnEnabled) {
+      try {
+        await this.receive(target.provider, result, traceId);
+      } catch {
+        // Fallback confirmation is best-effort; IPN or retry remains authoritative.
+      }
+    }
+    return { signature_valid: result !== null, provider_succeeded: result?.succeeded ?? false };
   }
   async create(
     user: string,
@@ -142,7 +198,7 @@ export class PaymentService {
           "Amount cannot be represented by provider",
         );
       const id = uuidv7();
-      const link = (provider === "MOCK" ? this.mock : this.vnpay).createPayment({
+      const link = this.adapterFor(provider).createPayment({
         paymentId: id,
         amountVnd,
         createdAt: dbNow,

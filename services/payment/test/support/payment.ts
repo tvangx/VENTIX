@@ -96,7 +96,10 @@ export async function fixture(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
   const env = envSchema.parse(rawEnv);
-  const app = await createApp(env, createLogger("payment-test", { level: "silent" }));
+  const app = await createApp(
+    env,
+    createLogger("payment-test", { level: process.env.TEST_LOG_LEVEL ?? "silent" }),
+  );
   await app.init();
   const repo = app.get(PaymentRepository);
   const service = app.get(PaymentService);

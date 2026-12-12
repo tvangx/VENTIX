@@ -76,8 +76,9 @@ export class RefundRepository {
   input(row: RefundClaim): RefundInput {
     // CreateDate chính xác đã được lưu trong redirect_url từ T-302.
     const url = new URL(row.redirect_url);
+    // Cổng giả kiểu cũ (auto) không có vnp_CreateDate trong URL.
     const date =
-      row.provider === "VNPAY" ? (url.searchParams.get("vnp_CreateDate") ?? "") : "20260101000000";
+      url.searchParams.get("vnp_CreateDate") ?? (row.provider === "VNPAY" ? "" : "20260101000000");
     return {
       refundId: row.id,
       paymentId: row.payment_id,

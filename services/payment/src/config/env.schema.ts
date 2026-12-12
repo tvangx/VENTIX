@@ -2,6 +2,19 @@ import { authEnvShape, refineAuthEnv } from "@ticketing/auth-guard";
 import { z } from "zod";
 import { DEFAULT_PORT } from "../service.constants";
 
+/** URL cổng VNPay được phép. Production (pay.vnpay.vn) do VNPay cấp khi go-live; chưa kiểm chứng với tài liệu sandbox (ADR-0035). */
+export const VNPAY_PAYMENT_URLS = [
+  "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
+  "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html",
+  "https://pay.vnpay.vn/vpcpay.html",
+] as const;
+export const VNPAY_MERCHANT_API_URLS = [
+  "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction",
+  "https://pay.vnpay.vn/merchant_webapi/api/transaction",
+] as const;
+/** Mã merchant của cổng giả (đủ 8 ký tự chữ-số như TmnCode thật) — dùng để định tuyến return/IPN. */
+export const MOCK_GATEWAY_TMN_CODE = "MOCKTMN1";
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -33,11 +46,9 @@ export const envSchema = z
       .default("false")
       .transform((v) => v === "true"),
     VNPAY_TMN_CODE: z.string().default(""),
+    /** Sandbox, hoặc URL production do VNPay cấp khi go-live (chỉ chấp nhận đúng giá trị trong VNPAY_PAYMENT_URLS). */
     VNPAY_PAYMENT_URL: z
-      .enum([
-        "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
-        "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html",
-      ])
+      .enum(VNPAY_PAYMENT_URLS)
       .default("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"),
     VNPAY_HASH_SECRET: z.string().default(""),
     VNPAY_CONFIRM_ON_RETURN: z
@@ -49,7 +60,7 @@ export const envSchema = z
       .default("false")
       .transform((v) => v === "true"),
     VNPAY_REFUND_URL: z
-      .literal("https://sandbox.vnpayment.vn/merchant_webapi/api/transaction")
+      .enum(VNPAY_MERCHANT_API_URLS)
       .default("https://sandbox.vnpayment.vn/merchant_webapi/api/transaction"),
     VNPAY_REFUND_IP: z.string().ip().default("127.0.0.1"),
     VNPAY_REFUND_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(10000),
@@ -117,11 +128,44 @@ export const envSchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((v) => v === "true"),
+    /**
+     * Chế độ cổng thanh toán (ADR-0035). `mock`: cổng giả mô phỏng VNPay (chỉ dev/demo, bị chặn khi NODE_ENV=production).
+     * `vnpay`: VNPay thật (sandbox/production), bắt buộc đủ khóa. Bỏ trống: giữ hành vi cũ theo VNPAY_ENABLED / MOCK_PAYMENT_ENABLED.
+     * Khi đặt mode, mode là nguồn quyết định: VNPAY_ENABLED / MOCK_PAYMENT_ENABLED còn sót trong .env bị bỏ qua (an toàn hơn là lỗi khởi động).
+     */
+    PAYMENT_GATEWAY_MODE: z.enum(["mock", "vnpay"]).optional(),
+    /** `interactive`: trang thanh toán giả để người demo chọn kết quả. `auto`: tự trả kết quả theo MOCK_OUTCOME (test/tải). Mặc định interactive khi mode=mock, ngược lại auto. */
+    MOCK_GATEWAY_FLOW: z.enum(["interactive", "auto"]).optional(),
+    /** URL trình duyệt truy cập được tới cổng giả (qua Kong/Vite proxy), không có dấu / ở cuối. */
+    MOCK_GATEWAY_PUBLIC_URL: z
+      .string()
+      .url()
+      .max(200)
+      .default("http://localhost:8000/api/payment/v1/mock-gateway"),
+    /** Khóa ký của cổng giả — KHÔNG phải khóa VNPay; chỉ để mô phỏng chữ ký. */
+    MOCK_GATEWAY_HASH_SECRET: z
+      .string()
+      .min(16)
+      .default("mock-gateway-local-hash-secret-do-not-use-in-production"),
+    MOCK_GATEWAY_IPN_DELAY_SEC: z.coerce.number().int().min(1).max(3600).default(45),
+    MOCK_GATEWAY_IPN_RETRY_SEC: z.coerce.number().int().min(1).max(3600).default(30),
+    MOCK_GATEWAY_IPN_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(10),
+    /** Phí cổng (MDR) mô phỏng trong báo cáo đối soát của cổng giả, đơn vị 1/100 %. 110 = 1,1%. */
+    MOCK_GATEWAY_FEE_BPS: z.coerce.number().int().min(0).max(1000).default(110),
+    /** Bật endpoint điều khiển demo (/v1/demo/*, chỉ ADMIN). Cấm khi production hoặc mode=vnpay. */
+    DEMO_TOOLS_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     ...authEnvShape,
   })
   .superRefine((env, ctx) => {
     refineAuthEnv(env, ctx);
-    if (env.NODE_ENV === "production" && env.MOCK_PAYMENT_ENABLED)
+    if (
+      env.NODE_ENV === "production" &&
+      env.PAYMENT_GATEWAY_MODE !== "vnpay" &&
+      env.MOCK_PAYMENT_ENABLED
+    )
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["MOCK_PAYMENT_ENABLED"],
@@ -151,7 +195,33 @@ export const envSchema = z
         path: ["MOCK_MAX_DELAY_MS"],
         message: "must be >= MOCK_DELAY_MS",
       });
-    if (env.VNPAY_ENABLED) {
+    const mode = env.PAYMENT_GATEWAY_MODE;
+    if (mode === "mock" && env.NODE_ENV === "production")
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PAYMENT_GATEWAY_MODE"],
+        message: "mock gateway must not be used when NODE_ENV=production",
+      });
+    const mockOn = mode === "mock" || (mode === undefined && env.MOCK_PAYMENT_ENABLED);
+    if (env.DEMO_TOOLS_ENABLED && (!mockOn || env.NODE_ENV === "production"))
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["DEMO_TOOLS_ENABLED"],
+        message: "allowed only with the mock gateway and never when NODE_ENV=production",
+      });
+    if (env.MOCK_GATEWAY_FLOW === "interactive" && !mockOn)
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["MOCK_GATEWAY_FLOW"],
+        message: "interactive flow requires the mock gateway",
+      });
+    if (mode === "mock" && env.MOCK_GATEWAY_FLOW !== "auto" && !env.VNPAY_RETURN_URL)
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["VNPAY_RETURN_URL"],
+        message: "required for the interactive mock gateway (browser return)",
+      });
+    if (mode === "vnpay" || (mode === undefined && env.VNPAY_ENABLED)) {
       for (const key of [
         "VNPAY_TMN_CODE",
         "VNPAY_HASH_SECRET",
@@ -172,6 +242,18 @@ export const envSchema = z
           message: "must be 8 alphanumeric characters",
         });
     }
+  })
+  .transform((env) => {
+    // Cờ hiệu lực: mọi nơi khác chỉ đọc VNPAY_ENABLED / MOCK_PAYMENT_ENABLED / MOCK_GATEWAY_FLOW.
+    const mode = env.PAYMENT_GATEWAY_MODE;
+    const mockEnabled = mode === "mock" || (mode === undefined && env.MOCK_PAYMENT_ENABLED);
+    return {
+      ...env,
+      VNPAY_ENABLED: mode === "vnpay" || (mode === undefined && env.VNPAY_ENABLED),
+      MOCK_PAYMENT_ENABLED: mockEnabled,
+      MOCK_GATEWAY_FLOW: (env.MOCK_GATEWAY_FLOW ?? (mode === "mock" ? "interactive" : "auto")) as
+        "interactive" | "auto",
+    };
   });
 
 export type Env = z.infer<typeof envSchema>;
