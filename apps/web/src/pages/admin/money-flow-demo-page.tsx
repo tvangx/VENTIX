@@ -34,6 +34,10 @@ const REFUND_OUTCOMES: [GatewaySettings["refund_outcome"], string][] = [
   ["LOST_RESPONSE", "Cổng đã hoàn nhưng mất phản hồi (→ tự đối soát)"],
 ];
 
+// Bảng sổ cái: chừa khoảng giữa các cột, số tiền không xuống dòng; khung hẹp thì cuộn ngang thay vì dính chữ.
+const LEDGER_TABLE = "w-full text-sm [&_td+td]:pl-4 [&_th+th]:pl-4";
+const AMOUNT_CELL = "text-right whitespace-nowrap tabular-nums";
+
 const PAYMENT_TONE: Record<string, "neutral" | "positive" | "strong" | "muted"> = {
   SUCCEEDED: "positive",
   PENDING: "neutral",
@@ -371,41 +375,39 @@ function Ledger() {
         <Alert>Chưa tải được bảng cân đối.</Alert>
       ) : (
         <>
-          <table className="w-full text-sm" aria-label="Bảng cân đối thử">
-            <thead>
-              <tr className="text-left">
-                <th>Tài khoản</th>
-                <th className="text-right">Nợ</th>
-                <th className="text-right">Có</th>
-                <th className="text-right">Số dư (Nợ − Có)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {balance.data.accounts.map((a) => (
-                <tr key={`${a.account}:${a.provider ?? ""}`}>
-                  <td>
-                    {a.account}
-                    {a.provider ? ` (${a.provider})` : ""}
-                  </td>
-                  <td className="text-right tabular-nums">{formatVnd(vnd(a.debit_vnd))}</td>
-                  <td className="text-right tabular-nums">{formatVnd(vnd(a.credit_vnd))}</td>
-                  <td className="text-right tabular-nums">{formatVnd(vnd(a.net_vnd))}</td>
+          <div className="overflow-x-auto">
+            <table className={LEDGER_TABLE} aria-label="Bảng cân đối thử">
+              <thead>
+                <tr className="text-left">
+                  <th>Tài khoản</th>
+                  <th className="text-right">Nợ</th>
+                  <th className="text-right">Có</th>
+                  <th className="text-right">Số dư (Nợ − Có)</th>
                 </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="font-bold">
-                <td>Tổng ({balance.data.entry_count} dòng)</td>
-                <td className="text-right tabular-nums">
-                  {formatVnd(vnd(balance.data.total_debit_vnd))}
-                </td>
-                <td className="text-right tabular-nums">
-                  {formatVnd(vnd(balance.data.total_credit_vnd))}
-                </td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
+              </thead>
+              <tbody>
+                {balance.data.accounts.map((a) => (
+                  <tr key={`${a.account}:${a.provider ?? ""}`}>
+                    <td>
+                      {a.account}
+                      {a.provider ? ` (${a.provider})` : ""}
+                    </td>
+                    <td className={AMOUNT_CELL}>{formatVnd(vnd(a.debit_vnd))}</td>
+                    <td className={AMOUNT_CELL}>{formatVnd(vnd(a.credit_vnd))}</td>
+                    <td className={AMOUNT_CELL}>{formatVnd(vnd(a.net_vnd))}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-bold">
+                  <td>Tổng ({balance.data.entry_count} dòng)</td>
+                  <td className={AMOUNT_CELL}>{formatVnd(vnd(balance.data.total_debit_vnd))}</td>
+                  <td className={AMOUNT_CELL}>{formatVnd(vnd(balance.data.total_credit_vnd))}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
           {balance.data.unbalanced_transactions > 0 ? (
             <Alert>{balance.data.unbalanced_transactions} giao dịch sổ cái bị mất cân.</Alert>
           ) : null}
@@ -525,7 +527,7 @@ function SettlementPanel() {
       ) : (
         <dl
           aria-label="Báo cáo cổng"
-          className="m-0 grid max-w-xl grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm"
+          className="m-0 grid max-w-xl grid-cols-[minmax(10rem,1fr)_auto] gap-x-6 gap-y-1 text-sm"
         >
           <dt>Kỳ</dt>
           <dd className="m-0 text-right">
@@ -633,35 +635,37 @@ function LedgerLookup() {
         entries.data.items.length === 0 ? (
           <EmptyState>Không có bút toán nào cho mã này.</EmptyState>
         ) : (
-          <table className="w-full text-sm" aria-label="Bút toán">
-            <thead>
-              <tr className="text-left">
-                <th>Loại</th>
-                <th>Tài khoản</th>
-                <th className="text-right">Nợ</th>
-                <th className="text-right">Có</th>
-                <th>Lúc</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.data.items.map((e) => (
-                <tr key={e.id}>
-                  <td>{e.kind}</td>
-                  <td>
-                    {e.account}
-                    {e.provider ? ` (${e.provider})` : ""}
-                  </td>
-                  <td className="text-right tabular-nums">
-                    {Number(e.debit_vnd) > 0 ? formatVnd(vnd(e.debit_vnd)) : ""}
-                  </td>
-                  <td className="text-right tabular-nums">
-                    {Number(e.credit_vnd) > 0 ? formatVnd(vnd(e.credit_vnd)) : ""}
-                  </td>
-                  <td>{formatDateTime(e.created_at)}</td>
+          <div className="overflow-x-auto">
+            <table className={LEDGER_TABLE} aria-label="Bút toán">
+              <thead>
+                <tr className="text-left">
+                  <th>Loại</th>
+                  <th>Tài khoản</th>
+                  <th className="text-right">Nợ</th>
+                  <th className="text-right">Có</th>
+                  <th>Lúc</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {entries.data.items.map((e) => (
+                  <tr key={e.id}>
+                    <td>{e.kind}</td>
+                    <td>
+                      {e.account}
+                      {e.provider ? ` (${e.provider})` : ""}
+                    </td>
+                    <td className={AMOUNT_CELL}>
+                      {Number(e.debit_vnd) > 0 ? formatVnd(vnd(e.debit_vnd)) : ""}
+                    </td>
+                    <td className={AMOUNT_CELL}>
+                      {Number(e.credit_vnd) > 0 ? formatVnd(vnd(e.credit_vnd)) : ""}
+                    </td>
+                    <td className="whitespace-nowrap">{formatDateTime(e.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )
       ) : null}
     </Panel>

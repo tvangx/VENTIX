@@ -221,8 +221,86 @@ describe("chênh lệch tài chính và ghi nhận tiền về có phí (finance
     const user = userEvent.setup();
     renderApp("/admin/reconciliation");
     await user.click(await screen.findByRole("tab", { name: "Chênh lệch" }, { timeout: 4000 }));
-    expect(await screen.findByText("Không có chênh lệch nào.")).toBeTruthy();
+    expect(await screen.findByText("Không có chênh lệch sổ cái nào.")).toBeTruthy();
+    expect(await screen.findByText("Không có chênh lệch nào với cổng đang mở.")).toBeTruthy();
   });
+
+  const uuid = (prefix: string, n: number) =>
+    `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+  async function openDiscrepancyTab() {
+    signIn(DEMO_USERS.admin.id);
+    const user = userEvent.setup();
+    renderApp("/admin/reconciliation");
+    await user.click(await screen.findByRole("tab", { name: "Chênh lệch" }, { timeout: 4000 }));
+    return user;
+  }
+
+  it("tab Chênh lệch: gom chênh lệch cổng còn mở của mọi đợt, loại trùng và bỏ cái đã áp dụng", async () => {
+    const first = seedRun({ id: uuid("53000000", 1) });
+    // Đợt bị hủy giữa chừng: bộ đếm còn 0 nhưng vẫn có thể đã ghi chênh lệch.
+    const aborted = seedRun({ id: uuid("53000000", 2), status: "ABORTED", mismatched: 0 });
+    const clean = seedRun({ id: uuid("53000000", 3), mismatched: 0 });
+    const later = seedRun({ id: uuid("53000000", 4) });
+    seedDiscrepancy(first.id, { id: uuid("54000000", 1) });
+    seedDiscrepancy(first.id, {
+      id: uuid("54000000", 2),
+      payment_id: uuid("50000000", 2),
+      order_id: ORDER_B,
+      kind: "STATUS_MISMATCH",
+      resolution: "APPLIED",
+    });
+    seedDiscrepancy(aborted.id, {
+      id: uuid("54000000", 3),
+      payment_id: uuid("50000000", 3),
+      kind: "GATEWAY_ATTENTION",
+      gateway_amount_vnd: null,
+    });
+    // Cùng giao dịch + loại lệch xuất hiện lại ở đợt sau: chỉ tính một lần.
+    seedDiscrepancy(later.id, { id: uuid("54000000", 4) });
+    seedDiscrepancy(later.id, {
+      id: uuid("54000000", 5),
+      payment_id: uuid("50000000", 5),
+      kind: "NOT_FOUND_AT_GATEWAY",
+      gateway_amount_vnd: null,
+    });
+    const fetched: string[] = [];
+    mockServer.events.on("request:start", ({ request }) => {
+      const id = /runs\/([^/]+)\/discrepancies/.exec(request.url)?.[1];
+      if (id) fetched.push(id);
+    });
+    await openDiscrepancyTab();
+    const list = await screen.findByRole("list", { name: "Chênh lệch cổng thanh toán" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(list).getByText(/Lệch số tiền · VNPAY/)).toBeTruthy();
+    expect(within(list).getByText(/Cổng cần chú ý · VNPAY/)).toBeTruthy();
+    expect(within(list).getByText(/Cổng không có giao dịch · VNPAY/)).toBeTruthy();
+    expect(within(list).queryByText(/Lệch trạng thái/)).toBeNull();
+    expect(fetched).not.toContain(clean.id);
+  });
+
+  it("tab Chênh lệch: đi hết các trang đợt nên thấy chênh lệch của đợt cũ", async () => {
+    const oldest = seedRun({ id: uuid("53000000", 1) });
+    for (let i = 2; i <= 105; i += 1) seedRun({ id: uuid("53000000", i), mismatched: 0 });
+    seedDiscrepancy(oldest.id);
+    await openDiscrepancyTab();
+    const list = await screen.findByRole("list", { name: "Chênh lệch cổng thanh toán" });
+    expect(within(list).getByText(ORDER_A)).toBeTruthy();
+  });
+
+  it("tab Chênh lệch: lỗi tải chi tiết đợt thì báo lỗi, không báo là hết chênh lệch", async () => {
+    seedRun();
+    mockServer.use(
+      http.get("*/payment/v1/admin/payment-reconciliation/runs/:id/discrepancies", () =>
+        problemResponse(503, "SERVICE_UNAVAILABLE"),
+      ),
+    );
+    await openDiscrepancyTab();
+    expect(
+      await screen.findByText(/chưa tải được chênh lệch với cổng/, {}, { timeout: 15_000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Không có chênh lệch nào với cổng đang mở.")).toBeNull();
+  }, 20_000);
 
   it("tab Chênh lệch: server báo INVALID_CURSOR thì hiện thông báo tiếng Việt", async () => {
     mockServer.use(
