@@ -1075,6 +1075,101 @@
         "tags": ["PayoutTreasury", "finance-admin-treasury"]
       }
     },
+    "/v1/admin/finance/ledger/trial-balance": {
+      "get": {
+        "operationId": "PayoutTreasuryController_getTrialBalance",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerTrialBalanceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role hoặc tenant (problem+json)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bảng cân đối thử của sổ cái: tổng Nợ/Có theo tài khoản (và cổng), cờ balanced (tổng Nợ = tổng Có)",
+        "tags": ["PayoutTreasury", "finance-admin-treasury"]
+      }
+    },
+    "/v1/admin/finance/ledger/entries": {
+      "get": {
+        "operationId": "PayoutTreasuryController_listLedgerEntries",
+        "parameters": [
+          {
+            "name": "ref_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerEntryPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ (problem+json)"
+          },
+          "403": {
+            "description": "Sai role hoặc tenant (problem+json)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dòng sổ cái theo ref_id (đơn, payout, đợt đối soát…) hoặc toàn sổ, mới nhất trước",
+        "tags": ["PayoutTreasury", "finance-admin-treasury"]
+      }
+    },
     "/v1/admin/finance/events": {
       "get": {
         "operationId": "PayoutTreasuryController_listAdminEvents",
@@ -4742,6 +4837,144 @@
           "payouts_by_status",
           "open_clawbacks"
         ]
+      },
+      "LedgerAccountBalanceResponse": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "example": "PROVIDER_RECEIVABLE"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "description": "Chỉ có với PROVIDER_RECEIVABLE; null = chưa phân bổ cổng"
+          },
+          "debit_vnd": {
+            "type": "string",
+            "description": "Tổng Nợ (VND)"
+          },
+          "credit_vnd": {
+            "type": "string",
+            "description": "Tổng Có (VND)"
+          },
+          "net_vnd": {
+            "type": "string",
+            "description": "Nợ − Có (VND, có thể âm)"
+          }
+        },
+        "required": ["account", "provider", "debit_vnd", "credit_vnd", "net_vnd"]
+      },
+      "LedgerTrialBalanceResponse": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerAccountBalanceResponse"
+            }
+          },
+          "total_debit_vnd": {
+            "type": "string"
+          },
+          "total_credit_vnd": {
+            "type": "string"
+          },
+          "balanced": {
+            "type": "boolean",
+            "description": "true khi tổng Nợ = tổng Có trên toàn sổ cái"
+          },
+          "entry_count": {
+            "type": "number"
+          },
+          "unbalanced_transactions": {
+            "type": "number",
+            "description": "Số giao dịch sổ cái mất cân (luôn 0 nếu trigger hoạt động)"
+          }
+        },
+        "required": [
+          "accounts",
+          "total_debit_vnd",
+          "total_credit_vnd",
+          "balanced",
+          "entry_count",
+          "unbalanced_transactions"
+        ]
+      },
+      "LedgerEntryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "txn_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "example": "SALE"
+          },
+          "account": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true
+          },
+          "debit_vnd": {
+            "type": "string"
+          },
+          "credit_vnd": {
+            "type": "string"
+          },
+          "ref_type": {
+            "type": "string",
+            "example": "ORDER"
+          },
+          "ref_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "txn_id",
+          "kind",
+          "account",
+          "provider",
+          "debit_vnd",
+          "credit_vnd",
+          "ref_type",
+          "ref_id",
+          "created_at"
+        ]
+      },
+      "LedgerEntryPageResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerEntryResponse"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "page_net_vnd": {
+            "type": "string",
+            "description": "Tổng Nợ − tổng Có của các dòng trả về trong trang này"
+          }
+        },
+        "required": ["items", "next_cursor", "page_net_vnd"]
       },
       "AdminFinanceEventRowDto": {
         "type": "object",
