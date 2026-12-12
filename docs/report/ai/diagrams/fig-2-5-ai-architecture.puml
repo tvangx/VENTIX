@@ -1,0 +1,69 @@
+@startuml
+!include _style.puml
+top to bottom direction
+skinparam linetype ortho
+skinparam nodesep 24
+skinparam ranksep 32
+
+package "Tầng Giao diện (apps/web — Next.js)" as FE #E6F4EA {
+  component "RecommendationStrip\n& CategoryChips\n(AiBoundary timeout ~1s)" as FE_Reco #E6F4EA
+  component "ChatWidget\n(Thông báo bên thứ 3,\nFAQ dự phòng A4, feedback)" as FE_Chat #E6F4EA
+  component "OrganizerAiPanel\n(Nháp mô tả &\nTóm tắt bán vé)" as FE_Org #E6F4EA
+}
+
+rectangle "Kong API Gateway (:8000) — /api/ai/* (chặn /docs)\nai-chat, ai-search, ai-organizer: 20/phút/IP | ai-interactions: 60/phút/IP" as Kong #FEF3C7
+
+package "Dịch vụ Trí tuệ nhân tạo — services/ai (:3010, TypeScript / NestJS)" as AI {
+  rectangle "AiSwitch (AI_ENABLED -> 503) & AuthGuard (JWT)" as Switch
+
+  together {
+    package "Trụ cột 1: Khám phá & Gợi ý (UC-06)" as P1 {
+      component "RecommendService &\nRecommendJob (600s)" as Reco
+      component "InteractionsService\n(chống trùng 30 phút)" as Inter
+      component "SearchService\n(zod.strict -> KEYWORD)" as Search
+    }
+
+    package "Trụ cột 2: Trợ lý RAG (UC-16)" as P2 {
+      component "KbService & KbRetriever\n(pgvector + tsvector + RRF)" as KB
+      component "ChatService + Router\n+ PersonalToolRunner" as Chat
+    }
+
+    package "Mở rộng BTC & Quan sát" as P3 {
+      component "OrganizerAiService\n(nháp & tóm tắt kiểm số)" as OrgAi
+      component "Metrics (/metrics)\n& Health (/health/*)" as Obs
+    }
+  }
+
+  package "Nền tảng dùng chung (AI Core)" as Core {
+    component "LlmClient +\nResilientExecutor\n(8s, CB 5/30s, 200k/ngày)" as LLMClient
+    component "Embedder\n(gemini-embedding-2,\n768d L2 / Fixture CI)" as Emb
+    component "Guardrail\n(maskPii, injection,\ndelimiter, citations)" as Guard
+    component "IngestService\n(Kafka Inbox + DLQ)" as Ingest
+  }
+}
+
+together {
+  database "postgres-ai (:5433)\nPostgreSQL 16 + pgvector\n(ai_db: 12 bảng, HNSW + GIN)" as DB #FEF3C7
+  queue "Apache Kafka\n(event.lifecycle,\nbooking.orders)" as Kafka #FEF3C7
+  rectangle "Dịch vụ lõi qua Kong REST\n(event, merch, booking,\nticket, finance)" as CoreSvc #E6F4EA
+  cloud "Google Gemini API\n(gemini-3.5-flash-lite,\ngemini-embedding-2)" as Gemini #FDE8E8
+  rectangle "Prometheus &\nGrafana (16 panel)" as Prom #FEF3C7
+}
+
+FE --> Kong : HTTPS REST
+Kong --> Switch : Rate limit & route
+Switch --> P1
+Switch --> P2
+Switch --> OrgAi
+
+P1 --> Core
+P2 --> Core
+OrgAi --> Core
+
+Kafka ..> Ingest : Inbox async
+Core --> DB : SQL / pgvector / llm_usage
+Core --> CoreSvc : REST công khai & JWT user/org
+LLMClient --> Gemini : HTTPS (đã che PII)
+Emb --> Gemini : HTTPS (đã che PII)
+Prom ..> Obs : Scrape /metrics
+@enduml

@@ -81,7 +81,7 @@ với $\alpha + \beta + \gamma = 1$. Cấu hình vận hành hiện tại dùng 
 
 Quy trình tổng hợp và phục vụ điểm gợi ý lai của Ventix được minh họa ở Hình 1.7.
 
-[MISSING: ảnh render Hình 1.7 từ mã nguồn PlantUML `docs/report/ai/diagrams/fig-1-7-hybrid-reco-flow.puml` — chạy lệnh PlantUML trong `docs/figures.md` rồi chèn ảnh tại đây]
+![](images/fig-1-7-hybrid-reco-flow.png){width=14cm}
 
 **Hình 1.7.** Quy trình tính điểm gợi ý lai của Ventix.
 

@@ -5,7 +5,11 @@
   "language": "vi",
   "scope": "partial",
   "pages": { "min": null, "max": null },
-  "sources": ["docs/report/ai/ch1-theory-ai.md", "docs/report/ai/refs-ai.md"],
+  "sources": [
+    "docs/report/ai/ch1-theory-ai.md",
+    "docs/report/ai/ch2-design-ai.md",
+    "docs/report/ai/refs-ai.md"
+  ],
   "pdf": "",
   "claims": "evidence/claims.csv",
   "ai_log": "docs/ai-log.md",

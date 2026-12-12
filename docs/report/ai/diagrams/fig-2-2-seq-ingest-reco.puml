@@ -1,0 +1,39 @@
+@startuml
+!include _style.puml
+skinparam maxMessageSize 200
+
+actor "Người dùng" as User
+participant "apps/web" as Web #E6F4EA
+participant "Kong\n(/api/ai)" as Kong #FEF3C7
+participant "Kafka" as Kafka #FEF3C7
+participant "IngestService\n(Inbox)" as Ingest
+participant "Catalog\nREST" as Catalog #E6F4EA
+participant "Recommend\nService/Job" as Reco
+database "ai_db\n(pgvector)" as DB #FEF3C7
+
+== Nhánh 1: Đồng bộ dữ liệu qua Kafka Inbox ==
+Kafka --> Ingest : EventApproved / EventUpdated / OrderConfirmed
+Ingest -> DB : BEGIN TX + INSERT processed_events (idempotent)
+alt Đã xử lý trước đó
+  DB --> Ingest : Trùng khóa -> bỏ qua
+else Thông điệp mới
+  Ingest -> Catalog : GET /events/:id & /products?event_id=
+  Catalog --> Ingest : Tiêu đề, mô tả, địa điểm, merch
+  Ingest -> DB : UPSERT items (kiểm source_version) / INSERT interactions + COMMIT
+end
+
+... RecommendJob chạy nền mỗi 600 giây (khóa advisory) ...
+Reco -> DB : Tính TF-IDF/embedding, Ochiai, bán rã 72h -> lưu top-20 vào item_neighbors
+
+== Nhánh 2: Phục vụ gợi ý cá nhân hóa (GET /v1/recommendations/me) ==
+User -> Web : Mở mục "Dành cho bạn"
+Web -> Kong : GET /api/ai/v1/recommendations/me (Bearer JWT)
+Kong -> Reco : Chuyển tiếp yêu cầu
+Reco -> Reco : Xác thực JWT -> lấy user_id
+Reco -> DB : Đọc 20 sự kiện gần nhất + nối bảng item_neighbors
+DB --> Reco : Ứng viên kèm content_score, cooccur_score
+Reco -> Reco : Lọc ẩn/hủy/đóng bán; chọn lý do (SIMILAR_TO / ALSO_BOUGHT >= 3 người); dự phòng cold start
+Reco --> Kong : 200 OK (Cache-Control: private, no-store)
+Kong --> Web : Danh sách gợi ý + lý do
+Web --> User : Hiển thị danh sách
+@enduml
