@@ -133,13 +133,16 @@ export const paymentHandlers = [
     if (orderId && !UUID_RE.test(orderId)) {
       return problem(400, "VALIDATION_FAILED", "order_id phải là UUID");
     }
-    // Như server: mới nhất trước.
-    const items = state.refunds
-      .filter(
-        (refund) =>
-          (!status || refund.status === status) && (!orderId || refund.order_id === orderId),
-      )
-      .reverse();
+    const sort = query.get("sort") ?? "created_at_desc";
+    if (sort !== "created_at_desc" && sort !== "created_at_asc") {
+      return problem(400, "VALIDATION_FAILED", "sort không hợp lệ");
+    }
+    // Như server: mặc định mới nhất trước.
+    const matched = state.refunds.filter(
+      (refund) =>
+        (!status || refund.status === status) && (!orderId || refund.order_id === orderId),
+    );
+    const items = sort === "created_at_desc" ? [...matched].reverse() : matched;
     return HttpResponse.json({ items, next_cursor: null });
   }),
 

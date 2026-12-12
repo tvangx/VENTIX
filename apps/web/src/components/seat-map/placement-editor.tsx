@@ -1,5 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Konva from "konva";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Maximize2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { SEAT_RADIUS, type SeatMapGeometry } from "@/lib/seatmap/geometry";
 import { MAP_COLORS, textOn } from "@/lib/seatmap/colors";
 import type { Placement, SeatMapCanvasSize } from "@/lib/seatmap/layout";
@@ -58,6 +67,8 @@ interface PlacementEditorProps {
   overlapping?: ReadonlySet<PlacementId>;
   /** Mô tả cho trình đọc màn hình. */
   label: string;
+  /** Nút phóng to / thu nhỏ / vừa khung / dời khung nhìn ở góc dưới phải. */
+  controls?: boolean;
   className?: string;
 }
 
@@ -95,6 +106,7 @@ export function PlacementEditor({
   grid = null,
   overlapping = NO_OVERLAP,
   label,
+  controls = false,
   className,
 }: PlacementEditorProps) {
   const [image, setImage] = useState<HTMLImageElement | null>(null);
@@ -111,6 +123,8 @@ export function PlacementEditor({
   const selectedRef = useRef(selected);
   const canvasRef = useRef(canvas);
   const fitRef = useRef<() => void>(() => undefined);
+  const zoomRef = useRef<(factor: number) => void>(() => undefined);
+  const panRef = useRef<(dx: number, dy: number) => void>(() => undefined);
 
   useLayoutEffect(() => {
     callbacks.current = { onSelect, onChange, onCanvasChange };
@@ -187,6 +201,22 @@ export function PlacementEditor({
         node.size(handleSize(kind, side, canvasRef.current));
         node.offset({ x: node.width() / 2, y: node.height() / 2 });
       });
+    };
+
+    // Nút phóng/dời: phóng quanh tâm khung nhìn, dời theo điểm ảnh màn hình.
+    zoomRef.current = (factor) => {
+      const old = stage.scaleX();
+      const next = Math.min(MAX_ZOOM, Math.max(0.01, old * factor));
+      const center = { x: stage.width() / 2, y: stage.height() / 2 };
+      const world = { x: (center.x - stage.x()) / old, y: (center.y - stage.y()) / old };
+      stage.scale({ x: next, y: next });
+      stage.position({ x: center.x - world.x * next, y: center.y - world.y * next });
+      resizeHandles();
+      layer.batchDraw();
+    };
+    panRef.current = (dx, dy) => {
+      stage.position({ x: stage.x() + dx, y: stage.y() + dy });
+      layer.batchDraw();
     };
 
     stage.on("wheel", (e) => {
@@ -466,14 +496,63 @@ export function PlacementEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  return (
+  const host = (
     <div
       ref={hostRef}
       role="img"
       aria-label={label}
-      className={className}
+      className={controls ? "size-full" : className}
       style={{ background: MAP_COLORS.background, touchAction: "none" }}
     />
+  );
+  if (!controls) return host;
+  const PAN = 80;
+  const tools = [
+    { label: "Phóng to", icon: ZoomIn, run: () => zoomRef.current(1.25), area: "[grid-area:in]" },
+    { label: "Thu nhỏ", icon: ZoomOut, run: () => zoomRef.current(0.8), area: "[grid-area:out]" },
+    { label: "Vừa khung", icon: Maximize2, run: () => fitRef.current(), area: "[grid-area:fit]" },
+    { label: "Dời lên", icon: ArrowUp, run: () => panRef.current(0, PAN), area: "[grid-area:up]" },
+    {
+      label: "Dời xuống",
+      icon: ArrowDown,
+      run: () => panRef.current(0, -PAN),
+      area: "[grid-area:down]",
+    },
+    {
+      label: "Dời sang trái",
+      icon: ArrowLeft,
+      run: () => panRef.current(PAN, 0),
+      area: "[grid-area:left]",
+    },
+    {
+      label: "Dời sang phải",
+      icon: ArrowRight,
+      run: () => panRef.current(-PAN, 0),
+      area: "[grid-area:right]",
+    },
+  ];
+  return (
+    <div className={`relative ${className ?? ""}`}>
+      {host}
+      <div
+        role="group"
+        aria-label="Điều khiển khung nhìn"
+        className="absolute right-3 bottom-3 grid grid-cols-[repeat(3,2.5rem)] grid-rows-[repeat(3,2.5rem)] gap-1 [grid-template-areas:'out_up_in'_'left_fit_right'_'._down_.']"
+      >
+        {tools.map(({ label: name, icon: Icon, run, area }) => (
+          <button
+            key={name}
+            type="button"
+            title={name}
+            aria-label={name}
+            onClick={run}
+            className={`${area} inline-flex cursor-pointer items-center justify-center rounded-[0.625rem] border border-white/20 bg-[#1c1c20]/90 text-[#f4f4f5] outline-none transition-colors hover:bg-[#3f3f46] focus-visible:ring-[3px] focus-visible:ring-[#a7e8c5]`}
+          >
+            <Icon aria-hidden="true" className="size-[1.125rem]" />
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

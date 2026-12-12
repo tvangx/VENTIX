@@ -66,7 +66,7 @@ export function RevenueOverview({
       <div className="flex flex-col gap-2 border-b border-foreground/10 pb-5">
         <h1
           id="revenue-title"
-          className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]"
+          className="m-0 text-[2.5rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[2.5rem]"
         >
           Doanh <span className="font-serif font-medium text-emphasis italic">thu</span>
         </h1>

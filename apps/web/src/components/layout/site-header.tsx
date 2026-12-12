@@ -69,7 +69,7 @@ export function SiteHeader() {
 
   return (
     <header className="relative border-b-2 border-stage-rule bg-stage text-stage-foreground dark:border-b">
-      <div className="mx-auto flex max-w-[82rem] items-center justify-between gap-4 px-4 py-3.5 md:px-8 md:py-6 xl:px-16">
+      <div className="mx-auto flex max-w-page items-center justify-between gap-4 px-4 py-2 md:px-8 md:py-3 xl:px-16">
         <LogoLink />
 
         <nav

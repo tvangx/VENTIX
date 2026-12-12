@@ -8,6 +8,7 @@ import { formatClock } from "@/lib/catalog/format";
 import { useNow } from "@/lib/catalog/queries";
 import {
   ID_NUMBER_RE,
+  isKycDisabled,
   kycErrorMessage,
   OTP_RE,
   startGoogleLink,
@@ -28,18 +29,22 @@ export function KycPanel() {
       title="Xác thực danh tính"
       description="Một số sự kiện yêu cầu xác thực CCCD trước khi mua và giới hạn số vé mỗi người."
     >
-      <QueryState query={status}>
-        {(s) =>
-          s.verified ? (
-            <p className="m-0 inline-flex items-center gap-2 text-lg font-bold">
-              <BadgeCheck aria-hidden="true" className="size-6 text-emphasis" />
-              Tài khoản đã được xác thực
-            </p>
-          ) : (
-            <KycFlow />
-          )
-        }
-      </QueryState>
+      {isKycDisabled(status.error) ? (
+        <Alert>Tính năng xác thực danh tính hiện chưa mở.</Alert>
+      ) : (
+        <QueryState query={status}>
+          {(s) =>
+            s.verified ? (
+              <p className="m-0 inline-flex items-center gap-2 text-lg font-bold">
+                <BadgeCheck aria-hidden="true" className="size-6 text-emphasis" />
+                Tài khoản đã được xác thực
+              </p>
+            ) : (
+              <KycFlow />
+            )
+          }
+        </QueryState>
+      )}
     </Panel>
   );
 }

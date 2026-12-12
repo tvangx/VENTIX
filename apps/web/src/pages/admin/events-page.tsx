@@ -1,4 +1,5 @@
-import { EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
+import { Alert } from "@/components/ui/alert";
+import { Badge, EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
 import { useMemo, useState, type FormEvent } from "react";
 import { SeatMapCanvas } from "@/components/seat-map/seat-map-canvas";
 import { Button } from "@/components/ui/button";
@@ -19,37 +20,92 @@ const NO_SELECTION = new Set<string>();
 const noop = () => undefined;
 const count = (value: number) => value.toLocaleString("vi-VN");
 
+const DECISION_LABEL: Record<Decision, string> = { APPROVED: "Đã duyệt", REJECTED: "Đã từ chối" };
+
+type Decision = "APPROVED" | "REJECTED";
+interface Decided {
+  review: Review;
+  status: Decision;
+}
+
+/**
+ * Sự kiện chờ duyệt. Duyệt / từ chối xong, sự kiện vẫn ở lại danh sách (đổi trạng thái, không còn nút
+ * quyết định) cho tới khi rời trang, kèm thông báo kết quả.
+ */
 export function AdminEventsPage() {
   const [openId, setOpenId] = useState<string>();
+  const [decided, setDecided] = useState<ReadonlyMap<string, Decided>>(new Map());
+  const [notice, setNotice] = useState<string | null>(null);
+  const onDecided = (review: Review, status: Decision) => {
+    setDecided((all) => new Map(all).set(review.id, { review, status }));
+    setOpenId(review.id);
+    setNotice(
+      status === "APPROVED"
+        ? `Đã duyệt sự kiện “${review.title}”. Ban tổ chức đã có thể công khai.`
+        : `Đã từ chối sự kiện “${review.title}”. Ban tổ chức sẽ thấy lý do để sửa lại.`,
+    );
+  };
   return (
-    <AdminPage
-      title="Duyệt"
-      emphasis="sự kiện"
-      description="Kiểm tra thông tin, hạng vé, đợt mở bán và sơ đồ ghế trước khi cho sự kiện lên sàn."
-    >
+    <AdminPage title="Duyệt" emphasis="sự kiện">
+      {notice ? <Alert tone="success">{notice}</Alert> : null}
       <QueryState query={usePendingEvents()}>
-        {(items) => {
+        {(pending) => {
+          const items = [
+            ...pending.map((event) => ({ id: event.id, title: event.title })),
+            ...[...decided.values()]
+              .filter(({ review }) => !pending.some((event) => event.id === review.id))
+              .map(({ review }) => ({ id: review.id, title: review.title })),
+          ];
           const open = items.find((event) => event.id === openId) ?? items[0];
           if (!open) return <EmptyState>Không có sự kiện nào chờ duyệt.</EmptyState>;
+          const done = decided.get(open.id);
           return (
             <>
               {items.length > 1 ? (
                 <div role="group" aria-label="Sự kiện chờ duyệt" className="flex flex-wrap gap-2">
-                  {items.map((event) => (
-                    <Button
-                      key={event.id}
-                      type="button"
-                      size="sm"
-                      variant={event === open ? "default" : "outline"}
-                      aria-pressed={event === open}
-                      onClick={() => setOpenId(event.id)}
-                    >
-                      {event.title}
-                    </Button>
-                  ))}
+                  {items.map((event) => {
+                    const status = decided.get(event.id)?.status;
+                    return (
+                      <Button
+                        key={event.id}
+                        type="button"
+                        size="sm"
+                        variant={event === open ? "default" : "outline"}
+                        aria-pressed={event === open}
+                        onClick={() => setOpenId(event.id)}
+                        className="max-w-[18rem]"
+                      >
+                        <span className="truncate">{event.title}</span>
+                        {status ? (
+                          <span className="shrink-0 font-semibold opacity-75">
+                            · {DECISION_LABEL[status]}
+                          </span>
+                        ) : null}
+                      </Button>
+                    );
+                  })}
                 </div>
               ) : null}
-              <EventReview key={open.id} id={open.id} />
+              {done ? (
+                <div className="flex flex-wrap items-start gap-6">
+                  <EventSummary event={done.review} />
+                  <Panel
+                    title="Quyết định"
+                    actions={
+                      <Badge tone={done.status === "APPROVED" ? "positive" : "muted"}>
+                        {DECISION_LABEL[done.status]}
+                      </Badge>
+                    }
+                    className="flex-[1_1_17.5rem] lg:sticky lg:top-6"
+                  >
+                    <p className="m-0">
+                      Trạng thái: <b>{DECISION_LABEL[done.status]}</b>
+                    </p>
+                  </Panel>
+                </div>
+              ) : (
+                <EventReview key={open.id} id={open.id} onDecided={onDecided} />
+              )}
             </>
           );
         }}
@@ -58,15 +114,27 @@ export function AdminEventsPage() {
   );
 }
 
-function EventReview({ id }: { id: string }) {
+function EventReview({
+  id,
+  onDecided,
+}: {
+  id: string;
+  onDecided: (review: Review, status: Decision) => void;
+}) {
   const decide = useDecideEvent();
   return (
     <QueryState query={useEventReview(id)}>
       {(event) => {
+        // mutateAsync: danh sách chờ duyệt tải lại xong thì thẻ này đã rời màn hình, callback của
+        // mutate() sẽ không chạy. Lỗi đã hiện qua decide.isError.
+        const send = (decision: Decision, reason?: string) =>
+          void decide
+            .mutateAsync({ id, version: event.version, decision, reason })
+            .then(() => onDecided(event, decision))
+            .catch(() => undefined);
         const reject = (form: FormEvent<HTMLFormElement>) => {
           form.preventDefault();
-          const reason = String(new FormData(form.currentTarget).get("reason"));
-          decide.mutate({ id, version: event.version, decision: "REJECTED", reason });
+          send("REJECTED", String(new FormData(form.currentTarget).get("reason")));
         };
         return (
           <div className="flex flex-wrap items-start gap-6">
@@ -86,9 +154,7 @@ function EventReview({ id }: { id: string }) {
                   <Button
                     type="button"
                     disabled={decide.isPending}
-                    onClick={() =>
-                      decide.mutate({ id, version: event.version, decision: "APPROVED" })
-                    }
+                    onClick={() => send("APPROVED")}
                   >
                     Duyệt
                   </Button>

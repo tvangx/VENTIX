@@ -5,6 +5,7 @@ import { PayoutStatusBadge } from "@/components/finance/payout-breakdown";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Panel } from "@/components/ui/panel";
+import { Pager, ShortId, usePages } from "@/components/ui/pager";
 import { formatDate, formatVnd } from "@/lib/catalog/format";
 import { bankBody } from "@/lib/finance/bank";
 import {
@@ -30,11 +31,7 @@ import { AdminPage, QueryState } from "./admin-layout";
 export function AdminFinancePage() {
   const overview = useFinanceOverview();
   return (
-    <AdminPage
-      title="Tài"
-      emphasis="chính"
-      description="Dòng tiền toàn sàn theo sổ cái kép: tiền cổng thanh toán chưa về, tiền đã về ngân hàng sàn, VAT phải nộp, phí sàn và phần phải trả ban tổ chức."
-    >
+    <AdminPage title="Tài" emphasis="chính">
       <QueryState query={overview}>
         {(o) => (
           <>
@@ -285,9 +282,11 @@ function matchesFilter(row: FinanceEventRow, filter: EventFilter): boolean {
 
 function EventsTable() {
   const events = useFinanceEvents();
+  const pages = usePages(events);
   const [filter, setFilter] = useState<EventFilter>("ALL");
   const [search, setSearch] = useState("");
-  const all = events.data?.pages.flatMap((page) => page.items) ?? [];
+  // Lọc và tìm trên trang đang xem (API chưa có tham số lọc).
+  const all = pages.items;
   const needle = search.trim().toLowerCase();
   const rows = all.filter(
     (row) => matchesFilter(row, filter) && (!needle || row.title.toLowerCase().includes(needle)),
@@ -346,7 +345,7 @@ function EventsTable() {
             </Button>
           }
         >
-          Không có sự kiện nào khớp bộ lọc ({all.length} sự kiện đã tải).
+          Không có sự kiện nào khớp bộ lọc trên trang này ({all.length} sự kiện).
         </EmptyState>
       ) : (
         <div className="overflow-x-auto">
@@ -356,6 +355,7 @@ function EventsTable() {
           >
             <thead>
               <tr className="text-left text-sm text-muted-foreground">
+                <th className="py-2 font-semibold">ID</th>
                 <th className="py-2 font-semibold">Sự kiện</th>
                 <th className="py-2 text-right font-semibold">Sau VAT</th>
                 <th className="py-2 text-right font-semibold">Chưa quyết toán</th>
@@ -372,16 +372,7 @@ function EventsTable() {
           </table>
         </div>
       )}
-      {events.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-center"
-          onClick={() => void events.fetchNextPage()}
-        >
-          Xem thêm
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="đối soát theo sự kiện" />
     </Panel>
   );
 }
@@ -420,6 +411,9 @@ function EventRow({ row }: { row: FinanceEventRow }) {
   return (
     <>
       <tr className="border-t border-foreground/10 align-top">
+        <td className="py-2.5">
+          <ShortId id={row.event_id} />
+        </td>
         <td className="py-2.5">
           <b className="block">{row.title}</b>
           <span className="text-sm text-muted-foreground">
@@ -464,7 +458,7 @@ function EventRow({ row }: { row: FinanceEventRow }) {
       </tr>
       {open ? (
         <tr>
-          <td colSpan={6} className="pb-4">
+          <td colSpan={7} className="pb-4">
             <form
               noValidate
               onSubmit={submit}

@@ -2,17 +2,18 @@ import { Alert } from "@/components/ui/alert";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/catalog/format";
-import { useMarkAllRead, useNotifications } from "@/lib/notifications";
+import { useMarkAllRead, useMarkRead, useNotifications } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
 export function NotificationsPage() {
   const notifications = useNotifications();
   const markAllRead = useMarkAllRead();
+  const markRead = useMarkRead();
   const items = notifications.data ?? [];
   return (
-    <div className="mx-auto flex max-w-[82rem] flex-col items-start gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+    <div className="mx-auto flex max-w-page flex-col items-start gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
       <div className="flex w-full flex-wrap items-end justify-between gap-4">
-        <h1 className="m-0 text-[3.5rem] leading-[0.9] font-extrabold tracking-[-0.055em] md:text-[5.5rem]">
+        <h1 className="m-0 text-[2.5rem] leading-[0.9] font-extrabold tracking-[-0.055em] md:text-[3.5rem]">
           Thông <span className="font-serif font-medium text-emphasis italic">báo</span>
         </h1>
         {items.some((item) => !item.read) ? (
@@ -46,6 +47,9 @@ export function NotificationsPage() {
             <li key={item.id}>
               <Link
                 to={item.link}
+                onClick={() => {
+                  if (!item.read) markRead.mutate(item.id);
+                }}
                 className={cn(
                   "lift flex flex-col gap-1 rounded-[1.125rem] border px-5 py-4 no-underline outline-none focus-visible:ring-4 focus-visible:ring-ring",
                   item.read

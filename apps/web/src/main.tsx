@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
 import { AppProviders } from "@/app/providers";
 import { router } from "@/app/router";
+import { clearDrafts } from "@/lib/draft";
 import "./styles.css";
 
 const rootElement = document.getElementById("root");
@@ -34,6 +35,8 @@ async function enableMocking(): Promise<void> {
     }
   }
 }
+
+clearDrafts({ expiredOnly: true });
 
 void enableMocking().then(() => {
   createRoot(rootElement).render(

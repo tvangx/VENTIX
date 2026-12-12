@@ -36,10 +36,19 @@ const localTime = (label: string) =>
     .min(1, `Chọn ${label}`)
     .refine((value) => vnLocalToUtc(value) !== null, `${label} không hợp lệ`);
 
+/**
+ * Số nguyên viết bằng chữ số liền ("1500000") hoặc có dấu chấm ngăn nghìn đúng nhóm ba ("1.500.000").
+ * "1.5" hay "1,5" không hợp lệ: bỏ dấu đi sẽ thành 15, sai giá trị người nhập định gõ.
+ */
+export function isGroupedInteger(value: string): boolean {
+  return /^\d+$/.test(value) || /^\d{1,3}(\.\d{3})+$/.test(value);
+}
+
 /** Số nguyên dương nhập dạng chuỗi ("5.000" hoặc "5000"). */
 export function parseIntegerInput(value: string): number | null {
-  const digits = value.replace(/[.\s]/g, "");
-  if (!/^\d+$/.test(digits)) return null;
+  const compact = value.replace(/\s/g, "");
+  if (!isGroupedInteger(compact)) return null;
+  const digits = compact.replace(/\./g, "");
   const n = Number(digits);
   return Number.isSafeInteger(n) ? n : null;
 }
@@ -134,4 +143,9 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
     if (!(key in out)) out[key] = issue.message;
   }
   return out;
+}
+
+/** "1234567" → "1.234.567" (dấu chấm ngăn nghìn kiểu Việt Nam), dùng cho ô nhập tiền. */
+export function groupThousands(digits: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }

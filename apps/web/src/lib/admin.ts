@@ -67,16 +67,24 @@ export type RefundStatus = "PENDING" | "PROCESSING" | "SUCCEEDED" | "NEEDS_MANUA
  * Các khoản hoàn tiền theo trạng thái (rỗng = mọi trạng thái) và mã đơn (rỗng = mọi đơn), phân trang
  * cursor. Server đã sắp mới nhất trước nên không sắp lại ở đây.
  */
-export function useRefunds(status: RefundStatus | "", orderId = "") {
+export type RefundSort = "created_at_desc" | "created_at_asc";
+
+/** Server sắp theo thời gian tạo (ADR-0033); mặc định mới nhất trước. */
+export function useRefunds(
+  status: RefundStatus | "",
+  orderId = "",
+  sort: RefundSort = "created_at_desc",
+) {
   const account = useAccount();
   return useInfiniteQuery({
-    queryKey: ["admin", account, "refunds", status, orderId],
+    queryKey: ["admin", account, "refunds", status, orderId, sort],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const page = await paymentApi.get("/v1/admin/refunds", {
         query: {
           status: status || undefined,
           order_id: orderId || undefined,
+          sort,
           cursor: pageParam,
         },
       });
@@ -117,31 +125,25 @@ export interface AuditFilters {
  * `count` dòng mới nhất. API chỉ đọc từ cũ tới mới nên bắt đầu từ gần cuối chuỗi; khi lọc theo thao tác
  * hoặc loại đối tượng thì đọc cả chuỗi (đã lọc ở server) rồi lấy `count` dòng mới nhất.
  */
-export const useAuditLog = (
-  count: number,
-  filters: AuditFilters = { action: "", resource_type: "" },
-) =>
-  useAdminQuery(["audit", count, filters], async () => {
+/**
+ * Toàn bộ nhật ký khớp bộ lọc, mới nhất trước; trang hiển thị tự chia trang. Tải hết vì API chỉ có
+ * cursor (không có tổng số dòng) và đang sắp `id` như chuỗi chữ, nên phải sắp lại theo số ở client.
+ */
+export const useAuditLog = (filters: AuditFilters = { action: "", resource_type: "" }) =>
+  useAdminQuery(["audit", filters], async () => {
     const chain = await financeApi.get("/v1/admin/audit/verify");
-    const filtered = Boolean(filters.action || filters.resource_type);
-    const start = filtered ? 0 : chain.checked - count;
     const rows = await allPages((cursor) =>
       financeApi.get("/v1/admin/audit", {
         query: {
           limit: "200",
-          cursor: cursor ?? (start > 0 ? String(start) : undefined),
+          cursor,
           action: filters.action || undefined,
           resource_type: filters.resource_type || undefined,
         },
       }),
     );
-    // Tự sắp theo số: API đang sắp `id` như chuỗi chữ ("10" trước "2").
     rows.sort((a, b) => Number(b.id) - Number(a.id));
-    return {
-      chain,
-      rows: filtered ? rows.slice(0, count) : rows,
-      hasMore: filtered ? rows.length > count : start > 0,
-    };
+    return { chain, rows };
   });
 
 export const useDeadLetters = (showAll = false) =>

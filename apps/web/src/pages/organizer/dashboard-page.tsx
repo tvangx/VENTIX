@@ -64,7 +64,7 @@ function Sales({ organizerId, eventId }: { organizerId: string; eventId: string 
             <div className="grid gap-5 md:grid-cols-[2fr_1fr]">
               <div className="lift flex flex-col gap-2 rounded-[1.25rem] bg-[#11804a] p-6 text-white">
                 <span className="font-semibold">Doanh thu đã thanh toán</span>
-                <b className="text-[2.5rem] leading-none font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
+                <b className="text-[2.5rem] leading-none font-extrabold tracking-[-0.05em] md:text-[2.75rem]">
                   {formatVnd(gross("TICKET") + gross("MERCH"))}
                 </b>
                 <span>

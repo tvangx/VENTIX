@@ -125,10 +125,10 @@ export function MerchStorePage() {
 
   return (
     <>
-      <section className="relative overflow-hidden bg-stage text-stage-foreground">
+      <section className="relative overflow-x-clip bg-stage text-stage-foreground">
         <StageBeams />
-        <div className="relative mx-auto flex max-w-[82rem] flex-col gap-5 px-4 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16 xl:px-16">
-          <h1 className="m-0 text-[3.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[6rem]">
+        <div className="relative mx-auto flex max-w-page flex-col gap-5 px-4 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16 xl:px-16">
+          <h1 className="m-0 text-[2.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
             Cửa hàng{" "}
             <span className="font-serif font-medium text-stage-emphasis italic">merch</span>
           </h1>
@@ -153,7 +153,7 @@ export function MerchStorePage() {
         </div>
       </section>
 
-      <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-10 md:px-8 md:py-14 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-col gap-6 px-4 py-10 md:px-8 md:py-14 xl:px-16">
         <div
           role="group"
           aria-label="Bộ lọc merch"

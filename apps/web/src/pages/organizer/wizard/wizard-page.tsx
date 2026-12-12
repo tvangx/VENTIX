@@ -131,7 +131,7 @@ export function OrganizerWizardPage() {
   return (
     <div className="flex flex-col gap-8 md:gap-9">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="m-0 text-[2.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
+        <h1 className="m-0 text-[2.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[2.75rem]">
           Dựng một đêm
           <br />
           <span className="font-serif text-[1.75rem] font-medium tracking-[-0.02em] text-emphasis italic md:text-[3.75rem]">

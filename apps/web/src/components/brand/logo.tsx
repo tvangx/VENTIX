@@ -16,7 +16,7 @@ export function LogoLink({ className }: { className?: string }) {
       to="/"
       aria-label="VENTIX, về trang chủ"
       className={cn(
-        "rounded-md text-[1.75rem] leading-none no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 md:text-[2.125rem]",
+        "rounded-md text-[1.625rem] leading-none no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 md:text-[1.875rem]",
         className,
       )}
     >
