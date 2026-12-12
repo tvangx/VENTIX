@@ -1,0 +1,61 @@
+@startuml
+!include _style.puml
+skinparam maxMessageSize 210
+
+actor "Người dùng /\nKhách" as User
+participant "ChatWidget\n(apps/web)" as Web #E6F4EA
+participant "Kong\n(20/phút)" as Kong #FEF3C7
+participant "ChatService\n& Guardrail" as Chat
+participant "KbRetriever\n(RRF k=60)" as KB
+participant "Catalog / Booking\n/ Ticket REST" as Core #E6F4EA
+participant "Gemini API\n(Executor)" as LLM #FDE8E8
+database "ai_db" as DB #FEF3C7
+
+User -> Web : Gửi câu hỏi (+ session_id, event_id)
+Web -> Kong : POST /api/ai/v1/chat (JWT tùy chọn)
+Kong -> Chat : Chuyển tiếp (kiểm AI_ENABLED)
+
+Chat -> Chat : 1. Lọc ký tự điều khiển + Che PII (maskPii)
+Chat -> Chat : 2. Kiểm tra prompt injection (VI/EN)
+alt Nghi ngờ injection
+  Chat --> Web : 200 REFUSED (INJECTION_SUSPECTED, 0 token)
+else Hợp lệ
+  Chat -> Chat : 3. Kiểm tra ý định cá nhân tầng 1 (regex)
+  alt Khớp ý định cá nhân (A3)
+    alt Chưa đăng nhập
+      Chat --> Web : 200 TEMPLATE (LOGIN_REQUIRED + /login)
+    else Đã đăng nhập (JWT hợp lệ)
+      Chat -> Core : Gọi get_my_order / list_my_tickets bằng JWT user
+      Core --> Chat : Đơn hàng / tối đa 5 vé
+      Chat -> DB : Lưu "[TOOL_RESULT:...]" (TTL 30 ngày)
+      Chat --> Web : 200 TEMPLATE (không gửi dữ liệu cá nhân sang LLM)
+    end
+  else Không khớp tầng 1
+    opt Smart Trigger (lịch sử <=4 cặp, event_id, hỏi sự kiện, hoặc trượt FAQ ngôi 1)
+      Chat -> DB : Nạp <=4 cặp lịch sử sạch (lọc [TOOL_RESULT:%])
+      Chat -> LLM : chat-route.v1 (temp=0, zod.strict)
+      LLM --> Chat : Nhãn ý định + standalone_question + event_query
+    end
+
+    alt Nhánh EVENT_INFO
+      Chat -> Core : GET /events/:id (hoặc ?q=...) + merch
+      Core --> Chat : Dữ liệu sự kiện công khai
+      Chat -> LLM : chat-event-answer.v1 (<event_facts> tách <event_description>)
+      Chat -> Chat : Hậu kiểm số (lỗi/timeout 8s -> 200 RETRIEVAL_ONLY)
+    else Nhánh PUBLIC_FAQ
+      Chat -> KB : Truy xuất song song pgvector + tsvector (20/nhánh)
+      KB -> DB : RRF (k=60) -> top 5 phân đoạn (Embedder lỗi -> lexical)
+      DB --> Chat : 5 phân đoạn + cosine & độ phủ từ khóa
+      alt Dưới ngưỡng (cosine < 0,6 VÀ lexical < 0,5)
+        Chat --> Web : 200 REFUSED (LOW_CONFIDENCE + link hỗ trợ)
+      else Đạt ngưỡng
+        Chat -> LLM : chat-answer.v1 (temp=0,1, thẻ phân cách)
+        Chat -> Chat : Hậu kiểm [Sx] & số liệu (lỗi/timeout -> RETRIEVAL_ONLY)
+      end
+    end
+
+    Chat -> DB : Lưu chat_sessions & chat_messages (đã che PII, TTL 30d)
+    Chat --> Web : 200 OK (answer, citations, links, answer_mode)
+  end
+end
+@enduml

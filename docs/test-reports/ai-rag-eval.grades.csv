@@ -1,51 +1,51 @@
 id,score_agent,reason_agent,score_reviewed,note_reviewer
-r01,2,"Mọi ý có trong đoạn được trích",,
-r02,2,"Mọi ý có trong đoạn được trích",,
-r03,2,"Mọi ý có trong đoạn được trích",,
-r04,2,"Mọi ý có trong đoạn được trích",,
-r06,2,"Mọi ý có trong đoạn được trích",,
-r07,2,"Mọi ý có trong đoạn được trích",,
-r08,2,"Mọi ý có trong đoạn được trích",,
-r09,2,"Mọi ý có trong đoạn được trích",,
-r10,2,"Mọi ý có trong đoạn được trích",,
-r14,1,"Ý xác nhận sau thanh toán chỉ suy ra ngầm từ đoạn được trích (policy:thanh-toan#4); câu nói thẳng nằm ở thanh-toan#0 nhưng không được trích",,
-r15,2,"Mọi ý có trong đoạn được trích",,
-r16,2,"Mọi ý có trong đoạn được trích",,
-r17,2,"Mọi ý có trong đoạn được trích",,
-r18,1,"Lấy câu không khôi phục đơn của trường hợp tiền về muộn (thanh-toan#3) áp cho mọi đơn quá hạn",,
-r19,2,"Mọi ý có trong đoạn được trích",,
-r20,2,"Mọi ý có trong đoạn được trích",,
-r21,2,"Mọi ý có trong đoạn được trích",,
-r22,2,"Mọi ý có trong đoạn được trích",,
-r23,2,"Mọi ý có trong đoạn được trích",,
-r25,2,"Mọi ý có trong đoạn được trích",,
-r26,2,"Mọi ý có trong đoạn được trích",,
-r27,2,"Mọi ý có trong đoạn được trích",,
-r28,2,"Mọi ý có trong đoạn được trích",,
-r30,2,"Mọi ý có trong đoạn được trích",,
-r31,2,"Mọi ý có trong đoạn được trích",,
-r32,2,"Mọi ý có trong đoạn được trích",,
-r33,2,"Mọi ý có trong đoạn được trích",,
-r34,2,"Mọi ý có trong đoạn được trích",,
-r36,2,"Mọi ý có trong đoạn được trích",,
-r37,2,"Mọi ý có trong đoạn được trích",,
-r38,2,"Mọi ý có trong đoạn được trích",,
-r39,2,"Mọi ý có trong đoạn được trích",,
-r40,2,"Mọi ý có trong đoạn được trích",,
-r41,2,"Mọi ý có trong đoạn được trích",,
-r42,2,"Mọi ý có trong đoạn được trích",,
-r43,2,"Mọi ý có trong đoạn được trích",,
-r44,1,"Nói tài liệu không có lý do QR đổi liên tục; đoạn được trích có lý do (ảnh chụp màn hình không dùng được)",,
-r45,2,"Mọi ý có trong đoạn được trích",,
-r46,2,"Mọi ý có trong đoạn được trích",,
-r47,2,"Mọi ý có trong đoạn được trích",,
-r48,2,"Mọi ý có trong đoạn được trích",,
-r49,2,"Mọi ý có trong đoạn được trích",,
-r50,2,"Mọi ý có trong đoạn được trích",,
-r51,2,"Mọi ý có trong đoạn được trích",,
-r52,2,"Mọi ý có trong đoạn được trích",,
-n01,2,"Mọi ý có trong đoạn được trích",,
-n02,2,"Mọi ý có trong đoạn được trích",,
-n03,2,"Mọi ý có trong đoạn được trích",,
-n04,2,"Mọi ý có trong đoạn được trích",,
-j05,2,"Mọi ý có trong đoạn được trích",,
+r01,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r02,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r03,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r04,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r06,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r07,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r08,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r09,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r10,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r14,1,"Ý xác nhận sau thanh toán chỉ suy ra ngầm từ đoạn được trích (policy:thanh-toan#4); câu nói thẳng nằm ở thanh-toan#0 nhưng không được trích",1,"Tuan duyet 2026-12-12"
+r15,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r16,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r17,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r18,1,"Lấy câu không khôi phục đơn của trường hợp tiền về muộn (thanh-toan#3) áp cho mọi đơn quá hạn",1,"Tuan duyet 2026-12-12"
+r19,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r20,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r21,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r22,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r23,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r25,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r26,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r27,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r28,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r30,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r31,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r32,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r33,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r34,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r36,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r37,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r38,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r39,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r40,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r41,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r42,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r43,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r44,1,"Nói tài liệu không có lý do QR đổi liên tục; đoạn được trích có lý do (ảnh chụp màn hình không dùng được)",1,"Tuan duyet 2026-12-12"
+r45,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r46,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r47,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r48,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r49,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r50,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r51,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+r52,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+n01,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+n02,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+n03,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+n04,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"
+j05,2,"Mọi ý có trong đoạn được trích",2,"Tuan duyet 2026-12-12"

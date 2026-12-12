@@ -1,0 +1,164 @@
+@startuml
+!include _style.puml
+hide circle
+skinparam linetype ortho
+
+skinparam entity {
+  BackgroundColor #E8F1FA
+  BorderColor #2B6CB0
+  FontColor #1A202C
+}
+
+entity "categories" as categories {
+  * id : uuid <<PK>>
+  --
+  * slug : text <<UK>>
+  * name : text
+  wikidata_ids : text[]
+  keywords : text[]
+}
+
+entity "items" as items {
+  * id : uuid <<PK>>
+  --
+  * item_type : text <<UK1>>
+  * ref_id : uuid <<UK1>>
+  * title : text
+  * content : text
+  category_slug : text <<FK>>
+  * status : text
+  starts_at : timestamptz
+  metadata : jsonb
+  source_version : int
+  synthetic : boolean
+  embedding : vector(768) <<HNSW>>
+  embedding_model : text
+  tsv : tsvector <<GIN, GEN>>
+}
+
+entity "interactions" as interactions {
+  * id : bigserial <<PK>>
+  --
+  user_id : uuid
+  anonymous_id : text
+  * item_id : uuid <<FK>>
+  * kind : text
+  order_id : uuid <<UK_PARTIAL>>
+  synthetic : boolean
+  created_at : timestamptz
+}
+
+entity "item_neighbors" as item_neighbors {
+  * item_id : uuid <<PK, FK>>
+  * neighbor_id : uuid <<PK, FK>>
+  --
+  * score : real
+  content_score : real
+  cooccur_score : real
+  * algo_version : text
+  computed_at : timestamptz
+}
+
+entity "faq_documents" as faq_documents {
+  * id : uuid <<PK>>
+  --
+  event_id : uuid
+  * title : text
+  * source : text
+  source_url : text
+  * content : text
+  * trusted : boolean (default false)
+  * status : text
+  version : int
+}
+
+entity "faq_chunks" as faq_chunks {
+  * id : uuid <<PK>>
+  --
+  * document_id : uuid <<FK, UK1>>
+  * ord : int <<UK1>>
+  heading : text
+  * content : text
+  embedding : vector(768) <<HNSW>>
+  embedding_model : text
+  tsv : tsvector <<GIN, GEN>>
+}
+
+entity "chat_sessions" as chat_sessions {
+  * id : uuid <<PK>>
+  --
+  user_id : uuid
+  created_at : timestamptz
+  last_active_at : timestamptz
+  * expires_at : timestamptz (TTL 30d)
+}
+
+entity "chat_messages" as chat_messages {
+  * id : uuid <<PK>>
+  --
+  * session_id : uuid <<FK>>
+  * role : text
+  * content : text (masked PII)
+  intent : text
+  retrieved_chunk_ids : uuid[]
+  cited_chunk_ids : uuid[] <<CHK subset>>
+  confidence : real
+  answer_mode : text
+  model : text
+  prompt_version : text
+  latency_ms : int
+  feedback : smallint (-1 / 1)
+  * expires_at : timestamptz (TTL 30d)
+}
+
+entity "llm_usage" as llm_usage {
+  * id : uuid <<PK>>
+  --
+  * purpose : text
+  * provider : text
+  * model : text
+  * status : text
+  input_tokens : int
+  output_tokens : int
+  tokens_estimated : boolean
+  latency_ms : int
+  error_code : text
+  created_at : timestamptz
+}
+
+entity "eval_cases" as eval_cases {
+  * id : uuid <<PK>>
+  --
+  * suite : text
+  * question : text
+  expected_answer : text
+  expected_chunk_id : uuid
+  expected_source : text
+  * category : text
+  synthetic : boolean
+}
+
+entity "processed_events" as processed_events {
+  * message_id : uuid <<PK>>
+  * consumer : text <<PK>>
+  --
+  processed_at : timestamptz
+}
+
+entity "outbox_events" as outbox_events {
+  * id : uuid <<PK>>
+  --
+  * topic : text
+  * message_key : text
+  * event_type : text
+  * payload : jsonb
+  published_at : timestamptz
+}
+
+categories ||--o{ items : "category_slug"
+items ||--o{ interactions : "item_id"
+items ||--o{ item_neighbors : "item_id"
+items ||--o{ item_neighbors : "neighbor_id"
+faq_documents ||--o{ faq_chunks : "document_id"
+chat_sessions ||--o{ chat_messages : "session_id"
+@enduml
