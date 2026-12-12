@@ -2,10 +2,12 @@ import { Alert } from "@/components/ui/alert";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
 import { Field } from "@/components/ui/field";
 import { identityApi, toProblem } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
 import { ME_QUERY_KEY } from "@/lib/auth/auth-api";
+import { useFormDraft } from "@/lib/draft";
 
 const newKey = () => ({ "Idempotency-Key": crypto.randomUUID() });
 
@@ -22,6 +24,7 @@ function applyError(error: unknown): string {
 export function ApplyOrganizer() {
   const account = useAccount();
   const queryClient = useQueryClient();
+  const draft = useFormDraft("apply-organizer");
   const mine = useQuery({
     queryKey: ["organizer-application", "me", account],
     staleTime: 0,
@@ -48,6 +51,7 @@ export function ApplyOrganizer() {
           },
           headers: newKey(),
         });
+        draft.clear();
         setReapply(false);
         return;
       }
@@ -107,6 +111,7 @@ export function ApplyOrganizer() {
   return (
     <form
       key={applicationId ?? "new"}
+      {...draft.formProps}
       className="flex w-full max-w-md flex-col gap-5"
       onSubmit={(event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -116,6 +121,7 @@ export function ApplyOrganizer() {
       {applicationId === null ? (
         <>
           <p className="m-0 text-lg">Đăng ký ban tổ chức để tạo sự kiện.</p>
+          <DraftNotice drafts={[draft]} />
           <Field
             label="Tên tổ chức"
             name="company_name"

@@ -31,11 +31,27 @@ it("tìm theo email, lọc theo vai trò và trạng thái; bộ lọc giữ tr�
   // Sắp theo email; 35 người dùng, mỗi trang 20: trang đầu có admin, người mua demo ở trang sau.
   expect(within(await list()).getByText(DEMO_USERS.admin.email)).toBeTruthy();
   expect(within(await list()).queryByText(DEMO_USERS.user.email)).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Xem thêm" }));
+  expect((screen.getByRole("button", { name: "Trước" }) as HTMLButtonElement).disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Sau" }));
+  await waitFor(async () =>
+    expect(within(await list()).getByText(DEMO_USERS.user.email)).toBeTruthy(),
+  );
+  expect(screen.getByText("Trang 2")).toBeTruthy();
+  expect(within(await list()).queryByText(DEMO_USERS.admin.email)).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Trước" }));
+  await waitFor(async () =>
+    expect(within(await list()).getByText(DEMO_USERS.admin.email)).toBeTruthy(),
+  );
+
+  // 50 dòng mỗi trang: đủ cả 35 người trên một trang, không còn trang sau.
+  await user.selectOptions(screen.getByRole("combobox", { name: "Mỗi trang" }), "50");
   await waitFor(async () =>
     expect(within(await list()).getAllByRole("link").length).toBe(state.users.size),
   );
-  expect(within(await list()).getByText(DEMO_USERS.user.email)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Sau" }) as HTMLButtonElement).disabled).toBe(true);
+  // 10 dòng mỗi trang.
+  await user.selectOptions(screen.getByRole("combobox", { name: "Mỗi trang" }), "10");
+  await waitFor(async () => expect(within(await list()).getAllByRole("link")).toHaveLength(10));
 
   await user.type(screen.getByRole("searchbox", { name: "Tìm theo email" }), "lan.");
   await waitFor(() =>

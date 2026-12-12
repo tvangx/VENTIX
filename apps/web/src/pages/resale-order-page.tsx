@@ -36,7 +36,7 @@ export function ResaleOrderPage() {
   const { orderId = "" } = useParams();
   const order = useResaleOrder(orderId);
   return (
-    <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-10 md:px-8 md:py-14 xl:px-16">
+    <div className="mx-auto flex max-w-page flex-col gap-6 px-4 py-10 md:px-8 md:py-14 xl:px-16">
       <Link
         to="/resale"
         className="w-fit rounded-full text-[0.9375rem] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"

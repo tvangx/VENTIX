@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 
 // Lỗi 4xx là lỗi nghiệp vụ/quyền (401 đã do interceptor xử lý): thử lại không giúp gì.
-function shouldRetry(failureCount: number, error: unknown): boolean {
+export function shouldRetry(failureCount: number, error: unknown): boolean {
   const status = isAxiosError(error) ? error.response?.status : undefined;
   if (status !== undefined && status < 500) {
     return false;

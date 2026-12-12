@@ -75,7 +75,7 @@ export function SiteFooter() {
   return (
     <footer className="relative overflow-hidden border-t-2 border-stage-rule bg-stage text-stage-foreground dark:border-t">
       <StageBeams />
-      <div className="relative mx-auto max-w-[82rem] px-4 pt-10 md:px-8 md:pt-14 xl:px-16">
+      <div className="relative mx-auto max-w-page px-4 pt-10 md:px-8 md:pt-14 xl:px-16">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] lg:gap-8">
           <div className="flex flex-col gap-3">
             <p className="m-0 font-serif text-3xl leading-[1.1] text-stage-emphasis italic md:text-[2.5rem]">

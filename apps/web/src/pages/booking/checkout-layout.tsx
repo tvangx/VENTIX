@@ -24,7 +24,7 @@ export function CheckoutLayout({
   return (
     <div>
       <section className="bg-stage text-stage-foreground">
-        <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 pt-6 pb-8 md:px-8 md:pt-8 md:pb-10 xl:px-16">
+        <div className="mx-auto flex max-w-page flex-col gap-6 px-4 pt-6 pb-8 md:px-8 md:pt-8 md:pb-10 xl:px-16">
           <ol
             aria-label="Các bước"
             className="m-0 flex list-none flex-wrap gap-2 p-0 text-sm font-bold md:gap-3 md:text-[0.9375rem]"
@@ -51,7 +51,7 @@ export function CheckoutLayout({
           </h1>
         </div>
       </section>
-      <div className="mx-auto flex max-w-[82rem] flex-wrap items-start gap-10 px-4 py-6 md:px-8 md:py-10 lg:gap-14 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-wrap items-start gap-10 px-4 py-6 md:px-8 md:py-10 lg:gap-14 xl:px-16">
         <div className="flex min-w-0 flex-[999_1_35rem] flex-col items-start gap-8">{children}</div>
         {aside ? (
           <aside className="flex flex-[1_1_20rem] flex-col gap-5 self-start">{aside}</aside>

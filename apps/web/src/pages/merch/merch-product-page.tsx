@@ -44,14 +44,14 @@ export function MerchProductPage() {
 
   if (detail.isPending || merch.isPending) {
     return (
-      <div role="status" className="mx-auto max-w-[82rem] px-4 py-16 md:px-8 xl:px-16">
+      <div role="status" className="mx-auto max-w-page px-4 py-16 md:px-8 xl:px-16">
         Đang tải sản phẩm…
       </div>
     );
   }
   if (detail.isError || merch.isError) {
     return (
-      <div className="mx-auto flex max-w-[82rem] flex-col items-start gap-4 px-4 py-16 md:px-8 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-col items-start gap-4 px-4 py-16 md:px-8 xl:px-16">
         <Alert>Lỗi: chưa tải được sản phẩm.</Alert>
         <Button type="button" onClick={() => void Promise.all([detail.refetch(), merch.refetch()])}>
           Thử lại
@@ -61,7 +61,7 @@ export function MerchProductPage() {
   }
   if (!product) {
     return (
-      <div className="mx-auto max-w-[82rem] px-4 py-16 md:px-8 xl:px-16">
+      <div className="mx-auto max-w-page px-4 py-16 md:px-8 xl:px-16">
         <EmptyState
           action={
             <Button asChild variant="secondary">
@@ -77,7 +77,7 @@ export function MerchProductPage() {
 
   const others = (merch.data ?? []).filter((item) => item.id !== product.id);
   return (
-    <div className="mx-auto flex max-w-[82rem] flex-col gap-14 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+    <div className="mx-auto flex max-w-page flex-col gap-14 px-4 py-8 md:px-8 md:py-12 xl:px-16">
       <Link
         to={`/merch?event=${detail.data.id}`}
         className="inline-flex w-fit items-center gap-1 rounded-full text-[0.9375rem] font-bold text-link no-underline outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { identityApi, toProblem } from "@/lib/api";
+import { shouldRetry } from "@/app/query-client";
 import { useAccount } from "@/lib/auth/account";
 
 // Xác thực danh tính (S-305): gửi số CCCD + họ tên để nhận mã OTP qua email, rồi nhập mã. Số CCCD chỉ
@@ -15,7 +16,14 @@ export function useKycStatus() {
   return useQuery({
     queryKey: kycKey(account),
     queryFn: ({ signal }) => identityApi.get("/v1/kyc/me", { signal }),
+    // Tính năng đang tắt thì thử lại vô ích; lỗi 5xx khác vẫn thử lại một lần như mặc định.
+    retry: (count, error) => !isKycDisabled(error) && shouldRetry(count, error),
   });
+}
+
+/** Identity trả mã này khi hệ thống chưa bật xác thực danh tính (`KYC_ENABLED=false`). */
+export function isKycDisabled(error: unknown): boolean {
+  return toProblem(error)?.code === "KYC_UNAVAILABLE";
 }
 
 export function useKycChallenge() {
@@ -50,7 +58,7 @@ const KYC_ERRORS: Record<string, string> = {
   OTP_DELIVERY_PENDING: "Mã đang được gửi tới email của bạn, đợi vài giây.",
   OTP_DELIVERY_UNAVAILABLE: "Chưa gửi được email lúc này. Thử lại sau.",
   OTP_STORE_UNAVAILABLE: "Hệ thống xác thực đang bận. Thử lại sau.",
-  KYC_UNAVAILABLE: "Hệ thống xác thực đang bận. Thử lại sau.",
+  KYC_UNAVAILABLE: "Tính năng xác thực danh tính hiện chưa mở.",
   KYC_VERSION_CONFLICT: "Trạng thái xác thực vừa thay đổi. Tải lại trang rồi thử lại.",
 };
 

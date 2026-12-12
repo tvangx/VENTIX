@@ -231,7 +231,7 @@ function Frame({
 }) {
   return (
     <div className="bg-[#1c1c20] text-[#f4f4f5]">
-      <div className="mx-auto flex min-h-[70vh] max-w-[82rem] flex-col items-start gap-8 px-4 py-6 md:px-8 md:py-10 xl:px-16">
+      <div className="mx-auto flex min-h-[70vh] max-w-page flex-col items-start gap-8 px-4 py-6 md:px-8 md:py-10 xl:px-16">
         {event ? (
           <div className="flex w-full flex-wrap items-center justify-between gap-3 text-[0.9375rem] font-semibold md:text-[1.0625rem]">
             <span>{event.title}</span>

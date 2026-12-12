@@ -2,11 +2,13 @@ import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, Package, Plus, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
 import { Image } from "@/components/ui/image";
 import { ImageDrop } from "@/components/ui/image-drop";
 import { Badge, EmptyState, Panel } from "@/components/ui/panel";
 import { skuName, variantName } from "@/lib/booking/merch";
 import { formatVnd } from "@/lib/catalog/format";
+import { useDraftState, useFormDraft } from "@/lib/draft";
 import { organizerErrorMessage } from "@/lib/organizer/errors";
 import {
   adjustStock,
@@ -135,7 +137,11 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
   const { organizerId } = useOrganizer();
   const categories = useCategories(organizerId);
   const [image, setImage] = useState<File | null>(null);
-  const [variants, setVariants] = useState<VariantDraft[]>(() => [blankVariant()]);
+  const formDraft = useFormDraft(`product-new:${eventId}`);
+  const [variants, setVariants, variantsDraft] = useDraftState<VariantDraft[]>(
+    `product-new:${eventId}:variants`,
+    () => [blankVariant()],
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const save = useMerchAction(organizerId, (form: FormData) => {
     const parsed = variants.map((v) => ({
@@ -180,13 +186,20 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
       <QueryState query={categories}>
         {(rows) => (
           <form
+            {...formDraft.formProps}
             className="grid gap-6 lg:grid-cols-[minmax(0,16.25rem)_minmax(0,1fr)]"
             onSubmit={(event) => {
               event.preventDefault();
               const error = check();
               setProblem(error);
               if (error) return;
-              save.mutate(new FormData(event.currentTarget), { onSuccess: onDone });
+              save.mutate(new FormData(event.currentTarget), {
+                onSuccess: () => {
+                  formDraft.clear();
+                  variantsDraft.clear();
+                  onDone();
+                },
+              });
             }}
           >
             <ImageDrop
@@ -198,6 +211,10 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
               accept={IMAGE_ACCEPT}
             />
             <div className="flex min-w-0 flex-col gap-4">
+              <DraftNotice
+                drafts={[formDraft, variantsDraft]}
+                note="Ảnh không lưu được trong nháp, hãy chọn lại."
+              />
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 <TextField
                   label="Tên sản phẩm"
@@ -404,7 +421,11 @@ function ProductCard({ product }: { product: Product }) {
         )}
         <div className="flex flex-wrap gap-2">
           <Disclosure label="Thêm phân loại" icon={<Plus aria-hidden="true" className="size-4" />}>
-            <ActionForm submit="Thêm phân loại" action={(form) => createSku(product.id, form)}>
+            <ActionForm
+              draftScope={`sku-new:${product.id}`}
+              submit="Thêm phân loại"
+              action={(form) => createSku(product.id, form)}
+            >
               <TextField
                 label="Phân loại"
                 name="variant"
@@ -446,10 +467,15 @@ function SkuRow({ sku }: { sku: Sku }) {
         </span>
       </div>
       <Disclosure label="Nhập kho, sửa giá" compact>
-        <ActionForm submit="Cập nhật kho" action={(form) => adjustStock(sku, form)}>
+        <ActionForm
+          draftScope={`stock:${sku.id}`}
+          submit="Cập nhật kho"
+          action={(form) => adjustStock(sku, form)}
+        >
           <IntField label="Thêm vào kho" hint="Nhập số âm để bớt." name="delta" min={-INT32_MAX} />
         </ActionForm>
         <ActionForm
+          draftScope={`sku:${sku.id}:${sku.version}`}
           submit="Lưu giá và ngưỡng"
           version={sku.version}
           action={(form) => updateSku(sku, form)}
@@ -481,6 +507,7 @@ function EditProduct({ product }: { product: Product }) {
     <QueryState query={categories}>
       {(rows) => (
         <ActionForm
+          draftScope={`product:${product.id}:${product.version}`}
           submit="Lưu sản phẩm"
           version={product.version}
           wide
@@ -594,6 +621,7 @@ function Disclosure({
 
 /** `version` đổi (đã lưu, hoặc người khác vừa sửa) thì form nạp lại dữ liệu mới. */
 function ActionForm({
+  draftScope,
   submit,
   version,
   wide = false,
@@ -601,6 +629,7 @@ function ActionForm({
   onSaved,
   children,
 }: {
+  draftScope: string;
   submit: string;
   version?: number;
   wide?: boolean;
@@ -610,21 +639,23 @@ function ActionForm({
 }) {
   const { organizerId } = useOrganizer();
   const save = useMerchAction(organizerId, action);
+  const draft = useFormDraft(draftScope);
   return (
     <form
       key={version}
+      {...draft.formProps}
       className={cn("flex flex-col gap-4", !wide && "max-w-md")}
       onSubmit={(event) => {
         event.preventDefault();
-        const form = event.currentTarget;
-        save.mutate(new FormData(form), {
+        save.mutate(new FormData(event.currentTarget), {
           onSuccess: () => {
-            form.reset();
+            draft.discard();
             onSaved?.();
           },
         });
       }}
     >
+      <DraftNotice drafts={[draft]} />
       {children}
       <FormAlert message={save.isError ? organizerErrorMessage(save.error) : null} />
       <Button type="submit" size="sm" className="self-start" disabled={save.isPending}>

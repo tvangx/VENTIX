@@ -20,7 +20,7 @@ const isGroup = (item: ConsoleItem): item is ConsoleGroup => !Array.isArray(item
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "flex items-center gap-2.5 rounded-full px-4 py-2.5 font-semibold whitespace-nowrap no-underline outline-none transition-[background-color,color,transform] duration-200 focus-visible:ring-[3px] focus-visible:ring-[#a7e8c5]",
+    "flex items-center gap-2.5 rounded-full px-4 py-2.5 font-semibold whitespace-nowrap no-underline md:rounded-[1.25rem] md:leading-snug md:whitespace-normal outline-none transition-[background-color,color,transform] duration-200 focus-visible:ring-[3px] focus-visible:ring-[#a7e8c5]",
     isActive
       ? "bg-[#a7e8c5] text-[#1c1c20] shadow-[0_8px_20px_-12px_rgb(0_0_0/0.6)]"
       : "text-[#f4f4f5] hover:bg-white/10",
@@ -94,7 +94,7 @@ function NavGroup({
         aria-expanded={open}
         aria-controls={id}
         onClick={onToggle}
-        className="flex w-full cursor-pointer items-center gap-2.5 rounded-full px-4 py-2.5 font-semibold whitespace-nowrap text-[#f4f4f5] outline-none transition-colors hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-[#a7e8c5]"
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-full px-4 py-2.5 font-semibold whitespace-nowrap text-[#f4f4f5] md:rounded-[1.25rem] md:leading-snug md:whitespace-normal outline-none transition-colors hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-[#a7e8c5]"
       >
         {Icon ? <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" /> : null}
         <span className="flex-1 text-left">{group.label}</span>
@@ -106,7 +106,7 @@ function NavGroup({
       <ul
         id={id}
         hidden={!open}
-        className="m-0 mt-1 flex list-none flex-col gap-1 p-0 md:ml-4 md:border-l md:border-white/15 md:pl-2"
+        className="m-0 mt-1 flex list-none flex-col gap-1 p-0 md:ml-3 md:border-l md:border-white/15 md:pl-1.5"
       >
         {group.items.map((link) => (
           <li key={link[0]}>
@@ -152,7 +152,7 @@ export function ConsoleShell({
     <div className="flex min-h-screen flex-col bg-background text-foreground md:flex-row">
       <ScrollToTop />
       {/* Nền phủ hết chiều cao trang; phần menu bên trong dính ở đầu khi cuộn. */}
-      <div className={cn("md:w-[15rem] md:shrink-0", tone)}>
+      <div className={cn("md:w-[16.5rem] md:shrink-0", tone)}>
         <nav
           aria-label={label}
           className="flex flex-col gap-5 px-4 py-4 text-[#f4f4f5] md:sticky md:top-0 md:min-h-screen md:gap-6 md:px-4 md:py-6"
@@ -200,7 +200,7 @@ export function ConsoleShell({
             <div className="absolute -top-40 -right-40 size-[32.5rem] rounded-full bg-[radial-gradient(circle,rgb(45_194_117/0.18),transparent_65%)]" />
             <div className="absolute top-[45%] -left-48 size-[26.25rem] rounded-full bg-[radial-gradient(circle,rgb(167_232_197/0.16),transparent_65%)]" />
           </div>
-          <div className="relative mx-auto w-full max-w-[77.5rem]">
+          <div className="relative mx-auto w-full max-w-console">
             {/* Header của khung: về trang chủ (trái) · khu đang ở và tên trang (phải). */}
             <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-foreground/10 pb-3 md:mb-6">
               <div className="flex flex-wrap items-center gap-2">
@@ -241,7 +241,7 @@ export function ConsoleShell({
         </main>
         {/* Footer của khung: đang ở khu nào, trang nào. */}
         <footer className="relative border-t border-foreground/10 px-4 py-3 text-sm text-muted-foreground md:px-8 xl:px-12">
-          <div className="mx-auto flex w-full max-w-[77.5rem] flex-wrap items-center justify-between gap-2">
+          <div className="mx-auto flex w-full max-w-console flex-wrap items-center justify-between gap-2">
             <span>
               <b className="font-extrabold text-foreground">ventix.</b> {tagline}
               {pageName ? ` · ${pageName}` : ""}

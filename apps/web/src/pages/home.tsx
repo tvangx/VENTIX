@@ -25,7 +25,7 @@ import { MerchCard } from "./merch/merch-card";
 
 const UPCOMING = 8;
 const SPOTLIGHTS = 5;
-const SPOTLIGHT_MS = 6000;
+const SPOTLIGHT_MS = 2000;
 const TOP_PROVINCES = 8;
 const MERCH_EVENTS = 12;
 const MERCH_PREVIEW = 8;
@@ -69,9 +69,9 @@ export function HomePage() {
 function Hero({ spotlights }: { spotlights: CatalogCard[] }) {
   const navigate = useNavigate();
   return (
-    <section className="relative overflow-hidden bg-stage text-stage-foreground">
+    <section className="relative overflow-x-clip bg-stage text-stage-foreground">
       <StageBeams />
-      <div className="relative mx-auto grid max-w-[82rem] grid-cols-[minmax(0,1fr)] gap-10 px-4 pt-10 pb-14 md:px-8 md:pt-16 md:pb-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center xl:px-16">
+      <div className="relative mx-auto grid max-w-page grid-cols-[minmax(0,1fr)] gap-10 px-4 pt-10 pb-14 md:px-8 md:pt-16 md:pb-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center xl:px-16">
         <div className="flex flex-col gap-6">
           <h1 className="m-0 text-[4rem] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[clamp(6rem,9vw,9.375rem)]">
             Đêm nay
@@ -105,7 +105,7 @@ const reducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * Vài sự kiện gần nhất có ảnh, tự chuyển sau mỗi 6 giây; dừng khi rê chuột, focus vào hoặc đang vuốt,
+ * Vài sự kiện gần nhất có ảnh, tự chuyển sau mỗi 2 giây; dừng khi rê chuột, focus vào hoặc đang vuốt,
  * và không tự chuyển nếu người dùng bật giảm chuyển động. Chuyển tay bằng nút trước/sau, chấm chọn,
  * hoặc vuốt trên màn cảm ứng. Hiện cả trên mobile (dưới khối chữ).
  */
@@ -270,7 +270,7 @@ function Provinces({ events, loading }: { events: CatalogCard[]; loading: boolea
   return (
     <section
       aria-label="Theo tỉnh, thành phố"
-      className="mx-auto flex max-w-[82rem] flex-col gap-4 px-4 pt-10 md:px-8 md:pt-14 xl:px-16"
+      className="mx-auto flex max-w-page flex-col gap-4 px-4 pt-10 md:px-8 md:pt-14 xl:px-16"
     >
       <h2 className="m-0 text-sm font-bold tracking-[0.08em] text-muted-foreground uppercase">
         Theo tỉnh, thành phố
@@ -306,7 +306,7 @@ function Provinces({ events, loading }: { events: CatalogCard[]; loading: boolea
 function Upcoming({ query }: { query: ReturnType<typeof useUpcoming> }) {
   const items = (query.data ?? []).slice(0, UPCOMING);
   return (
-    <section className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-12 md:px-8 md:py-16 xl:px-16">
+    <section className="mx-auto flex max-w-page flex-col gap-8 px-4 py-12 md:px-8 md:py-16 xl:px-16">
       <SectionHeading
         title="Sắp"
         emphasis="diễn ra"
@@ -362,7 +362,7 @@ function Merch({ events }: { events: CatalogCard[] }) {
   if (!showcase.pending && items.length === 0 && !showcase.failed) return null;
   return (
     <section aria-label="Merch đang bán" className="bg-stage text-stage-foreground">
-      <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-12 md:px-8 md:py-16 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-col gap-8 px-4 py-12 md:px-8 md:py-16 xl:px-16">
         <SectionHeading
           title="Merch"
           emphasis="đang bán"

@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
 import { Field } from "@/components/ui/field";
 import { loginPathFor } from "@/lib/auth/redirect";
 import { TONE_CLASS } from "@/lib/booking/ticket-lines";
@@ -21,6 +22,7 @@ import {
   type Listing,
 } from "@/lib/resale";
 import { ticketGroup, usePlace, useTickets, type Ticket } from "@/lib/tickets/tickets";
+import { useFormDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 
 /** Sàn bán lại (V-105 `Resale-D`/`Resale-M`). */
@@ -30,7 +32,7 @@ export function ResalePage() {
   return (
     <div>
       <section className="bg-tier-3 text-tier-3-foreground">
-        <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-10 md:px-8 md:py-16 xl:px-16">
+        <div className="mx-auto flex max-w-page flex-col gap-6 px-4 py-10 md:px-8 md:py-16 xl:px-16">
           <h1 className="m-0 text-[2.75rem] leading-[0.86] font-extrabold tracking-[-0.055em] md:text-[4.5rem]">
             Sàn bán lại
           </h1>
@@ -39,7 +41,7 @@ export function ResalePage() {
           </p>
         </div>
       </section>
-      <div className="mx-auto flex max-w-[82rem] flex-wrap items-start gap-12 px-4 py-10 md:px-8 md:py-16 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-wrap items-start gap-12 px-4 py-10 md:px-8 md:py-16 xl:px-16">
         {status === "authenticated" ? (
           <>
             <Market />
@@ -193,6 +195,7 @@ function SellForm() {
   const eventOf = (ticket: Ticket) => events[eventIds.indexOf(ticket.event_id)]?.data;
   const sellable = all.filter((ticket) => ticketGroup(ticket, eventOf(ticket), now) === "upcoming");
   const ticket = sellable.find((item) => item.id === picked) ?? sellable[0];
+  const draft = useFormDraft(ticket ? `resale:${ticket.id}` : null);
   return (
     <section className="flex flex-col gap-5 bg-card p-6 text-card-foreground rounded-[1.125rem]">
       <h2 className="m-0 text-4xl leading-none font-extrabold tracking-[-0.04em]">
@@ -208,11 +211,12 @@ function SellForm() {
         <p className="m-0">Bạn không có vé nào bán được.</p>
       ) : (
         <form
+          {...draft.formProps}
           className="flex flex-col gap-5"
           onSubmit={(event) => {
             event.preventDefault();
             const price = Number(new FormData(event.currentTarget).get("price"));
-            sell.run({ ticket_id: ticket.id, ask_price_vnd: price });
+            sell.run({ ticket_id: ticket.id, ask_price_vnd: price }, draft.clear);
           }}
         >
           <div className="flex flex-col gap-2">
@@ -230,6 +234,7 @@ function SellForm() {
               ))}
             </select>
           </div>
+          <DraftNotice drafts={[draft]} />
           <PriceField key={ticket.id} ticketId={ticket.id} />
           <p className="m-0 text-sm">
             Mã QR của vé bị khóa trong lúc bán. Bạn hủy bán được khi vé chưa có người mua.

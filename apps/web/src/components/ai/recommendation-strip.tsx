@@ -29,7 +29,7 @@ function RecommendationStrip({
   if (!query.isSuccess || items.length === 0) return null;
   return (
     <section>
-      <div className="mx-auto flex max-w-[82rem] flex-col gap-6 px-4 py-12 md:px-8 md:py-16 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-col gap-6 px-4 py-12 md:px-8 md:py-16 xl:px-16">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="m-0 text-[2.25rem] leading-[0.95] font-extrabold tracking-[-0.05em] md:text-[3.5rem]">
             {title} <span className="font-serif font-medium text-emphasis italic">{emphasis}</span>

@@ -1,15 +1,11 @@
 import { Alert, FieldError } from "@/components/ui/alert";
 import {
-  useEffect,
   useId,
-  useRef,
-  useState,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
-import { Clock } from "lucide-react";
 import { groupThousands, isGroupedInteger } from "@/lib/organizer/forms";
 import { cn } from "@/lib/utils";
 
@@ -25,8 +21,6 @@ interface Shared {
   error?: string;
   hint?: string;
   className?: string;
-  /** Ẩn nhãn khỏi mắt (vẫn đọc được bằng trình đọc màn hình), khi nhãn nhóm đã nói đủ. */
-  hideLabel?: boolean;
   /** Ô bắt buộc: nhãn có dấu sao đỏ (vẽ bằng CSS, không vào tên đọc của ô). */
   required?: boolean;
 }
@@ -40,16 +34,12 @@ function Wrap({
   error,
   hint,
   className,
-  hideLabel,
   required,
   children,
 }: Shared & { id: string; children: ReactNode }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <label
-        htmlFor={id}
-        className={cn(hideLabel ? "sr-only" : "text-sm font-semibold", required && REQUIRED_MARK)}
-      >
+      <label htmlFor={id} className={cn("text-sm font-semibold", required && REQUIRED_MARK)}>
         {label}
       </label>
       {children}
@@ -168,221 +158,6 @@ export function CheckField({
         ) : null}
       </div>
     </div>
-  );
-}
-
-const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
-const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
-const PERIODS = ["AM", "PM"] as const;
-type Period = (typeof PERIODS)[number];
-
-/** "19:30" → { hour: "07", minute: "30", period: "PM" }; giá trị không hợp lệ → null. */
-function to12h(value: string): { hour: string; minute: string; period: Period } | null {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
-  if (!match) return null;
-  const h = Number(match[1]);
-  return {
-    hour: String(h % 12 === 0 ? 12 : h % 12).padStart(2, "0"),
-    minute: match[2] ?? "00",
-    period: h < 12 ? "AM" : "PM",
-  };
-}
-
-function to24h(hour: string, minute: string, period: Period): string {
-  const h = (Number(hour) % 12) + (period === "PM" ? 12 : 0);
-  return `${String(h).padStart(2, "0")}:${minute}`;
-}
-
-/** Hiển thị giờ "HH:mm" dạng 12 giờ: "19:30" → "07:30 PM". */
-function format12h(value: string): string {
-  const parts = to12h(value);
-  return parts ? `${parts.hour}:${parts.minute} ${parts.period}` : value;
-}
-
-/**
- * Đọc giờ người dùng gõ: "19:30", "7:30 PM", "07:30pm", "7 pm". Trả "HH:mm" (24 giờ) hoặc null.
- */
-function parseTime(text: string): string | null {
-  const t = text.trim().toUpperCase().replace(/\s+/g, " ");
-  const h24 = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(t);
-  if (h24) return `${(h24[1] ?? "").padStart(2, "0")}:${h24[2]}`;
-  const h12 = /^(0?[1-9]|1[0-2])(?::([0-5]\d))? ?(AM|PM)$/.exec(t);
-  if (h12) return to24h(h12[1] ?? "12", h12[2] ?? "00", h12[3] as Period);
-  return null;
-}
-
-/**
- * Ô giờ: chỉ chọn, không gõ (tránh kiểu "vừa gõ vừa chọn"). Hiển thị dạng 12 giờ có AM/PM ("07:30 PM"),
- * giá trị trả ra vẫn là "HH:mm" (24 giờ). Bấm vào ô (hoặc Enter / mũi tên xuống) để mở bảng 3 cột:
- * giờ · phút · AM/PM, mỗi cột một hàng dọc, mở ra cuộn sẵn tới giá trị đang chọn.
- */
-export function TimeField({
-  label,
-  value,
-  onChange,
-  error,
-  hint,
-  className,
-  hideLabel,
-  disabled,
-  required,
-}: Shared & { value: string; onChange: (value: string) => void; disabled?: boolean }) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const current = to12h(value);
-
-  useEffect(() => {
-    if (!open) return;
-    panelRef.current
-      ?.querySelectorAll<HTMLElement>("[aria-pressed='true']")
-      .forEach((el) => el.scrollIntoView?.({ block: "center" }));
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  const pick = (change: Partial<{ hour: string; minute: string; period: Period }>) => {
-    const base = current ?? { hour: "12", minute: "00", period: "PM" as Period };
-    const next = { ...base, ...change };
-    onChange(to24h(next.hour, next.minute, next.period));
-  };
-
-  const cell = (selected: boolean) =>
-    cn(
-      "h-9 w-full shrink-0 cursor-pointer rounded-[0.625rem] text-[0.9375rem] font-semibold tabular-nums transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60",
-      selected ? "bg-[#11804a] text-white" : "hover:bg-accent hover:text-accent-foreground",
-    );
-  const column = (title: string, children: ReactNode, wide = false) => (
-    <div
-      role="group"
-      aria-label={title}
-      className={cn("flex flex-col gap-1", wide ? "w-16" : "w-14")}
-    >
-      <span className="px-1 pt-1 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
-        {title}
-      </span>
-      <div className="flex max-h-56 flex-col gap-1 overflow-y-auto pr-0.5">{children}</div>
-    </div>
-  );
-
-  return (
-    <Wrap
-      id={id}
-      label={label}
-      error={error}
-      hint={hint}
-      className={className}
-      hideLabel={hideLabel}
-      required={required}
-    >
-      <div ref={rootRef} className="relative">
-        <input
-          id={id}
-          readOnly
-          placeholder="Chọn giờ"
-          autoComplete="off"
-          value={format12h(value)}
-          disabled={disabled}
-          aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === "ArrowDown" || e.key === " ") {
-              e.preventDefault();
-              setOpen(true);
-            }
-          }}
-          // Ô chỉ đọc với người dùng; giá trị đặt bằng mã (nạp bản nháp, test) vẫn được nhận.
-          onChange={(e) => onChange(parseTime(e.target.value) ?? e.target.value)}
-          className={cn(control, "h-12 cursor-pointer pr-12 tabular-nums")}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(id, error, hint)}
-        />
-        <button
-          type="button"
-          aria-label={`Chọn ${label.toLowerCase()}`}
-          aria-expanded={open}
-          disabled={disabled}
-          onClick={() => setOpen(!open)}
-          className="absolute top-1/2 right-1.5 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 disabled:cursor-not-allowed"
-        >
-          <Clock aria-hidden="true" className="size-[1.125rem]" />
-        </button>
-        {open ? (
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-label={`Chọn ${label.toLowerCase()}`}
-            className="absolute top-full left-0 z-30 mt-2 flex animate-[pop-in_140ms_ease-out] flex-col gap-2 rounded-[1.125rem] border-2 border-foreground/10 bg-card p-2 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
-          >
-            <div className="flex gap-2">
-              {column(
-                "Giờ",
-                HOURS_12.map((h) => (
-                  <button
-                    key={h}
-                    type="button"
-                    aria-pressed={current?.hour === h}
-                    className={cell(current?.hour === h)}
-                    onClick={() => pick({ hour: h })}
-                  >
-                    {h}
-                  </button>
-                )),
-              )}
-              <div className="w-px bg-foreground/10" />
-              {column(
-                "Phút",
-                MINUTES.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={current?.minute === m}
-                    className={cell(current?.minute === m)}
-                    onClick={() => pick({ minute: m })}
-                  >
-                    {m}
-                  </button>
-                )),
-              )}
-              <div className="w-px bg-foreground/10" />
-              {column(
-                "Buổi",
-                PERIODS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    aria-pressed={current?.period === p}
-                    className={cell(current?.period === p)}
-                    onClick={() => pick({ period: p })}
-                  >
-                    {p}
-                  </button>
-                )),
-                true,
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="h-9 cursor-pointer rounded-full bg-primary text-[0.9375rem] font-bold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
-            >
-              Xong
-            </button>
-          </div>
-        ) : null}
-      </div>
-    </Wrap>
   );
 }
 

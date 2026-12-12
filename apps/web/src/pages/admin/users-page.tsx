@@ -4,6 +4,7 @@ import { ChevronRight, Search } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState } from "@/components/ui/panel";
+import { DEFAULT_PAGE_SIZE, Pagination, type PageSize } from "@/components/ui/pagination";
 import {
   ROLE_LABELS,
   STATUS_LABELS,
@@ -20,8 +21,9 @@ import { formatDate } from "@/lib/catalog/format";
 import { useDebounced } from "@/lib/catalog/suggestions";
 import { AdminPage } from "./admin-layout";
 
-// Danh sách người dùng hệ thống: tìm theo email, lọc theo vai trò và trạng thái, phân trang cursor.
-// Bộ lọc nằm trên URL để chia sẻ và giữ khi tải lại.
+// Danh sách người dùng hệ thống: tìm theo email, lọc theo vai trò và trạng thái, phân trang cursor
+// (10/20/50 dòng, trước/sau; API không trả tổng số nên không có số trang). Bộ lọc nằm trên URL để chia
+// sẻ và giữ khi tải lại.
 
 function isRole(value: string | null): value is UserRole {
   return value !== null && (USER_ROLES as readonly string[]).includes(value);
@@ -58,8 +60,24 @@ export function AdminUsersPage() {
     setParams(next, { replace: true });
   }, [debounced, params, setParams]);
 
-  const users = useAdminUsers(filters);
-  const rows = users.data?.pages.flatMap((page) => page.data) ?? [];
+  // Cursor của từng trang đã đi qua (trang 1 không có cursor); đổi bộ lọc hoặc số dòng thì về trang 1.
+  const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
+  const pagingKey = `${filters.q}|${filters.role}|${filters.status}|${pageSize}`;
+  const [paging, setPaging] = useState({
+    key: pagingKey,
+    cursors: [undefined] as (string | undefined)[],
+  });
+  const cursors = paging.key === pagingKey ? paging.cursors : [undefined];
+  const page = cursors.length;
+
+  const users = useAdminUsers(filters, { limit: pageSize, cursor: cursors.at(-1) });
+  const rows = users.data?.data ?? [];
+  const nextCursor = users.data?.next_cursor ?? null;
+  const goTo = (target: number) => {
+    if (target < page) setPaging({ key: pagingKey, cursors: cursors.slice(0, target) });
+    else if (target === page + 1 && nextCursor)
+      setPaging({ key: pagingKey, cursors: [...cursors, nextCursor] });
+  };
 
   return (
     <AdminPage title="Người" emphasis="dùng">
@@ -107,7 +125,7 @@ export function AdminUsersPage() {
         <p role="status" className="m-0">
           Đang tải…
         </p>
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && page === 1 ? (
         <EmptyState>Không có người dùng nào khớp bộ lọc.</EmptyState>
       ) : (
         <>
@@ -121,17 +139,15 @@ export function AdminUsersPage() {
               </li>
             ))}
           </ul>
-          {users.hasNextPage ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="self-center"
-              disabled={users.isFetchingNextPage}
-              onClick={() => void users.fetchNextPage()}
-            >
-              {users.isFetchingNextPage ? "Đang tải…" : "Xem thêm"}
-            </Button>
-          ) : null}
+          <Pagination
+            label="Phân trang người dùng"
+            page={page}
+            hasNext={nextCursor !== null}
+            busy={users.isPlaceholderData}
+            pageSize={pageSize}
+            onPageChange={goTo}
+            onPageSizeChange={setPageSize}
+          />
         </>
       )}
     </AdminPage>

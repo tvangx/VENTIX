@@ -62,7 +62,7 @@ export function EventDetailPage() {
 
   if (detail.isPending) {
     return (
-      <p role="status" className="mx-auto max-w-[82rem] px-4 py-16 text-lg md:px-8 xl:px-16">
+      <p role="status" className="mx-auto max-w-page px-4 py-16 text-lg md:px-8 xl:px-16">
         Đang tải sự kiện…
       </p>
     );
@@ -71,7 +71,7 @@ export function EventDetailPage() {
     const problem = toProblem(detail.error);
     const missing = problem?.status === 404 || problem?.status === 400;
     return (
-      <section className="mx-auto flex max-w-[82rem] flex-col items-start gap-5 px-4 py-16 md:px-8 md:py-24 xl:px-16">
+      <section className="mx-auto flex max-w-page flex-col items-start gap-5 px-4 py-16 md:px-8 md:py-24 xl:px-16">
         <h1 className="m-0 text-4xl leading-[0.9] font-extrabold tracking-[-0.04em] md:text-5xl">
           {missing ? "Không tìm thấy" : "Lỗi tải"}
           <br />
@@ -115,7 +115,7 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
     <article className="pb-6">
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
-        <div className="relative mx-auto grid max-w-[82rem] gap-8 px-4 pt-4 pb-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 md:px-8 md:pt-6 md:pb-12 xl:px-16">
+        <div className="relative mx-auto grid max-w-page gap-8 px-4 pt-4 pb-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 md:px-8 md:pt-6 md:pb-12 xl:px-16">
           <div className="flex items-center justify-between md:col-span-2">
             <Link
               to="/explore"
@@ -164,12 +164,12 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-[82rem] gap-6 px-4 py-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:px-8 md:py-12 xl:px-16">
+      <section className="mx-auto grid max-w-page gap-6 px-4 py-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:px-8 md:py-12 xl:px-16">
         <div className="flex flex-col gap-4">
           <h2 className="m-0 text-[2rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
             Về <span className="font-serif font-medium text-emphasis italic">đêm diễn</span>
           </h2>
-          <p className="m-0 max-w-[65ch] text-[1.0625rem] leading-relaxed whitespace-pre-line">
+          <p className="m-0 max-w-[65ch] text-[1.0625rem] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
             {event.description}
           </p>
         </div>
@@ -192,7 +192,10 @@ function EventDetailView({ event }: { event: CatalogDetail }) {
       <MerchSection eventId={event.id} />
       <SimilarEvents eventId={event.id} />
 
-      <div className="sticky bottom-4 z-30 mx-3 flex max-w-[45rem] md:mx-auto items-center gap-3 rounded-full bg-secondary py-2 pr-2 pl-6 text-secondary-foreground shadow-lg">
+      <div
+        data-bottom-bar
+        className="sticky bottom-4 z-30 mx-3 flex max-w-[45rem] md:mx-auto items-center gap-3 rounded-full bg-secondary py-2 pr-2 pl-6 text-secondary-foreground shadow-lg"
+      >
         <span className="flex-1 text-[0.8125rem] leading-tight">
           {minPrice === null ? (
             "Chưa có giá vé"
@@ -319,7 +322,7 @@ function TicketClassesSection({ event }: { event: CatalogDetail }) {
   const seated = classes.some((tc) => tc.kind === "SEATED") && event.seat_map !== null;
   return (
     <section className="bg-card text-card-foreground">
-      <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
         <h2 className="m-0 text-[2rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
           {countWord(classes.length)} hạng vé
           {seated ? (
@@ -374,7 +377,7 @@ function SalePhasesSection({
   const phases = sortPhases(event.sale_phases);
   if (phases.length === 0) return null;
   return (
-    <section className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+    <section className="mx-auto flex max-w-page flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
       <h2 className="m-0 text-[2rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
         {countWord(phases.length)} đợt{" "}
         <span className="font-serif font-medium text-emphasis italic">mở bán</span>
@@ -431,7 +434,7 @@ function MerchSection({ eventId }: { eventId: string }) {
       aria-label="Merch của sự kiện"
       className="scroll-mt-24 bg-stage text-stage-foreground"
     >
-      <div className="mx-auto flex max-w-[82rem] flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-col gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
         <div className="flex flex-col gap-3">
           <h2 className="m-0 text-[2rem] leading-[0.95] font-extrabold tracking-[-0.04em] md:text-[2.75rem]">
             Merch <span className="font-serif font-medium text-stage-emphasis italic">đi kèm</span>

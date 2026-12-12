@@ -2,9 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { LockKeyhole, Mail } from "lucide-react";
 import { Field } from "@/components/ui/field";
-import { identityApi } from "@/lib/api";
 import { login } from "@/lib/auth/auth-api";
-import { homeForRoles } from "@/lib/auth/redirect";
 import { loginSchema } from "@/lib/auth/validation";
 import { FormAlert } from "./form-alert";
 import { useAuthForm } from "./use-auth-form";
@@ -15,12 +13,8 @@ export function LoginForm({ next }: { next: string }) {
     schema: loginSchema,
     submit: async (credentials) => {
       await login(credentials);
-      // Có `next` hợp lệ thì quay lại đó; không thì về trang theo vai trò (lỗi tra cứu → trang chủ).
-      let target = next;
-      if (next === "/") {
-        target = await identityApi.get("/v1/auth/me").then(homeForRoles, () => "/");
-      }
-      navigate(target, { replace: true });
+      // Không có `next` thì mọi vai trò đều về trang chủ; khu quản trị/hậu trường do người dùng tự bấm vào.
+      navigate(next, { replace: true });
     },
   });
 

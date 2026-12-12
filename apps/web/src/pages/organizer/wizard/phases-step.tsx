@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
+import { useDraftState } from "@/lib/draft";
 import { formatDateTime } from "@/lib/catalog/format";
 import { useSalePhaseMutations, type SalePhase } from "@/lib/organizer/api";
 import { isVersionConflict, organizerErrorMessage } from "@/lib/organizer/errors";
@@ -120,7 +122,10 @@ function PhaseRow({
   onDone?: () => void;
 }) {
   const { create, update, remove } = useSalePhaseMutations(organizerId, eventId);
-  const [form, setForm] = useState<SalePhaseForm>(current ? toForm(current) : EMPTY);
+  const [form, setForm, draft] = useDraftState<SalePhaseForm>(
+    readOnly ? null : `phase:${eventId}:${current ? `${current.id}:${current.version}` : "new"}`,
+    current ? toForm(current) : EMPTY,
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const busy = create.isPending || update.isPending || remove.isPending;
@@ -149,9 +154,18 @@ function PhaseRow({
       require_kyc: v.require_kyc,
     };
     if (current) {
-      update.mutate({ id: current.id, body: { ...body, version: current.version } }, { onError });
+      update.mutate(
+        { id: current.id, body: { ...body, version: current.version } },
+        { onSuccess: draft.clear, onError },
+      );
     } else {
-      create.mutate(body, { onSuccess: () => onDone?.(), onError });
+      create.mutate(body, {
+        onSuccess: () => {
+          draft.discard();
+          onDone?.();
+        },
+        onError,
+      });
     }
   };
 
@@ -173,6 +187,7 @@ function PhaseRow({
         <b aria-hidden="true" className="text-lg">
           {title}
         </b>
+        <DraftNotice drafts={[draft]} />
         <div className="grid gap-3.5 @min-[40rem]:grid-cols-2">
           <DateTimeField
             label="Mở bán"

@@ -46,7 +46,7 @@ export function AboutPage() {
     <>
       <section className="relative overflow-hidden bg-stage text-stage-foreground">
         <StageBeams />
-        <div className="relative mx-auto flex max-w-[82rem] flex-col gap-5 px-4 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16 xl:px-16">
+        <div className="relative mx-auto flex max-w-page flex-col gap-5 px-4 pt-10 pb-12 md:px-8 md:pt-14 md:pb-16 xl:px-16">
           <h1 className="m-0 text-[2.5rem] leading-[0.9] font-extrabold tracking-[-0.05em] md:text-[3.75rem]">
             Về <span className="font-serif font-medium text-stage-emphasis italic">VENTIX</span>
           </h1>
@@ -58,7 +58,7 @@ export function AboutPage() {
         </div>
       </section>
 
-      <div className="mx-auto flex max-w-[82rem] flex-col gap-16 px-4 py-12 md:px-8 md:py-16 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-col gap-16 px-4 py-12 md:px-8 md:py-16 xl:px-16">
         <ul aria-label="Điểm nổi bật" className="m-0 grid list-none gap-5 p-0 md:grid-cols-3">
           {HIGHLIGHTS.map(({ icon: Icon, title, body }) => (
             <li

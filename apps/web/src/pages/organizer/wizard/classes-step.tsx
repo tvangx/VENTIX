@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
+import { useDraftState } from "@/lib/draft";
 import { formatCompactVnd } from "@/lib/catalog/format";
 import { useTicketClassMutations, useVenues, type TicketClass } from "@/lib/organizer/api";
 import { isVersionConflict, organizerErrorMessage } from "@/lib/organizer/errors";
@@ -157,7 +159,10 @@ function ClassRow({
   onDone?: () => void;
 }) {
   const { create, update, remove } = useTicketClassMutations(organizerId, eventId);
-  const [form, setForm] = useState<TicketClassForm>(current ? toForm(current) : EMPTY);
+  const [form, setForm, draft] = useDraftState<TicketClassForm>(
+    readOnly ? null : `class:${eventId}:${current ? `${current.id}:${current.version}` : "new"}`,
+    current ? toForm(current) : EMPTY,
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const parsed = TicketClassSchema.safeParse(form);
@@ -194,12 +199,12 @@ function ClassRow({
     if (current) {
       update.mutate(
         { id: current.id, body: { ...parsed.data, version: current.version } },
-        { onError },
+        { onSuccess: draft.clear, onError },
       );
     } else {
       create.mutate(parsed.data, {
         onSuccess: () => {
-          setForm(EMPTY);
+          draft.discard();
           onDone?.();
         },
         onError,
@@ -225,6 +230,11 @@ function ClassRow({
           : "rounded-[1.125rem] border-2 border-dashed border-foreground/30",
       )}
     >
+      {draft.restored ? (
+        <div className="px-4 pt-4 @min-[40rem]:px-5">
+          <DraftNotice drafts={[draft]} />
+        </div>
+      ) : null}
       <div className="flex">
         {current ? <div aria-hidden="true" className={cn("w-3.5 shrink-0", tone)} /> : null}
         <fieldset

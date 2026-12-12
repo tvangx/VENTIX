@@ -3,6 +3,8 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { SeatMapCanvas } from "@/components/seat-map/seat-map-canvas";
 import { PlacementEditor, type PlacementItem } from "@/components/seat-map/placement-editor";
 import { Button } from "@/components/ui/button";
+import { DraftNotice } from "@/components/ui/draft-notice";
+import { readDraft, removeDraft, useDraftKey, writeDraft } from "@/lib/draft";
 import { tierTones } from "@/lib/catalog/sale";
 import { useCreateSeatMap, type TicketClass } from "@/lib/organizer/api";
 import { isVersionConflict, organizerErrorMessage } from "@/lib/organizer/errors";
@@ -127,14 +129,30 @@ export function SeatMapStep({
   const create = useCreateSeatMap(organizerId, bundle.event.id);
   const [apiError, setApiError] = useState<string | null>(null);
   const saved = bundle.seatMap ? parseAnyLayout(bundle.seatMap.layout) : null;
-  const [draft, setDraft] = useState<Draft>(() =>
-    saved && (saved.zones.length > 0 || seated.length === 0)
-      ? draftFromLayout(saved)
-      : quickDraft(seated),
-  );
-  const [gaAreas, setGaAreas] = useState<DraftGaArea[]>(() => gaDraftFrom(saved, standing));
+  const fresh = (): PlacementState => ({
+    draft:
+      saved && (saved.zones.length > 0 || seated.length === 0)
+        ? draftFromLayout(saved)
+        : quickDraft(seated),
+    gaAreas: gaDraftFrom(saved, standing),
+    frame: frameFromLayout(saved),
+  });
+  // Nháp trên máy chỉ dùng lại khi hạng vé và sơ đồ đã lưu vẫn như lúc nhập dở.
+  const storageKey = useDraftKey(readOnly ? null : `seat-map:${bundle.event.id}`);
+  const draftBase = JSON.stringify([
+    bundle.seatMap?.id ?? null,
+    bundle.ticketClasses.map((c) => [c.id, c.kind, c.capacity]),
+  ]);
+  const [start, setStart] = useState(() => {
+    const stored = readDraft<{ base: string; state: PlacementState }>(storageKey);
+    return stored?.base === draftBase
+      ? { state: stored.state, restored: true }
+      : { state: fresh(), restored: false };
+  });
+  const [draft, setDraft] = useState<Draft>(start.state.draft);
+  const [gaAreas, setGaAreas] = useState<DraftGaArea[]>(start.state.gaAreas);
   // Khung + sân khấu của sơ đồ đã lưu (issue #106): giữ nguyên khi lưu lại.
-  const [frame, setFrame] = useState<DraftFrame>(() => frameFromLayout(saved));
+  const [frame, setFrame] = useState<DraftFrame>(start.state.frame);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => openKeys(draft));
   const [selectedPlace, setSelectedPlace] = useState<PlacementId | null>(null);
   // Trình kéo thả mở trong popup toàn màn hình (không chiếm chỗ trong bước).
@@ -276,6 +294,22 @@ export function SeatMapStep({
       : check.layout;
   const unsaved =
     layoutToSave === null || !bundle.seatMap || !sameLayout(layoutToSave, bundle.seatMap.layout);
+  useEffect(() => {
+    const untouched =
+      draft === start.state.draft && gaAreas === start.state.gaAreas && frame === start.state.frame;
+    if (!unsaved) {
+      removeDraft(storageKey);
+    } else if (!untouched) {
+      writeDraft(storageKey, { base: draftBase, state: { draft, gaAreas, frame } });
+    }
+  }, [unsaved, storageKey, draftBase, draft, gaAreas, frame, start]);
+  const discardDraft = () => {
+    const state = fresh();
+    setStart({ state, restored: false });
+    applyPlacement(state);
+    setSelectedPlace(null);
+    removeDraft(storageKey);
+  };
   const matches = seatMapMatches(bundle);
   const fallbackClass = seated[0]?.id ?? "";
 
@@ -338,6 +372,7 @@ export function SeatMapStep({
     if (!layoutToSave) return;
     setApiError(null);
     create.mutate(layoutToSave, {
+      onSuccess: () => setStart((current) => ({ ...current, restored: false })),
       onError: (error) => {
         if (isVersionConflict(error)) onConflict(organizerErrorMessage(error));
         else setApiError(organizerErrorMessage(error));
@@ -361,6 +396,11 @@ export function SeatMapStep({
           ? "Vé đứng: mỗi hạng vé đứng là một khu đứng. Đặt tên khu nói rõ vị trí để khán giả biết khu nằm ở đâu."
           : ""}
       </StepHeading>
+      <DraftNotice
+        drafts={[
+          { restored: start.restored && unsaved, clear: discardDraft, discard: discardDraft },
+        ]}
+      />
 
       {readOnly ? null : (
         <ReuseSeatMap

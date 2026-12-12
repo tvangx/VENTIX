@@ -11,7 +11,7 @@ export function NotificationsPage() {
   const markRead = useMarkRead();
   const items = notifications.data ?? [];
   return (
-    <div className="mx-auto flex max-w-[82rem] flex-col items-start gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
+    <div className="mx-auto flex max-w-page flex-col items-start gap-8 px-4 py-8 md:px-8 md:py-12 xl:px-16">
       <div className="flex w-full flex-wrap items-end justify-between gap-4">
         <h1 className="m-0 text-[2.5rem] leading-[0.9] font-extrabold tracking-[-0.055em] md:text-[3.5rem]">
           Thông <span className="font-serif font-medium text-emphasis italic">báo</span>
