@@ -13,6 +13,7 @@ import { HealthController } from "./health/health.controller";
 import { MetricsController, MetricsService } from "./metrics/metrics";
 import { WhoamiController } from "./modules/whoami/whoami.controller";
 import { RefundController } from "./modules/refunds/refund.controller";
+import { ResaleRefundGuard } from "./modules/refunds/resale-guard";
 import { RefundService } from "./modules/refunds/refund.service";
 import { RefundRepository } from "./modules/refunds/refund.repository";
 import { RefundWorker } from "./modules/refunds/refund-worker";
@@ -50,6 +51,7 @@ export class AppModule implements NestModule {
         PaymentService,
         PaymentWorker,
         RefundService,
+        ResaleRefundGuard,
         RefundRepository,
         RefundWorker,
         ReconciliationService,

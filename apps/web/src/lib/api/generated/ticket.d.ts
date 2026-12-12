@@ -293,6 +293,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/orders/{orderId}/resale-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List tickets of an order that are listed for resale or were transferred by resale */
+        get: operations["OrderResaleController_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/tickets/{ticketId}": {
         parameters: {
             query?: never;
@@ -630,6 +647,20 @@ export interface components {
             ref_id: string;
             /** Format: uuid */
             seat_id: string | null;
+        };
+        ResaleBlockedTicket: {
+            /** Format: uuid */
+            ticket_id: string;
+            /**
+             * @description LISTED: đang bị đóng băng cho một tin đăng; TRANSFERRED: đã sang tên qua resale
+             * @enum {string}
+             */
+            state: "LISTED" | "TRANSFERRED";
+        };
+        OrderResaleState: {
+            /** Format: uuid */
+            order_id: string;
+            tickets: components["schemas"]["ResaleBlockedTicket"][];
         };
         PublicNftDto: {
             /** @enum {string} */
@@ -1588,6 +1619,37 @@ export interface operations {
             };
             /** @description Ticket unavailable or freeze reference closed/reused */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrderResaleController_state: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Internal-Key": string;
+                "x-internal-key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResaleState"];
+                };
+            };
+            /** @description Internal service key required */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -41,6 +41,10 @@ const ORDER_REFUND_ERRORS: Record<string, string> = {
   PAYMENT_NOT_REFUNDABLE: "Đơn này chưa thanh toán hoặc đã được hoàn tiền.",
   REFUND_CONFLICT: "Đơn này đang có một lệnh hoàn tiền khác.",
   EVENT_NOT_READY: "Đơn chưa sẵn sàng để hoàn tiền.",
+  REFUND_BLOCKED_RESOLD_TICKET:
+    "Không thể hoàn tiền đơn này vì có vé đã được bán lại (hoặc đang đăng bán lại). Hoàn tiền đơn gốc sẽ thu hồi vé của người mua lại. Hãy gỡ tin đăng, hoặc xử lý riêng từng vé, rồi thử lại.",
+  REFUND_CHECK_UNAVAILABLE:
+    "Chưa kiểm tra được vé bán lại của đơn này nên chưa thể hoàn tiền. Thử lại sau ít phút.",
 };
 
 export function AdminRefundsPage() {
