@@ -364,6 +364,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/finance/ledger/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bảng cân đối thử của sổ cái: tổng Nợ/Có theo tài khoản (và cổng), cờ balanced (tổng Nợ = tổng Có) */
+        get: operations["PayoutTreasuryController_getTrialBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/ledger/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dòng sổ cái theo ref_id (đơn, payout, đợt đối soát…) hoặc toàn sổ, mới nhất trước */
+        get: operations["PayoutTreasuryController_listLedgerEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/finance/events": {
         parameters: {
             query?: never;
@@ -1421,6 +1455,53 @@ export interface components {
             unsettled_revenue: components["schemas"]["AdminOverviewUnsettledDto"];
             payouts_by_status: components["schemas"]["AdminOverviewPayoutBucketDto"][];
             open_clawbacks: components["schemas"]["AdminOverviewClawbackSummaryDto"];
+        };
+        LedgerAccountBalanceResponse: {
+            /** @example PROVIDER_RECEIVABLE */
+            account: string;
+            /** @description Chỉ có với PROVIDER_RECEIVABLE; null = chưa phân bổ cổng */
+            provider: string | null;
+            /** @description Tổng Nợ (VND) */
+            debit_vnd: string;
+            /** @description Tổng Có (VND) */
+            credit_vnd: string;
+            /** @description Nợ − Có (VND, có thể âm) */
+            net_vnd: string;
+        };
+        LedgerTrialBalanceResponse: {
+            accounts: components["schemas"]["LedgerAccountBalanceResponse"][];
+            total_debit_vnd: string;
+            total_credit_vnd: string;
+            /** @description true khi tổng Nợ = tổng Có trên toàn sổ cái */
+            balanced: boolean;
+            entry_count: number;
+            /** @description Số giao dịch sổ cái mất cân (luôn 0 nếu trigger hoạt động) */
+            unbalanced_transactions: number;
+        };
+        LedgerEntryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            txn_id: string;
+            /** @example SALE */
+            kind: string;
+            account: string;
+            provider: string | null;
+            debit_vnd: string;
+            credit_vnd: string;
+            /** @example ORDER */
+            ref_type: string;
+            /** Format: uuid */
+            ref_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        LedgerEntryPageResponse: {
+            items: components["schemas"]["LedgerEntryResponse"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+            /** @description Tổng Nợ − tổng Có của các dòng trả về trong trang này */
+            page_net_vnd: string;
         };
         AdminFinanceEventRowDto: {
             /** Format: uuid */
@@ -2640,6 +2721,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminFinanceOverviewResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_getTrialBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerTrialBalanceResponse"];
+                };
+            };
+            /** @description JWT thiếu hoặc không hợp lệ (problem+json) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sai role hoặc tenant (problem+json) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayoutTreasuryController_listLedgerEntries: {
+        parameters: {
+            query?: {
+                ref_id?: string;
+                kind?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerEntryPageResponse"];
                 };
             };
             /** @description JWT thiếu hoặc không hợp lệ (problem+json) */

@@ -7,12 +7,7 @@ import { API_BASE_URL } from "@/lib/http/client";
 import { useTenantStore } from "@/lib/organizer/tenant";
 import { mockServer } from "@/mocks/node";
 import { setupAppHarness } from "@/test/app-harness";
-import {
-  AI_PREFIX,
-  draftEventDescription,
-  organizerAiErrorMessage,
-  summarizeEventSales,
-} from "./client";
+import { AI_PREFIX, draftEventDescription, organizerAiErrorMessage } from "./client";
 
 setupAppHarness();
 
@@ -39,51 +34,45 @@ describe("aiOrganizerApi tenant token", () => {
     useAuthStore.getState().clearSession();
   });
 
-  it("sends organizer tenant token (not base USER token) for draft and sales summary", async () => {
+  it("sends organizer tenant token (not base USER token) and style_prompt for description draft", async () => {
     useAuthStore.getState().setAccessToken("base-user-token");
     useTenantStore.getState().setTenant("org-1", "organizer-tenant-token");
-    const headers: Array<string | null> = [];
+    const calls: Array<{ auth: string | null; body: unknown }> = [];
     mockServer.use(
-      http.post(`*${API_BASE_URL}${AI_PREFIX}/v1/organizer/description-draft`, ({ request }) => {
-        headers.push(request.headers.get("Authorization"));
-        return HttpResponse.json({
-          mode: "LLM",
-          reason: null,
-          text: "Bản nháp",
-          is_draft: true,
-          notice: "Kiểm tra trước khi lưu.",
-          model: "mock-llm",
-          prompt_version: "description-draft.v1+00000000",
-        });
-      }),
       http.post(
-        `*${API_BASE_URL}${AI_PREFIX}/v1/organizer/events/:id/sales-summary`,
-        ({ request }) => {
-          headers.push(request.headers.get("Authorization"));
+        `*${API_BASE_URL}${AI_PREFIX}/v1/organizer/description-draft`,
+        async ({ request }) => {
+          calls.push({
+            auth: request.headers.get("Authorization"),
+            body: await request.json(),
+          });
           return HttpResponse.json({
-            event_id: "11111111-1111-4111-8111-111111111111",
-            title: "Show",
             mode: "LLM",
             reason: null,
-            text: "Chưa có đơn hàng.",
-            figures: {
-              tickets_sold: 0,
-              ticket_gross_vnd: 0,
-              merch_gross_vnd: 0,
-              gross_vnd: 0,
-              net_vnd: 0,
-              vat_vnd: 0,
-            },
-            notice: "Số liệu đối chiếu bên dưới.",
+            text: "Bản nháp",
+            is_draft: true,
+            notice: "Kiểm tra trước khi lưu.",
             model: "mock-llm",
-            prompt_version: "sales-summary.v1+00000000",
+            prompt_version: "description-draft.v1+00000000",
           });
         },
       ),
     );
 
-    await draftEventDescription({ title: "Hip to da hop", venue: "Cung Hữu nghị" });
-    await summarizeEventSales("11111111-1111-4111-8111-111111111111");
-    expect(headers).toEqual(["Bearer organizer-tenant-token", "Bearer organizer-tenant-token"]);
+    await draftEventDescription({
+      title: "Hip to da hop",
+      venue: "Cung Hữu nghị",
+      style_prompt: "Sôi động, trẻ trung",
+    });
+    expect(calls).toEqual([
+      {
+        auth: "Bearer organizer-tenant-token",
+        body: {
+          title: "Hip to da hop",
+          venue: "Cung Hữu nghị",
+          style_prompt: "Sôi động, trẻ trung",
+        },
+      },
+    ]);
   });
 });

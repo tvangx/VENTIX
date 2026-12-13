@@ -11,7 +11,6 @@ export const AI_PURPOSES = [
   "kb-index",
   "item-index",
   "description-draft",
-  "sales-summary",
   "eval",
   "smoke",
 ] as const;

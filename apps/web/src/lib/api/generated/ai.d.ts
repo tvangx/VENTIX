@@ -306,30 +306,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Draft an event description from title, venue and category
-         * @description Returns a draft only (never saved). Numbers not present in the input are rejected and a fixed template is returned instead; any LLM failure also returns the template.
+         * Draft an event description from title, venue, category and optional style prompt
+         * @description Returns a draft only (never saved). Optional `style_prompt` steers tone/style while preserving anti-hallucination guardrails. Numbers not present in the event title/venue/category or suspected prompt injections fall back to a fixed template; any LLM failure also returns the template.
          */
         post: operations["OrganizerAiController_draft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/organizer/events/{id}/sales-summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Summarize ticket sales of one event in plain Vietnamese
-         * @description Figures come from finance (called with the caller's JWT, so finance enforces the tenant). The LLM only phrases them; if the text has any number not in `figures`, a template is used.
-         */
-        post: operations["OrganizerAiController_salesSummary"];
         delete?: never;
         options?: never;
         head?: never;
@@ -714,6 +694,11 @@ export interface components {
              * @example rock
              */
             category?: string;
+            /**
+             * @description Optional tone/style instructions for the draft (cannot override anti-hallucination rules)
+             * @example Sôi động, trẻ trung, hướng tới sinh viên
+             */
+            style_prompt?: string;
         };
         DescriptionDraftDto: {
             /**
@@ -722,7 +707,7 @@ export interface components {
              */
             mode: "LLM" | "TEMPLATE";
             /**
-             * @description Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INVALID_PLACEHOLDER / MISLABELED_FIGURE (sales summary only), EMPTY_OUTPUT, or LLM_* (provider failure/budget)
+             * @description Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INJECTION_SUSPECTED (input/style prompt triggered injection guardrail), EMPTY_OUTPUT, or LLM_* (provider failure/budget)
              * @example UNGROUNDED_NUMBER
              */
             reason: string | null;
@@ -730,36 +715,6 @@ export interface components {
             text: string;
             /** @enum {number} */
             is_draft: true;
-            notice: string;
-            model: string | null;
-            prompt_version: string | null;
-        };
-        SalesFiguresDto: {
-            tickets_sold: number;
-            ticket_gross_vnd: number;
-            merch_gross_vnd: number;
-            gross_vnd: number;
-            net_vnd: number;
-            vat_vnd: number;
-        };
-        SalesSummaryDto: {
-            /** Format: uuid */
-            event_id: string;
-            title: string;
-            /**
-             * @description LLM = text written by the LLM; TEMPLATE = fixed fallback text (see reason)
-             * @enum {string}
-             */
-            mode: "LLM" | "TEMPLATE";
-            /**
-             * @description Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INVALID_PLACEHOLDER / MISLABELED_FIGURE (sales summary only), EMPTY_OUTPUT, or LLM_* (provider failure/budget)
-             * @example UNGROUNDED_NUMBER
-             */
-            reason: string | null;
-            /** @description Summary; the LLM writes placeholders only and the server fills in `figures` */
-            text: string;
-            /** @description Totals computed from finance stats */
-            figures: components["schemas"]["SalesFiguresDto"];
             notice: string;
             model: string | null;
             prompt_version: string | null;
@@ -1419,7 +1374,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Wrong role, or event of another organizer (problem+json) */
+            /** @description Wrong role (problem+json) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1434,62 +1389,6 @@ export interface operations {
                 content?: never;
             };
             /** @description AI_DEGRADED when AI_ENABLED=false */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    OrganizerAiController_salesSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesSummaryDto"];
-                };
-            };
-            /** @description Missing or invalid JWT (problem+json) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Wrong role, or event of another organizer (problem+json) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description EVENT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description AI_RATE_LIMITED (per user, per minute) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description AI_DEGRADED when AI_ENABLED=false; FINANCE_UNAVAILABLE when finance fails */
             503: {
                 headers: {
                     [name: string]: unknown;

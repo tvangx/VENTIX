@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { SalesSummaryPanel } from "@/components/ai/organizer-ai";
 import { useOrgEvents } from "@/lib/organizer/api";
 import type { Period } from "@/lib/organizer/period";
 import { ON_SALE } from "@/lib/organizer/stats";
@@ -37,7 +36,6 @@ export function OrganizerRevenuePage() {
                 >
                   {(event) => (
                     <>
-                      <SalesSummaryPanel key={event.id} eventId={event.id} />
                       <DailyRevenue organizerId={organizerId} eventId={event.id} period={period} />
                       <RecentOrders organizerId={organizerId} eventId={event.id} period={period} />
                     </>

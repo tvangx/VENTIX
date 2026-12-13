@@ -164,17 +164,12 @@ describe("tổng quan của ban tổ chức", () => {
     await waitFor(() => expect(tiles()).toContain("Từ merch"));
   }, 15_000);
 
-  it("AI-15: tóm tắt bán vé bằng AI kèm số liệu gốc để đối chiếu", async () => {
-    const { event, ticketClass } = seedPublished();
+  it("trang Doanh thu không còn hiển thị khung Tóm tắt bằng AI", async () => {
+    const { event } = seedPublished();
     sellSeats(event.id, 3);
     setRefreshSession(DEMO_USERS.organizer.id);
     renderApp("/organizer/revenue");
-    const panel = await screen.findByRole("region", { name: "Tóm tắt bằng AI" }, { timeout: 4000 });
-    within(panel).getByRole("button", { name: "Tạo tóm tắt" }).click();
-
-    expect(await within(panel).findByText(/đã bán 3 vé/)).toBeTruthy();
-    expect(within(panel).getByText("Doanh thu gộp").parentElement?.textContent).toContain(
-      `${(3 * ticketClass.price_vnd).toLocaleString("vi-VN")} VND`,
-    );
+    expect(await screen.findByText("Doanh thu theo ngày", {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Tóm tắt bằng AI" })).toBeNull();
   });
 });

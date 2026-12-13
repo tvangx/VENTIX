@@ -181,12 +181,22 @@ describe("wizard tạo sự kiện", { timeout: 30_000 }, () => {
 
     await user.selectOptions(screen.getByLabelText("Địa điểm"), "Nhà thi đấu Ánh Sao");
     expect(suggest.getAttribute("aria-disabled")).toBe("false");
+
+    // Chọn nhanh phong cách qua chip, có thể chỉnh sửa thêm rồi bấm gợi ý.
+    const styleInput = screen.getByLabelText(
+      /Phong cách \/ ngữ điệu mong muốn/,
+    ) as HTMLInputElement;
+    const upbeatChip = screen.getByRole("button", { name: "Sôi động, trẻ trung" });
+    await user.click(upbeatChip);
+    expect(upbeatChip.getAttribute("aria-pressed")).toBe("true");
+    expect(styleInput.value).toBe("Sôi động, trẻ trung, giàu năng lượng");
     await user.click(suggest);
 
     expect(await screen.findByText("Bản nháp")).toBeTruthy();
     const description = screen.getByLabelText("Mô tả") as HTMLTextAreaElement;
     expect(description.value).toBe("");
     await user.click(screen.getByRole("button", { name: "Dùng bản nháp này" }));
+    expect(description.value).toContain("theo phong cách Sôi động, trẻ trung, giàu năng lượng");
     expect(description.value).toContain("Hẹn gặp bạn tại Nhà thi đấu Ánh Sao");
 
     // Ô Mô tả đã có chữ: không ghi đè ngầm, organizer chọn thêm vào cuối.
