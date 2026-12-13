@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ApiError, fetchRevocations } from "../lib/api";
@@ -12,6 +12,9 @@ import { ErrorText, Screen, Title } from "./layout";
 import { ScanResult } from "./scan-result";
 import { SignInForm } from "./sign-in-page";
 import { SyncPage } from "./sync-page";
+
+const DemoPanel =
+  import.meta.env.VITE_API_MOCKING === "true" ? lazy(() => import("../mocks/demo-panel")) : null;
 
 const RETRY_MS = 15_000;
 
@@ -108,13 +111,11 @@ export function ScanPage({
   const download = usePackage(vault, session);
   const pkg = download.data;
   const [showSync, setShowSync] = useState(false);
-  // Có mạng thì mặc định soát trực tuyến; nhân viên tắt được khi mạng chập chờn.
-  const [live, setLive] = useState(true);
   const revocations = useRevocations(vault, session, pkg, online);
   const check = useMutation({
     mutationFn: async (text: string) => {
       if (!pkg) throw new Error("Chưa có gói vé");
-      return online && live ? checkInLive(vault, pkg, text) : checkIn(vault, pkg, text);
+      return online ? checkInLive(vault, pkg, text) : checkIn(vault, pkg, text);
     },
     onSuccess: () => scans.reload(),
   });
@@ -144,12 +145,20 @@ export function ScanPage({
           <span className="font-serif italic">{gate.event_title}</span>
         </span>
         <b className="rounded-full bg-tier-3 px-3.5 py-2 text-sm whitespace-nowrap text-tier-3-foreground">
-          {online ? (live ? "Soát trực tuyến" : "Có mạng") : "Ngoại tuyến"}
+          {online ? "Có mạng" : "Mất mạng"}
         </b>
       </header>
       <dl className="m-0 grid grid-cols-2 gap-3.5">
-        <Stat label="Đã cho vào" value={scans.total} className="-rotate-1 bg-foreground" />
-        <Stat label="Chờ đồng bộ" value={scans.pending} className="rotate-1 bg-tier-1" />
+        <Stat
+          label="Đã cho vào"
+          value={scans.total}
+          className="-rotate-1 bg-foreground text-background"
+        />
+        <Stat
+          label="Chờ đồng bộ"
+          value={scans.pending}
+          className="rotate-1 bg-tier-1 text-tier-1-foreground"
+        />
       </dl>
       {expired ? (
         <>
@@ -173,19 +182,14 @@ export function ScanPage({
         <>
           <Title accent="khung">Đưa mã vào</Title>
           <Camera paused={!check.isIdle} onCode={check.mutate} />
+          {DemoPanel ? (
+            <Suspense>
+              <DemoPanel paused={!check.isIdle} onCode={check.mutate} />
+            </Suspense>
+          ) : null}
           <p className="m-0 text-sm">
             Gói có {pkg?.tickets.length ?? 0} vé, soát được khi mất mạng thêm {minutesLeft} phút.
           </p>
-          <label className="flex items-center gap-2 text-sm font-semibold">
-            <input
-              type="checkbox"
-              checked={live}
-              disabled={!online}
-              onChange={(e) => setLive(e.target.checked)}
-              className="size-4"
-            />
-            Soát trực tuyến khi có mạng (chặn vé vừa dùng ở cổng khác)
-          </label>
           <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
             {revocations.data
               ? `Đã cập nhật vé bị thu hồi lúc ${new Date(revocations.data.at).toLocaleTimeString("vi-VN")}${revocations.data.removed > 0 ? ` · bỏ ${revocations.data.removed} vé` : ""}.`
@@ -225,7 +229,7 @@ export function ScanPage({
 
 function Stat({ label, value, className }: { label: string; value: number; className: string }) {
   return (
-    <div className={`px-4 py-3 text-background ${className}`}>
+    <div className={`px-4 py-3 ${className}`}>
       <dt className="text-[13px] font-semibold">{label}</dt>
       <dd className="m-0 text-[34px] leading-tight font-extrabold">
         {value.toLocaleString("vi-VN")}

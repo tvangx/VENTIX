@@ -1,5 +1,5 @@
 import { useId, useState, type KeyboardEvent } from "react";
-import { FieldError } from "@/components/ui/alert";
+import { FieldError } from "@/components/ui/field-error";
 import { cn } from "@/lib/utils";
 
 export const PIN_LENGTH = 6;

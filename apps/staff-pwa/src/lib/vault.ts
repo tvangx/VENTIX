@@ -15,6 +15,8 @@ export interface Scan {
   token: string;
   scanned_at: string;
   device: Device;
+  /** Khóa của lần hỏi máy chủ chưa có trả lời; máy chủ có thể đã ghi lượt này. */
+  online_key?: string;
   result?: ServerResult;
 }
 

@@ -58,6 +58,7 @@ it("có mạng: máy chủ cho vào thì ghi lượt (đã có kết quả, khô
   expect(result).toMatchObject({ status: "ACCEPTED", online: true });
   expect(send).toHaveBeenCalledWith(
     expect.objectContaining({ event_id: "event-1", gate_id: "gate-a" }),
+    expect.any(String),
   );
   expect((await vault.findScan("t-1"))?.result).toBe("ACCEPTED");
 });
@@ -88,6 +89,21 @@ it("mất mạng hoặc máy chủ lỗi 5xx: soát ngoại tuyến bằng gói 
   expect(await checkInLive(vault, PKG, await qr("t-2"), offline)).toMatchObject({
     status: "USED",
   });
+});
+
+it("máy chủ trả lời quá 3 giây: soát bằng gói vé và nhớ khóa để hỏi lại", async () => {
+  const code = await qr("t-1");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const slow = vi.fn().mockReturnValue(new Promise(() => undefined));
+    const result = checkInLive(vault, PKG, code, slow);
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+    expect(await result).toMatchObject({ status: "ACCEPTED", online: false });
+    expect((await vault.findScan("t-1"))?.online_key).toBe(slow.mock.calls[0]?.[1]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("bị từ chối 4xx thì báo không hợp lệ, không soát ngoại tuyến", async () => {

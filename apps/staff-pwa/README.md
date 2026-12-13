@@ -1,0 +1,34 @@
+# App soát vé (`@ticketing/staff-pwa`)
+
+App Android cho nhân viên cổng (Capacitor 7, thư mục `android/`). Web không còn phục vụ bản `/staff/`.
+App Android hiện chỉ có bản **dữ liệu mock**; chưa nối backend thật.
+
+## Chạy app Android với dữ liệu mock
+
+Cần JDK 21 trở lên và Android SDK (cài Android Studio là có). Đặt `ANDROID_HOME` nếu SDK không nằm ở
+chỗ mặc định.
+
+```bash
+pnpm install
+# Mở máy ảo trong Android Studio (Device Manager) hoặc cắm điện thoại đã bật gỡ lỗi USB, rồi:
+pnpm --filter @ticketing/staff-pwa android:run   # build, cài và mở app
+pnpm --filter @ticketing/staff-pwa android:apk   # chỉ tạo file APK
+```
+
+File APK: `apps/staff-pwa/android/app/build/outputs/apk/debug/app-debug.apk` (bản debug, Android 8 trở lên).
+
+Đăng nhập: `cong1@demo.vn` / `ventix-demo-2026`, rồi tự đặt mã PIN 6 số.
+
+## Thử soát vé
+
+- **Không cần camera:** mở "Vé mẫu" dưới khung camera, bấm một vé.
+- **Bằng camera điện thoại:** chạy `pnpm --filter @ticketing/staff-pwa dev:mock`, mở
+  `http://localhost:5174/staff/demo-qr.html` trên máy tính rồi đưa điện thoại quét màn hình.
+- **Mất mạng:** bật chế độ máy bay, soát "Cổng A · đã vào ở máy khác" rồi bật mạng lại; khoảng 15 giây sau
+  nút "Đồng bộ" đổi thành "Cần xử lý".
+- **Thử lại từ đầu:** bấm Đăng xuất, các vé mẫu trở về chưa dùng.
+
+## Cấu trúc phần mock
+
+`src/mocks/` chỉ được nạp khi `VITE_API_MOCKING=true` (`.env.mock`, `.env.android-mock`); bản PWA thật
+không chứa mã này.
