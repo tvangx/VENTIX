@@ -666,10 +666,12 @@ export interface components {
             /** @enum {string} */
             status: "NOT_REQUESTED" | "PENDING" | "MINTING" | "MINTED" | "FAILED";
             /** @enum {string|null} */
-            provider: "MOCK" | null;
+            provider: "MOCK" | "AMOY" | null;
             token_id: string | null;
             /** @description NULL for MOCK. No on-chain transaction is fabricated. */
             tx_hash: string | null;
+            /** @description Explorer link of the mint transaction. */
+            explorer_url: string | null;
         };
         PublicTicketDto: {
             /** Format: uuid */

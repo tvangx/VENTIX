@@ -4,9 +4,10 @@ import { MockMinter, mintRequest, retryDelayMs } from "./minter";
 describe("S-502 MockMinter", () => {
   const ticketId = randomUUID();
   const eventId = randomUUID();
+  const ownerId = randomUUID();
 
   it("returns the same mock token across concurrent calls and process restarts", async () => {
-    const request = mintRequest(ticketId, eventId);
+    const request = mintRequest(ticketId, eventId, ownerId);
     const results = await Promise.all(
       Array.from({ length: 50 }, () =>
         new MockMinter().mint(request, new AbortController().signal),
@@ -18,8 +19,8 @@ describe("S-502 MockMinter", () => {
   });
 
   it("uses different keys for different tickets and allowlists public metadata", async () => {
-    const first = mintRequest(ticketId, eventId);
-    const second = mintRequest(randomUUID(), eventId);
+    const first = mintRequest(ticketId, eventId, ownerId);
+    const second = mintRequest(randomUUID(), eventId, ownerId);
     expect(first.idempotencyKey).not.toBe(second.idempotencyKey);
     expect(first.metadata).toEqual({
       name: "VENTIX ticket",
@@ -36,7 +37,7 @@ describe("S-502 MockMinter", () => {
     const controller = new AbortController();
     controller.abort();
     await expect(
-      new MockMinter().mint(mintRequest(ticketId, eventId), controller.signal),
+      new MockMinter().mint(mintRequest(ticketId, eventId, ownerId), controller.signal),
     ).rejects.toThrow();
   });
 
