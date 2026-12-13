@@ -2,8 +2,7 @@
 
 /*
  * Token theo quy chuẩn wireframe V-105 bản 79 ("Chỉ xanh lá + xám"): chỉ hai họ màu, xám
- * (than #1C1C20 → trắng) và xanh lá (#2DC275 chính, #11804A đậm, #A7E8C5 nhạt). Không thêm sắc mới;
- * ngoại lệ duy nhất là logo Google ở nút đăng nhập.
+ * (than #1C1C20 → trắng) và xanh lá (#2DC275 chính, #11804A đậm, #A7E8C5 nhạt). Không thêm sắc mới.
  * "stage" là nền của header, trang đăng nhập và khối mở màn: xám sáng ở theme sáng, than ở theme tối.
  * Lỗi không có màu riêng: chữ đậm màu chữ chính, ô nhập gạch chân nét đứt (V-105 bản 79).
  * Tên token giữ theo shadcn/ui để component có sẵn dùng tiếp được.

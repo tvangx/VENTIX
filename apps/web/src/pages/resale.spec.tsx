@@ -32,7 +32,18 @@ it("đăng bán trong giá trần, người khác thấy trên sàn, hủy thì 
   const seller = renderApp(`/resale?ticket=${state.tickets[0]?.id}`);
   const price = (await screen.findByLabelText("Giá bán (đồng)")) as HTMLInputElement;
   const original = Number(state.tickets[0]?.unit_price_vnd);
-  await waitFor(() => expect(Number(price.max)).toBe(original * 1.2));
+  await screen.findByText(/bán tối đa/);
+
+  // Để trống hoặc vượt giá trần: chữ đỏ dưới ô, không gửi.
+  await user.click(screen.getByRole("button", { name: "Đăng bán" }));
+  expect(screen.getByText("Nhập giá bán, chỉ gồm chữ số")).toBeTruthy();
+  await user.type(price, String(original * 2));
+  expect(price.value).toBe((original * 2).toLocaleString("vi-VN"));
+  await user.click(screen.getByRole("button", { name: "Đăng bán" }));
+  expect(screen.getByText(/^Giá bán tối đa/)).toBeTruthy();
+  expect(state.listings).toHaveLength(0);
+
+  await user.clear(price);
   await user.type(price, String(original));
   await user.click(screen.getByRole("button", { name: "Đăng bán" }));
   const mine = await screen.findByRole("list", { name: "Vé bạn đang bán" });
@@ -54,7 +65,7 @@ it("đăng bán trong giá trần, người khác thấy trên sàn, hủy thì 
   await user.click(await screen.findByRole("button", { name: "Hủy bán" }));
   await screen.findByLabelText("Giá bán (đồng)");
   expect(state.tickets[0]?.status).toBe("ACTIVE");
-});
+}, 15_000);
 
 it("server đang xử lý thì gửi lại đúng khóa cũ", async () => {
   const keys: (string | null)[] = [];
@@ -87,9 +98,10 @@ it("khách chưa đăng nhập được mời đăng nhập", async () => {
 async function listFirstTicket(user: ReturnType<typeof userEvent.setup>) {
   signIn(DEMO_USERS.user.id);
   const seller = renderApp(`/resale?ticket=${state.tickets[0]?.id}`);
-  const price = (await screen.findByLabelText("Giá bán (đồng)")) as HTMLInputElement;
-  await waitFor(() => expect(Number(price.max)).toBeGreaterThan(0));
-  await user.type(price, String(state.tickets[0]?.unit_price_vnd));
+  await user.type(
+    await screen.findByLabelText("Giá bán (đồng)"),
+    String(state.tickets[0]?.unit_price_vnd),
+  );
   await user.click(screen.getByRole("button", { name: "Đăng bán" }));
   await screen.findByRole("list", { name: "Vé bạn đang bán" });
   seller.unmount();

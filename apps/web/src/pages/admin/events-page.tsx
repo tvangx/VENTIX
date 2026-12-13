@@ -10,7 +10,8 @@ import { isSafeImageUrl, tierTones } from "@/lib/catalog/sale";
 import { TIER_COLORS } from "@/lib/seatmap/colors";
 import { buildGeometry } from "@/lib/seatmap/geometry";
 import { parseAnyLayout } from "@/lib/seatmap/layout";
-import { TextAreaField } from "../organizer/wizard/form-parts";
+import { TextAreaField } from "@/components/ui/form-fields";
+import { PagedList } from "@/components/ui/paged-list";
 import { ActionError, AdminPage, QueryState } from "./admin-layout";
 
 type Review = EventSchemas["schemas"]["EventReviewResponse"];
@@ -62,29 +63,37 @@ export function AdminEventsPage() {
           return (
             <>
               {items.length > 1 ? (
-                <div role="group" aria-label="Sự kiện chờ duyệt" className="flex flex-wrap gap-2">
-                  {items.map((event) => {
-                    const status = decided.get(event.id)?.status;
-                    return (
-                      <Button
-                        key={event.id}
-                        type="button"
-                        size="sm"
-                        variant={event === open ? "default" : "outline"}
-                        aria-pressed={event === open}
-                        onClick={() => setOpenId(event.id)}
-                        className="max-w-[18rem]"
-                      >
-                        <span className="truncate">{event.title}</span>
-                        {status ? (
-                          <span className="shrink-0 font-semibold opacity-75">
-                            · {DECISION_LABEL[status]}
-                          </span>
-                        ) : null}
-                      </Button>
-                    );
-                  })}
-                </div>
+                <PagedList items={items} label="sự kiện chờ duyệt">
+                  {(visible) => (
+                    <div
+                      role="group"
+                      aria-label="Sự kiện chờ duyệt"
+                      className="flex flex-wrap gap-2"
+                    >
+                      {visible.map((event) => {
+                        const status = decided.get(event.id)?.status;
+                        return (
+                          <Button
+                            key={event.id}
+                            type="button"
+                            size="sm"
+                            variant={event === open ? "default" : "outline"}
+                            aria-pressed={event === open}
+                            onClick={() => setOpenId(event.id)}
+                            className="max-w-[18rem]"
+                          >
+                            <span className="truncate">{event.title}</span>
+                            {status ? (
+                              <span className="shrink-0 font-semibold opacity-75">
+                                · {DECISION_LABEL[status]}
+                              </span>
+                            ) : null}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </PagedList>
               ) : null}
               {done ? (
                 <div className="flex flex-wrap items-start gap-6">

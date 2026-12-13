@@ -22,7 +22,7 @@ import {
   type PayoutStatus,
   type PlatformAccountInput,
 } from "@/lib/finance/payouts";
-import { TextField } from "../organizer/wizard/form-parts";
+import { TextField } from "@/components/ui/form-fields";
 import { AdminPage, QueryState } from "./admin-layout";
 
 // Tổng quan tài chính của sàn (T-406): số dư sổ cái, doanh thu chưa quyết toán, các đợt quyết toán

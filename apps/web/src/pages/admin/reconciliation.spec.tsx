@@ -105,16 +105,19 @@ describe("trang Đối soát", () => {
     expect(screen.queryByText("Không có công nợ nào.")).toBeNull();
   });
 
-  it("phân trang: có nút Xem thêm tải tiếp các đợt sau 50 bản ghi", async () => {
+  it("phân trang các đợt: trang sau có phần còn lại, quay lại được trang trước", async () => {
     configurePlatformAccount();
     seedSettlements(55);
     const user = userEvent.setup();
     asAdmin();
     const list = await screen.findByRole("list", { name: "Các đợt đối soát" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(50);
-    await user.click(screen.getByRole("button", { name: "Xem thêm" }));
-    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(55));
-    expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
+    const rows = () =>
+      within(screen.getByRole("list", { name: "Các đợt đối soát" })).getAllByRole("listitem");
+    await user.click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    await user.click(screen.getByRole("button", { name: "Trang trước" }));
+    await waitFor(() => expect(rows()).toHaveLength(50));
   });
 
   it("checklist: chưa có tài khoản sàn thì link sang Tài chính; có công nợ thì điền sẵn tối đa", async () => {

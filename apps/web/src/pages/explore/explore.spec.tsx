@@ -32,7 +32,7 @@ function recordCatalogRequests() {
   const seen: URL[] = [];
   mockServer.events.on("request:start", ({ request }) => {
     const url = new URL(request.url);
-    // Bỏ qua request test tự gửi lại kèm limit (xem test "Xem thêm"); UI không gửi limit.
+    // Bỏ qua request test tự gửi lại kèm limit (xem test next_cursor); UI không gửi limit.
     if (url.pathname.endsWith("/event/v1/events") && !url.searchParams.has("limit")) seen.push(url);
   });
   return seen;
@@ -152,7 +152,7 @@ describe("trang Khám phá", () => {
     expect(await shownTitles()).toHaveLength(4);
   });
 
-  it("“Xem thêm” tải trang sau bằng next_cursor", async () => {
+  it("dạng lưới: tự tải đủ một trang bằng next_cursor", async () => {
     const requests = recordCatalogRequests();
     // Thu nhỏ trang còn 2 sự kiện để có trang thứ hai (UI không gửi limit, backend mặc định 20).
     mockServer.use(
@@ -166,12 +166,7 @@ describe("trang Khám phá", () => {
       }),
     );
     renderApp("/explore");
-    expect(await shownTitles()).toEqual(["Kịch: Chuyến Tàu Đêm", "Sóng Âm Live Concert 2026"]);
-    expect(screen.getByRole("status").textContent).toContain("2+ đêm");
-
-    await userEvent.setup().click(screen.getByRole("button", { name: "Xem thêm" }));
     await waitFor(async () => expect(await shownTitles()).toHaveLength(4));
-    expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
     expect(requests.map((url) => url.searchParams.get("cursor"))).toEqual([
       null,
       "start_at|30000000-0000-4000-8000-000000000001|2026-12-19T12:00:00.000000Z",
@@ -203,7 +198,9 @@ describe("trang Khám phá", () => {
     );
     renderApp("/explore");
     await shownTitles();
-    expect(screen.queryByRole("navigation", { name: "Phân trang sự kiện" })).toBeNull();
+    // Dạng lưới cũng phân trang.
+    expect(await shownTitles()).toHaveLength(20);
+    expect(screen.getByRole("navigation", { name: "Phân trang sự kiện" })).toBeTruthy();
 
     // Dòng danh sách không có heading như thẻ lưới.
     const shownRows = async () =>
@@ -214,7 +211,6 @@ describe("trang Khám phá", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Danh sách" }));
     const pager = within(screen.getByRole("navigation", { name: "Phân trang sự kiện" }));
-    expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
     expect(await shownRows()).toHaveLength(20);
 
     await user.click(pager.getByRole("button", { name: "Sau" }));

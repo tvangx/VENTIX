@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { bankErrors, EMPTY_BANK, type BankFields } from "@/lib/finance/bank";
-import { TextField } from "@/pages/organizer/wizard/form-parts";
+import { TextField } from "@/components/ui/form-fields";
 
 // Form tài khoản ngân hàng (ban tổ chức, ghi đè theo sự kiện, tài khoản sàn). Số tài khoản chỉ gửi
 // đi, không bao giờ hiện lại (server lưu mã hóa, trả bản che).

@@ -68,13 +68,3 @@ export function Alert({
     </div>
   );
 }
-
-/** Lỗi dưới một ô nhập: icon + chữ đậm, gắn với ô qua id. */
-export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
-  return (
-    <p id={id} className="m-0 flex items-start gap-1.5 text-sm font-bold text-destructive">
-      <CircleAlert aria-hidden="true" className="mt-px size-4 shrink-0" strokeWidth={2.6} />
-      <span>{children}</span>
-    </p>
-  );
-}

@@ -29,7 +29,6 @@ describe("safeNextPath", () => {
     ["https://evil.example", "/"],
     ["javascript:alert(1)", "/"],
     ["/login", "/"],
-    ["/auth/callback?provider=google", "/"],
   ])("%s → %s", (input, expected) => {
     expect(safeNextPath(input)).toBe(expected);
   });

@@ -6,6 +6,7 @@ import { PayoutStatusBadge } from "@/components/finance/payout-breakdown";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
+import { Pager, usePages } from "@/components/ui/pager";
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
 import { bankBody } from "@/lib/finance/bank";
 import {
@@ -77,7 +78,8 @@ export function OrganizerPayoutsPage() {
 /** Công nợ thu hồi: đơn hoàn tiền sau khi đã quyết toán, trừ dần vào đợt sau. */
 function OrgClawbacks({ organizerId }: { organizerId: string }) {
   const clawbacks = useOrgClawbacks(organizerId);
-  const rows = clawbacks.data?.items ?? [];
+  const pages = usePages(clawbacks);
+  const rows = pages.items;
   if (clawbacks.isPending || rows.length === 0) return null;
   return (
     <Panel
@@ -103,6 +105,7 @@ function OrgClawbacks({ organizerId }: { organizerId: string }) {
           </li>
         ))}
       </ul>
+      <Pager pages={pages} label="công nợ thu hồi" />
     </Panel>
   );
 }
@@ -315,7 +318,8 @@ function EventAccount({ organizerId, eventId }: { organizerId: string; eventId: 
 function PayoutHistory({ organizerId }: { organizerId: string }) {
   const [status, setStatus] = useState<PayoutStatus | "">("");
   const payouts = useOrgPayouts(organizerId, status);
-  const rows = payouts.data?.pages.flatMap((page) => page.items) ?? [];
+  const pages = usePages(payouts, status);
+  const rows = pages.items;
   return (
     <section aria-labelledby="payout-history" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -381,16 +385,7 @@ function PayoutHistory({ organizerId }: { organizerId: string }) {
           ))}
         </ul>
       )}
-      {payouts.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-center"
-          onClick={() => void payouts.fetchNextPage()}
-        >
-          Xem thêm
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="lịch sử quyết toán" />
     </section>
   );
 }

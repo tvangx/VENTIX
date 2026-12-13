@@ -21,7 +21,7 @@ import {
   type ResalePayoutStatus,
   type ResolutionFilter,
 } from "@/lib/finance/resale-payouts";
-import { TextField } from "../organizer/wizard/form-parts";
+import { TextField } from "@/components/ui/form-fields";
 import { AdminPage } from "./admin-layout";
 
 // Payout cho người bán resale (ADR-0025): duyệt → xem tài khoản → chuyển khoản thủ công → xác nhận;

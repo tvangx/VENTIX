@@ -1,10 +1,13 @@
 import { Alert } from "@/components/ui/alert";
-import { useId, useState } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { DraftNotice } from "@/components/ui/draft-notice";
-import { Field } from "@/components/ui/field";
+import { MoneyField } from "@/components/ui/form-fields";
+import { PagedList } from "@/components/ui/paged-list";
+import { Pager, usePages } from "@/components/ui/pager";
+import { useNeedsPhone, verifyPhonePath } from "@/lib/auth/phone";
 import { loginPathFor } from "@/lib/auth/redirect";
 import { TONE_CLASS } from "@/lib/booking/ticket-lines";
 import { formatDayMonth, formatVnd } from "@/lib/catalog/format";
@@ -22,7 +25,8 @@ import {
   type Listing,
 } from "@/lib/resale";
 import { ticketGroup, usePlace, useTickets, type Ticket } from "@/lib/tickets/tickets";
-import { useFormDraft } from "@/lib/draft";
+import { useDraftState } from "@/lib/draft";
+import { parseIntegerInput } from "@/lib/organizer/forms";
 import { cn } from "@/lib/utils";
 
 /** Sàn bán lại (V-105 `Resale-D`/`Resale-M`). */
@@ -41,17 +45,17 @@ export function ResalePage() {
           </p>
         </div>
       </section>
-      <div className="mx-auto flex max-w-page flex-wrap items-start gap-12 px-4 py-10 md:px-8 md:py-16 xl:px-16">
+      <div className="mx-auto grid max-w-page items-start gap-12 px-4 py-10 md:px-8 md:py-16 lg:grid-cols-2 xl:px-16">
         {status === "authenticated" ? (
           <>
             <Market />
-            <aside className="flex min-w-0 flex-[1_1_21.25rem] flex-col gap-12">
+            <aside className="flex min-w-0 flex-col gap-12">
               <SellForm />
               <MyListings />
             </aside>
           </>
         ) : status === "anonymous" ? (
-          <Button asChild size="lg">
+          <Button asChild size="lg" className="justify-self-start">
             <Link to={loginPathFor(`${pathname}${search}`)}>Đăng nhập để xem vé bán lại</Link>
           </Button>
         ) : null}
@@ -65,11 +69,10 @@ function Market() {
   const eventId = params.get("event") ?? undefined;
   const market = useMarket(eventId);
   const mine = new Set(useMyListings().data?.map((listing) => listing.id));
-  const listings = (market.data?.pages ?? [])
-    .flatMap((page) => page.items)
-    .filter((listing) => !mine.has(listing.id));
+  const pages = usePages(market, eventId);
+  const listings = pages.items.filter((listing) => !mine.has(listing.id));
   return (
-    <section className="flex min-w-0 flex-[999_1_35rem] flex-col items-start gap-7">
+    <section className="flex min-w-0 flex-col items-start gap-7">
       <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
         Đang <span className="font-serif font-medium text-emphasis italic">chờ chủ mới</span>
       </h2>
@@ -92,12 +95,16 @@ function Market() {
             Thử lại
           </Button>
         </>
-      ) : listings.length === 0 && !market.hasNextPage ? (
-        <p className="m-0 text-lg">Chưa có ai bán lại vé.</p>
+      ) : listings.length === 0 ? (
+        <p className="m-0 text-lg">
+          {pages.hasPrev || pages.hasNext
+            ? "Trang này chỉ có vé của bạn."
+            : "Chưa có ai bán lại vé."}
+        </p>
       ) : (
         <ul
           aria-label="Vé đang bán"
-          className="m-0 grid w-full list-none gap-6 p-0 sm:grid-cols-2 md:gap-7"
+          className="m-0 grid w-full list-none gap-6 p-0 sm:grid-cols-2 md:gap-7 lg:grid-cols-1 xl:grid-cols-2"
         >
           {listings.map((listing, i) => (
             <ListingCard
@@ -112,16 +119,7 @@ function Market() {
           ))}
         </ul>
       )}
-      {market.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={market.isFetchingNextPage}
-          onClick={() => void market.fetchNextPage()}
-        >
-          Xem thêm
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="vé đang bán trên sàn" />
     </section>
   );
 }
@@ -137,13 +135,20 @@ function ListingCard({
 }) {
   const event = useEventDetail(listing.event_id).data;
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const needsPhone = useNeedsPhone();
   const purchase = usePurchaseListing();
   const original = Number(listing.original_price_vnd);
   const price = Number(listing.ask_price_vnd);
   const change = original > 0 ? Math.round((price / original - 1) * 100) : 0;
   const { label: place } = usePlace(listing, event);
-  const buy = () =>
+  const buy = () => {
+    if (needsPhone) {
+      navigate(verifyPhonePath(`${pathname}${search}`));
+      return;
+    }
     purchase.mutate(listing.id, { onSuccess: (order) => navigate(`/resale/orders/${order.id}`) });
+  };
   return (
     <li className={cn("flex flex-col items-start gap-2 p-5 md:p-6", className)}>
       {event ? (
@@ -195,7 +200,24 @@ function SellForm() {
   const eventOf = (ticket: Ticket) => events[eventIds.indexOf(ticket.event_id)]?.data;
   const sellable = all.filter((ticket) => ticketGroup(ticket, eventOf(ticket), now) === "upcoming");
   const ticket = sellable.find((item) => item.id === picked) ?? sellable[0];
-  const draft = useFormDraft(ticket ? `resale:${ticket.id}` : null);
+  const [price, setPrice, draft] = useDraftState(ticket ? `resale-price:${ticket.id}` : null, "");
+  const [priceError, setPriceError] = useState<string>();
+  const cap = usePriceCap(ticket?.id).data;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!ticket) return;
+    const amount = parseIntegerInput(price);
+    if (!amount) {
+      setPriceError("Nhập giá bán, chỉ gồm chữ số");
+      return;
+    }
+    if (cap && amount > Number(cap.maximum_price_vnd)) {
+      setPriceError(`Giá bán tối đa ${formatVnd(Number(cap.maximum_price_vnd))}`);
+      return;
+    }
+    setPriceError(undefined);
+    sell.run({ ticket_id: ticket.id, ask_price_vnd: amount }, draft.clear);
+  };
   return (
     <section className="flex flex-col gap-5 bg-card p-6 text-card-foreground rounded-[1.125rem]">
       <h2 className="m-0 text-4xl leading-none font-extrabold tracking-[-0.04em]">
@@ -210,15 +232,7 @@ function SellForm() {
       ) : !ticket ? (
         <p className="m-0">Bạn không có vé nào bán được.</p>
       ) : (
-        <form
-          {...draft.formProps}
-          className="flex flex-col gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const price = Number(new FormData(event.currentTarget).get("price"));
-            sell.run({ ticket_id: ticket.id, ask_price_vnd: price }, draft.clear);
-          }}
-        >
+        <form noValidate className="flex flex-col gap-5" onSubmit={submit}>
           <div className="flex flex-col gap-2">
             <label htmlFor={selectId} className="text-[0.9375rem] font-semibold">
               Vé muốn bán
@@ -226,7 +240,10 @@ function SellForm() {
             <select
               id={selectId}
               value={ticket.id}
-              onChange={(event) => setPicked(event.target.value)}
+              onChange={(event) => {
+                setPicked(event.target.value);
+                setPriceError(undefined);
+              }}
               className="h-14 w-full rounded-[0.875rem] border-0 border-b-4 border-input bg-field px-3 text-[1.0625rem] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
             >
               {sellable.map((item) => (
@@ -235,7 +252,19 @@ function SellForm() {
             </select>
           </div>
           <DraftNotice drafts={[draft]} />
-          <PriceField key={ticket.id} ticketId={ticket.id} />
+          <MoneyField
+            label="Giá bán (đồng)"
+            required
+            placeholder="500.000"
+            value={price}
+            onChange={setPrice}
+            error={priceError}
+            hint={
+              cap
+                ? `Giá gốc ${formatVnd(Number(cap.original_price_vnd))}, bán tối đa ${formatVnd(Number(cap.maximum_price_vnd))}.`
+                : undefined
+            }
+          />
           <p className="m-0 text-sm">
             Mã QR của vé bị khóa trong lúc bán. Bạn hủy bán được khi vé chưa có người mua.
           </p>
@@ -258,25 +287,6 @@ function TicketOption({ ticket, event }: { ticket: Ticket; event: CatalogDetail 
   );
 }
 
-function PriceField({ ticketId }: { ticketId: string }) {
-  const cap = usePriceCap(ticketId).data;
-  const hint = cap
-    ? `Giá gốc ${formatVnd(Number(cap.original_price_vnd))}, bán tối đa ${formatVnd(Number(cap.maximum_price_vnd))}.`
-    : undefined;
-  return (
-    <Field
-      label="Giá bán (đồng)"
-      hint={hint}
-      name="price"
-      type="number"
-      inputMode="numeric"
-      min={1}
-      max={cap?.maximum_price_vnd}
-      required
-    />
-  );
-}
-
 function MyListings() {
   const listings = useMyListings().data ?? [];
   const tickets = useTickets().data ?? [];
@@ -288,17 +298,21 @@ function MyListings() {
         Bạn <span className="font-serif font-medium text-emphasis italic">đang bán</span>
       </h2>
       {cancel.isError ? <Alert>Lỗi: chưa hủy bán được. Hãy thử lại.</Alert> : null}
-      <ul aria-label="Vé bạn đang bán" className="m-0 flex list-none flex-col gap-3 p-0">
-        {listings.map((listing) => (
-          <MyListing
-            key={listing.id}
-            listing={listing}
-            ticket={tickets.find((ticket) => ticket.id === listing.ticket_id)}
-            disabled={cancel.isPending}
-            onCancel={() => cancel.run(listing.id)}
-          />
-        ))}
-      </ul>
+      <PagedList items={listings} label="vé đang bán">
+        {(visible) => (
+          <ul aria-label="Vé bạn đang bán" className="m-0 flex list-none flex-col gap-3 p-0">
+            {visible.map((listing) => (
+              <MyListing
+                key={listing.id}
+                listing={listing}
+                ticket={tickets.find((ticket) => ticket.id === listing.ticket_id)}
+                disabled={cancel.isPending}
+                onCancel={() => cancel.run(listing.id)}
+              />
+            ))}
+          </ul>
+        )}
+      </PagedList>
     </section>
   );
 }

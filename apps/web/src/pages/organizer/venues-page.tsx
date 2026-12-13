@@ -17,7 +17,8 @@ import { useDraftState } from "@/lib/draft";
 import { organizerErrorMessage } from "@/lib/organizer/errors";
 import { QueryState } from "../admin/admin-layout";
 import { useOrganizer } from "./organizer-context";
-import { NumberField, TextField } from "./wizard/form-parts";
+import { NumberField, TextField } from "@/components/ui/form-fields";
+import { PagedList } from "@/components/ui/paged-list";
 
 // Địa điểm của ban tổ chức: xem, thêm, sửa (tên, địa chỉ, sức chứa) và xóa. Địa điểm đang có sự kiện
 // dùng thì không xóa được.
@@ -85,16 +86,23 @@ export function OrganizerVenuesPage() {
           items.length === 0 ? (
             <EmptyState>Chưa có địa điểm nào.</EmptyState>
           ) : (
-            <ul aria-label="Các địa điểm" className="m-0 grid list-none gap-4 p-0 lg:grid-cols-2">
-              {items.map((venue) => (
-                <VenueCard
-                  key={`${venue.id}:${venue.version}`}
-                  organizerId={organizerId}
-                  venue={venue}
-                  usedBy={usage(venue.id)}
-                />
-              ))}
-            </ul>
+            <PagedList items={items} label="địa điểm">
+              {(visible) => (
+                <ul
+                  aria-label="Các địa điểm"
+                  className="m-0 grid list-none gap-4 p-0 lg:grid-cols-2"
+                >
+                  {visible.map((venue) => (
+                    <VenueCard
+                      key={`${venue.id}:${venue.version}`}
+                      organizerId={organizerId}
+                      venue={venue}
+                      usedBy={usage(venue.id)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </PagedList>
           )
         }
       </QueryState>

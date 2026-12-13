@@ -2,13 +2,13 @@ import { MerchStorePage } from "@/pages/merch/merch-store-page";
 import { MerchProductPage } from "@/pages/merch/merch-product-page";
 import { AboutPage } from "@/pages/about-page";
 import { VerifyPage } from "@/pages/verify-page";
+import { VerifyPhonePage } from "@/pages/verify-phone-page";
 import { ResaleOrderPage } from "@/pages/resale-order-page";
 import { Navigate, type RouteObject } from "react-router-dom";
 import { RootLayout } from "@/components/layout/root-layout";
-import { GuestOnly, RequireAuth } from "@/components/layout/route-guards";
+import { GuestOnly, RequireAuth, RequirePhone } from "@/components/layout/route-guards";
 import { AccountPage } from "@/pages/account";
 import { AccountPayoutsPage } from "@/pages/account-payouts";
-import { AuthCallbackPage } from "@/pages/auth/auth-callback";
 import { AuthPage } from "@/pages/auth/auth-page";
 import { EventDetailPage } from "@/pages/event/event-detail-page";
 import { ExplorePage } from "@/pages/explore/explore-page";
@@ -52,14 +52,20 @@ export const routes: RouteObject[] = guarded([
       {
         element: <RequireAuth />,
         children: [
-          { path: "events/:id/queue", element: <WaitingRoomPage /> },
-          { path: "events/:id/buy", element: <CartPage /> },
+          {
+            element: <RequirePhone />,
+            children: [
+              { path: "events/:id/queue", element: <WaitingRoomPage /> },
+              { path: "events/:id/buy", element: <CartPage /> },
+            ],
+          },
           { path: "orders/:orderId", element: <OrderPage /> },
           { path: "payments/return", element: <OrderPage /> },
           { path: "resale/orders/:orderId", element: <ResaleOrderPage /> },
           { path: "tickets", element: <TicketsPage /> },
           { path: "notifications", element: <NotificationsPage /> },
           { path: "account", element: <AccountPage /> },
+          { path: "account/verify-phone", element: <VerifyPhonePage /> },
           { path: "account/payouts", element: <AccountPayoutsPage /> },
         ],
       },
@@ -73,7 +79,6 @@ export const routes: RouteObject[] = guarded([
       { path: "register", element: <AuthPage mode="register" /> },
     ],
   },
-  { path: "auth/callback", element: <AuthCallbackPage /> },
   {
     element: <RequireAuth />,
     children: [

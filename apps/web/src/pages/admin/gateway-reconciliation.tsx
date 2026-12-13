@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Panel } from "@/components/ui/panel";
+import { PagedList } from "@/components/ui/paged-list";
+import { Pager, usePages } from "@/components/ui/pager";
 import { toProblem } from "@/lib/api";
 import {
   useOpenPaymentDiscrepancies,
@@ -50,7 +52,8 @@ function runErrorMessage(error: unknown): string {
 export function GatewayReconciliation() {
   const runs = useReconciliationRuns();
   const run = useRunReconciliation();
-  const rows = runs.data?.pages.flatMap((page) => page.items) ?? [];
+  const pages = usePages(runs);
+  const rows = pages.items;
   const [openId, setOpenId] = useState<string>();
   return (
     <Panel
@@ -125,24 +128,15 @@ export function GatewayReconciliation() {
           ))}
         </ul>
       )}
-      {runs.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-center"
-          disabled={runs.isFetchingNextPage}
-          onClick={() => void runs.fetchNextPage()}
-        >
-          Xem thêm
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="đợt đối soát cổng" />
     </Panel>
   );
 }
 
 function RunDiscrepancies({ runId }: { runId: string }) {
   const list = useReconciliationDiscrepancies(runId);
-  const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const pages = usePages(list);
+  const rows = pages.items;
   if (list.isPending) return <p role="status">Đang tải chênh lệch…</p>;
   if (list.isError) return <Alert>Lỗi: chưa tải được chênh lệch của đợt này.</Alert>;
   if (rows.length === 0) return <EmptyState>Đợt này không có chênh lệch.</EmptyState>;
@@ -153,17 +147,7 @@ function RunDiscrepancies({ runId }: { runId: string }) {
           <DiscrepancyRow key={row.id} row={row} />
         ))}
       </ul>
-      {list.hasNextPage ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="self-center"
-          onClick={() => void list.fetchNextPage()}
-        >
-          Xem thêm chênh lệch
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="chênh lệch của đợt" />
     </>
   );
 }
@@ -222,14 +206,18 @@ export function OpenPaymentDiscrepancies() {
       ) : rows.length === 0 ? (
         <EmptyState>Không có chênh lệch nào với cổng đang mở.</EmptyState>
       ) : (
-        <ul
-          aria-label="Chênh lệch cổng thanh toán"
-          className="m-0 flex list-none flex-col gap-2 p-0"
-        >
-          {rows.map((row) => (
-            <DiscrepancyRow key={row.id} row={row} />
-          ))}
-        </ul>
+        <PagedList items={rows} label="chênh lệch cổng thanh toán">
+          {(visible) => (
+            <ul
+              aria-label="Chênh lệch cổng thanh toán"
+              className="m-0 flex list-none flex-col gap-2 p-0"
+            >
+              {visible.map((row) => (
+                <DiscrepancyRow key={row.id} row={row} />
+              ))}
+            </ul>
+          )}
+        </PagedList>
       )}
     </Panel>
   );
@@ -238,7 +226,8 @@ export function OpenPaymentDiscrepancies() {
 /** Chênh lệch sổ cái: hoàn tiền không khớp số tiền đơn,… Hệ thống không tự đảo bút toán. */
 export function FinanceDiscrepancies() {
   const list = useFinanceDiscrepancies();
-  const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const pages = usePages(list);
+  const rows = pages.items;
   return (
     <Panel
       title="Chênh lệch sổ cái"
@@ -287,17 +276,7 @@ export function FinanceDiscrepancies() {
           ))}
         </ul>
       )}
-      {list.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-center"
-          disabled={list.isFetchingNextPage}
-          onClick={() => void list.fetchNextPage()}
-        >
-          Xem thêm
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="chênh lệch tài chính" />
     </Panel>
   );
 }
