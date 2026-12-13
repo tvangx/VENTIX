@@ -1,12 +1,11 @@
 import { InboxProcessor } from "@ticketing/outbox-inbox";
 import { randomUUID } from "node:crypto";
 import { NftHandler } from "../../src/modules/nft/nft.handler";
-import { NftRepository } from "../../src/modules/nft/nft.repository";
 import { fixture, confirmedOrder } from "./ticket";
 import { EventMessage } from "@ticketing/event-contracts";
 
 export function nftInbox(context: Awaited<ReturnType<typeof fixture>>) {
-  const handler = new NftHandler(new NftRepository(context.repo));
+  const handler = new NftHandler();
   const dead: string[] = [];
   const inbox = new InboxProcessor({
     db: context.repo.db,

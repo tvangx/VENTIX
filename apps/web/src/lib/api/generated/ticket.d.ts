@@ -670,7 +670,7 @@ export interface components {
             token_id: string | null;
             /** @description NULL for MOCK. No on-chain transaction is fabricated. */
             tx_hash: string | null;
-            /** @description Explorer link of the latest finalized transaction (mint, transfer or revocation). */
+            /** @description Explorer link of the mint transaction. */
             explorer_url: string | null;
         };
         PublicTicketDto: {

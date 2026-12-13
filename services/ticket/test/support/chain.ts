@@ -14,11 +14,9 @@ interface RpcCall {
   params: unknown[];
 }
 
-/** Proxy chèn lỗi: RPC chết, mất broadcast và finality đến chậm (Hardhat coi latest là finalized). */
+/** Proxy chèn lỗi: RPC chết. */
 export interface Faults {
   down: boolean;
-  dropSends: number;
-  finalityLag: number;
 }
 
 export async function startChain() {
@@ -51,7 +49,7 @@ export async function startChain() {
     }
   }
 
-  const faults: Faults = { down: false, dropSends: 0, finalityLag: 0 };
+  const faults: Faults = { down: false };
   const proxy: Server = createServer((request, response) => {
     let text = "";
     request.on("data", (chunk) => (text += chunk));
@@ -61,16 +59,6 @@ export async function startChain() {
         return;
       }
       const call = JSON.parse(text) as RpcCall;
-      if (call.method === "eth_sendRawTransaction" && faults.dropSends > 0) {
-        faults.dropSends--;
-        response.writeHead(503).end("lost");
-        return;
-      }
-      if (faults.finalityLag > 0) {
-        const latest = Number((await rpc("eth_blockNumber")) as string);
-        const final = `0x${Math.max(latest - faults.finalityLag, 0).toString(16)}`;
-        call.params = call.params.map((param) => (param === "finalized" ? final : param));
-      }
       const forwarded = await fetch(upstream, {
         method: "POST",
         body: JSON.stringify(call),

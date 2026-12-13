@@ -15,10 +15,9 @@ import { MetricsService } from "../../metrics/metrics";
 import { TicketRepository } from "../tickets/ticket.repository";
 import { EvmMinter } from "./evm-minter";
 import { MockMinter } from "./minter";
-import { NftTxRepository } from "./nft-tx.repository";
 import { NftHandler } from "./nft.handler";
 import { NftRepository } from "./nft.repository";
-import { NftRunner, NftSyncRunner } from "./nft-runner";
+import { NftRunner } from "./nft-runner";
 import { PinataStore } from "./pinata";
 
 @Injectable()
@@ -28,7 +27,6 @@ export class NftWorker implements OnApplicationBootstrap, BeforeApplicationShutd
   private active?: Promise<void>;
   private stopped = false;
   private readonly runner: NftRunner;
-  private readonly syncRunner: NftSyncRunner;
   private chain?: EvmMinter;
 
   constructor(
@@ -37,18 +35,11 @@ export class NftWorker implements OnApplicationBootstrap, BeforeApplicationShutd
     private readonly tickets: TicketRepository,
     private readonly handler: NftHandler,
     repo: NftRepository,
-    txs: NftTxRepository,
     metrics: MetricsService,
   ) {
     const outcomes = new Counter({
       name: "ticket_nft_attempts_total",
       help: "Persisted NFT mint attempt outcomes",
-      labelNames: ["outcome"],
-      registers: [metrics.registry],
-    });
-    const syncs = new Counter({
-      name: "ticket_nft_sync_attempts_total",
-      help: "Persisted NFT transfer/revocation attempt outcomes",
       labelNames: ["outcome"],
       registers: [metrics.registry],
     });
@@ -59,19 +50,7 @@ export class NftWorker implements OnApplicationBootstrap, BeforeApplicationShutd
       retryBaseMs: env.NFT_RETRY_BASE_MS,
       retryMaxMs: env.NFT_RETRY_MAX_MS,
     };
-    const minter = this.createMinter(txs);
-    this.syncRunner = new NftSyncRunner(
-      repo,
-      minter,
-      { ...options, provider: env.NFT_PROVIDER },
-      (job, outcome) => {
-        syncs.inc({ outcome });
-        this.logger.info(
-          { request_id: job.ticket_id, trace_id: job.trace_id, outcome, attempt: job.attempts },
-          "NFT sync attempt finished",
-        );
-      },
-    );
+    const minter = this.createMinter(repo);
     this.runner = new NftRunner(repo, minter, options, (job, outcome) => {
       outcomes.inc({ outcome });
       this.logger.info(
@@ -86,7 +65,7 @@ export class NftWorker implements OnApplicationBootstrap, BeforeApplicationShutd
     });
   }
 
-  private createMinter(txs: NftTxRepository): EvmMinter | MockMinter {
+  private createMinter(repo: NftRepository): EvmMinter | MockMinter {
     const env = this.env;
     // Env schema đã bắt buộc đủ biến khi worker AMOY bật; worker tắt thì không cần khóa.
     if (env.NFT_PROVIDER !== "AMOY" || env.NFT_WORKER_ENABLED !== "true") return new MockMinter();
@@ -100,10 +79,9 @@ export class NftWorker implements OnApplicationBootstrap, BeforeApplicationShutd
         minPriorityFeeGwei: env.NFT_MIN_PRIORITY_FEE_GWEI,
         maxFeeGwei: env.NFT_MAX_FEE_GWEI,
         pendingDelayMs: env.NFT_PENDING_DELAY_MS,
-        stuckMs: env.NFT_TX_STUCK_MS,
         deadlineMs: Math.floor(env.NFT_TIMEOUT_MS * 0.8),
       },
-      txs,
+      repo,
       new PinataStore(env.PINATA_JWT!, env.NFT_PENDING_DELAY_MS),
     );
     return this.chain;
@@ -144,11 +122,9 @@ export class NftWorker implements OnApplicationBootstrap, BeforeApplicationShutd
   private async tick(): Promise<void> {
     let delay = this.env.NFT_POLL_MS;
     try {
-      const minted = await this.runner.runOnce();
-      const synced = await this.syncRunner.runOnce();
+      const outcome = await this.runner.runOnce();
       // Hoãn (đang chờ chuỗi) không được quay vòng liên tục.
-      if ([minted, synced].some((outcome) => outcome !== "IDLE" && outcome !== "DEFERRED"))
-        delay = 0;
+      if (outcome !== "IDLE" && outcome !== "DEFERRED") delay = 0;
     } catch {
       this.logger.warn(
         { request_id: "nft-worker", trace_id: "nft-worker" },

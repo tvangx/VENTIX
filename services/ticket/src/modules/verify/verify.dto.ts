@@ -16,8 +16,7 @@ export class PublicNftDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description:
-      "Explorer link of the latest finalized transaction (mint, transfer or revocation).",
+    description: "Explorer link of the mint transaction.",
   })
   explorer_url!: string | null;
 }

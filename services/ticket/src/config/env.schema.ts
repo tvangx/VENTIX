@@ -68,7 +68,6 @@ export const envSchema = z
     NFT_MIN_PRIORITY_FEE_GWEI: z.coerce.number().int().min(0).max(1000).default(30),
     NFT_MAX_FEE_GWEI: z.coerce.number().int().min(1).max(10000).default(200),
     NFT_PENDING_DELAY_MS: z.coerce.number().int().min(10).max(600000).default(5000),
-    NFT_TX_STUCK_MS: z.coerce.number().int().min(10).max(3600000).default(120000),
     NFT_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
     NFT_POLL_MS: z.coerce.number().int().min(10).max(60000).default(1000),
     NFT_TIMEOUT_MS: z.coerce.number().int().min(10).max(60000).default(10000),

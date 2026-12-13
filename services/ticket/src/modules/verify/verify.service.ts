@@ -18,7 +18,7 @@ export class VerifyService {
       throw new ProblemException("INVALID_TICKET_ID", 400, "Ticket ID must be a UUID.");
     const row = await this.repo.find(parsed.data);
     if (!row) throw new ProblemException("TICKET_NOT_FOUND", 404, "Ticket was not found.");
-    const hash = row.provider === "AMOY" ? (row.latest_tx_hash ?? row.tx_hash) : null;
+    const hash = row.provider === "AMOY" ? row.tx_hash : null;
     const explorer = this.env.NFT_EXPLORER_URL.replace(/\/+$/, "");
     return {
       ticket_id: row.id,

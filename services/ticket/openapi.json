@@ -2044,7 +2044,7 @@
           "explorer_url": {
             "type": "string",
             "nullable": true,
-            "description": "Explorer link of the latest finalized transaction (mint, transfer or revocation)."
+            "description": "Explorer link of the mint transaction."
           }
         },
         "required": ["status", "provider", "token_id", "tx_hash", "explorer_url"]

@@ -4,6 +4,9 @@ export interface MintRequest {
   idempotencyKey: string;
   ticketId: string;
   ownerUserId: string;
+  /** Dòng hàng đợi và hash đã phát ở lần thử trước (nếu có); mock bỏ qua. */
+  job?: { id: string; version: number };
+  knownTxHash?: string | null;
   metadata: { name: string; ticket_id: string; event_id: string };
 }
 
@@ -19,17 +22,6 @@ export interface MintResult {
 /** Adapter phải trả lại cùng kết quả khi gọi lại key sau timeout/crash. */
 export interface IMinter {
   mint(request: MintRequest, signal: AbortSignal): Promise<MintResult>;
-}
-
-/** Trạng thái vé trong DB mà chứng nhận on-chain phải khớp. */
-export interface SyncRequest {
-  ticketId: string;
-  ownerUserId: string;
-  revoked: boolean;
-}
-
-export interface IChainSync {
-  sync(request: SyncRequest, signal: AbortSignal): Promise<void>;
 }
 
 /** Chưa làm được lúc này (đang chờ xác nhận, RPC/IPFS lỗi): thử lại mà không tiêu ngân sách attempts. */
@@ -51,7 +43,7 @@ export function mintRequest(ticketId: string, eventId: string, ownerUserId: stri
   };
 }
 
-export class MockMinter implements IMinter, IChainSync {
+export class MockMinter implements IMinter {
   async mint(request: MintRequest, signal: AbortSignal): Promise<MintResult> {
     signal.throwIfAborted();
     const digest = createHash("sha256")
@@ -64,10 +56,6 @@ export class MockMinter implements IMinter, IChainSync {
       metadataUri: `mock://ticket/${request.metadata.ticket_id}`,
       mockReference: `mock:${digest}`,
     };
-  }
-
-  async sync(_request: SyncRequest, signal: AbortSignal): Promise<void> {
-    signal.throwIfAborted();
   }
 }
 
