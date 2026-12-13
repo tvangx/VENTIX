@@ -1,9 +1,8 @@
-import { Body, Controller, Headers, HttpCode, Param, ParseUUIDPipe, Post } from "@nestjs/common";
+import { Body, Controller, HttpCode, Post } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiForbiddenResponse,
-  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiProperty,
@@ -13,9 +12,9 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { type AuthUser, CurrentUser, Roles } from "@ticketing/auth-guard";
-import { ProblemException } from "@ticketing/common";
 import { IsOptional, IsString, Matches, MaxLength } from "class-validator";
 import { OrganizerAiService } from "./organizer-ai.service";
+import { STYLE_PROMPT_MAX_CHARS } from "./organizer-drafts";
 
 const NOT_BLANK = /[^\s\p{Cc}]/u;
 
@@ -37,6 +36,17 @@ class DescriptionDraftBody {
   @IsString()
   @MaxLength(64)
   category?: string;
+
+  @ApiPropertyOptional({
+    maxLength: STYLE_PROMPT_MAX_CHARS,
+    example: "Sôi động, trẻ trung, hướng tới sinh viên",
+    description:
+      "Optional tone/style instructions for the draft (cannot override anti-hallucination rules)",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(STYLE_PROMPT_MAX_CHARS)
+  style_prompt?: string;
 }
 
 const MODE = {
@@ -49,7 +59,7 @@ const REASON = {
   example: "UNGROUNDED_NUMBER",
   description:
     "Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), " +
-    "INVALID_PLACEHOLDER / MISLABELED_FIGURE (sales summary only), EMPTY_OUTPUT, " +
+    "INJECTION_SUSPECTED (input/style prompt triggered injection guardrail), EMPTY_OUTPUT, " +
     "or LLM_* (provider failure/budget)",
 };
 
@@ -64,46 +74,12 @@ class DescriptionDraftDto {
   @ApiProperty({ type: String, nullable: true }) prompt_version!: string | null;
 }
 
-class SalesFiguresDto {
-  @ApiProperty({ minimum: 0 }) tickets_sold!: number;
-  @ApiProperty({ minimum: 0 }) ticket_gross_vnd!: number;
-  @ApiProperty({ minimum: 0 }) merch_gross_vnd!: number;
-  @ApiProperty({ minimum: 0 }) gross_vnd!: number;
-  @ApiProperty({ minimum: 0 }) net_vnd!: number;
-  @ApiProperty({ minimum: 0 }) vat_vnd!: number;
-}
-
-class SalesSummaryDto {
-  @ApiProperty({ format: "uuid" }) event_id!: string;
-  @ApiProperty() title!: string;
-  @ApiProperty(MODE) mode!: string;
-  @ApiProperty(REASON) reason!: string | null;
-  @ApiProperty({
-    description: "Summary; the LLM writes placeholders only and the server fills in `figures`",
-  })
-  text!: string;
-  @ApiProperty({ type: SalesFiguresDto, description: "Totals computed from finance stats" })
-  figures!: SalesFiguresDto;
-  @ApiProperty() notice!: string;
-  @ApiProperty({ type: String, nullable: true }) model!: string | null;
-  @ApiProperty({ type: String, nullable: true }) prompt_version!: string | null;
-}
-
-/** Access token đã được JwtAuthGuard toàn cục kiểm; chỉ tách ra để gọi finance thay người dùng. */
-function bearer(header: string | undefined): string {
-  const [scheme, token] = (header ?? "").split(" ");
-  if (scheme?.toLowerCase() !== "bearer" || !token) {
-    throw new ProblemException("UNAUTHORIZED", 401, "Thiếu access token");
-  }
-  return token;
-}
-
-/** Trợ giúp ban tổ chức (F19, AI-15). Bắt buộc JWT có role ORGANIZER hoặc ADMIN. */
+/** Trợ giúp ban tổ chức (F19, AI-15): nháp mô tả sự kiện. Bắt buộc JWT có role ORGANIZER hoặc ADMIN. */
 @ApiTags("organizer")
 @ApiBearerAuth()
 @Roles("ORGANIZER", "ADMIN")
 @ApiResponse({ status: 401, description: "Missing or invalid JWT (problem+json)" })
-@ApiForbiddenResponse({ description: "Wrong role, or event of another organizer (problem+json)" })
+@ApiForbiddenResponse({ description: "Wrong role (problem+json)" })
 @ApiResponse({ status: 429, description: "AI_RATE_LIMITED (per user, per minute)" })
 @Controller("organizer")
 export class OrganizerAiController {
@@ -112,10 +88,12 @@ export class OrganizerAiController {
   @Post("description-draft")
   @HttpCode(200)
   @ApiOperation({
-    summary: "Draft an event description from title, venue and category",
+    summary: "Draft an event description from title, venue, category and optional style prompt",
     description:
-      "Returns a draft only (never saved). Numbers not present in the input are rejected and a " +
-      "fixed template is returned instead; any LLM failure also returns the template.",
+      "Returns a draft only (never saved). Optional `style_prompt` steers tone/style while " +
+      "preserving anti-hallucination guardrails. Numbers not present in the event title/venue/" +
+      "category or suspected prompt injections fall back to a fixed template; any LLM failure " +
+      "also returns the template.",
   })
   @ApiOkResponse({ type: DescriptionDraftDto })
   @ApiBadRequestResponse({ description: "Invalid body or UNKNOWN_CATEGORY (problem+json)" })
@@ -125,26 +103,5 @@ export class OrganizerAiController {
     @CurrentUser() user: AuthUser,
   ): Promise<DescriptionDraftDto> {
     return this.service.draftDescription(user.userId, body);
-  }
-
-  @Post("events/:id/sales-summary")
-  @HttpCode(200)
-  @ApiOperation({
-    summary: "Summarize ticket sales of one event in plain Vietnamese",
-    description:
-      "Figures come from finance (called with the caller's JWT, so finance enforces the tenant). " +
-      "The LLM only phrases them; if the text has any number not in `figures`, a template is used.",
-  })
-  @ApiOkResponse({ type: SalesSummaryDto })
-  @ApiNotFoundResponse({ description: "EVENT_NOT_FOUND" })
-  @ApiServiceUnavailableResponse({
-    description: "AI_DEGRADED when AI_ENABLED=false; FINANCE_UNAVAILABLE when finance fails",
-  })
-  async salesSummary(
-    @Param("id", ParseUUIDPipe) id: string,
-    @CurrentUser() user: AuthUser,
-    @Headers("authorization") authorization: string | undefined,
-  ): Promise<SalesSummaryDto> {
-    return this.service.salesSummary(user.userId, bearer(authorization), id);
   }
 }

@@ -686,7 +686,7 @@
     },
     "/v1/organizer/description-draft": {
       "post": {
-        "description": "Returns a draft only (never saved). Numbers not present in the input are rejected and a fixed template is returned instead; any LLM failure also returns the template.",
+        "description": "Returns a draft only (never saved). Optional `style_prompt` steers tone/style while preserving anti-hallucination guardrails. Numbers not present in the event title/venue/category or suspected prompt injections fall back to a fixed template; any LLM failure also returns the template.",
         "operationId": "OrganizerAiController_draft",
         "parameters": [],
         "requestBody": {
@@ -717,7 +717,7 @@
             "description": "Missing or invalid JWT (problem+json)"
           },
           "403": {
-            "description": "Wrong role, or event of another organizer (problem+json)"
+            "description": "Wrong role (problem+json)"
           },
           "429": {
             "description": "AI_RATE_LIMITED (per user, per minute)"
@@ -731,57 +731,7 @@
             "bearer": []
           }
         ],
-        "summary": "Draft an event description from title, venue and category",
-        "tags": ["organizer"]
-      }
-    },
-    "/v1/organizer/events/{id}/sales-summary": {
-      "post": {
-        "description": "Figures come from finance (called with the caller's JWT, so finance enforces the tenant). The LLM only phrases them; if the text has any number not in `figures`, a template is used.",
-        "operationId": "OrganizerAiController_salesSummary",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SalesSummaryDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid JWT (problem+json)"
-          },
-          "403": {
-            "description": "Wrong role, or event of another organizer (problem+json)"
-          },
-          "404": {
-            "description": "EVENT_NOT_FOUND"
-          },
-          "429": {
-            "description": "AI_RATE_LIMITED (per user, per minute)"
-          },
-          "503": {
-            "description": "AI_DEGRADED when AI_ENABLED=false; FINANCE_UNAVAILABLE when finance fails"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Summarize ticket sales of one event in plain Vietnamese",
+        "summary": "Draft an event description from title, venue, category and optional style prompt",
         "tags": ["organizer"]
       }
     }
@@ -1605,6 +1555,12 @@
             "type": "string",
             "example": "rock",
             "description": "Category slug (GET /v1/categories)"
+          },
+          "style_prompt": {
+            "type": "string",
+            "maxLength": 300,
+            "example": "Sôi động, trẻ trung, hướng tới sinh viên",
+            "description": "Optional tone/style instructions for the draft (cannot override anti-hallucination rules)"
           }
         },
         "required": ["title", "venue"]
@@ -1621,7 +1577,7 @@
             "type": "string",
             "nullable": true,
             "example": "UNGROUNDED_NUMBER",
-            "description": "Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INVALID_PLACEHOLDER / MISLABELED_FIGURE (sales summary only), EMPTY_OUTPUT, or LLM_* (provider failure/budget)"
+            "description": "Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INJECTION_SUSPECTED (input/style prompt triggered injection guardrail), EMPTY_OUTPUT, or LLM_* (provider failure/budget)"
           },
           "text": {
             "type": "string",
@@ -1644,100 +1600,6 @@
           }
         },
         "required": ["mode", "reason", "text", "is_draft", "notice", "model", "prompt_version"]
-      },
-      "SalesFiguresDto": {
-        "type": "object",
-        "properties": {
-          "tickets_sold": {
-            "type": "number",
-            "minimum": 0
-          },
-          "ticket_gross_vnd": {
-            "type": "number",
-            "minimum": 0
-          },
-          "merch_gross_vnd": {
-            "type": "number",
-            "minimum": 0
-          },
-          "gross_vnd": {
-            "type": "number",
-            "minimum": 0
-          },
-          "net_vnd": {
-            "type": "number",
-            "minimum": 0
-          },
-          "vat_vnd": {
-            "type": "number",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "tickets_sold",
-          "ticket_gross_vnd",
-          "merch_gross_vnd",
-          "gross_vnd",
-          "net_vnd",
-          "vat_vnd"
-        ]
-      },
-      "SalesSummaryDto": {
-        "type": "object",
-        "properties": {
-          "event_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          },
-          "mode": {
-            "type": "string",
-            "enum": ["LLM", "TEMPLATE"],
-            "description": "LLM = text written by the LLM; TEMPLATE = fixed fallback text (see reason)"
-          },
-          "reason": {
-            "type": "string",
-            "nullable": true,
-            "example": "UNGROUNDED_NUMBER",
-            "description": "Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INVALID_PLACEHOLDER / MISLABELED_FIGURE (sales summary only), EMPTY_OUTPUT, or LLM_* (provider failure/budget)"
-          },
-          "text": {
-            "type": "string",
-            "description": "Summary; the LLM writes placeholders only and the server fills in `figures`"
-          },
-          "figures": {
-            "description": "Totals computed from finance stats",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SalesFiguresDto"
-              }
-            ]
-          },
-          "notice": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string",
-            "nullable": true
-          },
-          "prompt_version": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "event_id",
-          "title",
-          "mode",
-          "reason",
-          "text",
-          "figures",
-          "notice",
-          "model",
-          "prompt_version"
-        ]
       }
     }
   }
