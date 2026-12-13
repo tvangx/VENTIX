@@ -340,3 +340,19 @@ describe("đường vào trang chọn ghế từ trang chi tiết", () => {
     );
   });
 });
+
+it("chưa xác thực số điện thoại: không giữ được ghế, có đường dẫn sang trang xác thực", async () => {
+  vi.stubEnv("VITE_PHONE_VERIFICATION", "true");
+  try {
+    await openLive(KICH);
+    const link = await screen.findByRole("link", { name: "Xác thực số điện thoại để chọn ghế" });
+    expect(link.getAttribute("href")).toBe(
+      `/account/verify-phone?next=${encodeURIComponent(`/events/${KICH}/seats`)}`,
+    );
+    await pressB4();
+    expect(await screen.findByText("Xác thực số điện thoại để chọn và giữ ghế.")).toBeTruthy();
+    expect(activeHolds(KICH).size).toBe(0);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

@@ -1,8 +1,9 @@
-import { FieldError } from "@/components/ui/alert";
+import { FieldError } from "@/components/ui/field-error";
 import { cn } from "@/lib/utils";
 import { Eye, EyeOff, type LucideIcon } from "lucide-react";
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Input } from "./input";
+import { useNativeError } from "./native-validation";
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
   label: string;
@@ -17,7 +18,7 @@ interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
 /** Nhãn + ô nhập + gợi ý + lỗi, nối bằng aria-describedby để trình đọc màn hình đọc kèm. */
 export function Field({
   label,
-  error,
+  error: formError,
   hint,
   aside,
   icon: Icon,
@@ -26,6 +27,7 @@ export function Field({
   ...inputProps
 }: FieldProps) {
   const id = useId();
+  const { error, ...native } = useNativeError(formError);
   const [revealed, setRevealed] = useState(false);
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
@@ -60,6 +62,7 @@ export function Field({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(Icon && "pl-12", isSecret && "pr-14", className)}
+          {...native}
           {...inputProps}
         />
         {isSecret ? (

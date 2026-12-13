@@ -15,13 +15,13 @@ Mock chỉ bật khi `import.meta.env.DEV` **và** `VITE_API_MOCKING=true`, nên
 
 Mật khẩu chung: `ventix-demo-2026` (chỉ dùng cho mock, không phải secret).
 
-| Email                     | Vai trò                                           |
-| ------------------------- | ------------------------------------------------- |
-| `user@ventix.test`        | USER; có sẵn 1 hồ sơ organizer `PENDING`          |
-| `organizer@ventix.test`   | ORGANIZER của organizer `10000000-…-0001` (seed)  |
-| `staff@ventix.test`       | STAFF của organizer `10000000-…-0001`             |
-| `admin@ventix.test`       | ADMIN                                             |
-| `google.user@ventix.test` | Đăng nhập bằng nút Google (mock không gọi Google) |
+| Email                     | Vai trò                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `user@ventix.test`        | USER; có sẵn 1 hồ sơ organizer `PENDING`                                                                |
+| `organizer@ventix.test`   | ORGANIZER của organizer `10000000-…-0001` (seed)                                                        |
+| `staff@ventix.test`       | STAFF của organizer `10000000-…-0001`                                                                   |
+| `admin@ventix.test`       | ADMIN                                                                                                   |
+| `google.user@ventix.test` | Tài khoản tạo từ Google trước đây, không có mật khẩu: web không còn nút Google nên không đăng nhập được |
 
 Phiên đăng nhập và tài khoản đăng ký mới được lưu trong `localStorage` (`ventix.mock.v1`) để tải lại trang vẫn refresh được; dữ liệu khác (ghế, đơn...) mất khi tải lại.
 
@@ -30,7 +30,7 @@ Phiên đăng nhập và tài khoản đăng ký mới được lưu trong `loca
 | Service  | Nguồn hợp đồng                   | Ghi chú mock                                                                                                                                                                                                         |
 | -------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | event    | `services/event/openapi.json`    | Catalog công khai (V-201): `GET /v1/events` (tìm, lọc ngày/giá/tình trạng, sắp xếp, cursor như backend), `GET /v1/events/{id}`; chỉ sự kiện `PUBLISHED` của seed; `mockConfig.now` là đồng hồ tính tình trạng mở bán |
-| identity | `services/identity/openapi.json` | Email/refresh/logout, Google giả, tenant token, hồ sơ organizer + upload + Admin duyệt                                                                                                                               |
+| identity | `services/identity/openapi.json` | Email/refresh/logout, xác thực số điện thoại (API đề xuất, mã `123456`), tenant token, hồ sơ organizer + upload + Admin duyệt                                                                                        |
 | booking  | `services/booking/openapi.json`  | Giữ ghế all-or-nothing, giới hạn/người, checkout idempotent, hàng chờ + SSE, seat-stream SSE                                                                                                                         |
 | payment  | `services/payment/openapi.json`  | `MOCK` thành công ngay; `VNPAY` redirect về `/payments/return`, gọi return → đơn CONFIRMED                                                                                                                           |
 | ticket   | `services/ticket/openapi.json`   | Vé phát hành khi đơn CONFIRMED; mã QR đổi mỗi 30 giây                                                                                                                                                                |

@@ -50,8 +50,7 @@ export function Camera({ paused, onCode }: { paused: boolean; onCode: (text: str
       {failed ? (
         <div className="m-6 flex flex-col items-center gap-4 text-center">
           <p role="alert" className="m-0 font-bold">
-            Chưa mở được camera. Hãy cho phép dùng camera trong cài đặt trình duyệt rồi tải lại
-            trang.
+            Chưa mở được camera. Hãy cho phép dùng camera trong phần cài đặt rồi mở lại.
           </p>
           <QrImageInput paused={paused} onCode={onCode} />
         </div>

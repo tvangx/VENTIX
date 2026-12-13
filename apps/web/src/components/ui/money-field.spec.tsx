@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
 import { groupThousands, isGroupedInteger, parseIntegerInput } from "@/lib/organizer/forms";
-import { MONEY_SEPARATOR_ERROR, MoneyField } from "./form-parts";
+import { MONEY_SEPARATOR_ERROR, MoneyField } from "./form-fields";
 
 afterEach(cleanup);
 

@@ -32,7 +32,7 @@ import { FilterBar } from "./filter-bar";
 
 type View = "grid" | "list";
 
-/** Trang Khám phá (V-105 `Explore-D`/`Explore-M`): tìm kiếm, lọc, sắp xếp. Dạng lưới tải thêm theo cursor, dạng danh sách phân trang. */
+/** Trang Khám phá (V-105 `Explore-D`/`Explore-M`): tìm kiếm, lọc, sắp xếp. Cả dạng lưới và danh sách đều phân trang. */
 export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = parseFilters(searchParams);
@@ -51,18 +51,17 @@ export function ExplorePage() {
   const failed = list.isError && items.length === 0;
   const { hasNextPage, isFetching, isFetchNextPageError, isPlaceholderData, fetchNextPage } = list;
 
-  // Dạng danh sách cắt trang trên các sự kiện đã tải; đổi bộ lọc hoặc số dòng thì về trang 1.
-  const paged = shownView === "list";
+  // Cắt trang trên các sự kiện đã tải; đổi bộ lọc hoặc số dòng thì về trang 1.
   const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
   const pagingKey = `${filtersToSearch(filters).toString()}|${pageSize}`;
   const [paging, setPaging] = useState({ key: pagingKey, page: 1 });
   const wantedPage = paging.key === pagingKey ? paging.page : 1;
   const totalPages = hasNextPage ? undefined : Math.max(1, Math.ceil(items.length / pageSize));
   const page = Math.min(wantedPage, totalPages ?? wantedPage);
-  const shownItems = paged ? items.slice((page - 1) * pageSize, page * pageSize) : items;
+  const shownItems = items.slice((page - 1) * pageSize, page * pageSize);
 
   // Một trang có thể cần nhiều lượt cursor (API trả 20 sự kiện mỗi lượt): tải tới khi đủ trang đang xem.
-  const needMore = paged && hasNextPage && !isPlaceholderData && items.length < page * pageSize;
+  const needMore = hasNextPage && !isPlaceholderData && items.length < page * pageSize;
   const loadedCount = items.length;
   useEffect(() => {
     if (needMore && !isFetching && !isFetchNextPageError) void fetchNextPage();
@@ -224,10 +223,8 @@ export function ExplorePage() {
           </div>
         ) : null}
 
-        {paged && needMore && !isFetchNextPageError ? (
-          <p className="m-0">Đang tải thêm sự kiện…</p>
-        ) : null}
-        {paged && isFetchNextPageError ? (
+        {needMore && !isFetchNextPageError ? <p className="m-0">Đang tải thêm sự kiện…</p> : null}
+        {isFetchNextPageError ? (
           <Alert
             action={
               <Button type="button" variant="paper" size="sm" onClick={() => void fetchNextPage()}>
@@ -238,7 +235,7 @@ export function ExplorePage() {
             Lỗi: chưa tải được trang này.
           </Alert>
         ) : null}
-        {paged && (hasNextPage || items.length > PAGE_SIZES[0]) ? (
+        {hasNextPage || items.length > PAGE_SIZES[0] ? (
           <Pagination
             label="Phân trang sự kiện"
             page={page}
@@ -249,23 +246,6 @@ export function ExplorePage() {
             onPageChange={goTo}
             onPageSizeChange={setPageSize}
           />
-        ) : null}
-
-        {!paged && list.hasNextPage ? (
-          <div className="flex flex-col items-center gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              disabled={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              {list.isFetchingNextPage ? "Đang tải…" : "Xem thêm"}
-            </Button>
-            {list.isFetchNextPageError ? (
-              <Alert>Lỗi: chưa tải được trang tiếp theo. Bấm “Xem thêm” để thử lại.</Alert>
-            ) : null}
-          </div>
         ) : null}
       </div>
     </>

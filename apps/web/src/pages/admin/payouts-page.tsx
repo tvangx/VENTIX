@@ -21,7 +21,7 @@ import {
   type PayoutDetail,
   type PayoutStatus,
 } from "@/lib/finance/payouts";
-import { TextField } from "../organizer/wizard/form-parts";
+import { TextField } from "@/components/ui/form-fields";
 import { AdminPage, QueryState } from "./admin-layout";
 
 // Quyết toán phía Admin (T-406): danh sách mọi đợt theo trạng thái, chi tiết và các thao tác theo

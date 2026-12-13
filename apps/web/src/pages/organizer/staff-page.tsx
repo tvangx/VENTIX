@@ -15,7 +15,8 @@ import {
 } from "@/lib/organizer/staff";
 import { QueryState } from "../admin/admin-layout";
 import { useOrganizer } from "./organizer-context";
-import { TextField } from "./wizard/form-parts";
+import { TextField } from "@/components/ui/form-fields";
+import { PagedList } from "@/components/ui/paged-list";
 
 // Nhân viên soát vé của ban tổ chức: danh sách, thêm theo email (tài khoản phải có sẵn), gỡ.
 
@@ -41,16 +42,20 @@ export function OrganizerStaffPage() {
           items.length === 0 ? (
             <EmptyState>Chưa có nhân viên nào.</EmptyState>
           ) : (
-            <ul
-              aria-label="Nhân viên"
-              className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[1.125rem] border border-foreground/12 bg-card p-0 text-card-foreground"
-            >
-              {items.map((member) => (
-                <li key={member.user_id}>
-                  <StaffRow organizerId={organizerId} member={member} />
-                </li>
-              ))}
-            </ul>
+            <PagedList items={items} label="nhân viên">
+              {(visible) => (
+                <ul
+                  aria-label="Nhân viên"
+                  className="m-0 flex list-none flex-col divide-y divide-foreground/10 overflow-hidden rounded-[1.125rem] border border-foreground/12 bg-card p-0 text-card-foreground"
+                >
+                  {visible.map((member) => (
+                    <li key={member.user_id}>
+                      <StaffRow organizerId={organizerId} member={member} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PagedList>
           )
         }
       </QueryState>

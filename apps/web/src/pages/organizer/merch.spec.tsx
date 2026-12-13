@@ -102,7 +102,11 @@ describe("merch và kho", () => {
     await waitFor(() => within(form).getByLabelText("Tên sản phẩm"));
     await fill(form, "Tên sản phẩm", "Mũ lưỡi trai");
     await userEvent.click(within(form).getByRole("button", { name: "Tạo sản phẩm" }));
-    expect((await within(form).findByRole("alert")).textContent).toContain("Nhập giá");
+    // Lỗi là chữ đỏ ngay dưới từng ô, nối với ô bằng aria-describedby.
+    const error = (await within(form).findByText(/Nhập giá/)).closest("p");
+    const price = within(form).getByLabelText("Giá phân loại 1");
+    expect(price.getAttribute("aria-describedby")).toBe(error?.id);
+    expect(within(form).getByText("Nhập số nguyên không âm.")).toBeTruthy();
     await fill(form, "Giá phân loại 1", "90000");
     await fill(form, "Số lượng phân loại 1", "30");
     await userEvent.click(within(form).getByRole("button", { name: "Tạo sản phẩm" }));

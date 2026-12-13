@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hình vé trong public/favicon.svg, phóng vừa vùng an toàn của icon Android. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="3.25"
+        android:scaleY="3.25"
+        android:translateX="2"
+        android:translateY="2">
+        <path
+            android:fillColor="#FAFAFA"
+            android:pathData="M8,11h16v3a2,2 0,0 0,0 4v3H8v-3a2,2 0,0 0,0 -4z" />
+    </group>
+</vector>

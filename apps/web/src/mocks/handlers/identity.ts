@@ -2,7 +2,6 @@ import { HttpResponse } from "msw";
 import { SERVICE_PREFIX, type IdentityPaths, type IdentitySchemas } from "@/lib/api";
 import {
   ACCESS_TOKEN_TTL_SEC,
-  DEMO_USERS,
   issueAccessToken,
   MOCK_OTP,
   type MockUser,
@@ -193,25 +192,6 @@ export const identityHandlers = [
       keys: [{ kty: "RSA", kid: "mock-key", alg: "RS256", use: "sig", n: "mock", e: "AQAB" }],
     }),
   ),
-
-  api.get("/v1/auth/config", () => HttpResponse.json({ google_enabled: true })),
-
-  // Không có Google thật: đặt sẵn phiên cho tài khoản Google demo rồi đưa thẳng về trang callback
-  // của frontend, giống kết quả sau khi Google redirect và identity đặt refresh cookie.
-  api.get("/v1/auth/config", () => HttpResponse.json({ google_enabled: true })),
-
-  api.get("/v1/auth/google/start", ({ request }) => {
-    setRefreshSession(DEMO_USERS.google.id);
-    const origin = new URL(request.url).origin;
-    return HttpResponse.json({ authorization_url: `${origin}/auth/callback?provider=google` });
-  }),
-
-  api.get("/v1/auth/google/link", ({ request }) => {
-    const auth = authenticate(request);
-    if (!auth.ok) return auth.response;
-    const origin = new URL(request.url).origin;
-    return HttpResponse.json({ authorization_url: `${origin}/auth/callback?provider=google` });
-  }),
 
   api.get("/v1/auth/me", ({ request }) => {
     const auth = authenticate(request);

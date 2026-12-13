@@ -5,3 +5,5 @@ coverage
 **/generated/
 pnpm-lock.yaml
 docs/architecture
+# Project Android do Capacitor sinh ra.
+apps/staff-pwa/android

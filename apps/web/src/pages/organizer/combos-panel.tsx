@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DraftNotice } from "@/components/ui/draft-notice";
+import { FieldError } from "@/components/ui/field-error";
 import { Badge, EmptyState, Panel } from "@/components/ui/panel";
 import { skuName } from "@/lib/booking/merch";
 import { useDraftState } from "@/lib/draft";
@@ -17,7 +18,8 @@ import {
 import { useTicketClasses } from "@/lib/organizer/stats";
 import { QueryState } from "../admin/admin-layout";
 import { useOrganizer } from "./organizer-context";
-import { NumberField, TextField } from "./wizard/form-parts";
+import { NumberField, SelectField, TextField } from "@/components/ui/form-fields";
+import { PagedList } from "@/components/ui/paged-list";
 
 // Combo vé + merch (V-406): khách mua hạng vé X kèm đủ các món merch trong combo thì được giảm % trên
 // phần merch (không giảm giá vé). Tối đa 20 món mỗi combo, mỗi món 1–100 cái.
@@ -78,40 +80,44 @@ export function CombosPanel({ eventId }: { eventId: string }) {
               <EmptyState>Sự kiện này chưa có combo nào.</EmptyState>
             )
           ) : (
-            <ul aria-label="Các combo" className="m-0 flex list-none flex-col gap-3 p-0">
-              {items.map((combo) => (
-                <li
-                  key={combo.id}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded-[1rem] border border-foreground/12 p-4"
-                >
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <b className="text-lg">{combo.name}</b>
-                      <Badge tone="strong">−{combo.discount_pct}% merch</Badge>
-                    </span>
-                    <span className="text-sm text-muted-foreground">
-                      Khi mua vé {className(combo.ticket_class_id)}
-                    </span>
-                    <span className="text-[0.9375rem]">
-                      {combo.items
-                        .map((item) => `${item.quantity} × ${skuLabel(item.sku_id)}`)
-                        .join(" · ")}
-                    </span>
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={remove.isPending}
-                    aria-label={`Xóa combo ${combo.name}`}
-                    onClick={() => remove.mutate(combo.id)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                    Xóa
-                  </Button>
-                </li>
-              ))}
-            </ul>
+            <PagedList items={items} label="combo">
+              {(visible) => (
+                <ul aria-label="Các combo" className="m-0 flex list-none flex-col gap-3 p-0">
+                  {visible.map((combo) => (
+                    <li
+                      key={combo.id}
+                      className="flex flex-wrap items-start justify-between gap-3 rounded-[1rem] border border-foreground/12 p-4"
+                    >
+                      <span className="flex min-w-0 flex-col gap-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <b className="text-lg">{combo.name}</b>
+                          <Badge tone="strong">−{combo.discount_pct}% merch</Badge>
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          Khi mua vé {className(combo.ticket_class_id)}
+                        </span>
+                        <span className="text-[0.9375rem]">
+                          {combo.items
+                            .map((item) => `${item.quantity} × ${skuLabel(item.sku_id)}`)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={remove.isPending}
+                        aria-label={`Xóa combo ${combo.name}`}
+                        onClick={() => remove.mutate(combo.id)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                        Xóa
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PagedList>
           )
         }
       </QueryState>
@@ -214,27 +220,21 @@ function NewCombo({
           onChange={(e) => setName(e.target.value)}
           error={errors.name}
         />
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Khi mua hạng vé
-          <select
-            value={classId}
-            onChange={(e) => setClassId(e.target.value)}
-            aria-invalid={errors.classId ? true : undefined}
-            className="h-12 rounded-[0.75rem] border-0 border-b-4 border-input bg-field px-3 pt-1 text-base aria-invalid:border-destructive"
-          >
-            <option value="" disabled>
-              Chọn hạng vé
+        <SelectField
+          label="Khi mua hạng vé"
+          value={classId}
+          onChange={(e) => setClassId(e.target.value)}
+          error={errors.classId}
+        >
+          <option value="" disabled>
+            Chọn hạng vé
+          </option>
+          {classes.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
             </option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          {errors.classId ? (
-            <span className="font-bold text-destructive">{errors.classId}</span>
-          ) : null}
-        </label>
+          ))}
+        </SelectField>
         <NumberField
           label="Giảm (%)"
           required
@@ -297,9 +297,7 @@ function NewCombo({
             Thêm món
           </Button>
         ) : null}
-        {errors.items ? (
-          <span className="text-sm font-bold text-destructive">{errors.items}</span>
-        ) : null}
+        <FieldError>{errors.items}</FieldError>
       </fieldset>
 
       {create.isError ? <Alert>{organizerErrorMessage(create.error)}</Alert> : null}

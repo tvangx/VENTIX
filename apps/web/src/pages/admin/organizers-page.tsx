@@ -3,6 +3,7 @@ import { FileText, FileWarning } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge, EmptyState, InfoGrid, Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
+import { PagedList } from "@/components/ui/paged-list";
 import { useDecideOrganizer, useOrganizerProfile, usePendingOrganizers } from "@/lib/admin";
 import { identityApi, type IdentitySchemas } from "@/lib/api";
 import { formatDateTime } from "@/lib/catalog/format";
@@ -37,15 +38,19 @@ export function AdminOrganizersPage() {
           return items.length === 0 ? (
             <EmptyState>Không có hồ sơ nào chờ duyệt.</EmptyState>
           ) : (
-            <ul aria-label="Hồ sơ chờ duyệt" className="m-0 flex list-none flex-col gap-4 p-0">
-              {items.map((item) => (
-                <ApplicationCard
-                  key={item.id}
-                  application={decided.get(item.id) ?? item}
-                  onDecided={onDecided}
-                />
-              ))}
-            </ul>
+            <PagedList items={items} label="hồ sơ">
+              {(visible) => (
+                <ul aria-label="Hồ sơ chờ duyệt" className="m-0 flex list-none flex-col gap-4 p-0">
+                  {visible.map((item) => (
+                    <ApplicationCard
+                      key={item.id}
+                      application={decided.get(item.id) ?? item}
+                      onDecided={onDecided}
+                    />
+                  ))}
+                </ul>
+              )}
+            </PagedList>
           );
         }}
       </QueryState>

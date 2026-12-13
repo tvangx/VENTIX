@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { CalendarDays, MapPin, Search, X } from "lucide-react";
 import { Highlight } from "@/components/search/search-box";
-import { FieldError } from "@/components/ui/alert";
+import { FieldError } from "@/components/ui/field-error";
 import { MIN_CHARS, useEventSuggestions } from "@/lib/catalog/suggestions";
 import { formatDayMonth } from "@/lib/catalog/format";
 import { normalize } from "@/lib/catalog/provinces";

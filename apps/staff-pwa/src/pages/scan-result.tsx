@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import type { CheckInResult } from "../lib/check-in";
+import { useBackButton } from "../lib/native";
 
 const LOOK = {
   ACCEPTED: { tone: "bg-tier-2 text-tier-2-foreground", stamp: ["MỜI", "VÀO"], title: "Mời vào" },
@@ -13,10 +14,12 @@ export function ScanResult({
   gateName,
   onNext,
 }: {
-  result?: CheckInResult;
+  /** `online: false`: đang có mạng nhưng máy chủ không trả lời, kết quả lấy từ gói vé trên máy. */
+  result?: CheckInResult & { online?: boolean };
   gateName: string;
   onNext: () => void;
 }) {
+  useBackButton(onNext);
   const { tone, stamp, title } = LOOK[result.status];
   return (
     <div className={`fixed inset-0 overflow-y-auto ${tone}`}>
@@ -33,6 +36,11 @@ export function ScanResult({
             {title}
           </h1>
           <p className="m-0 text-lg">{detail(result, gateName)}</p>
+          {result.status === "ACCEPTED" && result.online === false ? (
+            <p className="m-0 mt-3 text-lg font-bold">
+              Chưa kiểm tra được với máy chủ, app sẽ tự gửi lại sau.
+            </p>
+          ) : null}
         </div>
         <Button
           type="button"
@@ -53,5 +61,5 @@ function detail(result: CheckInResult, gateName: string): string {
   const time = new Date(result.at).toLocaleTimeString("vi-VN");
   return result.status === "ACCEPTED"
     ? `Vé hợp lệ, đã ghi lúc ${time} tại ${gateName}.`
-    : `Máy này đã cho vé vào lúc ${time}. Mời khách tới quầy hỗ trợ.`;
+    : `Vé này đã vào cửa lúc ${time}. Mời khách tới quầy hỗ trợ.`;
 }

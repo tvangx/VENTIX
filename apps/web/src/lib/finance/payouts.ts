@@ -163,9 +163,12 @@ export function useOrgPayouts(orgId: string, status: PayoutStatus | "" = "") {
 
 /** Công nợ thu hồi của ban tổ chức (đơn hoàn tiền sau khi đã quyết toán). */
 export function useOrgClawbacks(orgId: string) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: [...payoutKeys.all(orgId), "clawbacks"],
-    queryFn: () => organizerFinanceApi.get("/v1/organizer/clawbacks", { query: {} }),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      organizerFinanceApi.get("/v1/organizer/clawbacks", { query: { cursor: pageParam } }),
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
   });
 }
 

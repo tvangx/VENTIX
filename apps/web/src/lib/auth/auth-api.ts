@@ -7,13 +7,6 @@ import type { Credentials } from "./validation";
 
 export const ME_QUERY_KEY = ["identity", "me"] as const;
 
-/** Lệnh điều hướng ra ngoài SPA (trang Google); tách ra để test thay được. */
-export const browser = {
-  assign(url: string): void {
-    window.location.assign(url);
-  },
-};
-
 export async function login(credentials: Credentials): Promise<void> {
   // Khôi phục phiên thất bại sẽ xóa refresh cookie: đợi nó xong để không xóa mất phiên sắp tạo.
   await restoreSession();
@@ -41,26 +34,6 @@ export async function logout(queryClient: QueryClient): Promise<void> {
     clearDrafts();
     queryClient.removeQueries({ queryKey: ME_QUERY_KEY });
   }
-}
-
-/** Lấy URL Google (PKCE, state do identity giữ trong cookie) rồi rời SPA để đăng nhập. */
-export async function startGoogleLogin(): Promise<void> {
-  const { authorization_url } = await identityApi.get("/v1/auth/google/start");
-  browser.assign(authorization_url);
-}
-
-/**
- * Cấu hình đăng nhập công khai. Lỗi mạng thì coi như Google bật (không giấu nút oan);
- * identity vẫn từ chối `/auth/google/start` nếu Google chưa cấu hình.
- */
-export function useGoogleEnabled(): boolean {
-  const config = useQuery({
-    queryKey: ["identity", "auth-config"],
-    queryFn: () => identityApi.get("/v1/auth/config"),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-  return config.data?.google_enabled !== false;
 }
 
 export function useMe() {

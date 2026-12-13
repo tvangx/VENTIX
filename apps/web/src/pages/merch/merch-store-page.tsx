@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, ShoppingBag } from "lucide-react";
 import { StageBeams } from "@/components/brand/stage-beams";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/panel";
+import { PagedList } from "@/components/ui/paged-list";
 import { eventApi } from "@/lib/api";
 import { productSummary, useMerch, type MerchEvent, type MerchProduct } from "@/lib/booking/merch";
 import { useMerchShowcase } from "@/lib/catalog/merch-showcase";
@@ -22,7 +22,6 @@ import { MerchCard } from "./merch-card";
 // Một trang catalog mặc định (20 sự kiện). OpenAPI của event khai báo `limit` sai kiểu (Object) nên
 // client sinh ra không cho truyền `limit`; xem issue merch/catalog.
 const MAX_EVENTS = 20;
-const PAGE_SIZE = 24;
 
 const SORTS = {
   soon: "Sự kiện gần nhất",
@@ -93,7 +92,6 @@ export function MerchStorePage() {
   const sort: Sort = isSort(sortParam) ? sortParam : "soon";
   const inStock = params.get("instock") === "1";
   const [picked, setPicked] = useState<MerchEvent | null>(null);
-  const [limit, setLimit] = useState(PAGE_SIZE);
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -102,7 +100,6 @@ export function MerchStorePage() {
       else next.delete(key);
     }
     setParams(next, { replace: true });
-    setLimit(PAGE_SIZE);
   };
 
   const upcoming = useUpcomingMerch(eventId === null);
@@ -121,7 +118,6 @@ export function MerchStorePage() {
       : [...filtered].sort((a, b) =>
           sort === "price-asc" ? minPriceOf(a) - minPriceOf(b) : minPriceOf(b) - minPriceOf(a),
         );
-  const shown = sorted.slice(0, limit);
 
   return (
     <>
@@ -223,30 +219,29 @@ export function MerchStorePage() {
                 ? ` của ${MAX_EVENTS} sự kiện sắp diễn ra gần nhất — chọn sự kiện để xem merch của sự kiện khác.`
                 : null}
             </p>
-            <ul
-              aria-label="Sản phẩm merch"
-              className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4"
+            <PagedList
+              items={sorted}
+              label="sản phẩm"
+              defaultSize={20}
+              resetKey={params.toString()}
             >
-              {shown.map(({ product, event }, i) => (
-                <li
-                  key={product.id}
-                  className="animate-[fade-up_400ms_ease-out_both]"
-                  style={{ animationDelay: `${Math.min(i % PAGE_SIZE, 12) * 40}ms` }}
+              {(visible) => (
+                <ul
+                  aria-label="Sản phẩm merch"
+                  className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4"
                 >
-                  <MerchCard product={product} eventId={event.id} event={event} />
-                </li>
-              ))}
-            </ul>
-            {sorted.length > shown.length ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="self-center"
-                onClick={() => setLimit((n) => n + PAGE_SIZE)}
-              >
-                Xem thêm ({sorted.length - shown.length} sản phẩm)
-              </Button>
-            ) : null}
+                  {visible.map(({ product, event }, i) => (
+                    <li
+                      key={product.id}
+                      className="animate-[fade-up_400ms_ease-out_both]"
+                      style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
+                    >
+                      <MerchCard product={product} eventId={event.id} event={event} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PagedList>
           </>
         )}
       </div>

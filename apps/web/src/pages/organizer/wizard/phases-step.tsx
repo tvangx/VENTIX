@@ -12,7 +12,8 @@ import {
   vnLocalToUtc,
   type SalePhaseForm,
 } from "@/lib/organizer/forms";
-import { CheckField, DateTimeField, FormAlert, NumberField, StepHeading } from "./form-parts";
+import { CheckField, DateTimeField, NumberField } from "@/components/ui/form-fields";
+import { FormAlert, StepHeading } from "./form-parts";
 import type { StepProps } from "./wizard-page";
 
 // Đợt mở bán: giờ mở/đóng (giờ Việt Nam), giới hạn vé mỗi người, hàng chờ (admit_rate = số người

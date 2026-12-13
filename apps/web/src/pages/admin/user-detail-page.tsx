@@ -14,7 +14,7 @@ import {
   type AdminUserDetail,
 } from "@/lib/admin-users";
 import { formatDateTime } from "@/lib/catalog/format";
-import { TextAreaField } from "../organizer/wizard/form-parts";
+import { TextAreaField } from "@/components/ui/form-fields";
 import { AdminPage, QueryState } from "./admin-layout";
 import { StatusBadge } from "./users-page";
 

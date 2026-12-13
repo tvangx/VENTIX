@@ -1,4 +1,7 @@
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router-dom";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { phoneVerificationEnabled, usePhoneStatus, verifyPhonePath } from "@/lib/auth/phone";
 import { loginPathFor, safeNextPath } from "@/lib/auth/redirect";
 import { useAuthStore } from "@/lib/http/auth-store";
 
@@ -19,6 +22,31 @@ export function RequireAuth() {
     return <Navigate to={loginPathFor(`${location.pathname}${location.search}`)} replace />;
   }
   return <Outlet />;
+}
+
+/** Trang mua vé (đặt trong RequireAuth): chưa xác thực số điện thoại thì sang trang xác thực trước. */
+export function RequirePhone() {
+  const phone = usePhoneStatus();
+  const location = useLocation();
+  if (!phoneVerificationEnabled()) return <Outlet />;
+  if (phone.data?.verified) return <Outlet />;
+  if (phone.data) {
+    return <Navigate to={verifyPhonePath(`${location.pathname}${location.search}`)} replace />;
+  }
+  if (phone.isPending) return <SessionPending />;
+  return (
+    <div className="mx-auto max-w-page px-4 py-12 md:px-8 xl:px-16">
+      <Alert
+        action={
+          <Button type="button" variant="paper" size="sm" onClick={() => void phone.refetch()}>
+            Thử lại
+          </Button>
+        }
+      >
+        Lỗi: chưa kiểm tra được trạng thái xác thực tài khoản.
+      </Alert>
+    </div>
+  );
 }
 
 /** Trang đăng nhập/đăng ký: đã đăng nhập thì đi thẳng tới trang `next`. */

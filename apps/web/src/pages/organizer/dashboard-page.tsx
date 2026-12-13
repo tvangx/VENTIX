@@ -27,7 +27,7 @@ export function OrganizerDashboardPage() {
           <Sales organizerId={organizerId} eventId={event.id} />
           <CheckIn organizerId={organizerId} eventId={event.id} />
           <DailyRevenue organizerId={organizerId} eventId={event.id} />
-          <RecentOrders organizerId={organizerId} eventId={event.id} limit={20} />
+          <RecentOrders organizerId={organizerId} eventId={event.id} />
           <MerchStock eventId={event.id} />
         </>
       )}

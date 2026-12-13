@@ -127,9 +127,12 @@ type CheckinInput = TicketSchemas["schemas"]["CheckinInput"];
 type RevocationPage = TicketSchemas["schemas"]["RevocationPage"];
 export type TicketUpdate = TicketSchemas["schemas"]["TicketUpdate"];
 
-/** Soát trực tiếp với máy chủ khi có mạng (ghi lượt vào ngay, không cần đồng bộ sau). */
-export async function sendCheckIn(input: CheckinInput) {
-  return call<OnlineCheckIn>("POST", "/ticket/v1/check-ins", await staffToken(), input);
+/**
+ * Soát trực tiếp với máy chủ khi có mạng (ghi lượt vào ngay, không cần đồng bộ sau). Gửi lại cùng
+ * `key` thì nhận lại kết quả cũ.
+ */
+export async function sendCheckIn(input: CheckinInput, key: string) {
+  return call<OnlineCheckIn>("POST", "/ticket/v1/check-ins", await staffToken(), input, key);
 }
 
 /** Vé bị thu hồi hoặc đổi mã kể từ khi tải gói (hoàn tiền, đổi chủ...), đọc hết các trang. */
