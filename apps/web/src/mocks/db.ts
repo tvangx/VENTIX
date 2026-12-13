@@ -52,6 +52,8 @@ export interface MockUser {
   last_login_at?: string | null;
   locked_at?: string | null;
   lock_reason?: string | null;
+  /** Số điện thoại đã xác thực; thiếu là chưa xác thực. */
+  phone?: string;
 }
 
 export interface AccessGrant {
@@ -166,6 +168,8 @@ interface MockState {
   payments: Map<string, { orderId: string; amount: number }>;
   /** KYC theo user id: đã xác thực chưa và lượt gửi mã đang chờ (mock: mã luôn là MOCK_OTP). */
   kyc: Map<string, { verified: boolean; challenge: { id: string; expiresAt: number } | null }>;
+  /** Lượt gửi mã xác thực số điện thoại đang chờ, theo user id. */
+  phoneChallenges: Map<string, { id: string; phone: string; expiresAt: number }>;
   /** Khoản hoàn tiền của payment-service (Admin xem, lọc theo trạng thái). */
   refunds: MockRefund[];
   /** Đối soát payment với cổng thanh toán (ADR-0031): các đợt và chênh lệch của từng đợt. */
@@ -460,6 +464,7 @@ function initialState(): MockState {
     refunds: [],
     reconciliation: { runs: [], discrepancies: [] },
     kyc: new Map(),
+    phoneChallenges: new Map(),
     tickets: [],
     listings: [],
     resaleOrders: new Map(),

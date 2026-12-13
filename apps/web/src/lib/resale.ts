@@ -36,13 +36,14 @@ export function useMyListings() {
 }
 
 /** Giá gốc và giá trần của một vé (hỏi với giá 0 nên không bao giờ vượt trần). */
-export function usePriceCap(ticketId: string) {
+export function usePriceCap(ticketId: string | undefined) {
   const account = useAccount();
   return useQuery({
     queryKey: ["resale-cap", account, ticketId],
+    enabled: ticketId !== undefined,
     queryFn: ({ signal }) =>
       resaleApi.post("/v1/listings/quote", {
-        body: { ticket_id: ticketId, ask_price_vnd: 0 },
+        body: { ticket_id: ticketId ?? "", ask_price_vnd: 0 },
         signal,
       }),
   });

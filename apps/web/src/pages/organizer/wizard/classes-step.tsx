@@ -8,14 +8,8 @@ import { useTicketClassMutations, useVenues, type TicketClass } from "@/lib/orga
 import { isVersionConflict, organizerErrorMessage } from "@/lib/organizer/errors";
 import { fieldErrors, TicketClassSchema, type TicketClassForm } from "@/lib/organizer/forms";
 import { cn } from "@/lib/utils";
-import {
-  FormAlert,
-  MoneyField,
-  NumberField,
-  SelectField,
-  StepHeading,
-  TextField,
-} from "./form-parts";
+import { MoneyField, NumberField, SelectField, TextField } from "@/components/ui/form-fields";
+import { FormAlert, StepHeading } from "./form-parts";
 import type { StepProps } from "./wizard-page";
 
 const EMPTY: TicketClassForm = { name: "", kind: "GA", price_vnd: "", capacity: "" };

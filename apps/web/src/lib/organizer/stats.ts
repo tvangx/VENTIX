@@ -55,18 +55,34 @@ export function useRevenueOverview(orgId: string, eventIds: readonly string[]) {
   });
 }
 
-/** Vé và doanh thu theo ngày (giờ Việt Nam); finance chỉ trả những ngày có đơn. */
-export function useDailySales(orgId: string, eventId: string) {
-  return useQuery({
+function dailyOptions(orgId: string, eventId: string) {
+  return {
     queryKey: [...orgKeys.event(orgId, eventId), "daily-sales"],
     queryFn: () =>
       organizerFinanceApi.get("/v1/organizer/events/{id}/daily-sales", { path: { id: eventId } }),
     refetchInterval: OVERVIEW_INTERVAL_MS,
+  };
+}
+
+/** Vé và doanh thu vé theo ngày (giờ Việt Nam); finance chỉ trả những ngày có đơn. */
+export function useDailySales(orgId: string, eventId: string) {
+  return useQuery(dailyOptions(orgId, eventId));
+}
+
+/** Số liệu theo ngày của nhiều sự kiện, để lọc doanh thu theo kỳ. Thiếu một sự kiện là tổng sai: báo lỗi. */
+export function useDailyOverview(orgId: string, eventIds: readonly string[]) {
+  return useQueries({
+    queries: eventIds.map((id) => dailyOptions(orgId, id)),
+    combine: (results) => ({
+      pending: results.some((r) => r.isPending),
+      failed: results.some((r) => r.isError),
+      rows: results.flatMap((r) => (r.data ? [r.data] : [])),
+    }),
   });
 }
 
 /** Đơn đã thanh toán mới nhất của sự kiện (không có thông tin người mua). */
-export function useRecentOrders(orgId: string, eventId: string, limit = 10) {
+export function useRecentOrders(orgId: string, eventId: string, limit: number) {
   return useQuery({
     queryKey: [...orgKeys.event(orgId, eventId), "orders", limit],
     queryFn: () =>

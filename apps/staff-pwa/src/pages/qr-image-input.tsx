@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import { ImageUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/alert";
+import { FieldError } from "@/components/ui/field-error";
 
 const MAX_SIDE = 1600;
 

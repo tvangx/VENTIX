@@ -6,6 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { StageBeams } from "@/components/brand/stage-beams";
 import { Button } from "@/components/ui/button";
 import { CarouselNav, SlideTrack } from "@/components/ui/carousel-nav";
+import { PagedList } from "@/components/ui/paged-list";
 import { formatDateTime, formatDayMonth, mapsUrl } from "@/lib/catalog/format";
 import { eventDetailOptions, useNow } from "@/lib/catalog/queries";
 import type { CatalogDetail } from "@/lib/catalog/sale";
@@ -118,25 +119,29 @@ export function TicketsPage() {
           <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
             Vé <span className="font-serif font-medium text-emphasis italic">khác</span>
           </h2>
-          <ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-2 md:gap-7 lg:grid-cols-3">
-            {others.map((bundle, i) => (
-              <li key={bundle.key}>
-                <OtherTicket
-                  bundle={bundle}
-                  event={eventOf(bundle.tickets[0] as Ticket)}
-                  className={
-                    i % 2
-                      ? "rotate-1 bg-tier-3 text-tier-3-foreground"
-                      : "-rotate-1 bg-tier-1 text-tier-1-foreground"
-                  }
-                  onOpen={() => {
-                    setOpenKey(bundle.key);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
+          <PagedList items={others} label="vé" resetKey={group}>
+            {(visible) => (
+              <ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-2 md:gap-7 lg:grid-cols-3">
+                {visible.map((bundle, i) => (
+                  <li key={bundle.key}>
+                    <OtherTicket
+                      bundle={bundle}
+                      event={eventOf(bundle.tickets[0] as Ticket)}
+                      className={
+                        i % 2
+                          ? "rotate-1 bg-tier-3 text-tier-3-foreground"
+                          : "-rotate-1 bg-tier-1 text-tier-1-foreground"
+                      }
+                      onOpen={() => {
+                        setOpenKey(bundle.key);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PagedList>
         </section>
       ) : null}
     </div>

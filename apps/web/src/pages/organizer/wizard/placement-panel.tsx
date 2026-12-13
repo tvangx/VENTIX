@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import type { PlacementItem } from "@/components/seat-map/placement-editor";
 import { parseIntegerInput } from "@/lib/organizer/forms";
 import { gridStep } from "@/lib/organizer/placement-checks";
@@ -495,7 +496,7 @@ function BackgroundFields({
           </>
         ) : null}
       </div>
-      {error ? <p className="m-0 text-sm font-bold">{error}</p> : null}
+      <FieldError>{error}</FieldError>
     </div>
   );
 }

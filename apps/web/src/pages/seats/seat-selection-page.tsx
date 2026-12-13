@@ -9,6 +9,7 @@ import {
 } from "@/components/seat-map/seat-map-canvas";
 import { Button } from "@/components/ui/button";
 import { toProblem } from "@/lib/api";
+import { useNeedsPhone, verifyPhonePath } from "@/lib/auth/phone";
 import { loginPathFor } from "@/lib/auth/redirect";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { cn } from "@/lib/utils";
@@ -103,6 +104,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
   const limit = sale.status === "ON_SALE" ? (sale.phase?.per_user_limit ?? 0) : 0;
 
   const session = useAuthStore((state) => state.status);
+  const needsPhone = useNeedsPhone();
   const [message, setMessage] = useState<string | null>(null);
   const seatLabel = (key: string) => {
     const seat = seatsByKey.get(key);
@@ -152,6 +154,10 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
   const press = (key: string) => {
     if (limit > 0 && session !== "authenticated") {
       setMessage("Đăng nhập để chọn và giữ ghế.");
+      return;
+    }
+    if (needsPhone) {
+      setMessage("Xác thực số điện thoại để chọn và giữ ghế.");
       return;
     }
     // Mất kết nối realtime vẫn giữ ghế được: booking tự kiểm tra ghế còn trống.
@@ -425,6 +431,12 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
             {session === "anonymous" && limit > 0 ? (
               <Button asChild size="lg" className="h-16 text-[1.1875rem]">
                 <Link to={loginPathFor(`/events/${event.id}/seats`)}>Đăng nhập để chọn ghế</Link>
+              </Button>
+            ) : needsPhone && limit > 0 ? (
+              <Button asChild size="lg" className="h-16 text-[1.1875rem]">
+                <Link to={verifyPhonePath(`/events/${event.id}/seats`)}>
+                  Xác thực số điện thoại để chọn ghế
+                </Link>
               </Button>
             ) : picked.length > 0 && !live.busy ? (
               <Button asChild size="lg" className="h-16 text-[1.1875rem]">

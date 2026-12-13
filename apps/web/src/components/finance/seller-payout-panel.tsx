@@ -3,6 +3,7 @@ import { BankAccountCard, BankAccountForm } from "@/components/finance/bank-acco
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Panel } from "@/components/ui/panel";
+import { Pager, usePages } from "@/components/ui/pager";
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
 import { bankBody } from "@/lib/finance/bank";
 import { financeErrorMessage, vnd } from "@/lib/finance/payouts";
@@ -138,8 +139,10 @@ function PayoutRow({ payout }: { payout: ResalePayout }) {
 export function SellerPayoutList() {
   const list = useMyResalePayouts();
   const account = useSellerAccount();
-  const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const waiting = rows.some((r) => r.status === "PENDING_APPROVAL" || r.status === "APPROVED");
+  const pages = usePages(list);
+  const rows = pages.items;
+  const loaded = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const waiting = loaded.some((r) => r.status === "PENDING_APPROVAL" || r.status === "APPROVED");
   return (
     <Panel
       title="Khoản tiền bán vé"
@@ -178,17 +181,7 @@ export function SellerPayoutList() {
           ))}
         </ul>
       )}
-      {list.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-center"
-          disabled={list.isFetchingNextPage}
-          onClick={() => void list.fetchNextPage()}
-        >
-          Xem thêm
-        </Button>
-      ) : null}
+      <Pager pages={pages} label="khoản tiền bán vé" />
     </Panel>
   );
 }

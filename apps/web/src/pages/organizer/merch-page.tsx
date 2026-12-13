@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, Package, Plus, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { DraftNotice } from "@/components/ui/draft-notice";
 import { Image } from "@/components/ui/image";
 import { ImageDrop } from "@/components/ui/image-drop";
@@ -31,7 +32,9 @@ import { CombosPanel } from "./combos-panel";
 import { EventScope } from "./event-scope";
 import { useOrganizer } from "./organizer-context";
 import { groupThousands } from "@/lib/organizer/forms";
-import { FormAlert, SelectField, TextAreaField, TextField } from "./wizard/form-parts";
+import { SelectField, TextAreaField, TextField } from "@/components/ui/form-fields";
+import { PagedList } from "@/components/ui/paged-list";
+import { FormAlert } from "./wizard/form-parts";
 
 const INT32_MAX = 2147483647;
 const IMAGE_ACCEPT = PRODUCT_IMAGE_TYPES.join(",");
@@ -101,11 +104,15 @@ function Products({ eventId }: { eventId: string }) {
                 Áo, poster, lightstick… bán kèm vé hoặc bán riêng.
               </EmptyState>
             ) : null}
-            <div className="grid gap-5 xl:grid-cols-2">
-              {products.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+            <PagedList items={products} label="sản phẩm">
+              {(visible) => (
+                <div className="grid gap-5 xl:grid-cols-2">
+                  {visible.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+              )}
+            </PagedList>
           </>
         );
       }}
@@ -119,6 +126,9 @@ interface VariantDraft {
   price: string;
   stock: string;
 }
+
+/** Lỗi từng ô của một dòng phân loại. */
+type VariantErrors = Partial<Record<"variant" | "price" | "stock", string>>;
 
 const blankVariant = (): VariantDraft => ({
   key: crypto.randomUUID(),
@@ -142,7 +152,7 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
     `product-new:${eventId}:variants`,
     () => [blankVariant()],
   );
-  const [problem, setProblem] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, VariantErrors>>({});
   const save = useMerchAction(organizerId, (form: FormData) => {
     const parsed = variants.map((v) => ({
       variant: v.variant.trim(),
@@ -161,19 +171,21 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
   const set = (key: string, patch: Partial<VariantDraft>) =>
     setVariants((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
-  const check = (): string | null => {
-    for (const [i, v] of variants.entries()) {
-      const n = variants.length > 1 ? ` (dòng ${i + 1})` : "";
-      if (variants.length > 1 && !v.variant.trim())
-        return `Đặt tên phân loại${n}, ví dụ M, L, Đen.`;
+  const check = (): Record<string, VariantErrors> => {
+    const found: Record<string, VariantErrors> = {};
+    const names = new Set<string>();
+    for (const v of variants) {
+      const row: VariantErrors = {};
+      const name = v.variant.trim().toLowerCase();
+      if (variants.length > 1 && !name) row.variant = "Đặt tên phân loại, ví dụ M, L, Đen.";
+      else if (names.has(name)) row.variant = "Trùng tên với phân loại khác.";
+      names.add(name);
       if (wholeNumber(v.price, Number.MAX_SAFE_INTEGER) === null)
-        return `Nhập giá là số nguyên không âm${n}.`;
-      if (wholeNumber(v.stock, INT32_MAX) === null)
-        return `Nhập số lượng trong kho là số nguyên không âm${n}.`;
+        row.price = "Nhập giá là số nguyên không âm.";
+      if (wholeNumber(v.stock, INT32_MAX) === null) row.stock = "Nhập số nguyên không âm.";
+      if (Object.keys(row).length > 0) found[v.key] = row;
     }
-    const names = variants.map((v) => v.variant.trim().toLowerCase());
-    if (new Set(names).size !== names.length) return "Hai phân loại trùng tên.";
-    return null;
+    return found;
   };
 
   return (
@@ -190,9 +202,9 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
             className="grid gap-6 lg:grid-cols-[minmax(0,16.25rem)_minmax(0,1fr)]"
             onSubmit={(event) => {
               event.preventDefault();
-              const error = check();
-              setProblem(error);
-              if (error) return;
+              const found = check();
+              setErrors(found);
+              if (Object.keys(found).length > 0) return;
               save.mutate(new FormData(event.currentTarget), {
                 onSuccess: () => {
                   formDraft.clear();
@@ -240,6 +252,7 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
               />
               <VariantTable
                 rows={variants}
+                errors={errors}
                 onChange={set}
                 onAdd={() => setVariants((all) => [...all, blankVariant()])}
                 onRemove={(key) => setVariants((all) => all.filter((row) => row.key !== key))}
@@ -254,9 +267,7 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
                 defaultValue={10}
                 className="sm:max-w-[13.75rem]"
               />
-              <FormAlert
-                message={problem ?? (save.isError ? organizerErrorMessage(save.error) : null)}
-              />
+              <FormAlert message={save.isError ? organizerErrorMessage(save.error) : null} />
               <div className="flex flex-wrap gap-3">
                 <Button type="submit" disabled={save.isPending}>
                   {save.isPending ? "Đang tạo…" : "Tạo sản phẩm"}
@@ -275,17 +286,19 @@ function NewProduct({ eventId, onDone }: { eventId: string; onDone: () => void }
 
 function VariantTable({
   rows,
+  errors,
   onChange,
   onAdd,
   onRemove,
 }: {
   rows: VariantDraft[];
+  errors: Record<string, VariantErrors>;
   onChange: (key: string, patch: Partial<VariantDraft>) => void;
   onAdd: () => void;
   onRemove: (key: string) => void;
 }) {
   const cell =
-    "h-11 w-full min-w-0 rounded-[0.75rem] border-2 border-foreground/12 bg-field px-3 text-base outline-none transition-colors hover:border-emphasis/60 focus-visible:border-emphasis focus-visible:ring-[3px] focus-visible:ring-ring/40";
+    "h-11 w-full min-w-0 rounded-[0.75rem] border-2 border-foreground/12 bg-field px-3 text-base outline-none transition-colors hover:border-emphasis/60 focus-visible:border-emphasis focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-destructive";
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 rounded-[1.125rem] border-2 border-foreground/10 p-3 md:p-4">
       <legend className="px-1 text-sm font-bold">Phân loại và giá</legend>
@@ -300,6 +313,12 @@ function VariantTable({
       </div>
       {rows.map((row, i) => {
         const n = i + 1;
+        const error = errors[row.key] ?? {};
+        const errorId = (field: keyof VariantErrors) => `${row.key}-${field}-error`;
+        const invalid = (field: keyof VariantErrors) => ({
+          "aria-invalid": error[field] ? true : undefined,
+          "aria-describedby": error[field] ? errorId(field) : undefined,
+        });
         return (
           <div
             key={row.key}
@@ -307,33 +326,45 @@ function VariantTable({
             aria-label={`Phân loại ${n}`}
             className="grid grid-cols-2 gap-2 rounded-[0.875rem] p-1 transition-colors hover:bg-accent/50 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_2.5rem]"
           >
-            <input
-              aria-label={`Phân loại ${n}`}
-              placeholder={rows.length > 1 ? "Ví dụ: M, Đen" : "Một loại (để trống)"}
-              maxLength={64}
-              value={row.variant}
-              onChange={(e) => onChange(row.key, { variant: e.target.value })}
-              className={cn(cell, "col-span-2 sm:col-span-1")}
-            />
-            <input
-              aria-label={`Giá phân loại ${n}`}
-              inputMode="numeric"
-              placeholder="150.000"
-              value={groupThousands(row.price)}
-              onChange={(e) => onChange(row.key, { price: e.target.value.replace(/\D/g, "") })}
-              className={cell}
-            />
-            <input
-              aria-label={`Số lượng phân loại ${n}`}
-              type="number"
-              min={0}
-              step={1}
-              inputMode="numeric"
-              placeholder="100"
-              value={row.stock}
-              onChange={(e) => onChange(row.key, { stock: e.target.value.replace(/\D/g, "") })}
-              className={cell}
-            />
+            <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
+              <input
+                aria-label={`Phân loại ${n}`}
+                placeholder={rows.length > 1 ? "Ví dụ: M, Đen" : "Một loại (để trống)"}
+                maxLength={64}
+                value={row.variant}
+                onChange={(e) => onChange(row.key, { variant: e.target.value })}
+                className={cell}
+                {...invalid("variant")}
+              />
+              <FieldError id={errorId("variant")}>{error.variant}</FieldError>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <input
+                aria-label={`Giá phân loại ${n}`}
+                inputMode="numeric"
+                placeholder="150.000"
+                value={groupThousands(row.price)}
+                onChange={(e) => onChange(row.key, { price: e.target.value.replace(/\D/g, "") })}
+                className={cell}
+                {...invalid("price")}
+              />
+              <FieldError id={errorId("price")}>{error.price}</FieldError>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <input
+                aria-label={`Số lượng phân loại ${n}`}
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                placeholder="100"
+                value={row.stock}
+                onChange={(e) => onChange(row.key, { stock: e.target.value.replace(/\D/g, "") })}
+                className={cell}
+                {...invalid("stock")}
+              />
+              <FieldError id={errorId("stock")}>{error.stock}</FieldError>
+            </div>
             <button
               type="button"
               aria-label={`Xóa phân loại ${n}`}

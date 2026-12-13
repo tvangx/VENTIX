@@ -38,6 +38,7 @@ export async function checkIn(
   vault: Vault,
   pkg: TicketPackage,
   text: string,
+  onlineKey?: string,
 ): Promise<CheckInResult> {
   const now = serverNow(pkg);
   if (now >= Date.parse(pkg.expires_at)) {
@@ -74,6 +75,7 @@ export async function checkIn(
     token: qr.token,
     scanned_at,
     device: pkg.device,
+    ...(onlineKey && { online_key: onlineKey }),
   });
   return { status: "ACCEPTED", at: scanned_at };
 }

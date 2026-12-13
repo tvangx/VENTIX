@@ -17,7 +17,7 @@ import {
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
 import type { EventRef } from "@/lib/catalog/sale";
 import { useFinanceEvents } from "@/lib/finance/payouts";
-import { CheckField, TextField } from "../organizer/wizard/form-parts";
+import { CheckField, TextField } from "@/components/ui/form-fields";
 import { ActionError, AdminPage, QueryState } from "./admin-layout";
 
 // Hoàn tiền (V-508): cả sự kiện (lô), một đơn lẻ theo mã đơn, và theo dõi mọi khoản hoàn theo trạng
@@ -156,19 +156,13 @@ function OrderRefund() {
           onChange={(e) => setReason(e.target.value)}
           error={errors.reason}
         />
-        <label className="flex items-start gap-2 text-[0.9375rem]">
-          <input
-            type="checkbox"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-            className="mt-1 size-4"
-          />
-          <span>
-            Hoàn toàn bộ tiền của đơn này
-            <span className="block text-sm text-muted-foreground">Không rút lại được.</span>
-          </span>
-        </label>
-        {errors.confirmed ? <Alert>{errors.confirmed}</Alert> : null}
+        <CheckField
+          label="Hoàn toàn bộ tiền của đơn này"
+          hint="Không rút lại được."
+          checked={confirmed}
+          onChange={(e) => setConfirmed(e.target.checked)}
+          error={errors.confirmed}
+        />
         {refund.isError ? (
           <Alert>{ORDER_REFUND_ERRORS[code] ?? "Lỗi: chưa hoàn được. Thử lại nhé."}</Alert>
         ) : null}
@@ -205,7 +199,8 @@ function RefundList() {
       title="Các khoản hoàn tiền"
       description="Khoản cần xử lý tay là khoản chưa xác nhận được kết quả với cổng thanh toán."
       actions={
-        <div className="flex flex-wrap items-end gap-3">
+        // Căn theo cạnh trên: lỗi dưới ô mã đơn không làm lệch hai bộ lọc. 1.625rem = chiều cao nhãn.
+        <div className="flex flex-wrap items-start gap-3">
           <TextField
             label="Lọc theo mã đơn"
             value={orderText}
@@ -214,7 +209,7 @@ function RefundList() {
             onChange={(e) => setOrderText(e.target.value)}
             error={orderValid ? undefined : "Mã đơn có dạng UUID (36 ký tự)"}
           />
-          <label className="flex items-center gap-2 text-sm font-semibold">
+          <label className="flex h-12 items-center gap-2 text-sm font-semibold sm:mt-[1.625rem]">
             Trạng thái
             <select
               value={status}
@@ -229,7 +224,7 @@ function RefundList() {
               ))}
             </select>
           </label>
-          <label className="flex items-center gap-2 text-sm font-semibold">
+          <label className="flex h-12 items-center gap-2 text-sm font-semibold sm:mt-[1.625rem]">
             Sắp xếp
             <select
               value={sort}

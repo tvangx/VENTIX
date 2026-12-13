@@ -3,7 +3,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CANCELLABLE, useCancelEvent, type OrgEvent } from "@/lib/organizer/api";
 import { organizerErrorMessage } from "@/lib/organizer/errors";
-import { TextAreaField } from "./wizard/form-parts";
+import { CheckField, TextAreaField } from "@/components/ui/form-fields";
 
 // Hủy sự kiện: xác nhận hai bước (mở form, rồi đánh dấu đã hiểu hậu quả) và bắt buộc lý do. Sự kiện
 // đã công khai thì vé đã bán bị hủy và đơn được hoàn tiền tự động — không hoàn tác được.
@@ -13,20 +13,17 @@ export function CancelEvent({ organizerId, event }: { organizerId: string; event
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [understood, setUnderstood] = useState(false);
-  const [error, setError] = useState<string>();
+  const [errors, setErrors] = useState<{ reason?: string; understood?: string }>({});
   if (!CANCELLABLE.includes(event.status)) return null;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!reason.trim()) {
-      setError("Nhập lý do hủy");
-      return;
-    }
-    if (!understood) {
-      setError("Đánh dấu xác nhận trước khi hủy");
-      return;
-    }
-    setError(undefined);
+    const found = {
+      ...(reason.trim() ? {} : { reason: "Nhập lý do hủy" }),
+      ...(understood ? {} : { understood: "Đánh dấu xác nhận trước khi hủy" }),
+    };
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
     cancel.mutate({ id: event.id, version: event.version, reason: reason.trim() });
   };
 
@@ -57,22 +54,18 @@ export function CancelEvent({ organizerId, event }: { organizerId: string; event
         maxLength={1000}
         rows={2}
         onChange={(e) => setReason(e.target.value)}
+        error={errors.reason}
       />
-      <label className="flex items-start gap-2 text-[0.9375rem]">
-        <input
-          type="checkbox"
-          checked={understood}
-          onChange={(e) => setUnderstood(e.target.checked)}
-          className="mt-1 size-4"
-        />
-        <span>
-          Tôi hiểu sự kiện sẽ bị hủy vĩnh viễn
-          {event.status === "PUBLISHED"
+      <CheckField
+        label={`Tôi hiểu sự kiện sẽ bị hủy vĩnh viễn${
+          event.status === "PUBLISHED"
             ? "; vé đã bán bị hủy và mọi đơn đã thanh toán được hoàn tiền."
-            : "."}
-        </span>
-      </label>
-      {error ? <Alert>{error}</Alert> : null}
+            : "."
+        }`}
+        checked={understood}
+        onChange={(e) => setUnderstood(e.target.checked)}
+        error={errors.understood}
+      />
       {cancel.isError ? <Alert>{organizerErrorMessage(cancel.error)}</Alert> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" variant="destructive" disabled={cancel.isPending}>

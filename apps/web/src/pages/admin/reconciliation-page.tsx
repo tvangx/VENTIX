@@ -17,7 +17,8 @@ import {
   type SettlementInput,
 } from "@/lib/finance/payouts";
 import { useGatewayInfo } from "@/lib/money-flow-demo";
-import { MoneyField, TextField } from "../organizer/wizard/form-parts";
+import { MoneyField, TextField } from "@/components/ui/form-fields";
+import { Pager, usePages } from "@/components/ui/pager";
 import { AdminPage } from "./admin-layout";
 import {
   FinanceDiscrepancies,
@@ -113,7 +114,8 @@ function Settlements() {
   const list = useSettlements();
   const overview = useFinanceOverview();
   const record = useRecordSettlement();
-  const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const pages = usePages(list);
+  const rows = pages.items;
   const receivable = vnd(overview.data?.ledger.provider_receivable_vnd);
   // Mặc định theo chế độ cổng của payment-service (ADR-0035); người dùng đã chọn thì giữ lựa chọn đó.
   const gateway = useGatewayInfo();
@@ -279,28 +281,8 @@ function Settlements() {
           ))}
         </ul>
       )}
-      <LoadMore query={list} />
+      <Pager pages={pages} label="đợt đối soát" />
     </Panel>
-  );
-}
-
-/** Nút "Xem thêm" cho danh sách phân trang theo con trỏ. */
-function LoadMore({
-  query,
-}: {
-  query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown };
-}) {
-  if (!query.hasNextPage) return null;
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className="self-center"
-      disabled={query.isFetchingNextPage}
-      onClick={() => void query.fetchNextPage()}
-    >
-      {query.isFetchingNextPage ? "Đang tải…" : "Xem thêm"}
-    </Button>
   );
 }
 
@@ -366,7 +348,8 @@ const CLAWBACK_LABELS: Record<Clawback["status"], string> = {
 
 function Clawbacks() {
   const list = useClawbacks();
-  const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const pages = usePages(list);
+  const rows = pages.items;
   return (
     <Panel
       title="Công nợ thu hồi từ ban tổ chức"
@@ -395,7 +378,7 @@ function Clawbacks() {
           ))}
         </ul>
       )}
-      <LoadMore query={list} />
+      <Pager pages={pages} label="công nợ thu hồi" />
     </Panel>
   );
 }
@@ -405,21 +388,19 @@ function ClawbackRow({ clawback }: { clawback: Clawback }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(clawback.available_to_settle_vnd);
   const [reference, setReference] = useState("");
-  const [error, setError] = useState<string>();
+  const [errors, setErrors] = useState<{ amount?: string; reference?: string }>({});
   const available = vnd(clawback.available_to_settle_vnd);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const value = parseVndInput(amount);
+    const found: typeof errors = {};
     if (!value || Number(value) > available) {
-      setError(`Số tiền từ 1 tới ${formatVnd(available)}, chỉ gồm chữ số`);
-      return;
+      found.amount = `Số tiền từ 1 tới ${formatVnd(available)}, chỉ gồm chữ số`;
     }
-    if (reference.trim().length < MIN_REFERENCE) {
-      setError(REFERENCE_ERROR);
-      return;
-    }
-    setError(undefined);
+    if (reference.trim().length < MIN_REFERENCE) found.reference = REFERENCE_ERROR;
+    setErrors(found);
+    if (Object.keys(found).length > 0 || !value) return;
     settle.mutate({ id: clawback.id, amount_vnd: value, bank_reference: reference.trim() });
   };
 
@@ -449,15 +430,21 @@ function ClawbackRow({ clawback }: { clawback: Clawback }) {
       </div>
       {open ? (
         <form noValidate onSubmit={submit} className="grid max-w-2xl gap-3 sm:grid-cols-2">
-          <MoneyField label="Số tiền (VND)" required value={amount} onChange={setAmount} />
+          <MoneyField
+            label="Số tiền (VND)"
+            required
+            value={amount}
+            onChange={setAmount}
+            error={errors.amount}
+          />
           <TextField
             label="Mã giao dịch ngân hàng"
             value={reference}
             maxLength={120}
             onChange={(e) => setReference(e.target.value)}
+            error={errors.reference}
           />
           <div className="flex flex-col gap-3 sm:col-span-2">
-            {error ? <Alert>{error}</Alert> : null}
             {settle.isError ? <Alert>{financeErrorMessage(settle.error)}</Alert> : null}
             <div className="flex gap-2">
               <Button type="submit" size="sm" disabled={settle.isPending}>

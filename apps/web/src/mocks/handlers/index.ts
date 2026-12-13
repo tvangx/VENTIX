@@ -8,6 +8,7 @@ import { merchHandlers } from "./merch";
 import { notificationHandlers } from "./notification";
 import { organizerHandlers } from "./organizer";
 import { paymentHandlers } from "./payment";
+import { phoneHandlers } from "./phone";
 import { payoutHandlers } from "./payouts";
 import { resaleHandlers } from "./resale";
 import { resalePayoutHandlers } from "./resale-payouts";
@@ -15,6 +16,7 @@ import { ticketHandlers } from "./ticket";
 
 export const handlers = [
   ...identityHandlers,
+  ...phoneHandlers,
   ...adminUserHandlers,
   ...eventHandlers,
   ...organizerHandlers,

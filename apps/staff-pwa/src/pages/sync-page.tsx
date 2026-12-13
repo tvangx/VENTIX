@@ -1,9 +1,11 @@
 import { Button } from "@/components/ui/button";
+import { useBackButton } from "../lib/native";
 import type { Scans } from "../lib/use-scans";
 import type { Scan } from "../lib/vault";
 import { ErrorText, Screen, Title } from "./layout";
 
 export function SyncPage({ scans, onBack }: { scans: Scans; onBack: () => void }) {
+  useBackButton(onBack);
   const { total, pending, conflicts } = scans;
   return (
     <Screen>

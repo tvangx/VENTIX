@@ -67,9 +67,3 @@ export function kycErrorMessage(error: unknown): string {
   if (problem?.status === 429) return KYC_ERRORS.OTP_RATE_LIMITED ?? "";
   return KYC_ERRORS[problem?.code ?? ""] ?? "Lỗi: chưa thực hiện được. Thử lại nhé.";
 }
-
-/** Bắt đầu liên kết Google: server trả địa chỉ đăng nhập Google, trình duyệt chuyển tới đó. */
-export async function startGoogleLink(): Promise<void> {
-  const { authorization_url } = await identityApi.get("/v1/auth/google/link");
-  window.location.assign(authorization_url);
-}

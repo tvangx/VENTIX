@@ -3,7 +3,10 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth/auth-api";
 import { authErrorMessage } from "@/lib/auth/errors";
-import { GoogleLinkPanel, KycPanel } from "./account-kyc";
+import { phoneVerificationEnabled, usePhoneStatus, verifyPhonePath } from "@/lib/auth/phone";
+import { Panel } from "@/components/ui/panel";
+import { KycPanel } from "./account-kyc";
+import { QueryState } from "./admin/admin-layout";
 
 const ROLE_LABELS: Record<string, string> = {
   USER: "Khách hàng",
@@ -57,12 +60,6 @@ export function AccountPage() {
           <Button asChild size="lg" variant="outline">
             <Link to="/account/payouts">Tiền bán vé resale</Link>
           </Button>
-          {me.data.roles.includes("STAFF") ||
-          me.data.memberships.some((m) => m.role === "STAFF") ? (
-            <Button asChild size="lg" variant="outline">
-              <a href="/staff/">Mở app soát vé</a>
-            </Button>
-          ) : null}
           {me.data.roles.includes("ADMIN") ? (
             <Button asChild size="lg" variant="outline">
               <Link to="/admin">Vào trang quản trị</Link>
@@ -72,10 +69,29 @@ export function AccountPage() {
       ) : null}
       {me.data ? (
         <div className="grid gap-6 lg:grid-cols-2">
+          {phoneVerificationEnabled() ? <PhonePanel /> : null}
           <KycPanel />
-          <GoogleLinkPanel />
         </div>
       ) : null}
     </section>
+  );
+}
+
+function PhonePanel() {
+  const phone = usePhoneStatus();
+  return (
+    <Panel title="Số điện thoại" description="Xác thực một lần duy nhất trước khi mua vé.">
+      <QueryState query={phone}>
+        {(status) =>
+          status.verified ? (
+            <p className="m-0 text-lg font-bold">Đã xác thực số {status.phone_masked}</p>
+          ) : (
+            <Button asChild className="self-start">
+              <Link to={verifyPhonePath("/account")}>Xác thực số điện thoại</Link>
+            </Button>
+          )
+        }
+      </QueryState>
+    </Panel>
   );
 }

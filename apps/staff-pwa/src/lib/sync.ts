@@ -1,4 +1,5 @@
 import { sendScans, type ScanBatch } from "./api";
+import { wasAcceptedOnline } from "./online";
 import { fromBase64, toBase64 } from "./ticket-package";
 import type { Scan, Vault } from "./vault";
 
@@ -10,13 +11,23 @@ const MAX_BATCH = 500;
  */
 export async function syncScans(vault: Vault): Promise<void> {
   const byDevice = new Map<string, Scan[]>();
+  let failure: unknown;
   for (const scan of await vault.listScans()) {
     if (scan.result) continue;
+    try {
+      if (await wasAcceptedOnline(scan)) {
+        await vault.updateScan({ ...scan, result: "ACCEPTED" });
+        continue;
+      }
+    } catch (error) {
+      // Chưa biết máy chủ đã ghi hay chưa: giữ lại cho lần đồng bộ sau.
+      failure = error;
+      continue;
+    }
     const { device_id } = scan.device;
     byDevice.set(device_id, [...(byDevice.get(device_id) ?? []), scan]);
   }
 
-  let failure: unknown;
   for (const scans of byDevice.values()) {
     for (let start = 0; start < scans.length; start += MAX_BATCH) {
       const chunk = scans.slice(start, start + MAX_BATCH);

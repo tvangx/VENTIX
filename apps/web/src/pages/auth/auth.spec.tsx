@@ -2,9 +2,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
-import { browser } from "@/lib/auth/auth-api";
-import { NEXT_STORAGE_KEY } from "@/lib/auth/redirect";
+import { describe, expect, it } from "vitest";
 import { API_BASE_URL, REFRESH_PATH } from "@/lib/http/client";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { DEMO_PASSWORD, DEMO_USERS, setRefreshSession, state } from "@/mocks/db";
@@ -116,6 +114,16 @@ describe("đăng nhập bằng email", () => {
 });
 
 describe("đăng ký", () => {
+  it("chỉ đăng nhập, đăng ký bằng email: không có nút Google", async () => {
+    const login = renderApp("/login");
+    await screen.findByRole("button", { name: /vào cửa/i });
+    expect(screen.queryByRole("button", { name: /google/i })).toBeNull();
+    login.unmount();
+    renderApp("/register");
+    await screen.findByRole("button", { name: /tạo tài khoản/i });
+    expect(screen.queryByRole("button", { name: /google/i })).toBeNull();
+  });
+
   it("tạo tài khoản → tự đăng nhập → về trang chủ", async () => {
     const { router } = renderApp("/register");
     await fillAndSubmit("moi@ventix.test", NEW_PASSWORD, /tạo tài khoản/i);
@@ -172,92 +180,6 @@ describe("đăng ký", () => {
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[0]);
     expect(state.users.has("moi@ventix.test")).toBe(true);
-  });
-});
-
-describe("đăng nhập Google", () => {
-  it("identity báo Google tắt thì không hiện nút Google ở đăng nhập và đăng ký", async () => {
-    mockServer.use(
-      http.get(`*${API_BASE_URL}/identity/v1/auth/config`, () =>
-        HttpResponse.json({ google_enabled: false }),
-      ),
-    );
-    const login = renderApp("/login");
-    await screen.findByRole("button", { name: "Vào cửa →" });
-    await waitFor(() => expect(screen.queryByRole("button", { name: /google/i })).toBeNull());
-    login.unmount();
-    renderApp("/register");
-    await screen.findByRole("heading", { name: /hoặc dùng email/i });
-    await waitFor(() => expect(screen.queryByRole("button", { name: /google/i })).toBeNull());
-  });
-
-  it("không lấy được cấu hình thì vẫn hiện nút Google", async () => {
-    mockServer.use(
-      http.get(`*${API_BASE_URL}/identity/v1/auth/config`, () => HttpResponse.error()),
-    );
-    renderApp("/login");
-    expect(await screen.findByRole("button", { name: /tiếp tục với google/i })).toBeTruthy();
-  });
-
-  it("nút Google chuyển tới authorization_url và nhớ trang cần quay lại", async () => {
-    const assign = vi.spyOn(browser, "assign").mockImplementation(() => undefined);
-    renderApp("/login?next=%2Faccount");
-    await userEvent.setup().click(screen.getByRole("button", { name: /tiếp tục với google/i }));
-
-    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
-    expect(assign.mock.calls[0]?.[0]).toMatch(/\/auth\/callback\?provider=google$/);
-    expect(window.sessionStorage.getItem(NEXT_STORAGE_KEY)).toBe("/account");
-    assign.mockRestore();
-  });
-
-  it("callback → refresh lấy token → về trang đã nhớ", async () => {
-    setRefreshSession(DEMO_USERS.google.id);
-    window.sessionStorage.setItem(NEXT_STORAGE_KEY, "/account");
-    const { router } = renderApp("/auth/callback?provider=google");
-
-    await waitFor(() => expect(router.state.location.pathname).toBe("/account"));
-    expect(await screen.findByText(DEMO_USERS.google.email)).toBeTruthy();
-    expect(window.sessionStorage.getItem(NEXT_STORAGE_KEY)).toBeNull();
-  });
-
-  it("callback mà không có phiên → báo lỗi và link đăng nhập lại", async () => {
-    renderApp("/auth/callback?provider=google");
-    expect((await screen.findByRole("alert")).textContent).toMatch(/không hoàn tất/);
-    expect(screen.getByRole("link", { name: "Về trang đăng nhập" }).getAttribute("href")).toBe(
-      "/login",
-    );
-  });
-
-  it("callback có ?error=USER_LOCKED → báo tài khoản bị khóa, ở lại trang lỗi", async () => {
-    const { router } = renderApp("/auth/callback?provider=google&error=USER_LOCKED");
-    expect((await screen.findByRole("alert")).textContent).toMatch(/đã bị khóa/);
-    expect(router.state.location.pathname).toBe("/auth/callback");
-  });
-
-  it("callback có mã lỗi lạ → câu chung, không hiện mã thô", async () => {
-    renderApp("/auth/callback?provider=google&error=%3Cscript%3E");
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/không hoàn tất/);
-    expect(alert.textContent).not.toContain("script");
-  });
-
-  it("identity báo google_enabled=false → ẩn nút Google", async () => {
-    mockServer.use(
-      http.get(`*${API_BASE_URL}/identity/v1/auth/config`, () =>
-        HttpResponse.json({ google_enabled: false }),
-      ),
-    );
-    renderApp("/login");
-    expect(await screen.findByText("dùng email")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /tiếp tục với google/i })).toBeNull();
-  });
-
-  it("callback chỉ gọi refresh một lần (refresh token xoay vòng)", async () => {
-    const calls = recordRequests("/v1/auth/refresh");
-    setRefreshSession(DEMO_USERS.google.id);
-    const { router } = renderApp("/auth/callback?provider=google");
-    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-    expect(calls).toHaveLength(1);
   });
 });
 

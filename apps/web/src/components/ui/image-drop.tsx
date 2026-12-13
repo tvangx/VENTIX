@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent } from "react";
 import { ImagePlus, RefreshCw, X } from "lucide-react";
-import { FieldError } from "@/components/ui/alert";
+import { FieldError } from "@/components/ui/field-error";
 import { cn } from "@/lib/utils";
 
 /**

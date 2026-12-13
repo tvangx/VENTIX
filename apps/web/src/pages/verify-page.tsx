@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { CircleCheck, CircleX, ScanSearch } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Panel } from "@/components/ui/panel";
 import { toProblem } from "@/lib/api";
 import {
@@ -64,11 +65,7 @@ export function VerifyPage() {
             aria-invalid={error ? true : undefined}
             className="h-12 w-full rounded-full border-2 border-foreground/15 bg-card px-5 font-mono text-base outline-none hover:border-emphasis focus-visible:border-emphasis focus-visible:ring-4 focus-visible:ring-ring/40 aria-invalid:border-destructive"
           />
-          {error ? (
-            <span id="verify-ticket-error" className="text-sm font-bold text-destructive">
-              {error}
-            </span>
-          ) : null}
+          <FieldError id="verify-ticket-error">{error}</FieldError>
         </div>
         <Button type="submit" className="sm:mt-[1.6rem]">
           <ScanSearch aria-hidden="true" />

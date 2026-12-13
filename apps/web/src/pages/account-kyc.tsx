@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
 import { BadgeCheck, Mail } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,16 +10,14 @@ import {
   isKycDisabled,
   kycErrorMessage,
   OTP_RE,
-  startGoogleLink,
   useKycChallenge,
   useKycStatus,
   useKycVerify,
 } from "@/lib/auth/kyc";
 import { QueryState } from "./admin/admin-layout";
-import { TextField } from "./organizer/wizard/form-parts";
+import { TextField } from "@/components/ui/form-fields";
 
-// Xác thực danh tính (CCCD + mã OTP qua email) và liên kết Google trên trang tài khoản. Một số sự kiện
-// chỉ bán cho tài khoản đã xác thực và giới hạn số vé theo mỗi người.
+// Xác thực danh tính (CCCD + mã OTP qua email) trên trang tài khoản. Một số sự kiện chỉ bán cho tài khoản đã xác thực và giới hạn số vé theo mỗi người.
 
 export function KycPanel() {
   const status = useKycStatus();
@@ -148,26 +145,5 @@ function KycFlow() {
         {challenge.isPending ? "Đang gửi mã…" : "Gửi mã xác thực qua email"}
       </Button>
     </form>
-  );
-}
-
-export function GoogleLinkPanel() {
-  const link = useMutation({ mutationFn: startGoogleLink });
-  return (
-    <Panel
-      title="Đăng nhập bằng Google"
-      description="Liên kết tài khoản Google để lần sau đăng nhập nhanh hơn (cho tài khoản đăng ký bằng email)."
-    >
-      <Button
-        type="button"
-        variant="outline"
-        className="self-start"
-        disabled={link.isPending}
-        onClick={() => link.mutate()}
-      >
-        {link.isPending ? "Đang mở Google…" : "Liên kết tài khoản Google"}
-      </Button>
-      {link.isError ? <Alert>Lỗi: chưa mở được đăng nhập Google. Thử lại nhé.</Alert> : null}
-    </Panel>
   );
 }

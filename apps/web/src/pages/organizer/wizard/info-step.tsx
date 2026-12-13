@@ -16,14 +16,13 @@ import {
 } from "@/lib/organizer/forms";
 import {
   DateTimeField,
-  FormAlert,
   NumberField,
   SelectField,
-  StepHeading,
   SwitchField,
   TextAreaField,
   TextField,
-} from "./form-parts";
+} from "@/components/ui/form-fields";
+import { FormAlert, StepHeading } from "./form-parts";
 
 interface Props {
   organizerId: string;
@@ -196,7 +195,8 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
           onChange={(e) => set("title")(e.target.value)}
           error={errors.title}
         />
-        <div className="flex flex-wrap items-end gap-3">
+        {/* Căn theo cạnh trên: chữ gợi ý/lỗi dưới ô không làm lệch nút. 1.625rem = chiều cao nhãn. */}
+        <div className="flex flex-wrap items-start gap-3">
           <SelectField
             label="Địa điểm"
             required
@@ -218,7 +218,13 @@ export function InfoStep({ organizerId, bundle, readOnly, onConflict, onSaved }:
             ))}
           </SelectField>
           {!addingVenue ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => setAddingVenue(true)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-12 sm:mt-[1.625rem]"
+              onClick={() => setAddingVenue(true)}
+            >
               + Địa điểm mới
             </Button>
           ) : null}
