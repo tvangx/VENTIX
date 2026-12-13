@@ -144,7 +144,7 @@ export class OrganizerAiMetrics implements OrganizerAiMetricsSink {
   constructor(registry: Registry) {
     this.outputs = new Counter({
       name: "ai_organizer_outputs_total",
-      help: "Organizer AI outputs (description draft, sales summary) by mode and fallback reason",
+      help: "Organizer AI outputs (description draft) by mode and fallback reason",
       labelNames: ["feature", "mode", "reason"],
       registers: [registry],
     });
