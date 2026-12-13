@@ -118,6 +118,9 @@ describe("payment PostgreSQL + HTTP", () => {
       key = randomUUID();
     const first = await f.post(s.user, s.order, key);
     const p = await f.row(s.order);
+    // dueMocks() so `dueAt` với now() của DB: dùng đồng hồ DB (lùi 5s) thay vì new Date() của máy chạy test,
+    // vì đồng hồ VM Docker Desktop trôi so với máy chủ (đo được −420…+330ms) làm payment chưa "đến hạn".
+    const dbNow = (await f.repo.pool.query<{ n: Date }>("SELECT clock_timestamp() AS n")).rows[0].n;
     const failed = new MockAdapter({
       minDelayMs: 0,
       maxDelayMs: 0,
@@ -128,7 +131,7 @@ describe("payment PostgreSQL + HTTP", () => {
       paymentId: p.id,
       amountVnd: 100000,
       expiresAt: p.expires_at,
-      createdAt: new Date(),
+      createdAt: new Date(dbNow.getTime() - 5_000),
       ipAddress: "127.0.0.1",
     }).mock;
     await f.repo.pool.query("UPDATE payments SET mock_data=$2 WHERE id=$1", [

@@ -4,9 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Panel } from "@/components/ui/panel";
 import { toProblem } from "@/lib/api";
 import {
+  useOpenPaymentDiscrepancies,
   useReconciliationDiscrepancies,
   useReconciliationRuns,
   useRunReconciliation,
+  type ReconciliationDiscrepancy,
   type ReconciliationRun,
 } from "@/lib/admin";
 import { formatDateTime, formatVnd } from "@/lib/catalog/format";
@@ -148,30 +150,7 @@ function RunDiscrepancies({ runId }: { runId: string }) {
     <>
       <ul aria-label="Chênh lệch của đợt" className="m-0 flex list-none flex-col gap-2 p-0">
         {rows.map((row) => (
-          <li
-            key={row.id}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-[0.75rem] bg-field px-3 py-2.5 text-[0.9375rem]"
-          >
-            <span className="flex flex-col">
-              <b>
-                {KIND_LABELS[row.kind ?? ""] ?? row.kind} · {row.provider}
-              </b>
-              <span className="text-sm text-muted-foreground">
-                {row.purpose === "RESALE" ? "Đơn resale" : "Đơn"}{" "}
-                <span className="font-mono">{row.order_id ?? row.resale_order_id ?? "—"}</span>
-                {" · "}hệ thống {row.local_status} · cổng {row.gateway_status}
-              </span>
-            </span>
-            <span className="flex flex-col items-end tabular-nums">
-              <span>Hệ thống {formatVnd(vnd(row.local_amount_vnd))}</span>
-              <span>
-                Cổng {row.gateway_amount_vnd == null ? "—" : formatVnd(vnd(row.gateway_amount_vnd))}
-              </span>
-              <Badge tone={row.resolution === "APPLIED" ? "positive" : "strong"}>
-                {row.resolution === "APPLIED" ? "Đã áp dụng" : "Cần xử lý tay"}
-              </Badge>
-            </span>
-          </li>
+          <DiscrepancyRow key={row.id} row={row} />
         ))}
       </ul>
       {list.hasNextPage ? (
@@ -189,13 +168,80 @@ function RunDiscrepancies({ runId }: { runId: string }) {
   );
 }
 
+function DiscrepancyRow({ row }: { row: ReconciliationDiscrepancy }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 rounded-[0.75rem] bg-field px-3 py-2.5 text-[0.9375rem]">
+      <span className="flex flex-col">
+        <b>
+          {KIND_LABELS[row.kind ?? ""] ?? row.kind} · {row.provider}
+        </b>
+        <span className="text-sm text-muted-foreground">
+          {row.purpose === "RESALE" ? "Đơn resale" : "Đơn"}{" "}
+          <span className="font-mono">{row.order_id ?? row.resale_order_id ?? "—"}</span>
+          {" · "}hệ thống {row.local_status} · cổng {row.gateway_status}
+        </span>
+      </span>
+      <span className="ml-auto flex flex-col items-end tabular-nums">
+        <span>Hệ thống {formatVnd(vnd(row.local_amount_vnd))}</span>
+        <span>
+          Cổng {row.gateway_amount_vnd == null ? "—" : formatVnd(vnd(row.gateway_amount_vnd))}
+        </span>
+        <Badge tone={row.resolution === "APPLIED" ? "positive" : "strong"}>
+          {row.resolution === "APPLIED" ? "Đã áp dụng" : "Cần xử lý tay"}
+        </Badge>
+      </span>
+    </li>
+  );
+}
+
+/** Chênh lệch payment còn mở, gom từ mọi đợt đối soát (mỗi giao dịch + loại lệch một dòng). */
+export function OpenPaymentDiscrepancies() {
+  const list = useOpenPaymentDiscrepancies();
+  const rows = list.data ?? [];
+  return (
+    <Panel
+      title="Chênh lệch với cổng thanh toán"
+      description="Giao dịch đối soát thấy không khớp và chưa tự áp dụng được, gom từ mọi đợt. Kiểm tra với cổng rồi xử lý tay."
+    >
+      {list.isPending ? (
+        <p role="status" className="m-0">
+          Đang gom chênh lệch từ các đợt đối soát…
+        </p>
+      ) : list.isError ? (
+        <Alert
+          action={
+            <Button type="button" variant="paper" size="sm" onClick={() => void list.refetch()}>
+              Thử lại
+            </Button>
+          }
+        >
+          {toProblem(list.error)?.code === "FORBIDDEN"
+            ? RUN_ERRORS.FORBIDDEN
+            : "Lỗi: chưa tải được chênh lệch với cổng. Không có nghĩa là không còn chênh lệch nào."}
+        </Alert>
+      ) : rows.length === 0 ? (
+        <EmptyState>Không có chênh lệch nào với cổng đang mở.</EmptyState>
+      ) : (
+        <ul
+          aria-label="Chênh lệch cổng thanh toán"
+          className="m-0 flex list-none flex-col gap-2 p-0"
+        >
+          {rows.map((row) => (
+            <DiscrepancyRow key={row.id} row={row} />
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 /** Chênh lệch sổ cái: hoàn tiền không khớp số tiền đơn,… Hệ thống không tự đảo bút toán. */
 export function FinanceDiscrepancies() {
   const list = useFinanceDiscrepancies();
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Panel
-      title="Chênh lệch cần xử lý"
+      title="Chênh lệch sổ cái"
       description="Các khoản hệ thống phát hiện không khớp, ví dụ hoàn tiền khác số tiền đơn. Hệ thống không tự đảo bút toán: kiểm tra rồi xử lý tay."
     >
       {list.isPending ? (
@@ -213,7 +259,7 @@ export function FinanceDiscrepancies() {
           {financeErrorMessage(list.error)}
         </Alert>
       ) : rows.length === 0 ? (
-        <EmptyState>Không có chênh lệch nào.</EmptyState>
+        <EmptyState>Không có chênh lệch sổ cái nào.</EmptyState>
       ) : (
         <ul aria-label="Chênh lệch tài chính" className="m-0 flex list-none flex-col gap-3 p-0">
           {rows.map((row) => (

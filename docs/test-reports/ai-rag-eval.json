@@ -156,7 +156,7 @@
   "faithfulness": {
     "gradable": 50,
     "graded": 50,
-    "reviewed": 0,
+    "reviewed": 50,
     "changed_by_reviewer": 0,
     "distribution": {
       "0": 0,

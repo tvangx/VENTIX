@@ -1,0 +1,30 @@
+' Style chung cho các biểu đồ PlantUML phần AI của đồ án VENTIX (theo docs/figures.md)
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam dpi 300
+
+skinparam activity {
+  BackgroundColor #E8F1FA
+  BorderColor #2B6CB0
+  FontColor #1A202C
+  ArrowColor #2D3748
+}
+
+skinparam component {
+  BackgroundColor #E8F1FA
+  BorderColor #2B6CB0
+}
+
+skinparam database {
+  BackgroundColor #FEF3C7
+  BorderColor #B7791F
+}
+
+skinparam sequence {
+  ArrowColor #2D3748
+  LifeLineBorderColor #4A5568
+  ParticipantBackgroundColor #E8F1FA
+  ParticipantBorderColor #2B6CB0
+}

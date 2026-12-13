@@ -156,7 +156,7 @@ describe("payment gateway reconciliation", () => {
     expect(await events(p.id, "PaymentFailed")).toBe(1);
   });
 
-  it("NOT_FOUND: matched while the payment window is open, discrepancy once expired", async () => {
+  it("NOT_FOUND: matched while the payment window is open, closed once expired", async () => {
     const open = await pendingPayment("VNPAY");
     await age(open.id);
     const gone = await pendingPayment("VNPAY");
@@ -170,9 +170,9 @@ describe("payment gateway reconciliation", () => {
     expect(await discrepancies(open.id)).toEqual([]);
     expect((await discrepancies(gone.id))[0]).toMatchObject({
       kind: "NOT_FOUND_AT_GATEWAY",
-      resolution: "OPEN",
+      resolution: "APPLIED",
     });
-    expect(await state(gone.id)).toBe("PENDING");
+    expect(await state(gone.id)).toBe("EXPIRED");
   });
 
   it("counts unusable gateway answers and thrown errors as errors, never changing state", async () => {

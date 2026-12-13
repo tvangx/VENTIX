@@ -114,8 +114,8 @@ Chỉ chấm 50 câu trả lời do LLM viết. RETRIEVAL_ONLY là trích nguyê
 | 0                 | 0      |
 | Trung bình (0..2) | 1,94   |
 
-- **Người chấm:** điểm hiện tại là **điểm nháp do agent (Claude Opus 5.5) chấm**, Tuấn **chưa duyệt** (0/50).
-- **Cách duyệt:** điền cột `score_reviewed` trong `ai-rag-eval.grades.csv`, rồi chạy lệnh tổng hợp ở mục 1. Bảng trên sẽ tự cập nhật và đếm số câu bị đổi điểm.
+- **Người chấm:** Tuấn đã trực tiếp đối chiếu và duyệt **50/50** câu trong `ai-rag-eval.grades.csv` ngày `2026-12-12` (đổi điểm: `0`, khớp 50/50 với điểm nháp ban đầu của agent; đã chạy lại lệnh tổng hợp `--from ... --grades ...`).
+- **Cách tổng hợp lại:** điền cột `score_reviewed` trong `ai-rag-eval.grades.csv`, rồi chạy lệnh tổng hợp ở mục 1.
 - **Ba câu điểm 1:**
   - r14: ý "xác nhận sau thanh toán" chỉ suy ra ngầm từ đoạn được trích.
   - r18: áp câu "đơn không được khôi phục" của trường hợp tiền về muộn cho mọi đơn quá hạn.

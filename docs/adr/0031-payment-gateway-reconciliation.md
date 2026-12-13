@@ -2,6 +2,7 @@
 
 - **Trạng thái:** Đã chấp nhận — chủ dự án cho phép tự quyết các chính sách bên dưới (phiên `feat/payment-gateway-reconcile`, 2026-12-11).
 - **Liên quan:** ADR-0005, ADR-0009, ADR-0020; `architecture-v2.md` mục "Reconciliation". Không đổi `event-contracts`.
+- **Sửa đổi:** ADR-0036 thay cách xử lý `NOT_FOUND_AT_GATEWAY` của payment đã quá hạn (mục 5).
 
 ## Bối cảnh
 

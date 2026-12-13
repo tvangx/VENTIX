@@ -255,7 +255,7 @@ describe("mock payment gateway (ADR-0035)", () => {
     ]);
   });
 
-  it("an abandoned link that the gateway never saw is reported once it has expired", async () => {
+  it("an abandoned link that the gateway never saw is closed once expired past the grace", async () => {
     const p = await checkout();
     await f.repo.pool.query(
       "UPDATE payments SET created_at=now()-interval '2 hour',expires_at=now()-interval '1 hour',last_reconciled_at=NULL WHERE id=$1",
@@ -263,9 +263,20 @@ describe("mock payment gateway (ADR-0035)", () => {
     );
     await reconcile();
     expect(await discrepancies(p.id)).toEqual([
-      expect.objectContaining({ kind: "NOT_FOUND_AT_GATEWAY", resolution: "OPEN" }),
+      expect.objectContaining({ kind: "NOT_FOUND_AT_GATEWAY", resolution: "APPLIED" }),
     ]);
-    expect(await state(p.id)).toBe("PENDING");
+    expect(await state(p.id)).toBe("EXPIRED");
+  });
+
+  it("an opened page left undecided past the grace is closed on the gateway's PENDING answer", async () => {
+    const p = await checkout();
+    await request(f.app.getHttpServer()).get(gatewayPath(p.url)).expect(200);
+    await f.repo.pool.query(
+      "UPDATE payments SET created_at=now()-interval '2 hour',expires_at=now()-interval '1 hour',last_reconciled_at=NULL WHERE id=$1",
+      [p.id],
+    );
+    expect(await reconcile()).toMatchObject({ scanned: 1, matched: 1, mismatched: 0 });
+    expect(await state(p.id)).toBe("EXPIRED");
   });
 
   it("an opened but undecided page is a PENDING answer from the gateway (matched)", async () => {

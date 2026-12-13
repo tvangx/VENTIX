@@ -1,0 +1,29 @@
+@startuml
+!include _style.puml
+
+start
+
+fork
+  :Thông tin sự kiện, vật phẩm\n(tên, địa điểm, thể loại, nghệ sĩ, mô tả);
+  :Chuẩn hóa Unicode NFC, chữ thường,\ntách âm tiết (unigram + bigram),\nTF-IDF (sublinear TF + smoothed IDF + L2)\nvà vector nhúng 768 chiều (gemini-embedding-2);
+  :Tính độ tương đồng nội dung\ncontent = 0,5·cos_TFIDF + 0,5·cos_embed\n(thiếu vector nhúng thì chỉ dùng TF-IDF);
+fork again
+  :Lịch sử đơn hàng đã xác nhận\n(OrderConfirmed qua Kafka Inbox);
+  :Đếm người dùng phân biệt mua chung\ntừng cặp đối tượng (n_ab, n_a, n_b);
+  :Tính điểm đồng mua Ochiai\ncooccur = n_ab / sqrt(n_a · n_b);
+fork again
+  :Tương tác trong cửa sổ 30 ngày\n(PURCHASE=3, CLICK=2, VIEW=1);
+  :Tính độ thịnh hành suy giảm theo thời gian\nchu kỳ bán rã 72 giờ;
+  :Chuẩn hóa về [0, 1]\ntheo giá trị lớn nhất;
+end fork
+
+:Tổ hợp điểm gợi ý lai\nscore = α·content + β·cooccur + γ·popularity\n(mặc định α=0,6; β=0,3; γ=0,1);
+
+:Lọc sự kiện ẩn, đã hủy, đã bắt đầu\nhoặc hết đợt bán cuối;\nưu tiên vật phẩm còn tồn kho;
+
+:Suy luận 8 thể loại (luật từ khóa + tâm cụm)\nvà lưu tối đa 20 hàng xóm điểm cao nhất\nvào bảng item_neighbors (chu kỳ nền 600 giây);
+
+:API gợi ý đọc trực tiếp kết quả tính sẵn\n(dự phòng cold start: thể loại -> thịnh hành -> sắp diễn ra);
+
+stop
+@enduml

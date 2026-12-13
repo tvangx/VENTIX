@@ -152,6 +152,8 @@ describe("T-401 durable refunds", () => {
       await repo.finish(claim!, { status: "SUCCEEDED", providerRefundId: "stale-worker" }),
     ).toBeUndefined();
   });
+  const dbNow = async () =>
+    (await f.repo.pool.query<{ n: Date }>("SELECT clock_timestamp() AS n")).rows[0].n;
   it("retries only proven non-execution, respects exponential jitter bounds and reaches NEEDS_MANUAL", async () => {
     const s = await pending(),
       repo = f.app.get(RefundRepository);
@@ -162,7 +164,9 @@ describe("T-401 durable refunds", () => {
       .mockResolvedValueOnce({ status: "NOT_PERFORMED", code: "MOCK_NOT_PERFORMED" })
       .mockImplementation(original);
     for (let attempt = 1; attempt <= 3; attempt++) {
-      const started = Date.now();
+      // next_attempt_at do DB ghi (clock_timestamp()), nên mọi mốc so sánh phải lấy từ đồng hồ DB;
+      // Date.now() của máy chạy test lệch/trôi so với VM Docker Desktop nên làm test chập chờn.
+      const started = (await dbNow()).getTime();
       await f.app.get(RefundWorker).tick();
       const row = await refundRow(s.refundId);
       expect(row.attempts).toBe(attempt);
@@ -170,8 +174,9 @@ describe("T-401 durable refunds", () => {
         expect(row.status).toBe("PENDING");
         expect(row.sent_at).toBeNull();
         const min = f.env.REFUND_BACKOFF_MS * 2 ** (attempt - 1) * 0.5;
+        const finished = (await dbNow()).getTime();
         expect(row.next_attempt_at!.getTime() - started).toBeGreaterThanOrEqual(min - 10);
-        expect(row.next_attempt_at!.getTime() - Date.now()).toBeLessThanOrEqual(min * 2 + 100);
+        expect(row.next_attempt_at!.getTime() - finished).toBeLessThanOrEqual(min * 2 + 100);
         expect(await repo.claim()).toBeUndefined();
         await f.repo.pool.query(
           "UPDATE refunds SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE id=$1",

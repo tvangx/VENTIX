@@ -187,6 +187,10 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - ../kong/kong.prod.yml:/kong/kong.prod.yml:ro
+    # Socket cũ sót lại sau khi Kong chết đột ngột làm nginx không bind được (crash-loop).
+    # Entrypoint của image chỉ dọn socket ở gốc prefix, nên để sockets/ trên tmpfs.
+    tmpfs:
+      - /usr/local/kong/sockets:mode=1777
     healthcheck:
       test: ["CMD", "kong", "health"]
       interval: 10s
