@@ -1,6 +1,6 @@
 # ADR-0037: NFT vé trên Polygon Amoy ở mức cơ bản (giữ hộ, chỉ nền tảng được chuyển)
 
-- **Trạng thái:** Đề xuất. Người giao việc yêu cầu mức áp dụng **cơ bản** (mint và link explorer); duyệt cùng PR.
+- **Trạng thái:** Đã chấp nhận (người giao việc xác nhận ngày 2026-12-13; mức áp dụng **cơ bản**: mint và link explorer).
 - **Ngày:** 2026-12-13
 - **Người quyết định:** người giao việc; Tuấn, Sơn, Vũ (review PR)
 
