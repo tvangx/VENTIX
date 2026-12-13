@@ -1,6 +1,7 @@
 import type { components as EventSchemas } from "@/lib/api/generated/event";
 import type { components as IdentitySchemas } from "@/lib/api/generated/identity";
 import type { components as TicketSchemas } from "@/lib/api/generated/ticket";
+import type { DeskPickup } from "@/lib/merch/pickups";
 
 type Token = IdentitySchemas["schemas"]["AccessTokenDto"];
 type Me = IdentitySchemas["schemas"]["MeDto"];
@@ -92,13 +93,33 @@ export async function listGates(): Promise<Gate[]> {
   );
   return Promise.all(
     items.map(async (gate) => {
-      const event = await call<EventSchemas["schemas"]["CatalogDetail"]>(
-        "GET",
-        `/event/v1/events/${gate.event_id}`,
-      ).catch(() => null);
-      return { ...gate, event_title: event?.title ?? "Sự kiện" };
+      return { ...gate, event_title: (await eventTitle(gate.event_id)) ?? "Sự kiện" };
     }),
   );
+}
+
+async function eventTitle(eventId: string): Promise<string | undefined> {
+  const event = await call<EventSchemas["schemas"]["CatalogDetail"]>(
+    "GET",
+    `/event/v1/events/${eventId}`,
+  ).catch(() => null);
+  return event?.title;
+}
+
+async function withEventTitle(pickup: DeskPickup): Promise<DeskPickup> {
+  return { ...pickup, event_title: await eventTitle(pickup.event_id) };
+}
+
+/** Các món của đơn merch theo mã nhận hàng của khách. */
+export async function lookupPickup(code: string): Promise<DeskPickup> {
+  const path = "/merch/v1/pickup-desk/lookup";
+  return withEventTitle(await call<DeskPickup>("POST", path, await staffToken(), { code }));
+}
+
+/** Đánh dấu đã phát cả đơn; gửi lại cùng `key` thì nhận lại kết quả cũ. */
+export async function handOverPickup(code: string, key: string): Promise<DeskPickup> {
+  const path = "/merch/v1/pickup-desk/hand-over";
+  return withEventTitle(await call<DeskPickup>("POST", path, await staffToken(), { code }, key));
 }
 
 export async function requestPackage(gateId: string, publicKeyPem: string) {

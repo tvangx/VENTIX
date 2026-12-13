@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Camera } from "@/components/scan/camera";
 import { Button } from "@/components/ui/button";
 import { ApiError, fetchRevocations } from "../lib/api";
 import { checkIn } from "../lib/check-in";
@@ -7,7 +8,6 @@ import { applyRevocations, checkInLive } from "../lib/online";
 import { downloadPackage, serverNow, type TicketPackage } from "../lib/ticket-package";
 import type { Scans } from "../lib/use-scans";
 import type { Session, Vault } from "../lib/vault";
-import { Camera } from "./camera";
 import { ErrorText, Screen, Title } from "./layout";
 import { ScanResult } from "./scan-result";
 import { SignInForm } from "./sign-in-page";
@@ -98,12 +98,14 @@ export function ScanPage({
   session,
   scans,
   onChangeGate,
+  onChangeTask,
   onSignOut,
 }: {
   vault: Vault;
   session: Session;
   scans: Scans;
   onChangeGate: () => void;
+  onChangeTask: () => void;
   onSignOut: () => void;
 }) {
   const { gate } = session;
@@ -209,12 +211,15 @@ export function ScanPage({
         </>
       )}
       <ErrorText error={online ? download.error : null} />
-      <div className="mt-auto grid grid-cols-3 gap-2">
+      <div className="mt-auto grid grid-cols-2 gap-2">
         <Button type="button" className="px-3" onClick={() => setShowSync(true)}>
           {scans.conflicts.length > 0 ? `Cần xử lý · ${scans.conflicts.length}` : "Đồng bộ"}
         </Button>
         <Button type="button" variant="outline" className="px-3" onClick={onChangeGate}>
           Đổi cổng
+        </Button>
+        <Button type="button" variant="outline" className="px-3" onClick={onChangeTask}>
+          Đổi chức năng
         </Button>
         <Button type="button" variant="outline" className="px-3" onClick={onSignOut}>
           Đăng xuất

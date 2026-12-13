@@ -18,13 +18,15 @@ import { Pool } from "pg";
 import { ENV, LOGGER } from "../app.tokens";
 import type { Env } from "../config/env.schema";
 import { MetricsService } from "../metrics/metrics";
+import { handlePickup } from "./pickup.handler";
 import { handleOrder } from "./stock.handler";
 
-/** Nhận sự kiện đơn hàng từ booking và phát kết quả giữ kho. */
+/** Nhận sự kiện đơn hàng từ booking, phát kết quả giữ kho và tạo mã nhận merch. */
 @Injectable()
 export class StockWorker implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private pool?: Pool;
   private consumer?: InboxConsumer;
+  private pickups?: InboxConsumer;
   private relay?: OutboxRelay;
 
   constructor(
@@ -53,6 +55,17 @@ export class StockWorker implements OnApplicationBootstrap, BeforeApplicationShu
       logger: this.logger,
       handler: handleOrder,
     });
+    // Group riêng, đọc từ đầu topic: đơn đã thanh toán trước khi có tính năng này cũng có mã nhận hàng,
+    // và lỗi tạo mã không chặn việc giữ kho.
+    this.pickups = createInboxConsumer({
+      kafka,
+      db,
+      groupId: "merch-pickup-v1",
+      consumerName: "merch-pickup-v1",
+      topics: [Topics.BOOKING_ORDERS, Topics.PAYMENT_EVENTS],
+      logger: this.logger,
+      handler: handlePickup,
+    });
     this.relay = new OutboxRelay({
       kafka,
       db,
@@ -61,6 +74,7 @@ export class StockWorker implements OnApplicationBootstrap, BeforeApplicationShu
     });
     try {
       await this.consumer.start();
+      await this.pickups.start();
       await this.relay.start();
     } catch (error) {
       await this.beforeApplicationShutdown();
@@ -69,7 +83,7 @@ export class StockWorker implements OnApplicationBootstrap, BeforeApplicationShu
   }
 
   async beforeApplicationShutdown(): Promise<void> {
-    await Promise.allSettled([this.consumer?.stop(), this.relay?.stop()]);
+    await Promise.allSettled([this.consumer?.stop(), this.pickups?.stop(), this.relay?.stop()]);
     await this.pool?.end();
     this.pool = undefined;
   }

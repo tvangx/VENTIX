@@ -22,6 +22,8 @@ export const envSchema = z
     INTERNAL_API_KEY: z.string().min(16).optional(),
     /** event-service gọi thẳng (không qua Kong) để xác minh sự kiện thuộc Organizer. */
     EVENT_INTERNAL_URL: z.string().url().default("http://localhost:3002"),
+    /** ticket-service gọi thẳng để biết nhân viên được phân công sự kiện nào (quầy phát merch). */
+    TICKET_INTERNAL_URL: z.string().url().default("http://localhost:3005"),
     // Kho ảnh sản phẩm: MinIO qua giao thức S3, cùng tên biến với event.
     MINIO_ENDPOINT: z.string().url().default("http://localhost:9000"),
     /** Địa chỉ MinIO mà trình duyệt gọi được, chỉ dùng để ký URL; bỏ trống → MINIO_ENDPOINT. */

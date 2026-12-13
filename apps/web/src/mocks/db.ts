@@ -151,6 +151,11 @@ type SeatListener = (deltas: SeatDelta[]) => void;
 
 export type MockProduct = MerchSchemas["schemas"]["ProductResponse"];
 export type MockSku = MerchSchemas["schemas"]["SkuResponse"];
+export type MockPickup = MerchSchemas["schemas"]["MyPickupResponse"] & {
+  user_id: string;
+  organizer_id: string;
+  handover_key?: string;
+};
 
 interface MockState {
   users: Map<string, MockUser>;
@@ -187,6 +192,8 @@ interface MockState {
   audit: AuditRow[];
   /** Sản phẩm và kho của merch-service. */
   merch: { products: MockProduct[]; skus: MockSku[]; combos: MockCombo[] };
+  /** Mã nhận merch tại quầy của các đơn đã thanh toán. */
+  pickups: MockPickup[];
   /** API organizer của event-service (V-203). */
   organizer: OrganizerMockState;
   /** Quyết toán (T-406): tài khoản ngân hàng, đợt payout, đối soát, công nợ. */
@@ -467,6 +474,7 @@ function initialState(): MockState {
     phoneChallenges: new Map(),
     tickets: [],
     listings: [],
+    pickups: [],
     resaleOrders: new Map(),
     queues: new Map(),
     admissions: new Map(),

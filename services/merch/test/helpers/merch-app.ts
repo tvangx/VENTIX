@@ -12,13 +12,23 @@ import { testDatabase } from "./database";
 export const PRODUCTS = "/v1/organizer/products";
 export const CATEGORY = "40000000-0000-4000-8000-000000000001";
 
-/** event-service giả: trả sự kiện khi `organizer_id` trong token là chủ, ngược lại 404. */
+/**
+ * event-service giả: trả sự kiện khi `organizer_id` trong token là chủ, ngược lại 404. Kiêm ticket-service
+ * giả: `gates/me` trả sự kiện mà nhân viên (`sub`) được phân công.
+ */
 async function startFakeEvents() {
   const owners = new Map<string, string>();
+  const assigned = new Map<string, string[]>();
   const state = { status: null as number | null };
   const server = createServer((req, res) => {
     const id = /^\/v1\/organizer\/events\/([0-9a-f-]+)$/.exec(req.url ?? "")?.[1] ?? "";
     const claims = decodeJwt((req.headers.authorization ?? "").replace("Bearer ", ""));
+    if (req.url?.startsWith("/v1/gates/me")) {
+      const items = (assigned.get(claims.sub ?? "") ?? []).map((event_id) => ({ event_id }));
+      res.writeHead(state.status ?? 200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ items, next_cursor: null }));
+      return;
+    }
     const owned = owners.has(id) && owners.get(id) === claims.organizer_id;
     res.writeHead(state.status ?? (owned ? 200 : 404), { "Content-Type": "application/json" });
     res.end(JSON.stringify({ id }));
@@ -26,6 +36,7 @@ async function startFakeEvents() {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
     owners,
+    assigned,
     state,
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
@@ -40,6 +51,7 @@ export async function merchApp(extraEnv: Record<string, string> = {}) {
     NODE_ENV: "test",
     DATABASE_URL: db.url,
     EVENT_INTERNAL_URL: events.url,
+    TICKET_INTERNAL_URL: events.url,
     AUTH_ISSUER: "https://identity.test",
     AUTH_AUDIENCE: "ticketing-api",
     AUTH_PUBLIC_KEY_PEM: await exportSPKI(publicKey),
@@ -49,10 +61,10 @@ export async function merchApp(extraEnv: Record<string, string> = {}) {
   await app.listen(0, "127.0.0.1");
   const http = request(await app.getUrl());
 
-  const token = (organizerId?: string, roles = ["ORGANIZER"]) =>
+  const token = (organizerId?: string, roles = ["ORGANIZER"], userId: string = randomUUID()) =>
     new SignJWT({ roles, organizer_id: organizerId })
       .setProtectedHeader({ alg: "RS256" })
-      .setSubject(randomUUID())
+      .setSubject(userId)
       .setIssuer(env.AUTH_ISSUER)
       .setAudience(env.AUTH_AUDIENCE)
       .setExpirationTime("5m")

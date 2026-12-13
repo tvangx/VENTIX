@@ -1,3 +1,4 @@
+import { isPickupQr } from "@/lib/merch/pickups";
 import { fromBase64, serverNow, type TicketPackage } from "./ticket-package";
 import type { Vault } from "./vault";
 
@@ -45,7 +46,12 @@ export async function checkIn(
     return { status: "INVALID", reason: "Gói vé đã hết hạn. Kết nối mạng để tải lại." };
   }
   const qr = parseQr(text);
-  if (!qr) return { status: "INVALID", reason: "Đây không phải mã vé VENTIX." };
+  if (!qr) {
+    const reason = isPickupQr(text)
+      ? 'Đây là QR nhận merch, dùng ở quầy merch. Nhờ khách mở QR vé trong "Vé của tôi".'
+      : "Đây không phải mã vé VENTIX.";
+    return { status: "INVALID", reason };
+  }
 
   const used = await vault.findScan(qr.ticket_id);
   if (used) return { status: "USED", at: used.scanned_at };

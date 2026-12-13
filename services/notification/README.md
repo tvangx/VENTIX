@@ -46,6 +46,7 @@ Consumer `notification-v1` đọc `booking.orders`, `ticket.events` và `resale.
 | `ResalePayoutRejected` (payout bị Admin từ chối, không nêu lý do, ADR-0025)                  | có    | có       |
 | `ResalePayoutPaid` (người bán nhận tiền bán vé, ADR-0025)                                    | có    | có       |
 
+- Email "Thanh toán thành công" kèm biên nhận (các món, tiền vé, tiền merch, tổng tiền), không phải hóa đơn VAT. Sự kiện đơn hàng chỉ có mã món nên tên được lấy lúc gửi từ API công khai của event và merch (`EVENT_INTERNAL_URL`, `MERCH_INTERNAL_URL`); không lấy được thì email vẫn gửi với tên chung "Vé", "Merch".
 - `dedupe_key` gồm loại thông báo, mã đơn và kênh: đơn nhiều vé hay sự kiện phát lại vẫn chỉ ra một email.
 - Email lỗi được gửi lại tối đa 5 lần. Email của sự kiện quá một ngày bị bỏ.
 - Sự kiện chỉ có `user_id`. Email được lấy từ `GET /v1/auth/me` của identity, bằng token của khách khi họ mở web.

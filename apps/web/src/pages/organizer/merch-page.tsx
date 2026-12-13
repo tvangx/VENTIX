@@ -31,6 +31,7 @@ import { QueryState } from "../admin/admin-layout";
 import { CombosPanel } from "./combos-panel";
 import { EventScope } from "./event-scope";
 import { useOrganizer } from "./organizer-context";
+import { PickupDeskPanel } from "./pickup-desk-panel";
 import { groupThousands } from "@/lib/organizer/forms";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/form-fields";
 import { PagedList } from "@/components/ui/paged-list";
@@ -49,6 +50,7 @@ export function OrganizerMerchPage() {
     >
       {(event) => (
         <>
+          <PickupDeskPanel key={`pickup-${event.id}`} eventId={event.id} />
           <Products key={event.id} eventId={event.id} />
           <CombosPanel key={`combos-${event.id}`} eventId={event.id} />
         </>

@@ -4,12 +4,14 @@ import { Link } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { StageBeams } from "@/components/brand/stage-beams";
+import { PickupPass } from "@/components/merch/pickup-pass";
 import { Button } from "@/components/ui/button";
 import { CarouselNav, SlideTrack } from "@/components/ui/carousel-nav";
 import { PagedList } from "@/components/ui/paged-list";
 import { formatDateTime, formatDayMonth, mapsUrl } from "@/lib/catalog/format";
 import { eventDetailOptions, useNow } from "@/lib/catalog/queries";
 import type { CatalogDetail } from "@/lib/catalog/sale";
+import { useMyPickups } from "@/lib/merch/pickups";
 import {
   bundleTickets,
   calendarUrl,
@@ -114,6 +116,8 @@ export function TicketsPage() {
         </div>
       </section>
 
+      <MerchPickups />
+
       {!loading && others.length > 0 ? (
         <section className="mx-auto flex max-w-page flex-col gap-7 px-4 py-12 md:px-8 md:py-20 xl:px-16">
           <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
@@ -145,6 +149,63 @@ export function TicketsPage() {
         </section>
       ) : null}
     </div>
+  );
+}
+
+/** Merch đã mua, chưa nhận xếp trước. Người chỉ mua merch cũng thấy dù không có vé nào. */
+function MerchPickups() {
+  const pickups = useMyPickups();
+  const eventIds = [...new Set((pickups.data ?? []).map((pickup) => pickup.event_id))];
+  const events = useQueries({ queries: eventIds.map(eventDetailOptions) });
+  if (pickups.isError && !pickups.data) {
+    return (
+      <div className="mx-auto max-w-page px-4 pt-12 md:px-8 xl:px-16">
+        <Alert
+          action={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void pickups.refetch()}
+            >
+              Thử lại
+            </Button>
+          }
+        >
+          Chưa tải được merch cần nhận.
+        </Alert>
+      </div>
+    );
+  }
+  if (!pickups.data?.length) return null;
+  const waiting = pickups.data.filter((pickup) => pickup.status === "PENDING");
+  const closed = pickups.data.filter((pickup) => pickup.status !== "PENDING");
+  return (
+    <section
+      aria-labelledby="merch-pickups"
+      className="mx-auto flex max-w-page flex-col gap-7 px-4 pt-12 md:px-8 md:pt-20 xl:px-16"
+    >
+      <h2
+        id="merch-pickups"
+        className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[2.5rem]"
+      >
+        Merch <span className="font-serif font-medium text-emphasis italic">cần nhận</span>
+      </h2>
+      <PagedList items={[...waiting, ...closed]} label="merch cần nhận">
+        {(visible) => (
+          <ul className="m-0 grid list-none items-start gap-5 p-0 md:grid-cols-2 md:gap-7 lg:grid-cols-3">
+            {visible.map((pickup) => (
+              <li key={pickup.id}>
+                <PickupPass
+                  pickup={pickup}
+                  eventTitle={events[eventIds.indexOf(pickup.event_id)]?.data?.title}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </PagedList>
+    </section>
   );
 }
 
