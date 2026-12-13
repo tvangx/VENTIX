@@ -2030,7 +2030,7 @@
           "provider": {
             "type": "string",
             "nullable": true,
-            "enum": ["MOCK"]
+            "enum": ["MOCK", "AMOY"]
           },
           "token_id": {
             "type": "string",
@@ -2040,9 +2040,14 @@
             "type": "string",
             "nullable": true,
             "description": "NULL for MOCK. No on-chain transaction is fabricated."
+          },
+          "explorer_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Explorer link of the mint transaction."
           }
         },
-        "required": ["status", "provider", "token_id", "tx_hash"]
+        "required": ["status", "provider", "token_id", "tx_hash", "explorer_url"]
       },
       "PublicTicketDto": {
         "type": "object",

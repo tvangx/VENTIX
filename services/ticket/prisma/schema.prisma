@@ -264,6 +264,9 @@ model NftMint {
   txHash          String?   @map("tx_hash")
   metadataUri     String?   @map("metadata_uri")
   mockReference   String?   @map("mock_reference")
+  chainId         Int?      @map("chain_id")
+  contractAddress String?   @map("contract_address")
+  holderAddress   String?   @map("holder_address")
   lastError       String?   @map("last_error")
   version         Int       @default(1)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz

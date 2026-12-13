@@ -33,3 +33,20 @@ Partial index phục vụ PENDING theo next_attempt_at và MINTING theo lease_un
 - [Hardhat](https://hardhat.org/docs/getting-started): nhánh Hardhat hiện hành cần đánh giá tương thích toolchain Node 20/CommonJS của repo trước khi thêm dependency; không cài toolchain vào service chỉ để tạo scaffold chưa kiểm chứng.
 
 Chọn MockMinter theo fallback của plan và chỉ dẫn user khi thiếu điều kiện testnet, không cần chờ đủ hai ngày. Không triển khai Solidity/Pinata adapter nửa vời; phần on-chain thực tế chưa chạy. Trước khi bổ sung phải chốt wallet/custody, quyền mint/transfer, idempotency on-chain, receipt/reorg/reconciliation và migration provider/result. Không suy từ mock rằng retry RPC có tính exactly-once.
+
+## NFT thật trên Polygon Amoy (ADR-0037, mức cơ bản)
+
+`NFT_PROVIDER=AMOY` (cùng `NFT_WORKER_ENABLED=true` và đủ biến trong `services/ticket/.env.example`) thay MockMinter bằng `EvmMinter`; `MOCK` vẫn là mặc định. Contract `VentixTicket` ở `packages/nft-contracts`.
+
+```
+TicketIssued ──► nft_mints PENDING ──► worker: ownerOf(token)? ──không──► upload metadata (Pinata) ► mint ► ghi tx_hash ► chờ 1 xác nhận ──► MINTED
+                                                   └──có──► nhận lại token, tìm tx_hash qua sự kiện Transfer ──► MINTED
+```
+
+- **Token và chủ:** `tokenId = keccak256("ventix:ticket:<uuid>")`; chủ là địa chỉ giữ hộ `HMAC(NFT_HOLDER_SECRET, user:ticket)`, không có khóa riêng. Contract chỉ cho `PLATFORM_ROLE` mint/chuyển.
+- **Idempotent:** token đã tồn tại thì không mint lại. Hash ghi vào `nft_mints.tx_hash` ngay sau khi phát; lần thử lại còn thấy giao dịch đó đang chờ thì hoãn.
+- **Lỗi:** RPC/IPFS lỗi, sai chain, ví thiếu quyền, phí vượt trần, đang chờ → `DeferError`: hoãn và hoàn lại lượt thử (`last_error` ghi mã). Revert contract và Pinata 4xx tiêu `attempts`; hết lượt thì `FAILED`. Vé, secret và check-in không đổi trong mọi trường hợp.
+- **Lộ ra công khai:** `tokenURI` trỏ tới JSON IPFS (tên chung, `event_id`); chuỗi chứa token và địa chỉ giữ hộ. Không có mã vé, chủ vé, QR, secret.
+- **Tra cứu:** `GET /v1/public/tickets/{id}` trả thêm `nft.explorer_url` (giao dịch mint); trang `/v1/verify` và `/verify/:id` của web hiển thị liên kết.
+- **Dữ liệu:** migration `20261213000000_nft_chain_sync` thêm `chain_id`, `contract_address`, `holder_address` vào `nft_mints` và nới CHECK cho `provider='AMOY'`.
+- **Chưa làm:** chuyển NFT khi bán lại, thu hồi khi hoàn tiền/hủy, chờ finality/reorg, thay phí giao dịch kẹt. Contract đã có `platformTransfer`/`revoke`; bản cài đầy đủ nằm ở commit `d2461b2`.

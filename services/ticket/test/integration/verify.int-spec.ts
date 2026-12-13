@@ -29,7 +29,13 @@ describe("S-503 public ticket verification", () => {
       ticket_id: ticketId,
       status: "ACTIVE",
       active: true,
-      nft: { status: "NOT_REQUESTED", provider: null, token_id: null, tx_hash: null },
+      nft: {
+        status: "NOT_REQUESTED",
+        provider: null,
+        token_id: null,
+        tx_hash: null,
+        explorer_url: null,
+      },
     });
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["x-robots-tag"]).toContain("noindex");
@@ -46,6 +52,29 @@ describe("S-503 public ticket verification", () => {
       expect(response.body.active).toBe(false);
     },
   );
+  it("links an AMOY mint to the explorer on the API and the public page", async () => {
+    const hash = `0x${"a".repeat(64)}`;
+    await context.repo.pool.query(
+      `INSERT INTO nft_mints (id,ticket_id,event_id,fingerprint,source_message_id,trace_id,status,provider,
+       token_id,tx_hash,metadata_uri,chain_id,contract_address)
+       SELECT gen_random_uuid(),id,event_id,repeat('f',64),gen_random_uuid(),'t','MINTED','AMOY','7',$2,
+       'ipfs://bafytest',80002,'0x0000000000000000000000000000000000000001' FROM tickets WHERE id=$1`,
+      [ticketId, hash],
+    );
+    try {
+      const url = `https://amoy.polygonscan.com/tx/${hash}`;
+      const api = await request(context.app.getHttpServer())
+        .get(`/v1/public/tickets/${ticketId}`)
+        .expect(200);
+      expect(api.body.nft).toMatchObject({ provider: "AMOY", tx_hash: hash, explorer_url: url });
+      const page = await request(context.app.getHttpServer())
+        .get(`/v1/verify?ticket_id=${ticketId}`)
+        .expect(200);
+      expect(page.text).toContain(`href="${url}"`);
+    } finally {
+      await context.repo.pool.query("DELETE FROM nft_mints WHERE ticket_id=$1", [ticketId]);
+    }
+  });
   it("distinguishes mocked mint from a blockchain transaction", async () => {
     const { message } = await issuedTicket(context);
     await nftInbox(context).deliver(message);

@@ -196,7 +196,7 @@ describe("S-502 durable NFT queue", () => {
     const old = await repo.claim(options);
     expect(old).not.toBeNull();
     const result = await new MockMinter().mint(
-      mintRequest(message.data.ticket_id, message.data.event_id),
+      mintRequest(message.data.ticket_id, message.data.event_id, message.data.owner_user_id),
       new AbortController().signal,
     );
     await context.repo.pool.query("UPDATE nft_mints SET lease_until=now()-interval '1 second'");
@@ -205,7 +205,7 @@ describe("S-502 durable NFT queue", () => {
     expect(await repo.complete(old!, result)).toBe(false);
     expect(await repo.fail(old!, options.maxAttempts, 100)).toBe(false);
     const replayResult = await new MockMinter().mint(
-      mintRequest(message.data.ticket_id, message.data.event_id),
+      mintRequest(message.data.ticket_id, message.data.event_id, message.data.owner_user_id),
       new AbortController().signal,
     );
     expect(replayResult).toEqual(result);

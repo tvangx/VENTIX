@@ -1,0 +1,19 @@
+{
+  "name": "@ticketing/nft-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ERC-721 ticket certificate (ADR-0037)",
+  "scripts": {
+    "build": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:amoy": "hardhat run scripts/deploy.js --network amoy"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-chai-matchers": "^2.1.0",
+    "@nomicfoundation/hardhat-ethers": "^3.1.0",
+    "@openzeppelin/contracts": "5.6.1",
+    "chai": "^4.5.0",
+    "ethers": "^6.17.0",
+    "hardhat": "2.28.6"
+  }
+}
