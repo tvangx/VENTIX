@@ -3,7 +3,7 @@ import { ApiProperty } from "@nestjs/swagger";
 export class PublicNftDto {
   @ApiProperty({ enum: ["NOT_REQUESTED", "PENDING", "MINTING", "MINTED", "FAILED"] })
   status!: string;
-  @ApiProperty({ type: String, nullable: true, enum: ["MOCK"] })
+  @ApiProperty({ type: String, nullable: true, enum: ["MOCK", "AMOY"] })
   provider!: string | null;
   @ApiProperty({ type: String, nullable: true })
   token_id!: string | null;
@@ -13,6 +13,13 @@ export class PublicNftDto {
     description: "NULL for MOCK. No on-chain transaction is fabricated.",
   })
   tx_hash!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "Explorer link of the latest finalized transaction (mint, transfer or revocation).",
+  })
+  explorer_url!: string | null;
 }
 
 export class PublicTicketDto {

@@ -120,6 +120,16 @@ function Result({ ticketId }: { ticketId: string }) {
             Giao dịch {ticket.data.nft.tx_hash}
           </span>
         ) : null}
+        {ticket.data.nft.explorer_url ? (
+          <a
+            href={ticket.data.nft.explorer_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block font-semibold text-emphasis underline"
+          >
+            Xem giao dịch trên Polygon Amoy (testnet)
+          </a>
+        ) : null}
       </p>
       {ticket.data.active ? (
         <Alert tone="info">

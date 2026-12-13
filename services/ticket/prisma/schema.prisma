@@ -53,6 +53,8 @@ model Ticket {
   freezes       TicketFreeze[]
   transfers     TicketTransfer[]
   nftMint       NftMint?
+  nftSync       NftSync?
+  nftChainTxs   NftChainTx[]
 
   @@unique([orderItemId, unitIndex], map: "uq_ticket_order_item_unit")
   @@index([orderId])
@@ -264,6 +266,9 @@ model NftMint {
   txHash          String?   @map("tx_hash")
   metadataUri     String?   @map("metadata_uri")
   mockReference   String?   @map("mock_reference")
+  chainId         Int?      @map("chain_id")
+  contractAddress String?   @map("contract_address")
+  holderAddress   String?   @map("holder_address")
   lastError       String?   @map("last_error")
   version         Int       @default(1)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -271,6 +276,43 @@ model NftMint {
   ticket          Ticket    @relation(fields: [ticketId], references: [id], onDelete: Restrict)
 
   @@map("nft_mints")
+}
+
+model NftSync {
+  ticketId       String    @id @map("ticket_id") @db.Uuid
+  traceId        String    @map("trace_id")
+  revision       Int       @default(1)
+  syncedRevision Int       @default(0) @map("synced_revision")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz
+  leaseUntil     DateTime? @map("lease_until") @db.Timestamptz
+  lastError      String?   @map("last_error")
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  ticket         Ticket    @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@map("nft_sync")
+}
+
+model NftChainTx {
+  id            String   @id @db.Uuid
+  ticketId      String   @map("ticket_id") @db.Uuid
+  kind          String
+  chainId       Int      @map("chain_id")
+  walletAddress String   @map("wallet_address")
+  nonce         Int
+  txHash        String   @unique(map: "uq_nft_tx_hash") @map("tx_hash")
+  rawTx         String   @map("raw_tx")
+  status        String   @default("SUBMITTED")
+  blockNumber   Int?     @map("block_number")
+  submittedAt   DateTime @default(now()) @map("submitted_at") @db.Timestamptz
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz
+  ticket        Ticket   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId], map: "ix_nft_tx_ticket")
+  @@map("nft_chain_txs")
 }
 
 model OutboxEvent {

@@ -29,7 +29,7 @@ describe("envSchema", () => {
       { NFT_POLL_MS: 0 },
       { NFT_TIMEOUT_MS: 30000, NFT_LEASE_MS: 30000 },
       { NFT_RETRY_BASE_MS: 1000, NFT_RETRY_MAX_MS: 100 },
-      { NFT_PROVIDER: "AMOY" },
+      { NFT_PROVIDER: "POLYGON" },
     ])
       expect(() => envSchema.parse({ ...base, ...invalid })).toThrow();
   });
@@ -107,5 +107,46 @@ describe("envSchema", () => {
         TICKET_ENCRYPTION_KEYS: "",
       }),
     ).toThrow(/TICKET_ACTIVE_KEY_ID/);
+  });
+});
+
+describe("ADR-0037 NFT provider configuration", () => {
+  const base = {
+    DATABASE_URL: "postgresql://ticket_user:x@localhost:5432/ticket_db",
+    AUTH_ISSUER: "https://identity.ticketing.local",
+    AUTH_AUDIENCE: "ticketing-api",
+    AUTH_JWKS_URI: "http://localhost:3001/.well-known/jwks.json",
+  };
+  const amoy = {
+    ...base,
+    NFT_PROVIDER: "AMOY",
+    NFT_WORKER_ENABLED: "true",
+    NFT_RPC_URL: "https://polygon-amoy.drpc.org",
+    NFT_CONTRACT_ADDRESS: `0x${"a".repeat(40)}`,
+    NFT_PRIVATE_KEY: `0x${"1".repeat(64)}`,
+    NFT_HOLDER_SECRET: "h".repeat(32),
+    PINATA_JWT: "j".repeat(32),
+  };
+
+  it("keeps MOCK as the default and accepts blank AMOY variables", () => {
+    const env = envSchema.parse({ ...base, NFT_PRIVATE_KEY: "", PINATA_JWT: "" });
+    expect(env.NFT_PROVIDER).toBe("MOCK");
+  });
+
+  it("requires every AMOY secret only when the worker is enabled", () => {
+    expect(envSchema.safeParse(amoy).success).toBe(true);
+    expect(envSchema.safeParse({ ...base, NFT_PROVIDER: "AMOY" }).success).toBe(true);
+    for (const key of [
+      "NFT_RPC_URL",
+      "NFT_CONTRACT_ADDRESS",
+      "NFT_PRIVATE_KEY",
+      "NFT_HOLDER_SECRET",
+      "PINATA_JWT",
+    ]) {
+      const result = envSchema.safeParse({ ...amoy, [key]: "" });
+      expect(result.success ? [] : result.error.issues.map((issue) => issue.path[0])).toEqual([
+        key,
+      ]);
+    }
   });
 });

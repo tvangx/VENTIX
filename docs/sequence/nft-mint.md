@@ -33,3 +33,21 @@ Partial index phục vụ PENDING theo next_attempt_at và MINTING theo lease_un
 - [Hardhat](https://hardhat.org/docs/getting-started): nhánh Hardhat hiện hành cần đánh giá tương thích toolchain Node 20/CommonJS của repo trước khi thêm dependency; không cài toolchain vào service chỉ để tạo scaffold chưa kiểm chứng.
 
 Chọn MockMinter theo fallback của plan và chỉ dẫn user khi thiếu điều kiện testnet, không cần chờ đủ hai ngày. Không triển khai Solidity/Pinata adapter nửa vời; phần on-chain thực tế chưa chạy. Trước khi bổ sung phải chốt wallet/custody, quyền mint/transfer, idempotency on-chain, receipt/reorg/reconciliation và migration provider/result. Không suy từ mock rằng retry RPC có tính exactly-once.
+
+## NFT thật trên Polygon Amoy (ADR-0037)
+
+`NFT_PROVIDER=AMOY` (cùng `NFT_WORKER_ENABLED=true` và đủ biến trong `services/ticket/.env.example`) thay MockMinter bằng `EvmMinter`; `MOCK` vẫn là mặc định. Contract `VentixTicket` ở `packages/nft-contracts`.
+
+```
+TicketIssued ──► nft_mints PENDING ──► mint (token = keccak("ventix:ticket:<uuid>"), holder = HMAC(user, ticket))
+TicketTransferred / TicketRevoked ──► nft_sync.revision+1 ──► worker so DB với chuỗi, gửi giao dịch còn thiếu
+```
+
+- **Hội tụ trạng thái:** `nft_sync` chỉ ghi "cần đối chiếu". Worker đọc chủ vé và trạng thái (REVOKED/REFUNDED) trong `tickets`, so với chuỗi ở block `finalized`, rồi gửi `mint`, `platformTransfer` hoặc `revoke`. Event trùng, đảo thứ tự hoặc bán lại liên tiếp cùng đi về một trạng thái cuối.
+- **Giao dịch:** ký, ghi vào `nft_chain_txs` (hash, nonce, raw), rồi mới phát. Index unique cho phép đúng một giao dịch đang bay mỗi ví nên các replica không đụng nonce. Lượt sau: có receipt ở block final → `CONFIRMED`/`REVERTED`; chưa có → phát lại bản đã ký; quá `NFT_TX_STUCK_MS` → ký lại cùng nonce với phí cao hơn (+25%, trần `NFT_MAX_FEE_GWEI`); nonce bị ví dùng ngoài sổ → `REPLACED`.
+- **Reorg:** chỉ tin block `finalized`; receipt biến mất trước đó thì phát lại cùng giao dịch.
+- **Lỗi:** RPC/IPFS lỗi, sai chain, thiếu quyền ví, phí vượt trần, đang chờ xác nhận → `DeferError`, hoãn và hoàn lại lượt thử (`last_error` ghi mã). Revert của contract và Pinata từ chối (4xx) tiêu `attempts`; hết lượt thì `FAILED` như S-502. Vé, secret và check-in không đổi trong mọi trường hợp.
+- **Thu hồi:** hoàn tiền/hủy sự kiện phát `TicketRevoked`; contract đặt cờ `revoked`, token vẫn tra được nhưng không chuyển được nữa.
+- **Lộ ra công khai:** `tokenURI` trỏ tới JSON trên IPFS (tên chung, `event_id`); chuỗi chứa token, địa chỉ giữ hộ và các giao dịch. Không có mã vé, chủ vé, QR, secret.
+- **Tra cứu:** `GET /v1/public/tickets/{id}` trả thêm `nft.explorer_url` (giao dịch final mới nhất); trang `/v1/verify` và `/verify/:id` của web hiển thị liên kết.
+- **Dữ liệu:** migration `20261213000000_nft_chain_sync` thêm `chain_id`, `contract_address`, `holder_address` vào `nft_mints`, nới CHECK cho `provider='AMOY'`, thêm `nft_sync`, `nft_chain_txs`.

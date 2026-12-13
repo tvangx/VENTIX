@@ -14,7 +14,13 @@ export const ticketHandlers = [
       ticket_id: ticket.id,
       status: ticket.status,
       active: ticket.status === "ACTIVE",
-      nft: { status: "NOT_REQUESTED", provider: null, token_id: null, tx_hash: null },
+      nft: {
+        status: "NOT_REQUESTED",
+        provider: null,
+        token_id: null,
+        tx_hash: null,
+        explorer_url: null,
+      },
     });
   }),
 

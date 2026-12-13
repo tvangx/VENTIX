@@ -2,10 +2,18 @@ import { Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { ParsedMessage, PermanentError, SqlExecutor } from "@ticketing/outbox-inbox";
 import { uuidv7 } from "uuidv7";
+import { NftRepository } from "./nft.repository";
 
 @Injectable()
 export class NftHandler {
+  constructor(private readonly repo: NftRepository) {}
+
   async handle(executor: SqlExecutor, message: ParsedMessage): Promise<void> {
+    if (message.type === "TicketTransferred" || message.type === "TicketRevoked") {
+      const traceId = message.trace_id ?? message.message_id;
+      await this.repo.requestSync(executor, message.data.ticket_id, traceId);
+      return;
+    }
     if (message.type !== "TicketIssued") return;
     const data = message.data;
     // Danh sách trường cố định: thứ tự key JSON không làm đổi business fingerprint.

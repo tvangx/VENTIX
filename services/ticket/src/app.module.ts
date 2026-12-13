@@ -32,6 +32,7 @@ import { FreezeRepository } from "./modules/freezes/freeze.repository";
 import { NftWorker } from "./modules/nft/nft-worker";
 import { NftHandler } from "./modules/nft/nft.handler";
 import { NftRepository } from "./modules/nft/nft.repository";
+import { NftTxRepository } from "./modules/nft/nft-tx.repository";
 import { VerifyController } from "./modules/verify/verify.controller";
 import { VerifyGuard } from "./modules/verify/verify.guard";
 import { VerifyRepository } from "./modules/verify/verify.repository";
@@ -98,6 +99,7 @@ export class AppModule implements NestModule {
         TicketWorker,
         NftHandler,
         NftRepository,
+        NftTxRepository,
         NftWorker,
         VerifyService,
         VerifyRepository,

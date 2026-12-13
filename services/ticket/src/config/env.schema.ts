@@ -45,7 +45,30 @@ export const envSchema = z
     TICKET_PACKAGE_TTL_SECONDS: z.coerce.number().int().min(60).max(1800).default(600),
     TICKET_PACKAGE_MAX_TICKETS: z.coerce.number().int().min(1).max(100000).default(10000),
     NFT_WORKER_ENABLED: z.enum(["true", "false"]).default("false"),
-    NFT_PROVIDER: z.literal("MOCK").default("MOCK"),
+    NFT_PROVIDER: z.enum(["MOCK", "AMOY"]).default("MOCK"),
+    NFT_RPC_URL: z.preprocess(blankAsUndefined, z.string().url().optional()),
+    NFT_CHAIN_ID: z.coerce.number().int().positive().default(80002),
+    NFT_CONTRACT_ADDRESS: z.preprocess(
+      blankAsUndefined,
+      z
+        .string()
+        .regex(/^0x[0-9a-fA-F]{40}$/)
+        .optional(),
+    ),
+    NFT_PRIVATE_KEY: z.preprocess(
+      blankAsUndefined,
+      z
+        .string()
+        .regex(/^0x[0-9a-fA-F]{64}$/)
+        .optional(),
+    ),
+    NFT_HOLDER_SECRET: z.preprocess(blankAsUndefined, z.string().min(32).optional()),
+    PINATA_JWT: z.preprocess(blankAsUndefined, z.string().min(16).optional()),
+    NFT_EXPLORER_URL: z.string().url().default("https://amoy.polygonscan.com"),
+    NFT_MIN_PRIORITY_FEE_GWEI: z.coerce.number().int().min(0).max(1000).default(30),
+    NFT_MAX_FEE_GWEI: z.coerce.number().int().min(1).max(10000).default(200),
+    NFT_PENDING_DELAY_MS: z.coerce.number().int().min(10).max(600000).default(5000),
+    NFT_TX_STUCK_MS: z.coerce.number().int().min(10).max(3600000).default(120000),
     NFT_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
     NFT_POLL_MS: z.coerce.number().int().min(10).max(60000).default(1000),
     NFT_TIMEOUT_MS: z.coerce.number().int().min(10).max(60000).default(10000),
@@ -73,6 +96,23 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     refineAuthEnv(env, ctx);
+    if (env.NFT_PROVIDER === "AMOY" && env.NFT_WORKER_ENABLED === "true") {
+      for (const key of [
+        "NFT_RPC_URL",
+        "NFT_CONTRACT_ADDRESS",
+        "NFT_PRIVATE_KEY",
+        "NFT_HOLDER_SECRET",
+        "PINATA_JWT",
+      ] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: "Required when NFT_PROVIDER=AMOY",
+          });
+        }
+      }
+    }
     if (env.NFT_LEASE_MS <= env.NFT_TIMEOUT_MS) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

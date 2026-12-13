@@ -2,15 +2,18 @@ import { createHash } from "node:crypto";
 
 export interface MintRequest {
   idempotencyKey: string;
+  ticketId: string;
+  ownerUserId: string;
   metadata: { name: string; ticket_id: string; event_id: string };
 }
 
 export interface MintResult {
-  provider: "MOCK";
+  provider: "MOCK" | "AMOY";
   tokenId: string;
-  txHash: null;
+  txHash: string | null;
   metadataUri: string;
-  mockReference: string;
+  mockReference: string | null;
+  chain?: { chainId: number; contractAddress: string; holderAddress: string };
 }
 
 /** Adapter phải trả lại cùng kết quả khi gọi lại key sau timeout/crash. */
@@ -18,14 +21,37 @@ export interface IMinter {
   mint(request: MintRequest, signal: AbortSignal): Promise<MintResult>;
 }
 
-export function mintRequest(ticketId: string, eventId: string): MintRequest {
+/** Trạng thái vé trong DB mà chứng nhận on-chain phải khớp. */
+export interface SyncRequest {
+  ticketId: string;
+  ownerUserId: string;
+  revoked: boolean;
+}
+
+export interface IChainSync {
+  sync(request: SyncRequest, signal: AbortSignal): Promise<void>;
+}
+
+/** Chưa làm được lúc này (đang chờ xác nhận, RPC/IPFS lỗi): thử lại mà không tiêu ngân sách attempts. */
+export class DeferError extends Error {
+  constructor(
+    readonly code: string,
+    readonly delayMs: number,
+  ) {
+    super(code);
+  }
+}
+
+export function mintRequest(ticketId: string, eventId: string, ownerUserId: string): MintRequest {
   return {
     idempotencyKey: `ticket:${ticketId}`,
+    ticketId,
+    ownerUserId,
     metadata: { name: "VENTIX ticket", ticket_id: ticketId, event_id: eventId },
   };
 }
 
-export class MockMinter implements IMinter {
+export class MockMinter implements IMinter, IChainSync {
   async mint(request: MintRequest, signal: AbortSignal): Promise<MintResult> {
     signal.throwIfAborted();
     const digest = createHash("sha256")
@@ -38,6 +64,10 @@ export class MockMinter implements IMinter {
       metadataUri: `mock://ticket/${request.metadata.ticket_id}`,
       mockReference: `mock:${digest}`,
     };
+  }
+
+  async sync(_request: SyncRequest, signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted();
   }
 }
 
