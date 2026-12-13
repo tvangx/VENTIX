@@ -11,7 +11,7 @@
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Các danh sách phải phân trang                   | `PagedList` cho danh sách đã tải đủ, `usePages` + `Pager` cho API cursor. Trang khám phá dạng lưới, merch, sàn bán lại, vé của tôi, thông báo, các trang ban tổ chức và quản trị không còn nút "Xem thêm" |
 | Doanh thu lọc ngày/tháng/quý/năm                | Bộ lọc ở trang Doanh thu của ban tổ chức, áp dụng cho tổng, xếp hạng sự kiện, biểu đồ và đơn gần đây                                                                                                      |
-| Bỏ đăng nhập Google                             | Gỡ nút, trang callback, khối liên kết Google, mock, câu báo lỗi và câu FAQ                                                                                                                                |
+| Bỏ đăng nhập Google                             | Gỡ nút, trang callback, khối liên kết Google, mock và câu báo lỗi (câu FAQ chưa sửa, xem dưới)                                                                                                            |
 | Trang staff                                     | Vũ chốt: trang soát vé là app mobile, giữ nguyên                                                                                                                                                          |
 | Xác thực số điện thoại một lần trước khi mua vé | Trang `/account/verify-phone`, chặn hàng chờ, giỏ vé, chọn ghế, mua trên sàn. Chạy với mock, sau cờ `VITE_PHONE_VERIFICATION` (mặc định tắt)                                                              |
 | Sàn bán lại 50%, ô giá có dấu chấm              | Hai cột bằng nhau từ 1024px; ô giá dùng `MoneyField`, kiểm giá trần                                                                                                                                       |
@@ -23,7 +23,7 @@
 - "Đơn gần đây" khi lọc chỉ xét 200 đơn mới nhất (trần của finance).
 - Endpoint Google trong identity vẫn còn. Tài khoản chỉ đăng nhập bằng Google (không có mật khẩu) không vào được web nữa.
 - Cờ xác thực SĐT chỉ chặn ở giao diện. Bật trên stack thật trước khi có API thì người dùng không mua được vé.
-- Kho tri thức của trợ lý AI đọc `faq.json`: cần nạp lại để trả lời đúng về Google; câu `r52` trong `eval-rag.jsonl` cần xem lại đáp án.
+- **Còn nợ:** câu FAQ về đăng nhập Google vẫn trả lời "Có" nên trợ lý AI trả lời sai. Sửa câu này phải sinh lại vector bằng `eval:fixture` (cần `GEMINI_API_KEY`), nếu không job `ai-eval` báo `FIXTURE_STALE`. Nhờ Tuấn chạy; sau đó nạp lại kho tri thức.
 
 ## Đề xuất API cho identity (Sơn duyệt)
 
