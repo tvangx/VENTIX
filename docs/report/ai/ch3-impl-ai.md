@@ -22,20 +22,20 @@ Phân hệ Trí tuệ nhân tạo tái sử dụng cùng hệ sinh thái TypeScr
 
 ### 3.3. Cài đặt các chức năng Trí tuệ nhân tạo
 
-Toàn bộ giao diện lập trình của `services/ai` được đặt sau tiền tố `/api/ai/v1` trên Kong Gateway (tổng cộng 17 điểm cuối nghiệp vụ cùng `/health/*` và `/metrics`). Bảng 3.2 tổng hợp danh sách điểm cuối, phân quyền và mục đích của từng nhóm chức năng.
+Toàn bộ giao diện lập trình của `services/ai` được đặt sau tiền tố `/api/ai/v1` trên Kong Gateway (tổng cộng 16 điểm cuối nghiệp vụ cùng `/health/*` và `/metrics`). Bảng 3.2 tổng hợp danh sách điểm cuối, phân quyền và mục đích của từng nhóm chức năng.
 
 **Bảng 3.2.** Tổng hợp các điểm cuối API của phân hệ Trí tuệ nhân tạo
 
-| Nhóm chức năng    | Phương thức và đường dẫn (`/api/ai/v1/...`)                                                      | Xác thực                | Chức năng chính                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------- |
-| Trạng thái        | `GET /status`                                                                                    | Công khai               | Báo trạng thái `AI_ENABLED`, nhà cung cấp, mô hình và trạng thái bộ ngắt mạch      |
-| Gợi ý và thể loại | `GET /recommendations/similar`, `/trending`, `/merch`, `/categories`, `/categories/:slug/events` | Công khai               | Đọc gợi ý tương tự, thịnh hành, vật phẩm liên quan và danh sách 8 thể loại         |
-| Gợi ý cá nhân     | `GET /recommendations/me`                                                                        | Bắt buộc JWT            | Gợi ý "Dành cho bạn" theo lịch sử riêng kèm lý do giải thích (`private, no-store`) |
-| Hành vi           | `POST /interactions`                                                                             | Công khai hoặc JWT      | Ghi lượt `VIEW`/`CLICK` (chống trùng 30 phút bằng khóa tư vấn)                     |
-| Tìm kiếm tự nhiên | `POST /search/parse`                                                                             | Công khai               | Tách câu tiếng Việt thành bộ lọc kiểm `zod.strict()`, gọi danh mục sự kiện         |
-| Hỏi đáp RAG       | `POST /chat`, `PUT /chat/messages/:message_id/feedback`                                          | Công khai hoặc JWT      | Hỏi đáp đa lượt, thông tin sự kiện, công cụ cá nhân A3 và chấm phản hồi 👍/👎      |
-| Quản trị KB       | `GET/PUT/DELETE /admin/kb/documents`, `POST /admin/kb/reindex`                                   | JWT vai trò `ADMIN`     | Thêm, sửa, lưu trữ tài liệu kho tri thức và lập lại chỉ mục vector                 |
-| Trợ giúp BTC      | `POST /organizer/description-draft`, `POST /organizer/events/:id/sales-summary`                  | JWT `ORGANIZER`/`ADMIN` | Sinh bản nháp mô tả và diễn đạt tóm tắt số liệu bán vé có kiểm khớp số             |
+| Nhóm chức năng    | Phương thức và đường dẫn (`/api/ai/v1/...`)                                                      | Xác thực                | Chức năng chính                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------ | ----------------------- | ----------------------------------------------------------------------------------- |
+| Trạng thái        | `GET /status`                                                                                    | Công khai               | Báo trạng thái `AI_ENABLED`, nhà cung cấp, mô hình và trạng thái bộ ngắt mạch       |
+| Gợi ý và thể loại | `GET /recommendations/similar`, `/trending`, `/merch`, `/categories`, `/categories/:slug/events` | Công khai               | Đọc gợi ý tương tự, thịnh hành, vật phẩm liên quan và danh sách 8 thể loại          |
+| Gợi ý cá nhân     | `GET /recommendations/me`                                                                        | Bắt buộc JWT            | Gợi ý "Dành cho bạn" theo lịch sử riêng kèm lý do giải thích (`private, no-store`)  |
+| Hành vi           | `POST /interactions`                                                                             | Công khai hoặc JWT      | Ghi lượt `VIEW`/`CLICK` (chống trùng 30 phút bằng khóa tư vấn)                      |
+| Tìm kiếm tự nhiên | `POST /search/parse`                                                                             | Công khai               | Tách câu tiếng Việt thành bộ lọc kiểm `zod.strict()`, gọi danh mục sự kiện          |
+| Hỏi đáp RAG       | `POST /chat`, `PUT /chat/messages/:message_id/feedback`                                          | Công khai hoặc JWT      | Hỏi đáp đa lượt, thông tin sự kiện, công cụ cá nhân A3 và chấm phản hồi 👍/👎       |
+| Quản trị KB       | `GET/PUT/DELETE /admin/kb/documents`, `POST /admin/kb/reindex`                                   | JWT vai trò `ADMIN`     | Thêm, sửa, lưu trữ tài liệu kho tri thức và lập lại chỉ mục vector                  |
+| Trợ giúp BTC      | `POST /organizer/description-draft`                                                              | JWT `ORGANIZER`/`ADMIN` | Sinh bản nháp mô tả sự kiện từ tên, địa điểm và prompt tự do có kiểm số & injection |
 
 ---
 
@@ -123,23 +123,23 @@ Hàm `selectTool()` chọn công cụ thuần bằng luật trong danh sách tr�
 
 #### 3.3.4. Cài đặt mở rộng hỗ trợ Ban tổ chức (`OrganizerAiService`)
 
-Hai điểm cuối yêu cầu JWT vai trò `ORGANIZER` hoặc `ADMIN` và áp dụng giới hạn 5 lượt/phút/người (`ORGANIZER_AI_RATE_LIMIT_PER_MIN`):
+Điểm cuối `POST /v1/organizer/description-draft` yêu cầu JWT vai trò `ORGANIZER` hoặc `ADMIN` (phía giao diện ưu tiên gửi token tenant của tổ chức đang chọn kèm cơ chế thử lại một lần khi hết hạn) và áp dụng giới hạn 5 lượt/phút/người (`ORGANIZER_AI_RATE_LIMIT_PER_MIN`):
 
-- **Nháp mô tả sự kiện (`POST /v1/organizer/description-draft`):** Nhận tên sự kiện, địa điểm và thể loại tùy chọn, bọc dữ liệu qua `neutralizeDelimiters`, giới hạn đầu ra tối đa 600 token và 2.000 ký tự (`DRAFT_MAX_CHARS`). Hàm `draftHasUngroundedNumber()` kiểm tra cả chữ số (hỗ trợ chuẩn hóa định dạng số Việt Nam như `1.200.000`, `500k`) lẫn các từ chỉ số tiếng Việt (`hai`, `bốn`, `trăm`, `nghìn`, `triệu`, `tỷ`...; loại trừ `một`, `ba`, `năm` để tránh chặn nhầm cụm thông dụng). Nếu phát hiện số không có trong đầu vào hoặc LLM lỗi, dịch vụ trả bản mẫu cố định (`mode = "TEMPLATE"`, `is_draft = true`) kèm cảnh báo kiểm duyệt.
-- **Tóm tắt bán vé (`POST /v1/organizer/events/:id/sales-summary`):** Đọc `GET /api/finance/v1/organizer/events/:id/stats` bằng chính JWT của ban tổ chức (dịch vụ tài chính kiểm quyền tenant; 403 trả `TENANT_MISMATCH` và không gọi LLM). Máy chủ tính sẵn 6 chỉ số (`tickets_sold`, `ticket_gross_vnd`, `merch_gross_vnd`, `gross_vnd`, `net_vnd`, `vat_vnd`) và gửi prompt `sales-summary.v1.md` (tối đa 300 token, 1.000 ký tự) yêu cầu LLM chỉ viết các chỗ giữ như `{gross_vnd}`, `{net_vnd}` mà không tự viết số. Hàm `renderSummary()` kiểm tra nhãn ngữ nghĩa ngay trước từng chỗ giữ (chặn lỗi gán nhầm nhãn như _"doanh thu thuần là `{gross_vnd}`"_ với mã `MISLABELED_FIGURE`) rồi tự điền số chính xác; mọi vi phạm hoặc lỗi LLM đều hạ cấp về bản mẫu cố định kèm 6 số gốc.
+- **Tiếp nhận đầu vào và phòng vệ cửa vào:** Nhận tên sự kiện (`title`), địa điểm (`venue`), thể loại tùy chọn (`category`) và yêu cầu gợi ý tự do của ban tổ chức (`prompt`, tối đa `1.000` ký tự theo `USER_PROMPT_MAX_CHARS`; vẫn hỗ trợ trường cũ `style_prompt` làm bí danh tương thích ngược). Toàn bộ đầu vào được loại ký tự điều khiển, che PII (`maskPii`) và kiểm tra bằng `looksLikeInjection()`. Nếu phát hiện mẫu chèn chỉ dẫn, dịch vụ **không gọi LLM** mà trả ngay bản mẫu cố định (`mode = "TEMPLATE"`, `reason = "INJECTION_SUSPECTED"`, `is_draft = true`).
+- **Đóng gói prompt và hậu kiểm đầu ra:** Dữ liệu được vô hiệu hóa thẻ (`neutralizeDelimiters`) và bọc trong `<event>` cùng thẻ `<user_prompt>` rồi gửi tới Gemini theo tệp prompt có phiên bản `description-draft.v1.md` (`temperature = 0,5`, giới hạn đầu ra tối đa `900` token và `3.000` ký tự `DRAFT_MAX_CHARS`). Khi nhận phản hồi, dịch vụ bóc các thẻ XML khung rò rỉ (`stripLeakedDraftTags`) và chạy `draftHasUngroundedNumber()` kiểm tra cả chữ số (hỗ trợ chuẩn hóa số Việt Nam như `1.200.000`, `500k`) lẫn từ chỉ số tiếng Việt (`hai`, `bốn`, `trăm`, `nghìn`, `triệu`, `tỷ`..., gồm quy đổi tương đương chữ số ↔ chữ tiếng Việt). Các con số do chính ban tổ chức cung cấp trong `title`, `venue`, `category` hoặc `prompt` đều được chấp nhận; mọi con số LLM tự bịa thêm hoặc lỗi từ lớp LLM đều hạ cấp êm về bản mẫu cố định (`mode = "TEMPLATE"`) kèm cảnh báo kiểm duyệt.
 
 ---
 
 #### 3.3.5. Tích hợp giao diện web (`apps/web`) và cơ chế cô lập lỗi
 
-Phía giao diện Next.js tích hợp toàn bộ tính năng AI thông qua lớp máy khách tách biệt và các thành phần phòng thủ nhằm bảo vệ trải nghiệm mua vé lõi:
+Phía giao diện React 18 + Vite tích hợp toàn bộ tính năng AI thông qua lớp máy khách tách biệt và các thành phần phòng thủ nhằm bảo vệ trải nghiệm mua vé lõi:
 
 - **Tách riêng HTTP client và thời gian chờ:** Tệp máy khách AI không gắn bộ đánh chặn xoay refresh token của luồng chính, nhờ đó lỗi `401`, `503` hay quá thời gian chờ từ AI không làm đăng xuất hay gián đoạn trang thanh toán. Các khung gợi ý dùng thời gian chờ ngắn 1 giây (`AI_WIDGET_TIMEOUT_MS = 1000`); riêng khung chat và công cụ ban tổ chức dùng thời gian chờ 20 giây (`AI_CHAT_TIMEOUT_MS = 20000`). Nếu `askAssistant` gặp `401` do phiên hết hạn, hàm tự thử lại một lần ở chế độ khách.
-- **Cô lập lỗi giao diện (`AiBoundary`):** Mọi khung AI (`RecommendationStrip`, `CategoryChips`, `ChatWidget`, `OrganizerAiPanel`) được bọc trong React ErrorBoundary `AiBoundary`; khi có lỗi hiển thị bất thường, khung tự trả `null` và biến mất thay vì làm hỏng trang sự kiện.
+- **Cô lập lỗi giao diện (`AiBoundary`):** Mọi khung AI (`RecommendationStrip`, `CategoryChips`, `ChatWidget`, `DescriptionDraftAssist`) được bọc trong React ErrorBoundary `AiBoundary`; khi có lỗi hiển thị bất thường, khung tự trả `null` và biến mất thay vì làm hỏng trang sự kiện.
 - **Trải nghiệm minh bạch và dự phòng trên giao diện:**
   - `RecommendationStrip` và `CategoryChips` hiển thị gợi ý tương tự, thịnh hành, vật phẩm liên quan, mục "Dành cho bạn" kèm nhãn lý do, lọc 8 thể loại và gửi tín hiệu `VIEW`/`CLICK`.
-  - `ChatWidget` tự động trích `event_id` khi người dùng đang đứng trên trang sự kiện công khai, hiển thị thông báo rõ nội dung được gửi tới dịch vụ AI bên thứ ba, hiển thị nguồn trích dẫn, nút chấm 👍/👎 và danh sách FAQ phổ biến dự phòng (luồng A4) khi dịch vụ AI không phản hồi.
-  - `OrganizerAiPanel` hiển thị nút **Gợi ý mô tả bằng AI** (khi ô mô tả đã có chữ, yêu cầu ban tổ chức chọn _Thay mô tả hiện tại_ hoặc _Thêm vào cuối_, không ghi đè ngầm) và khung **Tóm tắt bằng AI** luôn đi kèm bảng 6 số gốc đối chiếu.
+  - `ChatWidget` tự động trích `event_id` khi người dùng đang đứng trên trang sự kiện công khai, hiển thị thông báo rõ nội dung được gửi tới dịch vụ AI bên thứ ba ở lần dùng đầu, tự ẩn các nhãn trích nguồn `[Sx]` nội tuyến để câu trả lời tự nhiên kèm danh sách nguồn dạng gạch đầu dòng gọn, hỗ trợ nút chấm 👍/👎 và danh sách FAQ phổ biến dự phòng (luồng A4) khi dịch vụ AI không phản hồi.
+  - `DescriptionDraftAssist` (nằm trong bước _Thông tin sự kiện_ của trình tạo sự kiện) cung cấp 4 chip mẫu khởi đầu nhanh (_Trẻ trung, sôi động_, _Trang trọng, chuyên nghiệp_, _Nêu bật điểm nhấn_, _Ấm cúng, gần gũi_), ô `<textarea>` nhập prompt tự do tối đa 1.000 ký tự (hỗ trợ phím tắt `Ctrl+Enter`) và nút **Gợi ý mô tả bằng AI** kèm thông báo rõ khi thiếu tên/địa điểm. Kết quả luôn hiển thị dạng bản nháp riêng; khi ô mô tả đã có chữ, giao diện yêu cầu ban tổ chức chọn _Thay mô tả hiện tại_ hoặc _Thêm vào cuối mô tả_, không ghi đè ngầm.
 
 Các ảnh chụp giao diện thực tế minh họa kết quả tích hợp bốn nhóm tính năng AI: Hình 3.1 minh họa khung gợi ý và lọc thể loại; Hình 3.2 minh họa tìm kiếm bằng ngôn ngữ tự nhiên; Hình 3.3 minh họa khung trợ lý hỏi đáp RAG; và Hình 3.4 minh họa công cụ hỗ trợ ban tổ chức.
 
@@ -155,12 +155,12 @@ Các ảnh chụp giao diện thực tế minh họa kết quả tích hợp b�
 
 **Hình 3.3.** Giao diện khung trợ lý hỏi đáp RAG kèm thông báo bên thứ ba, trích nguồn và phản hồi người dùng.
 
-[MISSING: ảnh chụp giao diện Ban tổ chức hiển thị bản nháp mô tả sự kiện bằng AI và khung tóm tắt bán vé kèm bảng 6 số liệu gốc — lưu vào `docs/report/ai/images/fig-3-4-ui-organizer-ai.png`]
+[MISSING: ảnh chụp giao diện Ban tổ chức (`DescriptionDraftAssist`) hiển thị 4 chip mẫu nhanh, ô nhập prompt tự do và bản nháp mô tả sự kiện bằng AI — lưu vào `docs/report/ai/images/fig-3-4-ui-organizer-ai.png`]
 
-**Hình 3.4.** Giao diện hỗ trợ ban tổ chức: gợi ý bản nháp mô tả và tóm tắt số liệu bán vé.
+**Hình 3.4.** Giao diện hỗ trợ ban tổ chức: gợi ý bản nháp mô tả sự kiện theo yêu cầu prompt tự do.
 
 ---
 
 ### 3.4. Kết luận chương 3 (phần Trí tuệ nhân tạo)
 
-Chương 3 đã trình bày chi tiết công cụ, thư viện và quá trình cài đặt 17 điểm cuối nghiệp vụ của phân hệ Trí tuệ nhân tạo trên cả tầng máy chủ (`services/ai`) và giao diện (`apps/web`). Điểm nhấn xuyên suốt quá trình cài đặt là cơ chế chịu lỗi và phòng vệ nhiều tầng: `ResilientExecutor` kiểm soát ngân sách và ngắt mạch, `Guardrail` che PII và chặn chèn chỉ dẫn, `RecommenderJob` tách lô có nhịp nghỉ, `ChatService` định tuyến hai tầng kèm công cụ chỉ đọc bằng JWT, `OrganizerAiService` kiểm khớp số bằng cơ chế chỗ giữ, và giao diện cô lập lỗi qua `AiBoundary`. Hiệu quả định lượng của từng trụ cột được đánh giá thực nghiệm chi tiết ở Chương 4.
+Chương 3 đã trình bày chi tiết công cụ, thư viện và quá trình cài đặt 16 điểm cuối nghiệp vụ của phân hệ Trí tuệ nhân tạo trên cả tầng máy chủ (`services/ai`) và giao diện (`apps/web`). Điểm nhấn xuyên suốt quá trình cài đặt là cơ chế chịu lỗi và phòng vệ nhiều tầng: `ResilientExecutor` kiểm soát ngân sách và ngắt mạch, `Guardrail` che PII và chặn chèn chỉ dẫn, `RecommenderJob` tách lô có nhịp nghỉ, `ChatService` định tuyến hai tầng kèm công cụ chỉ đọc bằng JWT, `OrganizerAiService` hỗ trợ prompt tự do kèm hậu kiểm số và chặn injection, và giao diện cô lập lỗi qua `AiBoundary`. Hiệu quả định lượng của từng trụ cột được đánh giá thực nghiệm chi tiết ở Chương 4.

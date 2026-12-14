@@ -12,12 +12,12 @@ Phân hệ Trí tuệ nhân tạo phục vụ bốn nhóm tác nhân của nền
 
 **Bảng 2.1.** Các tác nhân tương tác với phân hệ Trí tuệ nhân tạo
 
-| STT | Tác nhân                  | Phạm vi tương tác với phân hệ AI                                                                                                                                                                                     | Yêu cầu xác thực                                                                             |
-| --- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 1   | Khách vãng lai            | Xem gợi ý sự kiện tương tự, sự kiện thịnh hành, vật phẩm liên quan, lọc theo 8 thể loại, tìm kiếm ngôn ngữ tự nhiên; ghi nhận lượt xem/nhấp bằng mã ẩn danh; hỏi trợ lý về chính sách công khai và thông tin sự kiện | Không cần đăng nhập (không dùng được gợi ý cá nhân và công cụ tra cứu đơn/vé)                |
-| 2   | Người dùng (`USER`)       | Sử dụng mọi chức năng của khách vãng lai; nhận gợi ý cá nhân hóa "Dành cho bạn" kèm lý do; tra cứu vé và đơn hàng của chính mình qua trợ lý; gửi phản hồi hài lòng/không hài lòng (👍/👎) trên phiên của mình        | Bắt buộc JWT hợp lệ cho gợi ý cá nhân và công cụ tra cứu đơn/vé                              |
-| 3   | Ban tổ chức (`ORGANIZER`) | Sử dụng công cụ tạo bản nháp mô tả sự kiện và công cụ diễn đạt tóm tắt số liệu bán vé theo từng sự kiện thuộc quyền quản lý                                                                                          | Bắt buộc JWT vai trò `ORGANIZER` (hoặc `ADMIN`); dịch vụ tài chính kiểm quyền sở hữu sự kiện |
-| 4   | Quản trị viên (`ADMIN`)   | Quản lý danh mục tài liệu kho tri thức (xem, thêm, cập nhật, lưu trữ, lập lại chỉ mục vector) và theo dõi bảng điều khiển chất lượng vận hành AI                                                                     | Bắt buộc JWT vai trò `ADMIN`                                                                 |
+| STT | Tác nhân                  | Phạm vi tương tác với phân hệ AI                                                                                                                                                                                     | Yêu cầu xác thực                                                              |
+| --- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 1   | Khách vãng lai            | Xem gợi ý sự kiện tương tự, sự kiện thịnh hành, vật phẩm liên quan, lọc theo 8 thể loại, tìm kiếm ngôn ngữ tự nhiên; ghi nhận lượt xem/nhấp bằng mã ẩn danh; hỏi trợ lý về chính sách công khai và thông tin sự kiện | Không cần đăng nhập (không dùng được gợi ý cá nhân và công cụ tra cứu đơn/vé) |
+| 2   | Người dùng (`USER`)       | Sử dụng mọi chức năng của khách vãng lai; nhận gợi ý cá nhân hóa "Dành cho bạn" kèm lý do; tra cứu vé và đơn hàng của chính mình qua trợ lý; gửi phản hồi hài lòng/không hài lòng (👍/👎) trên phiên của mình        | Bắt buộc JWT hợp lệ cho gợi ý cá nhân và công cụ tra cứu đơn/vé               |
+| 3   | Ban tổ chức (`ORGANIZER`) | Sử dụng công cụ tạo bản nháp mô tả sự kiện bằng AI theo tên, địa điểm và yêu cầu prompt tự do (tối đa 1.000 ký tự, kèm 4 mẫu gợi ý nhanh)                                                                            | Bắt buộc JWT vai trò `ORGANIZER` (hoặc `ADMIN`) kèm token tổ chức (tenant)    |
+| 4   | Quản trị viên (`ADMIN`)   | Quản lý danh mục tài liệu kho tri thức (xem, thêm, cập nhật, lưu trữ, lập lại chỉ mục vector) và theo dõi bảng điều khiển chất lượng vận hành AI                                                                     | Bắt buộc JWT vai trò `ADMIN`                                                  |
 
 Các thuật ngữ thống nhất dùng xuyên suốt trong chương này tuân theo bảng thuật ngữ chung của đồ án (`docs/terms.md`).
 
@@ -35,8 +35,7 @@ Phân hệ Trí tuệ nhân tạo đáp ứng bốn nhóm yêu cầu chức năn
   - Trả lời thông tin sự kiện thời gian thực từ API danh mục công khai (giờ diễn, địa điểm, sức chứa, hạng vé, giá và vật phẩm) mà không trộn mô tả sự kiện vào kho tri thức đáng tin cậy.
   - Xử lý câu hỏi tra cứu vé và đơn hàng cá nhân bằng công cụ chỉ đọc (yêu cầu đăng nhập nếu là khách), lưu lịch sử đã che dữ liệu cá nhân và thu nhận phản hồi 👍/👎.
 - **Hỗ trợ ban tổ chức (phần mở rộng mỏng):**
-  - Sinh bản nháp mô tả sự kiện từ tên, địa điểm và thể loại tùy chọn; giao diện không tự ghi đè nội dung có sẵn.
-  - Diễn đạt tóm tắt 6 chỉ số bán vé tổng hợp từ dịch vụ tài chính kèm bảng số gốc đối chiếu; kiểm chặt nhãn và con số.
+  - Sinh bản nháp mô tả sự kiện từ tên, địa điểm và yêu cầu/ý tưởng tự do (`prompt`, tối đa 1.000 ký tự, kèm 4 mẫu gợi ý nhanh); áp dụng che PII, chặn chèn chỉ dẫn, ngăn AI tự bịa con số ngoài dữ liệu ban tổ chức cung cấp và không tự ghi đè nội dung có sẵn trên giao diện.
 - **Quản trị kho tri thức và vận hành:**
   - Cung cấp bộ API quản trị vòng đời tài liệu kho tri thức và lập lại chỉ mục vector.
   - Xuất chỉ số vận hành (độ trễ, lưu lượng token, tỷ lệ từ chối, tỷ lệ hạ cấp, phản hồi người dùng) cho hệ thống giám sát.
@@ -51,7 +50,7 @@ Phân hệ Trí tuệ nhân tạo đáp ứng bốn nhóm yêu cầu chức năn
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Cô lập tải và sẵn sàng              | Lỗi hoặc độ trễ từ AI không được chặn luồng đặt vé, thanh toán hay làm tràn bộ nhớ cụm lõi            | Tách dịch vụ và cụm cơ sở dữ liệu `postgres-ai` riêng; không dùng cụm Redis chung; bật công tắc `AI_ENABLED` (trả `503 AI_DEGRADED` kèm `Retry-After` 60 giây khi tắt); giao diện đặt thời gian chờ khoảng 1 giây và ẩn khung gợi ý khi lỗi              |
 | Chịu lỗi nhà cung cấp LLM           | Không trả lỗi máy chủ 500 khi Gemini API chậm, hết hạn mức hoặc gián đoạn                             | Thời gian chờ LLM 8 giây, thử lại tối đa 1 lần có giãn cách ngẫu nhiên; bộ ngắt mạch mở 30 giây sau 5 lỗi liên tiếp; trần 200.000 token/ngày (UTC); hạ cấp êm sang `RETRIEVAL_ONLY` (HTTP 200), chỉ `tsvector`, tìm từ khóa hoặc bản mẫu cố định         |
-| Bảo mật và phân quyền               | Ngăn truy cập chéo dữ liệu cá nhân (IDOR), ngăn leo thang đặc quyền và ngăn khai thác chỉ dẫn độc hại | Xác thực JWT tại dịch vụ; công cụ cá nhân và tóm tắt tài chính gọi dịch vụ lõi bằng chính JWT của người gọi, không dùng khóa nội bộ; không cấp quyền tự gọi công cụ cho LLM; chặn sớm câu chèn chỉ dẫn và bọc dữ liệu bằng thẻ đã vô hiệu hóa `<` `>`    |
+| Bảo mật và phân quyền               | Ngăn truy cập chéo dữ liệu cá nhân (IDOR), ngăn leo thang đặc quyền và ngăn khai thác chỉ dẫn độc hại | Xác thực JWT tại dịch vụ; công cụ cá nhân gọi dịch vụ lõi bằng chính JWT của người gọi, không dùng khóa nội bộ; không cấp quyền tự gọi công cụ cho LLM; chặn sớm câu chèn chỉ dẫn và bọc dữ liệu bằng thẻ đã vô hiệu hóa `<` `>`                         |
 | Quyền riêng tư dữ liệu              | Tuân thủ điều khoản bậc miễn phí của nhà cung cấp LLM, không gửi thông tin định danh cá nhân ra ngoài | Che PII (email, SĐT, CCCD/CMND, hộ chiếu, họ tên sau cụm dẫn) trước khi truy xuất, gọi LLM, ghi DB và ghi log; kết quả vé/đơn hiển thị theo mẫu cố định, không vào LLM; lịch sử chat tự xóa sau 30 ngày; giao diện thông báo gửi nội dung tới bên thứ ba |
 | Chống lạm dụng và kiểm soát chi phí | Hạn chế gửi yêu cầu hàng loạt làm cạn hạn mức LLM hoặc bơm điểm thịnh hành giả                        | Kong giới hạn 20 lượt/phút/IP cho chat, tìm kiếm tự nhiên và trợ lý ban tổ chức; 60 lượt/phút/IP cho ghi nhận tương tác; giới hạn nội bộ 10 lượt/phút/người cho công cụ cá nhân và 5 lượt/phút/người cho trợ lý ban tổ chức                              |
 
@@ -65,7 +64,7 @@ Biểu đồ ca sử dụng tổng quát cho hai ca sử dụng cốt lõi (UC-0
 
 **Hình 2.1.** Biểu đồ ca sử dụng phân hệ Trí tuệ nhân tạo (UC-06, UC-16 và hỗ trợ ban tổ chức).
 
-Như trình bày ở Hình 2.1, các chức năng khám phá công khai và hỏi đáp chính sách mở cho cả khách vãng lai lẫn người dùng đã đăng nhập. Ngược lại, các chức năng gắn với lịch sử riêng hoặc dữ liệu đơn hàng/doanh thu (`Nhận gợi ý cá nhân hóa`, `Tra cứu vé và đơn hàng cá nhân`, `Hỗ trợ ban tổ chức`, `Quản lý kho tri thức`) yêu cầu xác thực đúng vai trò. Bảng 2.3 và Bảng 2.4 đặc tả chi tiết hai ca sử dụng cốt lõi UC-06 và UC-16.
+Như trình bày ở Hình 2.1, các chức năng khám phá công khai và hỏi đáp chính sách mở cho cả khách vãng lai lẫn người dùng đã đăng nhập. Ngược lại, các chức năng gắn với lịch sử riêng, dữ liệu đơn hàng/vé hoặc công cụ soạn thảo của ban tổ chức (`Nhận gợi ý cá nhân hóa`, `Tra cứu vé và đơn hàng cá nhân`, `Hỗ trợ ban tổ chức`, `Quản lý kho tri thức`) yêu cầu xác thực đúng vai trò. Bảng 2.3 và Bảng 2.4 đặc tả chi tiết hai ca sử dụng cốt lõi UC-06 và UC-16.
 
 **Bảng 2.3.** Đặc tả ca sử dụng UC-06 — Tìm kiếm, khám phá và nhận gợi ý sự kiện/vật phẩm
 
@@ -194,7 +193,7 @@ Dựa trên Hình 2.5, `services/ai` được tổ chức theo kiến trúc mô-
   - `KbIndexer` và `KbRetriever`: nạp và phân đoạn tài liệu, chạy song song tìm kiếm `pgvector` HNSW và `tsvector` GIN rồi hợp nhất bằng RRF (`k = 60`), tự hạ cấp về `lexical` khi `Embedder` lỗi.
   - `ChatService`, `ChatRouter` và `PersonalToolRunner`: điều phối luồng hỏi đáp 9 bước, hội thoại nhiều lượt (4 cặp lịch sử sạch), nhánh đọc sự kiện công khai (tách thẻ `<event_facts>` và `<event_description>` chống chèn chỉ dẫn gián tiếp), danh sách trắng 2 công cụ cá nhân bằng JWT và ghi nhận phản hồi 👍/👎.
 - **Nhóm mở rộng cho Ban tổ chức và Quan sát (`organizer`, `metrics`):**
-  - `OrganizerAiService`: cung cấp bản nháp mô tả sự kiện và tóm tắt doanh thu từ dịch vụ tài chính (dùng cơ chế chỗ giữ để máy chủ tự điền số và kiểm nhãn mệnh đề).
+  - `OrganizerAiService`: cung cấp bản nháp mô tả sự kiện từ tên, địa điểm và yêu cầu prompt tự do của ban tổ chức (áp dụng che PII, chặn chèn chỉ dẫn trước khi gọi LLM, lọc thẻ XML rò rỉ và hậu kiểm con số ngoài dữ liệu đầu vào).
   - Lớp giám sát xuất các chỉ số Prometheus (`ai_provider_calls_total`, `ai_provider_tokens_total`, `ai_chat_answers_total`, `ai_kb_search_total`, `ai_pii_masked_total`, `ai_search_parse_total`...) phục vụ bảng điều khiển Grafana 16 biểu đồ.
 
 #### c. Định tuyến và bảo vệ lưu lượng qua Kong Gateway
@@ -208,7 +207,7 @@ Mọi yêu cầu từ giao diện web đều đi qua Kong Gateway trước khi t
 | `block-ai-docs`     | `/api/ai/docs*`            | Chặn truy cập (trả 404)        | Không công khai tài liệu Swagger nội bộ ra bên ngoài           |
 | `ai-chat`           | `/api/ai/v1/chat*`         | 20 lượt / phút / IP            | Bảo vệ hạn mức LLM bậc miễn phí cho hỏi đáp và phản hồi        |
 | `ai-search`         | `/api/ai/v1/search*`       | 20 lượt / phút / IP            | Bảo vệ hạn mức LLM cho tìm kiếm ngôn ngữ tự nhiên              |
-| `ai-organizer`      | `/api/ai/v1/organizer*`    | 20 lượt / phút / IP            | Bảo vệ hạn mức LLM cho nháp mô tả và tóm tắt bán vé            |
+| `ai-organizer`      | `/api/ai/v1/organizer*`    | 20 lượt / phút / IP            | Bảo vệ hạn mức LLM cho công cụ gợi ý bản nháp mô tả sự kiện    |
 | `ai-interactions`   | `/api/ai/v1/interactions*` | 60 lượt / phút / IP            | Hạn chế hành vi đổi mã ẩn danh liên tục để bơm điểm thịnh hành |
 | `ai` (tuyến chung)  | `/api/ai/*` còn lại        | Theo plugin công khai chung    | Phục vụ gợi ý đọc từ bảng tính sẵn, thể loại và trạng thái AI  |
 

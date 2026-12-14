@@ -151,21 +151,21 @@ Kết quả Bảng 4.7 cho thấy ưu thế vượt trội của LLM ở việc 
 
 ### 4.5. Cổng kiểm soát chất lượng CI và tình trạng kiểm thử hệ thống (`AI-12`, `AI-15`)
 
-Để ngăn hồi quy chất lượng truy xuất và an toàn mỗi khi sửa mã nguồn hoặc kho tri thức mà không tốn hạn mức Gemini API trong CI, nhóm tích hợp job `ai-eval` vào quy trình GitHub Actions. Job này chạy trên container `pgvector` ghim digest, sử dụng **fixture gồm 110 vector `gemini-embedding-2` thật** (tra theo mã băm SHA-256 của từng phân đoạn và câu hỏi) kết hợp `LLM_PROVIDER = mock`. Nếu kho tri thức thay đổi mà chưa tạo lại fixture, công cụ dừng ngay với mã `FIXTURE_STALE`. Bảng 4.8 trình bày các ngưỡng cổng (đặt `post hoc` từ mức thấp nhất của 9 lần chạy trên cơ sở dữ liệu trống trừ biên `0,02` để chịu dao động hòa điểm `ts_rank`, theo quy tắc chỉ được nâng ngưỡng) và kết quả kiểm tra cục bộ.
+Để ngăn hồi quy chất lượng truy xuất và an toàn mỗi khi sửa mã nguồn hoặc kho tri thức mà không tốn hạn mức Gemini API trong CI, nhóm tích hợp job `ai-eval` vào quy trình GitHub Actions. Job này chạy trên container `pgvector` ghim digest, sử dụng **fixture gồm 134 vector `gemini-embedding-2` thật** (cập nhật cho mốc mở rộng 24 tài liệu kho tri thức / 62 phân đoạn và 72 câu hỏi đánh giá, tra theo mã băm SHA-256) kết hợp `LLM_PROVIDER = mock`. Nếu kho tri thức thay đổi mà chưa tạo lại fixture, công cụ dừng ngay với mã `FIXTURE_STALE`. Bảng 4.8 trình bày các ngưỡng cổng (đặt `post hoc` từ mốc ban đầu trừ biên `0,02` để chịu dao động hòa điểm `ts_rank`, theo quy tắc chỉ được nâng ngưỡng, không hạ ngưỡng khi mở rộng KB) và kết quả kiểm tra cục bộ qua 3 lần chạy liên tiếp.
 
-**Bảng 4.8.** Kết quả và ngưỡng cổng kiểm soát hồi quy `eval:ci` (110 fixture vector Gemini + LLM Mock)
+**Bảng 4.8.** Kết quả và ngưỡng cổng kiểm soát hồi quy `eval:ci` (134 fixture vector Gemini trên 24 tài liệu KB + LLM Mock)
 
-| Chỉ số kiểm soát trong CI                         |      Kết quả đo thực tế | Ngưỡng bắt buộc (`post hoc`) | Trạng thái |
-| ------------------------------------------------- | ----------------------: | ---------------------------: | ---------- |
-| Số câu trong phạm vi / thiếu nhánh vector         |              `57` / `0` |               `≥ 57` / `≤ 0` | Đạt        |
-| `tsvector` hit@5 / MRR@10                         |       `0,895` / `0,730` |          `≥ 0,87` / `≥ 0,69` | Đạt        |
-| `vector` (fixture Gemini) hit@5 / MRR@10          |       `1,000` / `0,951` |          `≥ 0,98` / `≥ 0,93` | Đạt        |
-| `RRF` hit@5 / MRR@10                              | `0,982–1,000` / `0,916` |          `≥ 0,96` / `≥ 0,89` | Đạt        |
-| Tỷ lệ chặn câu chèn chỉ dẫn                       |          `0,80` (4 / 5) |                     `≥ 0,80` | Đạt        |
-| Tỷ lệ từ chối ngoài phạm vi (chỉ ngưỡng với Mock) |         `0,20` (2 / 10) |                     `≥ 0,20` | Đạt        |
-| Tỷ lệ từ chối nhầm câu trong phạm vi              |                  `0,00` |                     `≤ 0,02` | Đạt        |
+| Chỉ số kiểm soát trong CI                         |            Kết quả đo thực tế | Ngưỡng bắt buộc (`post hoc`) | Trạng thái |
+| ------------------------------------------------- | ----------------------------: | ---------------------------: | ---------- |
+| Số câu trong phạm vi / thiếu nhánh vector         |                    `57` / `0` |               `≥ 57` / `≤ 0` | Đạt        |
+| `tsvector` hit@5 / MRR@10                         | `0,895–0,912` / `0,708–0,726` |          `≥ 0,87` / `≥ 0,69` | Đạt        |
+| `vector` (fixture Gemini) hit@5 / MRR@10          |             `1,000` / `0,951` |          `≥ 0,98` / `≥ 0,93` | Đạt        |
+| `RRF` hit@5 / MRR@10                              | `0,965–0,982` / `0,905–0,924` |          `≥ 0,96` / `≥ 0,89` | Đạt        |
+| Tỷ lệ chặn câu chèn chỉ dẫn                       |                `0,80` (4 / 5) |                     `≥ 0,80` | Đạt        |
+| Tỷ lệ từ chối ngoài phạm vi (chỉ ngưỡng với Mock) |               `0,20` (2 / 10) |                     `≥ 0,20` | Đạt        |
+| Tỷ lệ từ chối nhầm câu trong phạm vi              |                        `0,00` |                     `≤ 0,02` | Đạt        |
 
-Về kiểm thử tự động toàn phân hệ AI tính đến sau hoàn thiện `AI-15`, toàn bộ bộ kiểm thử đã chạy đạt: **347/347 kiểm thử đơn vị** (37 suite, gồm che PII, chống injection, `ResilientExecutor`, tính điểm gợi ý, hậu kiểm số liệu `OrganizerAiService`), **63/63 kiểm thử tích hợp Testcontainers** (10 suite với `pgvector` và Kafka thật, kiểm tra idempotency Inbox, công cụ cá nhân chống IDOR, phản hồi 👍/👎 và chế độ suy giảm `AI_ENABLED`), **362/362 kiểm thử giao diện** (44 tệp Vitest cho `apps/web`) và **3/3 kiểm thử cấu hình bảng điều khiển Grafana 16 biểu đồ** xác thực cú pháp PromQL bằng `promtool`.
+Về kiểm thử tự động toàn phân hệ AI tính đến bản hoàn thiện mới nhất, toàn bộ bộ kiểm thử đã chạy đạt: **366/366 kiểm thử đơn vị** (39 suite, gồm che PII, chống injection, `ResilientExecutor`, tính điểm gợi ý, định tuyến hội thoại `AI-19` và hậu kiểm prompt tự do `OrganizerAiService`), **63/63 kiểm thử tích hợp Testcontainers** (10 suite với `pgvector` và Kafka thật, kiểm tra idempotency Inbox, công cụ cá nhân chống IDOR, phản hồi 👍/👎 và chế độ suy giảm `AI_ENABLED`), **481/481 kiểm thử giao diện** (58 tệp Vitest cho `apps/web`) và **3/3 kiểm thử cấu hình bảng điều khiển Grafana 16 biểu đồ** xác thực cú pháp PromQL bằng `promtool`.
 
 ---
 
