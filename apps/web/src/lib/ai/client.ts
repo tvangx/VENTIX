@@ -121,6 +121,7 @@ export function draftEventDescription(body: {
   title: string;
   venue: string;
   category?: string;
+  prompt?: string;
   style_prompt?: string;
 }): Promise<DescriptionDraft> {
   return withTenantRetry(() => aiOrganizerApi.post("/v1/organizer/description-draft", { body }));
@@ -136,7 +137,7 @@ export function organizerAiErrorMessage(error: unknown): string {
   // Lỗi do dữ liệu nhập (400/422), không phải AI hỏng: nói rõ để organizer sửa (review AI-15).
   if (code === "UNKNOWN_CATEGORY") return "Thể loại này chưa được hỗ trợ. Hãy chọn thể loại khác.";
   if (status === 400 || status === 422) {
-    return "Thông tin nhập không hợp lệ (tên và địa điểm tối đa 255 ký tự, yêu cầu phong cách tối đa 300 ký tự).";
+    return "Thông tin nhập không hợp lệ (tên và địa điểm tối đa 255 ký tự, yêu cầu gợi ý tối đa 1.000 ký tự).";
   }
   if (status === 401) return "Phiên đăng nhập đã hết hạn. Hãy tải lại trang rồi thử lại.";
   if (status === 403) return "Bạn không có quyền sử dụng công cụ AI cho tổ chức này.";

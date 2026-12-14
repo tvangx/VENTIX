@@ -14,7 +14,7 @@ import {
 import { type AuthUser, CurrentUser, Roles } from "@ticketing/auth-guard";
 import { IsOptional, IsString, Matches, MaxLength } from "class-validator";
 import { OrganizerAiService } from "./organizer-ai.service";
-import { STYLE_PROMPT_MAX_CHARS } from "./organizer-drafts";
+import { STYLE_PROMPT_MAX_CHARS, USER_PROMPT_MAX_CHARS } from "./organizer-drafts";
 
 const NOT_BLANK = /[^\s\p{Cc}]/u;
 
@@ -38,10 +38,22 @@ class DescriptionDraftBody {
   category?: string;
 
   @ApiPropertyOptional({
-    maxLength: STYLE_PROMPT_MAX_CHARS,
-    example: "Sôi động, trẻ trung, hướng tới sinh viên",
+    maxLength: USER_PROMPT_MAX_CHARS,
+    example:
+      "Viết giọng trẻ trung, nhấn mạnh không gian acoustic gần gũi có khách mời Hoàng Dũng, mở cửa 19h, liệt kê điểm nổi bật bằng gạch đầu dòng",
     description:
-      "Optional tone/style instructions for the draft (cannot override anti-hallucination rules)",
+      "Optional freeform instructions/notes from the organizer (ideas, lineup, highlights, schedule, tone, structure)",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(USER_PROMPT_MAX_CHARS)
+  prompt?: string;
+
+  @ApiPropertyOptional({
+    maxLength: STYLE_PROMPT_MAX_CHARS,
+    deprecated: true,
+    example: "Sôi động, trẻ trung",
+    description: "Legacy alias for `prompt`; prefer `prompt` for new callers",
   })
   @IsOptional()
   @IsString()
@@ -59,7 +71,7 @@ const REASON = {
   example: "UNGROUNDED_NUMBER",
   description:
     "Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), " +
-    "INJECTION_SUSPECTED (input/style prompt triggered injection guardrail), EMPTY_OUTPUT, " +
+    "INJECTION_SUSPECTED (input/prompt triggered injection guardrail), EMPTY_OUTPUT, " +
     "or LLM_* (provider failure/budget)",
 };
 
@@ -88,12 +100,12 @@ export class OrganizerAiController {
   @Post("description-draft")
   @HttpCode(200)
   @ApiOperation({
-    summary: "Draft an event description from title, venue, category and optional style prompt",
+    summary: "Draft an event description from title, venue, category and optional freeform prompt",
     description:
-      "Returns a draft only (never saved). Optional `style_prompt` steers tone/style while " +
-      "preserving anti-hallucination guardrails. Numbers not present in the event title/venue/" +
-      "category or suspected prompt injections fall back to a fixed template; any LLM failure " +
-      "also returns the template.",
+      "Returns a draft only (never saved). Optional `prompt` lets the organizer describe ideas, " +
+      "lineup, highlights, tone, and structure naturally. Numbers present in the organizer's input " +
+      "(title/venue/category/prompt) are allowed, while invented numbers or suspected prompt " +
+      "injections fall back to a fixed template; any LLM failure also returns the template.",
   })
   @ApiOkResponse({ type: DescriptionDraftDto })
   @ApiBadRequestResponse({ description: "Invalid body or UNKNOWN_CATEGORY (problem+json)" })
