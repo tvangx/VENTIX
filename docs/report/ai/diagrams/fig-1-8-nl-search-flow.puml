@@ -1,0 +1,23 @@
+@startuml
+!include _style.puml
+
+start
+:Người dùng nhập câu tìm kiếm tiếng Việt tự nhiên\n(1–200 ký tự, có thể kèm ngày, giá, thể loại hoặc không dấu);
+:Lọc ký tự điều khiển, che PII (maskPii)\nvà vô hiệu hóa thẻ phân cách (<query>);
+:Gọi Gemini API (search-parse.v1, temp = 0)\nkèm ngày hiện tại (UTC+7) và danh sách 8 thể loại;
+
+if (LLM phản hồi OK và\nJSON hợp lệ?) then (Có)
+  :Xác thực lược đồ zod.strict()\nvà hậu kiểm 4 điều kiện:\n• category thuộc 8 thể loại\n• q là chuỗi con không dấu của câu gốc\n• ngày hợp lệ trên lịch dương\n• khoảng ngày & giá không đảo ngược;
+  if (Đạt hậu kiểm?) then (Có)
+    :Giữ bộ lọc có cấu trúc\n(mode = LLM);
+  else (Không)
+    :Hạ cấp về bộ tách từ khóa dự phòng\nkeywordFilters() (luật thể loại AI-03,\nmode = KEYWORD + mã lý do);
+  endif
+else (Không / timeout 8s / 429 / CB)
+  :Hạ cấp về bộ tách từ khóa dự phòng\nkeywordFilters() (luật thể loại AI-03,\nmode = KEYWORD + mã lý do);
+endif
+
+:Gọi GET /api/event/v1/events qua Kong\n(sắp theo start_at; nếu có category thì giao tập thể loại trên ai_db);
+:Trả danh sách sự kiện + bộ lọc đã tách + mode\n(không lưu và không ghi log câu tìm kiếm);
+stop
+@enduml

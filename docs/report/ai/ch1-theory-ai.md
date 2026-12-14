@@ -10,7 +10,7 @@ Bên cạnh các nghiệp vụ lõi chịu tải flash sale (giữ ghế, thanh 
 
 - **Bài toán khám phá và gợi ý (UC-06):** Khi danh mục sự kiện và vật phẩm lớn dần, tìm kiếm từ khóa đơn thuần khó giúp người dùng phát hiện các chương trình phù hợp. Hệ thống cần đề xuất sự kiện tương tự, sự kiện thịnh hành và vật phẩm liên quan ưu tiên hàng còn tồn kho. Với người dùng đã đăng nhập, hệ thống cần gợi ý cá nhân hóa kèm lý do minh bạch. Ngoài ra, hệ thống phân loại tự động theo 8 thể loại và hỗ trợ tìm kiếm sự kiện bằng tiếng Việt tự nhiên (có điều kiện ngày, khoảng giá, thể loại và từ khóa).
 - **Bài toán trợ lý hỏi đáp tự động (UC-16):** Người mua vé thường đặt nhiều câu hỏi lặp lại về quy định giữ ghế, thanh toán, hoàn tiền, bán lại vé và soát vé. Người dùng cũng cần hỏi thông tin sự kiện đang xem (giờ diễn, địa điểm, sức chứa, hạng vé, vật phẩm) và tra cứu trạng thái vé hoặc đơn hàng cá nhân. Trợ lý phải trả lời bám sát dữ liệu thật, không bịa thông tin, không làm lộ dữ liệu cá nhân và từ chối khi thiếu căn cứ.
-- **Bài toán hỗ trợ ban tổ chức (phần mở rộng mỏng):** Hệ thống hỗ trợ sinh bản nháp mô tả sự kiện và diễn đạt tóm tắt số liệu bán vé. Ban tổ chức kiểm duyệt trước khi sử dụng; phần tóm tắt không được tạo con số sai lệch so với dữ liệu tài chính.
+- **Bài toán hỗ trợ ban tổ chức (phần mở rộng mỏng):** Hệ thống hỗ trợ sinh bản nháp mô tả sự kiện từ tên, địa điểm và yêu cầu/ý tưởng tự do (`prompt`) do ban tổ chức cung cấp. Ban tổ chức luôn kiểm duyệt trước khi sử dụng; hệ thống che dữ liệu cá nhân, chặn chèn chỉ dẫn và ngăn mô hình tự bịa con số ngoài dữ liệu đầu vào.
 
 ---
 
@@ -123,3 +123,20 @@ Vì ứng dụng LLM tiềm ẩn rủi ro tấn công chèn chỉ dẫn (prompt 
 
 1. **Che dữ liệu định danh cá nhân (PII) ở cửa vào:** Văn bản người dùng được chuẩn hóa NFKC và che email, số điện thoại Việt Nam, CCCD/CMND, hộ chiếu cùng họ tên sau cụm dẫn trước khi lưu cơ sở dữ liệu (thời hạn lưu 30 ngày), ghi log hoặc gửi ra ngoài.
 2. **Chống tấn công chèn chỉ dẫn trực tiếp và gián tiếp:** Bộ luật tiếng Việt/tiếng Anh (có dấu và không dấu) chặn sớm câu chèn chỉ dẫn trước khi gọi LLM. Ngữ cảnh tài liệu, câu hỏi người dùng và mô tả sự kiện không đáng tin cậy được bọc trong các thẻ phân cách đã vô hiệu hóa ký tự `<` và `>`. Hệ thống không cấp quyền tự gọi công cụ cho LLM và kiểm tra lại trích nguồn cùng số liệu ở đầu ra.
+
+---
+
+### 1.3.11. Tìm kiếm sự kiện bằng ngôn ngữ tự nhiên (trích xuất bộ lọc có cấu trúc)
+
+Bên cạnh hệ gợi ý lai (mục 1.3.9) và trợ lý hỏi đáp RAG (mục 1.3.10), người mua vé trên Ventix thường tìm kiếm sự kiện bằng các câu tiếng Việt tự nhiên kết hợp nhiều điều kiện đồng thời như _"đêm nhạc rock ở Hà Nội cuối tuần này dưới 500k"_, _"concert miễn phí tuần sau"_ hoặc câu gõ không dấu. Các bộ tìm kiếm toàn văn truyền thống (`tsvector`, khớp chuỗi) chỉ so khớp từ khóa nguyên văn, không hiểu được mốc thời gian tương đối (_"ngày mai"_, _"cuối tuần này"_, _"tháng sau"_) cũng như khoảng giá viết tắt (_"500k"_, _"1tr"_, _"miễn phí"_).
+
+Thay vì dùng hướng Text-to-SQL (tiềm ẩn rủi ro lộ lược đồ và chèn truy vấn độc hại) hoặc để LLM tự sinh danh sách sự kiện (dễ ảo giác), Ventix áp dụng kỹ thuật **phân tích truy vấn có cấu trúc bằng LLM (Structured Query Parsing)** giới hạn vai trò của mô hình vào đúng một bước biên dịch câu hỏi tự nhiên thành đối tượng bộ lọc JSON. Quy trình xử lý gồm bốn giai đoạn như minh họa ở Hình 1.8:
+
+![](images/fig-1-8-nl-search-flow.png){width=14.5cm}
+
+**Hình 1.8.** Quy trình phân tích truy vấn tìm kiếm ngôn ngữ tự nhiên thành bộ lọc có cấu trúc và cơ chế hạ cấp an toàn.
+
+1. **Tiền xử lý và trích xuất JSON ở $\text{temperature} = 0$:** Câu truy vấn (1–200 ký tự) được lọc ký tự điều khiển, che PII (`maskPii`), bọc trong thẻ `<query>` đã vô hiệu hóa ký tự `<` `>` rồi gửi tới LLM cùng ngày hiện tại theo múi giờ Việt Nam (UTC+7) và danh sách 8 mã thể loại chuẩn. Mô hình chỉ trả về một đối tượng JSON cố định gồm 6 trường tùy chọn: từ khóa tìm kiếm `q`, mã thể loại `category`, khoảng ngày `date_from`–`date_to` (bao gồm cả hai đầu) và khoảng giá `min_price_vnd`–`max_price_vnd`.
+2. **Kiểm tra lược đồ nghiêm ngặt và hậu kiểm chống bịa bộ lọc:** Đầu ra JSON của LLM không được tin dùng trực tiếp mà phải vượt qua hai lớp xác thực: (i) kiểm tra lược đồ nghiêm ngặt bằng `zod.strict()` (từ chối mọi trường sai kiểu hoặc khóa lạ); và (ii) hậu kiểm ngữ nghĩa bốn điều kiện gồm: `category` phải thuộc đúng 8 thể loại trong bảng `categories`; `q` phải là **chuỗi con của câu truy vấn gốc** khi so sánh không dấu tiếng Việt (ngăn mô hình tự suy đoán địa danh hoặc tên nghệ sĩ không có trong câu hỏi); các mốc ngày phải tồn tại hợp lệ trên lịch dương; khoảng ngày và khoảng giá không được đảo ngược (`date_from <= date_to`, `min_price_vnd <= max_price_vnd`).
+3. **Hạ cấp an toàn về tìm kiếm từ khóa (`KEYWORD`):** Khi LLM gặp sự cố (quá thời gian chờ 8 giây, quá tải `429`, mở ngắt mạch, hết trần ngân sách ngày) hoặc đầu ra trượt bất kỳ kiểm tra nào ở bước 2, dịch vụ tự động hạ cấp sang chế độ tìm từ khóa dự phòng — suy luận thể loại bằng bộ luật từ khóa khớp dài nhất của Trụ cột 1, nếu không khớp thì giữ nguyên câu truy vấn làm `q` — kèm mã chế độ `mode = "KEYWORD"` và lý do hạ cấp.
+4. **Truy vấn danh mục sự kiện công khai và đánh giá:** Bộ lọc hợp lệ được dùng để gọi API danh mục sự kiện công khai (`GET /api/event/v1/events`, sắp theo thời gian diễn ra); nếu có `category`, hệ thống lấy giao với tập sự kiện thuộc thể loại tương ứng đã suy luận trong `ai_db`. Câu truy vấn tìm kiếm không được ghi log hay lưu cơ sở dữ liệu. Chất lượng tách bộ lọc được đo định lượng ở Chương 4 qua độ khớp từng nhóm trường (`q`, thể loại, ngày, giá) và tỷ lệ khớp đồng thời toàn bộ 4 nhóm trường so với đường nền tìm từ khóa.

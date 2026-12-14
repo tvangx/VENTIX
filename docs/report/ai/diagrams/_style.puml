@@ -1,30 +1,60 @@
-' Style chung cho các biểu đồ PlantUML phần AI của đồ án VENTIX (theo docs/figures.md)
-skinparam defaultFontName "DejaVu Sans"
+' Style Visual Paradigm Classic Blue cho các biểu đồ UML phần AI của đồ án VENTIX (theo docs/figures.md)
+skinparam defaultFontName "Segoe UI"
 skinparam defaultFontSize 12
-skinparam shadowing false
-skinparam roundcorner 8
+skinparam shadowing true
+skinparam roundcorner 2
 skinparam dpi 300
+skinparam ArrowColor #2C5E91
+skinparam ArrowFontColor #1A202C
 
 skinparam activity {
-  BackgroundColor #E8F1FA
-  BorderColor #2B6CB0
+  BackgroundColor #F2F8FE-#CCE1F9
+  BorderColor #2C5E91
   FontColor #1A202C
-  ArrowColor #2D3748
+  DiamondBackgroundColor #FFFDF0-#FBE8B0
+  DiamondBorderColor #8F6B20
+  StartColor #1A202C
+  EndColor #1A202C
+  BarColor #1A202C
+}
+
+skinparam usecase {
+  BackgroundColor #F2F8FE-#CCE1F9
+  BorderColor #2C5E91
+  FontColor #1A202C
+}
+
+skinparam actor {
+  BackgroundColor #D8EAFB
+  BorderColor #2C5E91
+  FontColor #1A202C
 }
 
 skinparam component {
-  BackgroundColor #E8F1FA
-  BorderColor #2B6CB0
+  BackgroundColor #F2F8FE-#CCE1F9
+  BorderColor #2C5E91
+  FontColor #1A202C
+}
+
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #C7DFF7-#AED0F3
+  BorderColor #2C5E91
+  FontColor #1A202C
 }
 
 skinparam database {
-  BackgroundColor #FEF3C7
-  BorderColor #B7791F
+  BackgroundColor #FFFDF0-#FBE8B0
+  BorderColor #8F6B20
 }
 
 skinparam sequence {
-  ArrowColor #2D3748
-  LifeLineBorderColor #4A5568
-  ParticipantBackgroundColor #E8F1FA
-  ParticipantBorderColor #2B6CB0
+  ArrowColor #2C5E91
+  LifeLineBorderColor #2C5E91
+  LifeLineBackgroundColor #EEF6FE
+  ParticipantBackgroundColor #F2F8FE-#CCE1F9
+  ParticipantBorderColor #2C5E91
+  GroupHeaderFontColor #1A202C
+  GroupBackgroundColor #D6E8FA
+  GroupBorderColor #2C5E91
 }

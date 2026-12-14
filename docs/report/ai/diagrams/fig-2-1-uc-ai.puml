@@ -2,16 +2,6 @@
 !include _style.puml
 left to right direction
 
-skinparam usecase {
-  BackgroundColor #E8F1FA
-  BorderColor #2B6CB0
-  FontColor #1A202C
-}
-skinparam actor {
-  BackgroundColor #E6F4EA
-  BorderColor #2F855A
-}
-
 actor "Khách vãng lai" as Guest
 actor "Người dùng\n(USER)" as User
 actor "Ban tổ chức\n(ORGANIZER)" as Org
@@ -38,8 +28,7 @@ rectangle "Phân hệ Trí tuệ nhân tạo — VENTIX (services/ai)" {
   }
 
   package "Mở rộng cho Ban tổ chức" {
-    usecase "Tạo bản nháp mô tả\nsự kiện bằng AI" as UC_Draft
-    usecase "Tóm tắt số liệu bán vé\ntừ dịch vụ tài chính" as UC_Sum
+    usecase "Tạo bản nháp mô tả sự kiện\ntừ prompt tự do bằng AI" as UC_Draft
   }
 }
 
@@ -53,11 +42,9 @@ User --> UC_ChatPers
 User --> UC_Fb
 
 Org --> UC_Draft
-Org --> UC_Sum
 
 Admin --> UC_KB
 Admin --> UC_Draft
-Admin --> UC_Sum
 
 UC_Sim ..> UC_Interact : <<include>>
 UC_Me ..> UC_Interact : <<include>>
