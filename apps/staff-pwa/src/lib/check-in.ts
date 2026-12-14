@@ -3,7 +3,8 @@ import { fromBase64, serverNow, type TicketPackage } from "./ticket-package";
 import type { Vault } from "./vault";
 
 export type CheckInResult =
-  { status: "ACCEPTED" | "USED"; at: string } | { status: "INVALID"; reason: string };
+  | { status: "ACCEPTED" | "USED"; at: string }
+  | { status: "INVALID" | "UNVERIFIED"; reason: string };
 
 interface TicketQr {
   ticket_id: string;
@@ -57,11 +58,12 @@ export async function checkIn(
   if (used) return { status: "USED", at: used.scanned_at };
 
   const ticket = pkg.tickets.find((item) => item.ticket_id === qr.ticket_id);
-  if (!ticket) {
+  // Máy không có mã bí mật hiện hành của vé nên không kết luận được: có thể vé vừa mua hoặc vừa sang
+  // tên, cũng có thể vé thuộc cổng khác, đã dùng hoặc đã hoàn tiền. Không cho vào, chuyển quầy hỗ trợ.
+  if (!ticket || qr.secret_version > ticket.secret_version) {
     return {
-      status: "INVALID",
-      reason:
-        "Vé không có trong gói của cổng này. Vé có thể thuộc cổng khác, đã dùng ở máy khác hoặc đã hoàn tiền.",
+      status: "UNVERIFIED",
+      reason: "Máy đang soát ngoại tuyến và chưa có dữ liệu của vé này. Mời khách tới quầy hỗ trợ.",
     };
   }
   const secret = fromBase64(ticket.secret);

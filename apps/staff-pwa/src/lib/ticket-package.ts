@@ -25,6 +25,20 @@ export const toBase64 = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new 
 /** Giờ hiện tại theo server. */
 export const serverNow = (pkg: TicketPackage) => Date.now() + pkg.clock_offset_ms;
 
+const REFRESH_MS = 5 * 60_000;
+
+/** Bao lâu thì tải lại gói: 5 phút, hoặc nửa hạn dùng nếu gói ngắn hơn. */
+export const refreshDelay = (pkg: TicketPackage) =>
+  Math.min(REFRESH_MS, (Date.parse(pkg.expires_at) - Date.parse(pkg.issued_at)) / 2);
+
+/** Thời gian còn soát được khi mất mạng, ví dụ "3 giờ 40 phút". */
+export function formatMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} phút`;
+  return rest === 0 ? `${hours} giờ` : `${hours} giờ ${rest} phút`;
+}
+
 /** Tải và giải mã gói vé của cổng (ADR-0015). Khóa riêng chỉ nằm trong bộ nhớ và dùng một lần. */
 export async function downloadPackage(gate: Gate): Promise<TicketPackage> {
   const keys = await crypto.subtle.generateKey(

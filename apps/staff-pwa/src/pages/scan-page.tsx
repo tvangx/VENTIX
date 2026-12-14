@@ -5,7 +5,13 @@ import { Button } from "@/components/ui/button";
 import { ApiError, fetchRevocations } from "../lib/api";
 import { checkIn } from "../lib/check-in";
 import { applyRevocations, checkInLive } from "../lib/online";
-import { downloadPackage, serverNow, type TicketPackage } from "../lib/ticket-package";
+import {
+  downloadPackage,
+  formatMinutes,
+  refreshDelay,
+  serverNow,
+  type TicketPackage,
+} from "../lib/ticket-package";
 import type { Scans } from "../lib/use-scans";
 import type { Session, Vault } from "../lib/vault";
 import { ErrorText, Screen, Title } from "./layout";
@@ -32,7 +38,7 @@ function isRevoked(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 403 || error.code === "EVENT_CANCELLED");
 }
 
-/** Gói vé của cổng, tự tải lại khi đã qua nửa hạn dùng. */
+/** Gói vé của cổng, tự tải lại định kỳ khi có mạng. */
 function usePackage(vault: Vault, { gate, pkg }: Session) {
   const queryClient = useQueryClient();
   const queryKey = ["package", gate.id];
@@ -41,9 +47,7 @@ function usePackage(vault: Vault, { gate, pkg }: Session) {
     initialData: pkg ?? undefined,
     refetchOnReconnect: "always",
     refetchInterval: ({ state: { data, status } }) =>
-      data && status === "success"
-        ? (Date.parse(data.expires_at) - Date.parse(data.issued_at)) / 2
-        : RETRY_MS,
+      data && status === "success" ? refreshDelay(data) : RETRY_MS,
     queryFn: async () => {
       try {
         const next = await downloadPackage(gate);
@@ -189,9 +193,15 @@ export function ScanPage({
               <DemoPanel paused={!check.isIdle} onCode={check.mutate} />
             </Suspense>
           ) : null}
-          <p className="m-0 text-sm">
-            Gói có {pkg?.tickets.length ?? 0} vé, soát được khi mất mạng thêm {minutesLeft} phút.
-          </p>
+          {pkg ? (
+            <p className="m-0 text-sm">
+              Gói có {pkg.tickets.length} vé, cập nhật lúc{" "}
+              {new Date(pkg.issued_at).toLocaleTimeString("vi-VN")}.{" "}
+              {online
+                ? `Nếu mất mạng vẫn soát được ${formatMinutes(minutesLeft)}.`
+                : `Đang soát ngoại tuyến, còn ${formatMinutes(minutesLeft)}.`}
+            </p>
+          ) : null}
           <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
             {revocations.data
               ? `Đã cập nhật vé bị thu hồi lúc ${new Date(revocations.data.at).toLocaleTimeString("vi-VN")}${revocations.data.removed > 0 ? ` · bỏ ${revocations.data.removed} vé` : ""}.`

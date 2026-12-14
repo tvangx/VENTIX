@@ -20,7 +20,7 @@ export const DEMO_ACCOUNT = { email: "cong1@demo.vn", password: "ventix-demo-202
 
 const ORGANIZER_ID = "20000000-0000-4000-8000-000000000001";
 const STORAGE_KEY = "ventix.staff.mock";
-const PACKAGE_TTL_MS = 60 * 60 * 1000;
+const PACKAGE_TTL_MS = 4 * 60 * 60 * 1000;
 const STEP_MS = 30_000;
 
 interface MockState {
