@@ -2,6 +2,7 @@ import type { SeatMapLayout } from "@/lib/seatmap/layout";
 import type { PublicSeat } from "@/lib/seatmap/seat-ids";
 import { seatsOf } from "./db";
 import type { SeedEvent } from "./seed";
+import { FOOTBALL_EVENT_ID, stadiumLayout } from "./stadium-layout";
 
 // Seed V-104 chưa có seat map (event-service sinh ở S-205), nên mock tự sinh layout từ `capacity`
 // của các hạng SEATED: mỗi hạng một block (A, B… theo giá giảm dần), chia thành các khu A1, A2…
@@ -24,6 +25,9 @@ function split(total: number, parts: number): number[] {
 }
 
 export function mockSeatMapLayout(event: SeedEvent): SeatMapLayout | null {
+  if (event.id === FOOTBALL_EVENT_ID) {
+    return stadiumLayout(event.ticket_classes.map((tc) => tc.id));
+  }
   const seated = event.ticket_classes
     .filter((tc) => tc.kind === "SEATED")
     .sort((a, b) => b.price_vnd - a.price_vnd);

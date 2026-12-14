@@ -45,10 +45,11 @@ describe("trang Khám phá", () => {
       "Kịch: Chuyến Tàu Đêm",
       "Sóng Âm Live Concert 2026",
       "Lễ hội Âm nhạc Gió Mùa 2027",
+      "Chung kết Cúp Bóng đá Sao Đêm 2027",
       "Hòa nhạc Giao hưởng Mùa Xuân",
     ]);
     expect(screen.queryByText("Neon Pulse EDM Night 2027")).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("4 đêm khớp bộ lọc");
+    expect(screen.getByRole("status").textContent).toContain("5 đêm khớp bộ lọc");
     const card = screen.getByRole("link", { name: /Sóng Âm Live Concert 2026/ });
     expect(card.getAttribute("href")).toBe("/events/30000000-0000-4000-8000-000000000001");
     expect(card.textContent).toContain("T7 19.12 · 19:00");
@@ -96,6 +97,7 @@ describe("trang Khám phá", () => {
 
     await waitFor(async () =>
       expect(await shownTitles()).toEqual([
+        "Chung kết Cúp Bóng đá Sao Đêm 2027",
         "Kịch: Chuyến Tàu Đêm",
         "Hòa nhạc Giao hưởng Mùa Xuân",
         "Sóng Âm Live Concert 2026",
@@ -110,6 +112,7 @@ describe("trang Khám phá", () => {
         "Sóng Âm Live Concert 2026",
         "Hòa nhạc Giao hưởng Mùa Xuân",
         "Kịch: Chuyến Tàu Đêm",
+        "Chung kết Cúp Bóng đá Sao Đêm 2027",
       ]),
     );
     expect(router.state.location.search).toBe("?price=300k-1m&sort=price_desc");
@@ -149,7 +152,7 @@ describe("trang Khám phá", () => {
     expect(await screen.findByText(/Chưa có đêm nào khớp/)).toBeTruthy();
     await userEvent.setup().click(screen.getByRole("button", { name: "Xóa bộ lọc" }));
     await waitFor(() => expect(router.state.location.search).toBe(""));
-    expect(await shownTitles()).toHaveLength(4);
+    expect(await shownTitles()).toHaveLength(5);
   });
 
   it("dạng lưới: tự tải đủ một trang bằng next_cursor", async () => {
@@ -166,10 +169,11 @@ describe("trang Khám phá", () => {
       }),
     );
     renderApp("/explore");
-    await waitFor(async () => expect(await shownTitles()).toHaveLength(4));
+    await waitFor(async () => expect(await shownTitles()).toHaveLength(5));
     expect(requests.map((url) => url.searchParams.get("cursor"))).toEqual([
       null,
       "start_at|30000000-0000-4000-8000-000000000001|2026-12-19T12:00:00.000000Z",
+      "start_at|30000000-0000-4000-8000-000000000006|2027-01-23T12:00:00.000000Z",
     ]);
   });
 
@@ -251,7 +255,7 @@ describe("trang Khám phá", () => {
     );
     fail = false;
     await userEvent.setup().click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await shownTitles()).toHaveLength(4);
+    expect(await shownTitles()).toHaveLength(5);
   });
 
   it("bấm thẻ mở trang chi tiết", async () => {

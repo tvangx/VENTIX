@@ -234,5 +234,60 @@
         "require_kyc": true
       }
     ]
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000006",
+    "organizer_id": "10000000-0000-4000-8000-000000000002",
+    "venue_id": "20000000-0000-4000-8000-000000000005",
+    "slug": "chung-ket-cup-sao-dem-2027",
+    "title": "Chung kết Cúp Bóng đá Sao Đêm 2027",
+    "description": "Trận chung kết Cúp Bóng đá Sao Đêm giữa hai đội mạnh nhất mùa giải. Chọn khán đài trên mô hình 3D của sân và xem trước tầm nhìn từ khu ghế bạn chọn. Cổng mở trước giờ bóng lăn 2 tiếng.",
+    "banner_key": "seed/banners/chung-ket-cup-sao-dem-2027.jpg",
+    "status": "PUBLISHED",
+    "start_at": "2027-01-23T12:00:00Z",
+    "end_at": "2027-01-23T14:30:00Z",
+    "version": 1,
+    "ticket_classes": [
+      {
+        "id": "31000000-0000-4000-8000-000000000061",
+        "name": "Sát sân",
+        "price_vnd": 1500000,
+        "capacity": 3840,
+        "kind": "SEATED"
+      },
+      {
+        "id": "31000000-0000-4000-8000-000000000062",
+        "name": "Tầng giữa",
+        "price_vnd": 1000000,
+        "capacity": 4800,
+        "kind": "SEATED"
+      },
+      {
+        "id": "31000000-0000-4000-8000-000000000063",
+        "name": "Tầng cao",
+        "price_vnd": 600000,
+        "capacity": 8064,
+        "kind": "SEATED"
+      },
+      {
+        "id": "31000000-0000-4000-8000-000000000064",
+        "name": "Cổ động viên",
+        "price_vnd": 300000,
+        "capacity": 1972,
+        "kind": "SEATED"
+      }
+    ],
+    "sale_phases": [
+      {
+        "id": "32000000-0000-4000-8000-000000000061",
+        "name": "Mở bán",
+        "starts_at": "2026-11-01T03:00:00Z",
+        "ends_at": "2027-01-23T10:00:00Z",
+        "queue_enabled": false,
+        "admit_rate": 50,
+        "per_user_limit": 6,
+        "require_kyc": false
+      }
+    ]
   }
 ]

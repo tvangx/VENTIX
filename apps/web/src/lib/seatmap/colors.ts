@@ -11,6 +11,8 @@ export const MAP_COLORS = {
   sold: "#3f3f46",
   held: "#2dc275",
   selected: "#ffffff",
+  /** Ghế người khác đang giữ trên mô hình 3D: ghế khối không vẽ viền được nên cần màu riêng. */
+  heldSolid: "#f59e0b",
 } as const;
 
 /** Màu hạng vé (`--tier-1..4`): SVIP xanh lá nhạt, VIP xanh lá đậm, Standard xanh lá, Economy xám. */

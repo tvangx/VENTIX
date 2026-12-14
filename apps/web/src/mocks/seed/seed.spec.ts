@@ -22,7 +22,7 @@ const skus = byId(seedMerch.skus);
 
 describe("seed data", () => {
   it("has the content required by V-104", () => {
-    expect(seedEvents).toHaveLength(5);
+    expect(seedEvents).toHaveLength(6);
     expect(seedMerch.products.length).toBeGreaterThan(0);
     expect(seedFaq.length).toBeGreaterThan(0);
   });

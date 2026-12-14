@@ -92,5 +92,6 @@ export function remapLayout(layout: SeatMapLayout, mapping: ClassMapping): SeatM
       })),
     })),
     ...(gaAreas.length > 0 ? { ga_areas: gaAreas } : {}),
+    ...(layout.model_3d ? { model_3d: layout.model_3d } : {}),
   };
 }

@@ -1,11 +1,11 @@
 # Dữ liệu seed nội dung (V-104)
 
-Dữ liệu mẫu dùng chung cho cả nhóm: 5 sự kiện, merch, banner và FAQ. Mọi tên người, ban tổ chức, địa điểm và sự kiện đều **hư cấu**.
+Dữ liệu mẫu dùng chung cho cả nhóm: 6 sự kiện, merch, banner và FAQ. Mọi tên người, ban tổ chức, địa điểm và sự kiện đều **hư cấu**.
 
 | File          | Nội dung                                                                      | Bám theo ERD (`architecture-v2.md`)                      |
 | ------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `venues.json` | 4 địa điểm                                                                    | `event_db.venues` (5.2)                                  |
-| `events.json` | 5 sự kiện, mỗi sự kiện kèm `ticket_classes` và `sale_phases`                  | `event_db.events`, `ticket_classes`, `sale_phases` (5.2) |
+| `venues.json` | 5 địa điểm                                                                    | `event_db.venues` (5.2)                                  |
+| `events.json` | 6 sự kiện, mỗi sự kiện kèm `ticket_classes` và `sale_phases`                  | `event_db.events`, `ticket_classes`, `sale_phases` (5.2) |
 | `merch.json`  | `categories`, `products`, `skus` (gộp `inventory`), `combos` (kèm `items`)    | `merch_db` (5.7)                                         |
 | `faq.json`    | Câu hỏi thường gặp, nhóm theo `category`, sắp xếp theo `order`                | — (nội dung tĩnh của web)                                |
 | `schema.ts`   | Schema zod cho các file trên                                                  |                                                          |
@@ -15,13 +15,14 @@ Banner nằm ở `apps/web/public/seed/banners/`. `banner_key` của sự kiện
 
 ## Các sự kiện
 
-| Slug                       | Trạng thái  | Loại vé      | Dùng để demo                                             |
-| -------------------------- | ----------- | ------------ | -------------------------------------------------------- |
-| `song-am-live-2026`        | `PUBLISHED` | 10.000 ghế   | Flash sale: hàng chờ, KYC, giới hạn vé, 2 đợt bán, combo |
-| `gio-mua-festival-2027`    | `PUBLISHED` | Vé đứng (GA) | Vé không chọn chỗ, combo                                 |
-| `giao-huong-mua-xuan-2027` | `PUBLISHED` | 500 ghế      | Sự kiện nhỏ, không hàng chờ                              |
-| `kich-chuyen-tau-dem`      | `PUBLISHED` | 300 ghế      | Đang mở bán (từ 20/10/2026), không hàng chờ              |
-| `neon-pulse-2027`          | `PENDING`   | GA + ghế VIP | Admin duyệt sự kiện; không có merch                      |
+| Slug                         | Trạng thái  | Loại vé      | Dùng để demo                                                                             |
+| ---------------------------- | ----------- | ------------ | ---------------------------------------------------------------------------------------- |
+| `song-am-live-2026`          | `PUBLISHED` | 10.000 ghế   | Flash sale: hàng chờ, KYC, giới hạn vé, 2 đợt bán, combo                                 |
+| `gio-mua-festival-2027`      | `PUBLISHED` | Vé đứng (GA) | Vé không chọn chỗ, combo                                                                 |
+| `giao-huong-mua-xuan-2027`   | `PUBLISHED` | 500 ghế      | Sự kiện nhỏ, không hàng chờ                                                              |
+| `kich-chuyen-tau-dem`        | `PUBLISHED` | 300 ghế      | Đang mở bán (từ 20/10/2026), không hàng chờ                                              |
+| `neon-pulse-2027`            | `PENDING`   | GA + ghế VIP | Admin duyệt sự kiện; không có merch                                                      |
+| `chung-ket-cup-sao-dem-2027` | `PUBLISHED` | 18.676 ghế   | Sơ đồ sân vận động 3D (ADR-0039), đang mở bán, không hàng chờ; chỉ có trong mock của web |
 
 SKU `SA26-POSTER-SIGNED` chỉ còn 15 (ngưỡng 10), dùng để demo cảnh báo sắp hết hàng (V-503).
 
@@ -49,7 +50,9 @@ Với ticket class, sale phase và SKU, hai chữ số cuối là `<số thứ t
 
 ## Nguồn ảnh
 
-Tất cả ảnh lấy từ [Pexels](https://www.pexels.com/license/): miễn phí, kể cả mục đích thương mại, không bắt buộc ghi nguồn. Giấy phép cấm bán lại ảnh chưa chỉnh sửa và cấm ngụ ý người hoặc thương hiệu trong ảnh bảo trợ sản phẩm.
+`chung-ket-cup-sao-dem-2027.jpg` là ảnh dựng từ mô hình 3D `football-stadium.glb` (dựa trên "Camp Nou Stadium" của farhad.Guli, CC BY 4.0, đã chỉnh sửa; xem `apps/web/src/assets/models/README.md`).
+
+Các ảnh còn lại lấy từ [Pexels](https://www.pexels.com/license/): miễn phí, kể cả mục đích thương mại, không bắt buộc ghi nguồn. Giấy phép cấm bán lại ảnh chưa chỉnh sửa và cấm ngụ ý người hoặc thương hiệu trong ảnh bảo trợ sản phẩm.
 
 | File                           | Ảnh gốc                                                                                                                | Tác giả          |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------- |

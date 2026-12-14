@@ -15,6 +15,7 @@ const types = {
   ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
+  ".glb": "model/gltf-binary",
 };
 createServer(async (req, res) => {
   if (!["GET", "HEAD"].includes(req.method)) {

@@ -807,6 +807,19 @@ export interface components {
             /** @description Có ở tất cả Khu (zones[].blocks[]) và khu đứng, hoặc không có ở đâu cả; cần canvas */
             position?: components["schemas"]["SeatMapBoxPlacementDto"] | components["schemas"]["SeatMapPolygonPlacementDto"];
         };
+        SeatMapStandDto: {
+            /** @description Tên mesh khán đài trong mô hình */
+            mesh: string;
+            /** @description Tên zone trong layout */
+            zone: string;
+            /** @description Tên Khu thuộc zone đó */
+            block: string;
+        };
+        SeatMapModel3dDto: {
+            /** @description Khóa mô hình 3D có sẵn trên web; web không biết khóa này thì dùng sơ đồ 2D */
+            key: string;
+            stands: components["schemas"]["SeatMapStandDto"][];
+        };
         SeatMapLayoutDto: {
             /** @description Hệ tọa độ (gốc trên-trái, y xuống); bắt buộc khi có stage hoặc position */
             canvas?: components["schemas"]["SeatMapCanvasDto"];
@@ -816,6 +829,8 @@ export interface components {
             /** @description Được phép rỗng nếu có ga_areas (sự kiện toàn vé đứng) */
             zones: components["schemas"]["SeatMapZoneDto"][];
             ga_areas?: components["schemas"]["SeatMapGaAreaDto"][];
+            /** @description Mô hình 3D và cách gắn khán đài với Khu; mỗi mesh, mỗi Khu gắn tối đa một lần. Lỗi: 400 INVALID_MODEL_3D */
+            model_3d?: components["schemas"]["SeatMapModel3dDto"];
         };
         CreateSeatMapDto: {
             layout: components["schemas"]["SeatMapLayoutDto"];

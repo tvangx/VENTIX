@@ -22,5 +22,11 @@
     "name": "Sân khấu Kịch Phố Cổ",
     "address": "Quận Hoàn Kiếm, Hà Nội",
     "capacity": 300
+  },
+  {
+    "id": "20000000-0000-4000-8000-000000000005",
+    "name": "Sân vận động Sao Đêm",
+    "address": "Quận Hải Châu, Đà Nẵng",
+    "capacity": 20000
   }
 ]
