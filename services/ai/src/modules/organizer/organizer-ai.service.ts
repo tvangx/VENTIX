@@ -48,7 +48,7 @@ export interface DescriptionDraft extends Generated {
 }
 
 export const DRAFT_NOTICE =
-  "Bản nháp do AI gợi ý từ tên sự kiện, địa điểm và yêu cầu phong cách. Hãy kiểm tra, sửa và bổ sung trước khi lưu.";
+  "Bản nháp do AI gợi ý từ thông tin sự kiện và yêu cầu bạn nhập. Hãy kiểm tra, sửa và bổ sung trước khi lưu.";
 
 export interface OrganizerAiOptions {
   draftPrompt: PromptTemplate;
@@ -58,13 +58,13 @@ export interface OrganizerAiOptions {
   onMasked?: (counts: Record<PiiKind, number>) => void;
 }
 
-const DRAFT_MAX_OUTPUT_TOKENS = 600;
+const DRAFT_MAX_OUTPUT_TOKENS = 900;
 
 /**
- * Trợ giúp ban tổ chức (F19, AI-15): nháp mô tả sự kiện (có tùy chọn phong cách/ngữ điệu). LLM chỉ
- * diễn đạt dữ liệu đưa vào; yêu cầu chứa dấu hiệu prompt injection, đầu ra có số không có trong dữ
- * liệu, rỗng, hoặc LLM lỗi thì trả bản mẫu cố định, không ném lỗi AI ra ngoài. Không log đầu vào hay
- * đầu ra.
+ * Trợ giúp ban tổ chức (F19, AI-15): nháp mô tả sự kiện theo tên, địa điểm và yêu cầu tự do của
+ * ban tổ chức. LLM chỉ diễn đạt dữ liệu đưa vào; yêu cầu chứa dấu hiệu prompt injection, đầu ra có
+ * số không có trong dữ liệu, rỗng, hoặc LLM lỗi thì trả bản mẫu cố định, không ném lỗi AI ra ngoài.
+ * Không log đầu vào hay đầu ra.
  */
 export class OrganizerAiService {
   constructor(
@@ -79,6 +79,7 @@ export class OrganizerAiService {
       title: string;
       venue: string;
       category?: string | undefined;
+      prompt?: string | undefined;
       style_prompt?: string | undefined;
     },
   ): Promise<DescriptionDraft> {
@@ -88,12 +89,13 @@ export class OrganizerAiService {
       if (!found) throw new ProblemException("UNKNOWN_CATEGORY", 400, "category is not supported");
       categoryName = found.name;
     }
-    const cleanedStyle = raw.style_prompt ? this.clean(raw.style_prompt) : "";
+    const rawUserPrompt = raw.prompt ?? raw.style_prompt;
+    const cleanedPrompt = rawUserPrompt ? this.clean(rawUserPrompt) : "";
     const input: DraftInput = {
       title: this.clean(raw.title),
       venue: this.clean(raw.venue),
       categoryName,
-      stylePrompt: cleanedStyle || null,
+      userPrompt: cleanedPrompt || null,
     };
     if (!input.title || !input.venue) {
       throw new ProblemException("VALIDATION_ERROR", 400, "title and venue must not be blank");
@@ -102,9 +104,9 @@ export class OrganizerAiService {
     if (
       looksLikeInjection(input.title) ||
       looksLikeInjection(input.venue) ||
-      (input.stylePrompt !== null &&
-        input.stylePrompt !== undefined &&
-        looksLikeInjection(input.stylePrompt))
+      (input.userPrompt !== null &&
+        input.userPrompt !== undefined &&
+        looksLikeInjection(input.userPrompt))
     ) {
       const outcome: Generated = {
         mode: "TEMPLATE",
@@ -126,7 +128,7 @@ export class OrganizerAiService {
           : { ok: true, text },
       maxChars: DRAFT_MAX_CHARS,
       maxOutputTokens: DRAFT_MAX_OUTPUT_TOKENS,
-      temperature: 0.4,
+      temperature: 0.5,
       template: () => templateDraft(input),
     });
     return { ...generated, is_draft: true, notice: DRAFT_NOTICE };

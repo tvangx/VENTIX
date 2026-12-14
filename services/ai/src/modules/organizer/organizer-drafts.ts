@@ -1,11 +1,11 @@
 import { neutralizeDelimiters } from "../guardrail/injection";
 
 /**
- * Logic thuần cho F19 (AI-15): dựng prompt nháp mô tả sự kiện (kèm yêu cầu phong cách/ngữ điệu),
+ * Logic thuần cho F19 (AI-15): dựng prompt nháp mô tả sự kiện theo yêu cầu tự do của ban tổ chức,
  * kiểm số trong đầu ra LLM và bản mẫu dự phòng.
- * - Mọi số (chữ số hoặc từ chỉ số) trong bản nháp phải có sẵn trong dữ liệu sự kiện (`title`,
- *   `venue`, `categoryName`) — `stylePrompt` chỉ dùng điều chỉnh phong cách, không được dùng làm
- *   nguồn để bịa số liệu hay chi tiết mới.
+ * - Mọi con số (chữ số hoặc từ chỉ số) trong bản nháp phải có sẵn trong dữ liệu đầu vào do ban tổ
+ *   chức cung cấp (`title`, `venue`, `categoryName`, `userPrompt`) để AI sử dụng đúng lịch trình/
+ *   điểm nhấn/giá vé mà organizer ghi, đồng thời vẫn chặn AI tự bịa số ngoài dữ liệu đầu vào.
  * - Vi phạm thì dùng bản mẫu: không có số bịa nào tới tay organizer.
  */
 
@@ -14,15 +14,17 @@ export interface DraftInput {
   venue: string;
   /** Tên hiển thị của thể loại (đã tra từ slug), null khi organizer không chọn. */
   categoryName: string | null;
-  /** Yêu cầu phong cách, ngữ điệu, đối tượng hướng tới (tùy chọn, đã làm sạch). */
-  stylePrompt?: string | null;
+  /** Yêu cầu / ý tưởng gợi ý tự do của ban tổ chức cho AI (tùy chọn, đã làm sạch). */
+  userPrompt?: string | null;
 }
 
 export type DraftRejection = "UNGROUNDED_NUMBER" | "INJECTION_SUSPECTED";
 
 /** Trần ký tự của đầu ra trả cho organizer (đầu ra LLM dài hơn thì cắt ở ranh giới câu). */
-export const DRAFT_MAX_CHARS = 2000;
-/** Trần ký tự của yêu cầu phong cách/ngữ điệu mà organizer tự nhập. */
+export const DRAFT_MAX_CHARS = 3000;
+/** Trần ký tự của yêu cầu gợi ý tự do mà organizer nhập cho AI. */
+export const USER_PROMPT_MAX_CHARS = 1000;
+/** Trần ký tự cho trường cũ `style_prompt` (giữ tương thích ngược). */
 export const STYLE_PROMPT_MAX_CHARS = 300;
 
 const UNITS: Readonly<Record<string, number>> = {
@@ -74,19 +76,19 @@ const tag = (name: string, value: string): string =>
 
 /** Prompt người dùng cho nháp mô tả. Dữ liệu đã che PII; delimiter bị vô hiệu hóa. */
 export function buildDraftPrompt(input: DraftInput): string {
-  const style = input.stylePrompt?.trim() ? input.stylePrompt.trim() : "mặc định";
+  const prompt = input.userPrompt?.trim() ? input.userPrompt.trim() : "mặc định";
   return [
     "<event>",
     tag("title", input.title),
     tag("venue", input.venue),
     tag("category", input.categoryName ?? "không rõ"),
-    tag("style", style),
+    tag("user_prompt", prompt),
     "</event>",
   ].join("\n");
 }
 
 /** Gỡ các thẻ XML khung nếu model nhẹ lặp lại định dạng đầu vào. */
-const LEAKED_XML_TAGS = /<\/?(?:event|title|venue|category|style|context)>/gi;
+const LEAKED_XML_TAGS = /<\/?(?:event|title|venue|category|user_prompt|style|context)>/gi;
 
 export function stripLeakedDraftTags(text: string): string {
   return text.replace(LEAKED_XML_TAGS, "").trim();
@@ -99,19 +101,54 @@ export function stripLeakedDraftTags(text: string): string {
 const NUMBER_WORDS =
   /(?<![\p{L}\p{N}])(?:hai|bốn|sáu|bảy|tám|chín|mười|mươi|trăm|nghìn|ngàn|triệu|tỷ|tỉ|vạn|chục)(?![\p{L}\p{N}])/gu;
 
+/** Quy đổi tương đương chữ số ↔ chữ tiếng Việt cho các từ chỉ số rõ nghĩa (ví dụ "2 phần" ↔ "hai phần"). */
+const WORD_VALUE: Readonly<Record<string, number>> = {
+  hai: 2,
+  bốn: 4,
+  sáu: 6,
+  bảy: 7,
+  tám: 8,
+  chín: 9,
+  mười: 10,
+};
+
+const DIGIT_TO_WORD: Readonly<Record<number, string>> = {
+  2: "hai",
+  4: "bốn",
+  6: "sáu",
+  7: "bảy",
+  8: "tám",
+  9: "chín",
+  10: "mười",
+};
+
 const lowerNfc = (text: string): string => text.normalize("NFC").toLowerCase();
 
-/** Từ chỉ số có trong `text` mà không có trong `source` (đầu vào). */
+/** Từ chỉ số có trong `text` mà không có trong `source` (hoặc tương đương từ chữ số trong `source`). */
 export function ungroundedNumberWords(text: string, source = ""): string[] {
   const known = new Set(lowerNfc(source).match(NUMBER_WORDS) ?? []);
+  for (const num of extractNumbers(source)) {
+    const word = DIGIT_TO_WORD[num];
+    if (word) known.add(word);
+  }
   return (lowerNfc(text).match(NUMBER_WORDS) ?? []).filter((word) => !known.has(word));
 }
 
-/** Bản nháp chỉ được dùng số (chữ số hoặc từ chỉ số) có sẵn trong dữ liệu sự kiện (title/venue/category). */
+/**
+ * Bản nháp chỉ được dùng số (chữ số hoặc từ chỉ số) có sẵn trong dữ liệu đầu vào của ban tổ chức
+ * (gồm title, venue, category và userPrompt). Mọi con số AI tự bịa thêm vẫn bị chặn.
+ */
 export function draftHasUngroundedNumber(text: string, input: DraftInput): boolean {
-  const source = [input.title, input.venue, input.categoryName ?? ""].join("\n");
+  const source = [input.title, input.venue, input.categoryName ?? "", input.userPrompt ?? ""].join(
+    "\n",
+  );
+  const allowedDigits = new Set(extractNumbers(source));
+  for (const word of lowerNfc(source).match(NUMBER_WORDS) ?? []) {
+    const value = WORD_VALUE[word];
+    if (value !== undefined) allowedDigits.add(value);
+  }
   return (
-    ungroundedNumbers(text, extractNumbers(source)).length > 0 ||
+    ungroundedNumbers(text, allowedDigits).length > 0 ||
     ungroundedNumberWords(text, source).length > 0
   );
 }

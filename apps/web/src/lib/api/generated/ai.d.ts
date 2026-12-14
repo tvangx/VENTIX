@@ -306,8 +306,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Draft an event description from title, venue, category and optional style prompt
-         * @description Returns a draft only (never saved). Optional `style_prompt` steers tone/style while preserving anti-hallucination guardrails. Numbers not present in the event title/venue/category or suspected prompt injections fall back to a fixed template; any LLM failure also returns the template.
+         * Draft an event description from title, venue, category and optional freeform prompt
+         * @description Returns a draft only (never saved). Optional `prompt` lets the organizer describe ideas, lineup, highlights, tone, and structure naturally. Numbers present in the organizer's input (title/venue/category/prompt) are allowed, while invented numbers or suspected prompt injections fall back to a fixed template; any LLM failure also returns the template.
          */
         post: operations["OrganizerAiController_draft"];
         delete?: never;
@@ -695,8 +695,14 @@ export interface components {
              */
             category?: string;
             /**
-             * @description Optional tone/style instructions for the draft (cannot override anti-hallucination rules)
-             * @example Sôi động, trẻ trung, hướng tới sinh viên
+             * @description Optional freeform instructions/notes from the organizer (ideas, lineup, highlights, schedule, tone, structure)
+             * @example Viết giọng trẻ trung, nhấn mạnh không gian acoustic gần gũi có khách mời Hoàng Dũng, mở cửa 19h, liệt kê điểm nổi bật bằng gạch đầu dòng
+             */
+            prompt?: string;
+            /**
+             * @deprecated
+             * @description Legacy alias for `prompt`; prefer `prompt` for new callers
+             * @example Sôi động, trẻ trung
              */
             style_prompt?: string;
         };
@@ -707,7 +713,7 @@ export interface components {
              */
             mode: "LLM" | "TEMPLATE";
             /**
-             * @description Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INJECTION_SUSPECTED (input/style prompt triggered injection guardrail), EMPTY_OUTPUT, or LLM_* (provider failure/budget)
+             * @description Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INJECTION_SUSPECTED (input/prompt triggered injection guardrail), EMPTY_OUTPUT, or LLM_* (provider failure/budget)
              * @example UNGROUNDED_NUMBER
              */
             reason: string | null;

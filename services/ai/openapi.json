@@ -686,7 +686,7 @@
     },
     "/v1/organizer/description-draft": {
       "post": {
-        "description": "Returns a draft only (never saved). Optional `style_prompt` steers tone/style while preserving anti-hallucination guardrails. Numbers not present in the event title/venue/category or suspected prompt injections fall back to a fixed template; any LLM failure also returns the template.",
+        "description": "Returns a draft only (never saved). Optional `prompt` lets the organizer describe ideas, lineup, highlights, tone, and structure naturally. Numbers present in the organizer's input (title/venue/category/prompt) are allowed, while invented numbers or suspected prompt injections fall back to a fixed template; any LLM failure also returns the template.",
         "operationId": "OrganizerAiController_draft",
         "parameters": [],
         "requestBody": {
@@ -731,7 +731,7 @@
             "bearer": []
           }
         ],
-        "summary": "Draft an event description from title, venue, category and optional style prompt",
+        "summary": "Draft an event description from title, venue, category and optional freeform prompt",
         "tags": ["organizer"]
       }
     }
@@ -1556,11 +1556,18 @@
             "example": "rock",
             "description": "Category slug (GET /v1/categories)"
           },
+          "prompt": {
+            "type": "string",
+            "maxLength": 1000,
+            "example": "Viết giọng trẻ trung, nhấn mạnh không gian acoustic gần gũi có khách mời Hoàng Dũng, mở cửa 19h, liệt kê điểm nổi bật bằng gạch đầu dòng",
+            "description": "Optional freeform instructions/notes from the organizer (ideas, lineup, highlights, schedule, tone, structure)"
+          },
           "style_prompt": {
             "type": "string",
             "maxLength": 300,
-            "example": "Sôi động, trẻ trung, hướng tới sinh viên",
-            "description": "Optional tone/style instructions for the draft (cannot override anti-hallucination rules)"
+            "deprecated": true,
+            "example": "Sôi động, trẻ trung",
+            "description": "Legacy alias for `prompt`; prefer `prompt` for new callers"
           }
         },
         "required": ["title", "venue"]
@@ -1577,7 +1584,7 @@
             "type": "string",
             "nullable": true,
             "example": "UNGROUNDED_NUMBER",
-            "description": "Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INJECTION_SUSPECTED (input/style prompt triggered injection guardrail), EMPTY_OUTPUT, or LLM_* (provider failure/budget)"
+            "description": "Why the template was used: UNGROUNDED_NUMBER (a digit or number word not in the input), INJECTION_SUSPECTED (input/prompt triggered injection guardrail), EMPTY_OUTPUT, or LLM_* (provider failure/budget)"
           },
           "text": {
             "type": "string",

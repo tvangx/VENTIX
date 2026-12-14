@@ -34,7 +34,7 @@ describe("aiOrganizerApi tenant token", () => {
     useAuthStore.getState().clearSession();
   });
 
-  it("sends organizer tenant token (not base USER token) and style_prompt for description draft", async () => {
+  it("sends organizer tenant token (not base USER token) and freeform prompt for description draft", async () => {
     useAuthStore.getState().setAccessToken("base-user-token");
     useTenantStore.getState().setTenant("org-1", "organizer-tenant-token");
     const calls: Array<{ auth: string | null; body: unknown }> = [];
@@ -62,7 +62,7 @@ describe("aiOrganizerApi tenant token", () => {
     await draftEventDescription({
       title: "Hip to da hop",
       venue: "Cung Hữu nghị",
-      style_prompt: "Sôi động, trẻ trung",
+      prompt: "Có khách mời Hoàng Dũng, mở cửa 19h, liệt kê điểm nhấn",
     });
     expect(calls).toEqual([
       {
@@ -70,7 +70,7 @@ describe("aiOrganizerApi tenant token", () => {
         body: {
           title: "Hip to da hop",
           venue: "Cung Hữu nghị",
-          style_prompt: "Sôi động, trẻ trung",
+          prompt: "Có khách mời Hoàng Dũng, mở cửa 19h, liệt kê điểm nhấn",
         },
       },
     ]);

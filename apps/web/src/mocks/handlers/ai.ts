@@ -184,13 +184,13 @@ export const aiHandlers = [
   api.post("/v1/organizer/description-draft", async ({ request }) => {
     const body = await request.json();
     const category = CATEGORIES.find((c) => c.slug === body.category)?.name;
-    const style = body.style_prompt?.trim();
+    const userPrompt = (body.prompt ?? body.style_prompt)?.trim();
     return HttpResponse.json({
       mode: "LLM",
       reason: null,
       text:
         `[mock] ${body.title} là đêm diễn${category ? ` ${category}` : ""}` +
-        `${style ? ` theo phong cách ${style}` : ""} dành cho khán giả yêu âm nhạc.\n\n` +
+        `${userPrompt ? ` (${userPrompt})` : ""} dành cho khán giả yêu âm nhạc.\n\n` +
         `Hẹn gặp bạn tại ${body.venue}.`,
       is_draft: true,
       notice: "Bản nháp do AI gợi ý. Hãy kiểm tra, sửa và bổ sung trước khi lưu.",
