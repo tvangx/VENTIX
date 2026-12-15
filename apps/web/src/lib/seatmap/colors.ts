@@ -19,7 +19,7 @@ export const MAP_COLORS = {
  */
 export const CAMP_NOU_SEATS = ["#004d98", "#a50044"] as const;
 
-/** Vàng kim (vàng trong cờ Barça): viền và ghế trống của hàng dưới con trỏ trên mô hình 3D. */
+/** Vàng kim (vàng trong cờ Barça): chỉ dùng cho viền khán đài và hàng ghế dưới con trỏ trên mô hình 3D. */
 export const CAMP_NOU_GOLD = "#edbb00";
 
 /** Màu ghế của tầng thứ `zone` (chỉ số Block trong layout, tầng thấp nhất là 0). */

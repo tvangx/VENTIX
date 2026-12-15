@@ -58,7 +58,11 @@ beforeEach(() => {
 });
 
 const open = () => renderApp(`/events/${FOOTBALL_EVENT_ID}/seats`);
-const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+/** Khu đang mở trên mô hình: tên ở thanh thông tin; sân 3D không có hàng nút chọn khu. */
+const openStand = (name: string) => {
+  expect(screen.queryByRole("group", { name: "Khu" })).toBeNull();
+  return screen.getByText(name, { selector: "p" });
+};
 
 describe("sơ đồ 3D trên trang chọn ghế", () => {
   it("bấm khán đài mở khu, bấm ghế trong 3D giữ đúng ghế đó, không còn sơ đồ 2D", async () => {
@@ -66,7 +70,7 @@ describe("sơ đồ 3D trên trang chọn ghế", () => {
     useAuthStore.getState().setAccessToken(issueAccessToken(DEMO_USERS.user.id));
     open();
     await user.click(await screen.findByRole("button", { name: "giả lập bấm khán đài 203" }));
-    expect(pressed("Khu 203")).toBe("true");
+    expect(openStand("Khu 203")).toBeTruthy();
     expect(screen.queryByText(/^2D:/)).toBeNull();
     expect(screen.getByTestId("seats-in-3d").textContent).toBe("18676");
 
@@ -100,7 +104,7 @@ describe("sơ đồ 3D trên trang chọn ghế", () => {
 
     await user.click(screen.getByRole("button", { name: "Về chọn ghế" }));
     expect(seatAt.textContent).toBe("none");
-    expect(pressed("Khu 205")).toBe("true");
+    expect(openStand("Khu 205")).toBeTruthy();
   });
 
   it("ghi nguồn mô hình theo CC BY 4.0", async () => {

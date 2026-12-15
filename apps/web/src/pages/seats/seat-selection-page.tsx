@@ -31,13 +31,7 @@ import { cn } from "@/lib/utils";
 import { formatClock, formatDayMonth, formatTime, formatVnd } from "@/lib/catalog/format";
 import { useEventDetail, useNow } from "@/lib/catalog/queries";
 import { saleStateOf, tierTones, type CatalogDetail, type TierTone } from "@/lib/catalog/sale";
-import {
-  CAMP_NOU_GOLD,
-  CAMP_NOU_SEATS,
-  campNouSeat,
-  MAP_COLORS,
-  TIER_COLORS,
-} from "@/lib/seatmap/colors";
+import { CAMP_NOU_SEATS, campNouSeat, MAP_COLORS, TIER_COLORS } from "@/lib/seatmap/colors";
 import { buildGeometry, seatKey, seatName, type SeatPoint } from "@/lib/seatmap/geometry";
 import { parseLayout, type SeatMapLayout } from "@/lib/seatmap/layout";
 import { toggleSeat, TOGGLE_MESSAGES } from "@/lib/seatmap/selection";
@@ -384,7 +378,8 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                     ? "Bước 2/3: Chọn khu"
                     : "Bước 3/3: Chọn ghế"}
               </p>
-              {area.zone !== null ? (
+              {/* Sân 3D chọn khu bằng cách bấm khán đài trên mô hình, không cần thêm hàng nút. */}
+              {area.zone !== null && !show3d ? (
                 <div
                   role="group"
                   aria-label="Khu"
@@ -577,23 +572,25 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                   {tc.kind === "GA" ? " · vé đứng" : ""}
                 </li>
               ))}
-              {show3d && statsKnown ? (
-                <li className="inline-flex items-center gap-2">
-                  <Dot color={CAMP_NOU_GOLD} />
-                  Ghế trống
-                </li>
-              ) : null}
               <li className="inline-flex items-center gap-2">
                 <Dot color={MAP_COLORS.selected} />
                 Bạn chọn
               </li>
               {show3d ? (
-                <li className="inline-flex items-center gap-2">
-                  {CAMP_NOU_SEATS.map((color) => (
-                    <Dot key={color} color={color} />
-                  ))}
-                  {statsKnown ? "Đã có người giữ hoặc đã bán" : "Đăng nhập để xem ghế còn trống"}
-                </li>
+                <>
+                  <li className="inline-flex items-center gap-2">
+                    {CAMP_NOU_SEATS.map((color) => (
+                      <Dot key={color} color={color} />
+                    ))}
+                    {statsKnown ? "Ghế trống" : "Đăng nhập để xem ghế còn trống"}
+                  </li>
+                  {statsKnown ? (
+                    <li className="inline-flex items-center gap-2">
+                      <Dot color={MAP_COLORS.sold} />
+                      Đã có người giữ hoặc đã bán
+                    </li>
+                  ) : null}
+                </>
               ) : (
                 <>
                   <li className="inline-flex items-center gap-2">
@@ -606,9 +603,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                   </li>
                 </>
               )}
-              {show3d && statsKnown && !open ? (
-                <li>Khán đài càng vàng càng nhiều ghế trống</li>
-              ) : null}
+              {show3d && statsKnown && !open ? <li>Khán đài càng xám càng ít ghế trống</li> : null}
             </ul>
 
             {open && picking ? (
@@ -931,9 +926,9 @@ function StandBar({
             <span
               aria-hidden="true"
               className="size-3 rounded-full"
-              style={{ background: CAMP_NOU_GOLD }}
+              style={{ background: MAP_COLORS.sold }}
             />
-            Ghế vàng là ghế còn trống
+            Ghế xám là ghế đã có người
           </>
         ) : (
           "Đăng nhập để xem ghế còn trống"
@@ -978,12 +973,7 @@ function SeatTooltip({
       <p className="m-0 text-sm font-bold">{title}</p>
       {price ? <p className="m-0 text-xs text-white/70">{price}</p> : null}
       {status ? (
-        <p
-          className="m-0 mt-0.5 text-xs font-bold tracking-wide uppercase"
-          style={{ color: status === "còn trống" ? CAMP_NOU_GOLD : undefined }}
-        >
-          {status}
-        </p>
+        <p className="m-0 mt-0.5 text-xs font-bold tracking-wide uppercase">{status}</p>
       ) : null}
     </div>
   );

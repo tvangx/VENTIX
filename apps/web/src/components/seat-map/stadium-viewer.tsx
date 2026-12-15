@@ -25,7 +25,6 @@ import {
   MeshStandardMaterial,
   MOUSE,
   PCFShadowMap,
-  PMREMGenerator,
   PerspectiveCamera,
   Quaternion,
   Raycaster,
@@ -50,7 +49,6 @@ import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CAMP_NOU_GOLD, campNouSeat, MAP_COLORS } from "@/lib/seatmap/colors";
 import { seatName, type SeatPoint } from "@/lib/seatmap/geometry";
 import type { SeatStatus } from "@/lib/seatmap/selection";
@@ -92,8 +90,6 @@ const MAX_PIXEL_RATIO = 2;
 /** Viền vàng kim quanh khán đài hoặc hàng ghế dưới con trỏ (px trên màn hình). */
 const OUTLINE_PX = 3;
 const GOLD = new Color(CAMP_NOU_GOLD);
-/** Ma trận thu ghế về một điểm: ẩn một ghế của InstancedMesh mà không phải dựng lại. */
-const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 /** Đang rê chuột trên một hàng: các hàng khác của khu tối đi chừng này. */
 const ROW_DIM = 0.4;
 /** Nửa bề rộng một ghế và khoảng nhô ra trước, lùi ra sau tính từ gốc ghế (mét): để vẽ viền. */
@@ -151,10 +147,8 @@ interface Stand {
   ref: StandRef;
   /** Mặt dốc gốc: không vẽ, chỉ để bắt chạm và chuột. */
   mesh: Mesh;
-  /** Mỗi ghế hiện ở đúng một trong hai: ghế nhựa (`seats`) hoặc ghế vàng kim loại khi còn trống. */
   seats: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
-  gold: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
-  /** Ma trận gốc của từng ghế (16 số mỗi ghế), để hiện lại ghế đã ẩn. */
+  /** Ma trận gốc của từng ghế (16 số mỗi ghế), để vẽ viền theo hình ghế. */
   matrices: Float32Array;
   steps: Mesh<BufferGeometry, MeshLambertMaterial>;
   /** Ghế bán ứng với từng ghế trong `seats`, và vị trí của chúng (`SEAT_STRIDE` số mỗi ghế). */
@@ -397,7 +391,6 @@ function createStage(
     for (const stand of stands) {
       const near = next !== "home" && stand.center.distanceTo(position) < DETAIL_DISTANCE;
       stand.seats.geometry = near ? nearSeat : farSeat;
-      stand.gold.geometry = stand.seats.geometry;
     }
     labelRows();
     applyMode();
@@ -526,8 +519,8 @@ function createStage(
     hovered?.stand === stand && hovered.index !== null ? (stand.rowOf[hovered.index] ?? -1) : -1;
   const matrix = new Matrix4();
   /**
-   * Ghế còn trống: vàng kim loại. Ghế đã có người giữ hoặc đã bán (hoặc chưa biết): ghế nhựa màu sân
-   * Camp Nou theo tầng. Ghế đang chọn: trắng. Đang rê trên một hàng thì các hàng khác tối đi.
+   * Ghế còn trống (hoặc chưa biết): ghế nhựa màu sân Camp Nou theo tầng. Ghế đã có người giữ hoặc đã
+   * bán: xám tối như sơ đồ 2D. Ghế đang chọn: trắng. Đang rê trên một hàng thì các hàng khác tối đi.
    */
   const paintSeat = (stand: Stand, index: number) => {
     const { statuses, selected, known } = latest.current;
@@ -535,28 +528,24 @@ function createStage(
     if (!seat) return;
     const status = statuses.get(seat.key);
     const picked = selected.has(seat.key);
-    const free = known && !picked && status !== "sold" && status !== "held";
+    const taken = known && !picked && (status === "sold" || status === "held");
     const row = hoveredRow(stand);
     const dim = row >= 0 && stand.rowOf[index] !== row ? ROW_DIM : 1;
     // Ghế thật không đều màu tăm tắp: lệch sáng nhẹ, cố định theo thứ tự.
     const shade = (0.88 + (((index * 7919) % 97) / 97) * 0.12) * dim;
-    const [shown, hidden] = free ? [stand.gold, stand.seats] : [stand.seats, stand.gold];
-    if (free) tint.setScalar(shade);
-    else tint.set(picked ? MAP_COLORS.selected : campNouSeat(stand.ref.zone)).multiplyScalar(shade);
-    shown.setColorAt(index, tint);
-    shown.setMatrixAt(index, matrix.fromArray(stand.matrices, index * 16));
-    hidden.setMatrixAt(index, HIDDEN);
-    for (const mesh of [shown, hidden]) {
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    const color = picked
+      ? MAP_COLORS.selected
+      : taken
+        ? MAP_COLORS.sold
+        : campNouSeat(stand.ref.zone);
+    stand.seats.setColorAt(index, tint.set(color).multiplyScalar(shade));
+    if (stand.seats.instanceColor) stand.seats.instanceColor.needsUpdate = true;
   };
   /** Khán đài dưới con trỏ (chưa mở) sáng hơn cả khối. */
   const glow = (stand: Stand) => {
     const lit =
       mode !== "seat" && stand !== opened && hovered?.stand === stand && hovered.index === null;
     stand.seats.material.emissive.set(lit ? 0x4a4a4a : 0x000000);
-    stand.gold.material.emissive.set(lit ? 0x3a2e00 : 0x000000);
     stand.steps.material.emissive.set(lit ? 0x3a3a3a : 0x000000);
   };
   const paint = () => {
@@ -569,7 +558,6 @@ function createStage(
           (block !== null && block !== stand.ref.block));
       const shade = outside ? 0.35 : 1;
       stand.seats.material.color.setScalar(shade);
-      stand.gold.material.color.copy(GOLD).multiplyScalar(shade);
       // Từ trên cao ghế nhỏ hơn điểm ảnh: nhuộm bậc theo màu khu để thấy còn nhiều ghế trống không.
       stand.steps.material.color.set(STEP_COLOR);
       if (mode === "home") {
@@ -592,18 +580,15 @@ function createStage(
     const pickable = stands.filter((stand) => mode === "seat" || stand === opened);
     const hit = raycaster.intersectObjects<Object3D>(
       [
-        ...pickable.flatMap((stand) => [stand.seats, stand.gold]),
+        ...pickable.map((stand) => stand.seats),
         ...(mode === "seat" ? stands.map((s) => s.steps) : stands.map((s) => s.mesh)),
         ...(mode === "stand" ? [] : occluders),
       ],
       false,
     )[0];
     const stand = stands.find(
-      ({ seats, gold, steps, mesh }) =>
-        hit?.object === seats ||
-        hit?.object === gold ||
-        hit?.object === steps ||
-        hit?.object === mesh,
+      ({ seats, steps, mesh }) =>
+        hit?.object === seats || hit?.object === steps || hit?.object === mesh,
     );
     if (!hit || !stand) return null;
     if (hit.instanceId !== undefined) return { stand, index: hit.instanceId };
@@ -701,13 +686,6 @@ function createStage(
   scene.add(floodlights);
   const rails: Float32Array[] = [];
   const farSeat = seatGeometry(false);
-  // Ánh kim cần thứ để phản chiếu: một căn phòng sáng dựng sẵn, chỉ gắn cho vật liệu vàng.
-  const pmrem = new PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const reflections = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
-  pmrem.dispose();
-  textures.push(reflections);
   const nearSeat = seatGeometry(true);
   // Viền vàng bám theo hình từng ghế của hàng dưới con trỏ: vỏ ngoài phình ra sau ghế.
   const hulls = new Map([
@@ -823,24 +801,9 @@ function createStage(
           matrix.makeRotationY(yaw).scale(scale.setScalar(size)).setPosition(x, y, z);
           seats.setMatrixAt(i, matrix);
         }
-        const gold = new InstancedMesh(
-          farSeat,
-          new MeshStandardMaterial({
-            color: GOLD,
-            metalness: 1,
-            roughness: 0.28,
-            vertexColors: true,
-            envMap: reflections,
-            envMapIntensity: 1.2,
-          }),
-          count,
-        );
-        gold.instanceMatrix.copy(seats.instanceMatrix);
-        // Khung bao tính một lần khi mọi ghế còn hiện; ẩn ghế sau đó không làm khung bao co lại.
         seats.computeBoundingSphere();
-        gold.computeBoundingSphere();
         const matrices = Float32Array.from(seats.instanceMatrix.array);
-        for (const item of [steps, seats, gold]) {
+        for (const item of [steps, seats]) {
           item.castShadow = true;
           item.receiveShadow = true;
           scene.add(item);
@@ -864,7 +827,6 @@ function createStage(
           ref,
           mesh: object,
           seats,
-          gold,
           matrices,
           steps,
           points: rows.flat(),
