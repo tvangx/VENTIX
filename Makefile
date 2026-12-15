@@ -22,10 +22,14 @@ up-infra: env ## Chỉ bật hạ tầng (Postgres, Redis, Kafka, MinIO, Mailpit
 	$(COMPOSE_INFRA) up -d
 	@echo "Chờ vài chục giây rồi chạy: make verify"
 
-seed: env ## Seed dữ liệu mẫu (identity roles, admin nếu có ADMIN_EMAIL/ADMIN_PASSWORD, sự kiện mẫu và kho tri thức AI)
+seed: env ## Seed dữ liệu mẫu (identity roles, admin nếu có ADMIN_EMAIL/ADMIN_PASSWORD, sự kiện mẫu kể cả sân bóng 3D, 62 địa điểm thật, merch mẫu kèm ảnh, kho tri thức AI); không cần mạng
 	$(COMPOSE) exec identity pnpm --filter @ticketing/identity seed
 	$(COMPOSE) exec identity sh -ec 'if [ -n "$$ADMIN_EMAIL" ] && [ -n "$$ADMIN_PASSWORD" ]; then node services/identity/dist/tools/seed-admin.js; else echo "Bỏ qua seed:admin (chưa đặt ADMIN_EMAIL / ADMIN_PASSWORD trong .env)"; fi'
 	$(COMPOSE) exec event node services/event/dist/tools/seed.js
+	$(COMPOSE) exec booking node services/booking/dist/tools/seed-stadium-sales-cli.js
+	$(COMPOSE) exec event node services/event/dist/tools/import-venues-cli.js --apply
+	$(COMPOSE) exec merch node services/merch/dist/tools/import-sample-merch-cli.js --apply
+	$(COMPOSE) exec merch node services/merch/dist/tools/import-sample-images-cli.js --apply
 	$(COMPOSE) exec ai node services/ai/dist/tools/seed-kb.js
 
 seed-ai: env ## Nạp/cập nhật kho tri thức AI (KB) vào ai_db (thêm ARGS=--reindex khi đổi từ mock sang gemini)
