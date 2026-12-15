@@ -389,7 +389,6 @@ function SalePhasesSection({
           const rules = [
             phase.queue_enabled ? "Phòng chờ" : "Không cần xếp hàng",
             `tối đa ${phase.per_user_limit} vé`,
-            ...(phase.require_kyc ? ["cần xác minh CCCD"] : []),
           ];
           return (
             <li

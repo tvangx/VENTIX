@@ -1,9 +1,9 @@
 import { HttpResponse } from "msw";
 import { SERVICE_PREFIX, type MerchPaths } from "@/lib/api";
 import { seedMerch } from "../seed";
-import { state } from "../db";
+import { mockId, state, type MockOrder, type MockPickup } from "../db";
 import { notFound, page, tenant, versionConflict } from "./organizer";
-import { mockService, problem, UUID_RE } from "./typed";
+import { authenticate, mockService, problem, UUID_RE } from "./typed";
 
 const api = mockService<MerchPaths>(SERVICE_PREFIX.merch);
 
@@ -14,8 +14,86 @@ const meta = () => {
 const ownProduct = (orgId: string, id: string) =>
   state.merch.products.find((p) => p.id === id && p.organizer_id === orgId);
 
+/** Tạo mã nhận merch khi đơn đã thanh toán, như consumer `merch-pickup-v1`. */
+export function openPickup(order: MockOrder): void {
+  const items = order.merch_items.flatMap(({ sku_id, quantity }) => {
+    const sku = state.merch.skus.find((item) => item.id === sku_id);
+    const product = state.merch.products.find((item) => item.id === sku?.product_id);
+    if (!sku || !product) return [];
+    const { name: product_name, organizer_id } = product;
+    return [
+      {
+        sku_id,
+        product_name,
+        attributes: sku.attributes,
+        thumbnail_url: null,
+        quantity,
+        organizer_id,
+      },
+    ];
+  });
+  const [first] = items;
+  if (!first) return;
+  const id = mockId("70000000");
+  const code = `MERCH${id.slice(-5)}`.toUpperCase();
+  state.pickups.unshift({
+    id,
+    user_id: order.user_id,
+    organizer_id: first.organizer_id,
+    order_id: order.id,
+    event_id: order.event_id,
+    status: "PENDING",
+    picked_up_at: null,
+    created_at: new Date().toISOString(),
+    items: items.map(({ organizer_id: _organizer, ...item }) => (void _organizer, item)),
+    code,
+    qr_payload: `VENTIX-MERCH:${code}`,
+  });
+}
+
+const myPickup = ({ user_id: _u, organizer_id: _o, handover_key: _k, ...view }: MockPickup) => {
+  void [_u, _o, _k];
+  return view;
+};
+const deskPickup = (row: MockPickup) => {
+  const { code: _code, qr_payload: _qr, ...view } = myPickup(row);
+  void [_code, _qr];
+  return view;
+};
+const findPickup = (orgId: string, text: string) => {
+  const code = text.toUpperCase().replace("VENTIX-MERCH:", "").replace(/[\s-]/g, "");
+  return state.pickups.find((row) => row.code === code && row.organizer_id === orgId);
+};
+
 // Bám services/merch/src/modules/catalog. Mock không có upload ảnh sản phẩm.
 const organizerHandlers = [
+  api.post("/v1/pickup-desk/lookup", async ({ request }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const row = findPickup(t.orgId, (await request.json()).code);
+    if (!row) return problem(404, "PICKUP_NOT_FOUND", "Không tìm thấy đơn merch có mã này");
+    return HttpResponse.json(deskPickup(row));
+  }),
+
+  api.post("/v1/pickup-desk/hand-over", async ({ request }) => {
+    const t = tenant(request);
+    if (!t.ok) return t.response;
+    const key = request.headers.get("Idempotency-Key") ?? "";
+    if (!UUID_RE.test(key)) return problem(400, "INVALID_IDEMPOTENCY_KEY", "Thiếu Idempotency-Key");
+    const row = findPickup(t.orgId, (await request.json()).code);
+    if (!row) return problem(404, "PICKUP_NOT_FOUND", "Không tìm thấy đơn merch có mã này");
+    if (row.status === "CANCELLED") return problem(409, "PICKUP_CANCELLED", "Đơn đã hoàn tiền");
+    if (row.status === "PICKED_UP" && row.handover_key !== key) {
+      return problem(409, "ALREADY_PICKED_UP", "Đơn này đã được phát hàng");
+    }
+    if (row.status === "PENDING") {
+      row.status = "PICKED_UP";
+      row.picked_up_at = new Date().toISOString();
+      row.handover_key = key;
+    }
+    return HttpResponse.json(deskPickup(row));
+  }),
+
   api.get("/v1/organizer/combos", ({ request }) => {
     const t = tenant(request);
     if (!t.ok) return t.response;
@@ -174,6 +252,16 @@ export const merchHandlers = [
             available: sku.available,
           })),
       }));
+    return HttpResponse.json({ items, next_cursor: null });
+  }),
+
+  api.get("/v1/pickups", ({ request }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const orderId = new URL(request.url).searchParams.get("order_id");
+    const items = state.pickups
+      .filter((row) => row.user_id === auth.grant.userId && (!orderId || row.order_id === orderId))
+      .map(myPickup);
     return HttpResponse.json({ items, next_cursor: null });
   }),
 

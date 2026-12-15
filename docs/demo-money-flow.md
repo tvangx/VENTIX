@@ -4,7 +4,7 @@ Tài liệu cho người trình bày và người deploy. Thiết kế: [ADR-003
 
 ## 1. Bật chế độ demo (local)
 
-Mặc định compose dev đã bật: `PAYMENT_GATEWAY_MODE=mock`, `MOCK_GATEWAY_FLOW=interactive`, `DEMO_TOOLS_ENABLED=true`, đối soát chạy mỗi 60 giây (`PENDING_AFTER=20s`, `RECHECK=20s`, cooldown thủ công 3s) để demo không phải chờ 5 phút.
+Mặc định `.env.example` (qua `make env`) bật `PAYMENT_GATEWAY_MODE=mock` và `DEMO_TOOLS_ENABLED=true`; `MOCK_GATEWAY_FLOW` để trống để tự chọn `interactive` khi `mode=mock` và `auto` khi `mode=vnpay`. Compose dev đặt đối soát chạy mỗi 60 giây (`PENDING_AFTER=20s`, `RECHECK=20s`, cooldown thủ công 3s) để demo không phải chờ 5 phút. Khi chuyển sang VNPay Sandbox ở local, đặt `PAYMENT_GATEWAY_MODE=vnpay`, `DEMO_TOOLS_ENABLED=false`, `VITE_PAYMENT_PROVIDER=VNPAY` cùng khóa VNPay trong `.env`.
 
 ```powershell
 docker compose -p ticketing -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.dev-apps.yml up -d payment finance web

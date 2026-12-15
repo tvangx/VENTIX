@@ -3,6 +3,7 @@ import { SERVICE_PREFIX, type PaymentPaths } from "@/lib/api";
 import { API_BASE_URL } from "@/lib/http/client";
 import { mockId, state } from "../db";
 import { markOrderSeatsSold } from "./booking";
+import { openPickup } from "./merch";
 import { issueTickets } from "./ticket";
 import { authenticate, idempotent, mockService, problem, UUID_RE } from "./typed";
 
@@ -18,6 +19,7 @@ function paid(paymentId: string): void {
   order.status = "CONFIRMED";
   markOrderSeatsSold(order);
   issueTickets(order);
+  openPickup(order);
 }
 
 const RECONCILE_COOLDOWN_MS = 60_000;

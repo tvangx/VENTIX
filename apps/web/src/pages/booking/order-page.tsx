@@ -2,6 +2,7 @@ import { Alert } from "@/components/ui/alert";
 import { useMemo } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { PickupPass } from "@/components/merch/pickup-pass";
 import { Button } from "@/components/ui/button";
 import { toProblem } from "@/lib/api";
 import { useMerch } from "@/lib/booking/merch";
@@ -17,6 +18,7 @@ import { ticketLines } from "@/lib/booking/ticket-lines";
 import { formatClock, formatDateTime } from "@/lib/catalog/format";
 import { useEventDetail, useNow } from "@/lib/catalog/queries";
 import { apiClient } from "@/lib/http/client";
+import { useOrderPickup } from "@/lib/merch/pickups";
 import { usePublicSeats } from "@/lib/seatmap/seat-ids";
 import { CheckoutLayout, Receipt, TicketList } from "./checkout-layout";
 
@@ -55,6 +57,7 @@ function BookingOrder() {
   const hasSeats = order.data?.items.some((item) => item.item_type === "TICKET_SEAT") ?? false;
   const hasMerch = order.data?.items.some((item) => item.item_type === "MERCH") ?? false;
   const products = useMerch(order.data?.event_id ?? "", hasMerch).data;
+  const pickup = useOrderPickup(id ?? "", hasMerch && order.data?.status === "CONFIRMED");
   const publicSeats = usePublicSeats(
     order.data?.event_id ?? "",
     event.data?.seat_map?.version,
@@ -190,6 +193,15 @@ function BookingOrder() {
         label="Các món trong đơn"
         lines={ticketLines(items, event.data, seats, products)}
       />
+      {hasMerch && status === "CONFIRMED" ? (
+        pickup.data ? (
+          <PickupPass pickup={pickup.data} eventTitle={event.data?.title} />
+        ) : (
+          <p role="status" className="m-0 font-semibold">
+            Đang tạo mã nhận merch… Mã cũng có trong “Vé của tôi”.
+          </p>
+        )
+      ) : null}
       <p className="m-0 text-sm">Mã đơn: {id}</p>
     </CheckoutLayout>
   );

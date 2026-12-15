@@ -2,7 +2,6 @@ import { MerchStorePage } from "@/pages/merch/merch-store-page";
 import { MerchProductPage } from "@/pages/merch/merch-product-page";
 import { AboutPage } from "@/pages/about-page";
 import { VerifyPage } from "@/pages/verify-page";
-import { VerifyPhonePage } from "@/pages/verify-phone-page";
 import { ResaleOrderPage } from "@/pages/resale-order-page";
 import { Navigate, type RouteObject } from "react-router-dom";
 import { RootLayout } from "@/components/layout/root-layout";
@@ -65,7 +64,6 @@ export const routes: RouteObject[] = guarded([
           { path: "tickets", element: <TicketsPage /> },
           { path: "notifications", element: <NotificationsPage /> },
           { path: "account", element: <AccountPage /> },
-          { path: "account/verify-phone", element: <VerifyPhonePage /> },
           { path: "account/payouts", element: <AccountPayoutsPage /> },
         ],
       },
@@ -227,6 +225,12 @@ export const routes: RouteObject[] = guarded([
             path: "dlq",
             lazy: async () => ({
               Component: (await import("@/pages/admin/dlq-page")).AdminDlqPage,
+            }),
+          },
+          {
+            path: "kb",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/kb-page")).AdminKbPage,
             }),
           },
         ]),

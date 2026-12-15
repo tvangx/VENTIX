@@ -347,7 +347,7 @@ it("chưa xác thực số điện thoại: không giữ được ghế, có đ�
     await openLive(KICH);
     const link = await screen.findByRole("link", { name: "Xác thực số điện thoại để chọn ghế" });
     expect(link.getAttribute("href")).toBe(
-      `/account/verify-phone?next=${encodeURIComponent(`/events/${KICH}/seats`)}`,
+      `/account?verify=phone&next=${encodeURIComponent(`/events/${KICH}/seats`)}`,
     );
     await pressB4();
     expect(await screen.findByText("Xác thực số điện thoại để chọn và giữ ghế.")).toBeTruthy();

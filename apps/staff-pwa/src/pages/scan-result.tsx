@@ -5,6 +5,11 @@ import { useBackButton } from "../lib/native";
 const LOOK = {
   ACCEPTED: { tone: "bg-tier-2 text-tier-2-foreground", stamp: ["MỜI", "VÀO"], title: "Mời vào" },
   USED: { tone: "bg-[#d4d4d8] text-[#1c1c20]", stamp: ["ĐÃ", "DÙNG"], title: "Vé đã dùng" },
+  UNVERIFIED: {
+    tone: "bg-tier-1 text-tier-1-foreground",
+    stamp: ["CHƯA", "RÕ"],
+    title: "Chưa xác minh được",
+  },
   INVALID: { tone: "bg-background text-foreground", stamp: ["SAI", "MÃ"], title: "Không hợp lệ" },
 } as const;
 
@@ -57,7 +62,7 @@ export function ScanResult({
 }
 
 function detail(result: CheckInResult, gateName: string): string {
-  if (result.status === "INVALID") return result.reason;
+  if ("reason" in result) return result.reason;
   const time = new Date(result.at).toLocaleTimeString("vi-VN");
   return result.status === "ACCEPTED"
     ? `Vé hợp lệ, đã ghi lúc ${time} tại ${gateName}.`

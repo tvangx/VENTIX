@@ -1,4 +1,5 @@
 import type { ParsedMessage, SqlExecutor } from "@ticketing/outbox-inbox";
+import { vnd } from "./receipt";
 
 const ORGANIZER_PAYOUT_TEMPLATES = {
   APPROVED: "organizer-payout-approved",
@@ -8,8 +9,6 @@ const ORGANIZER_PAYOUT_TEMPLATES = {
   CANCELLED: "organizer-payout-cancelled",
   PAID: "organizer-payout-paid",
 } as const;
-
-const vnd = (amount: number) => `${amount.toLocaleString("vi-VN")}đ`;
 
 /**
  * Tạo thông báo từ sự kiện đơn hàng, vé, sàn bán lại và payout/clawback của Ban tổ chức. Mỗi đơn chỉ báo một lần cho mỗi loại, dù có
@@ -26,6 +25,16 @@ export async function handleMessage(exec: SqlExecutor, message: ParsedMessage): 
     case "OrderConfirmed":
       return create(exec, message, "order-confirmed", message.data.user_id, {
         total: vnd(message.data.total_amount_vnd),
+        // Để ghép biên nhận lúc gửi email (receipt.ts).
+        ticket_amount_vnd: message.data.ticket_amount_vnd,
+        merch_amount_vnd: message.data.merch_amount_vnd,
+        total_amount_vnd: message.data.total_amount_vnd,
+        items: message.data.items.map(({ item_type, ref_id, quantity, unit_price_vnd }) => ({
+          item_type,
+          ref_id,
+          quantity,
+          unit_price_vnd,
+        })),
       });
     case "TicketIssued":
       return create(exec, message, "tickets-issued", message.data.owner_user_id);
@@ -154,7 +163,7 @@ async function create(
   message: { occurred_at: string; data: { order_id: string; event_id: string } },
   code: string,
   userId: string,
-  values: Record<string, string> = {},
+  values: Record<string, unknown> = {},
 ): Promise<void> {
   const { order_id, event_id } = message.data;
   await createFor(exec, message.occurred_at, code, userId, order_id, values, {
@@ -169,7 +178,7 @@ async function createFor(
   code: string,
   userId: string,
   dedupeRef: string,
-  values: Record<string, string>,
+  values: Record<string, unknown>,
   refs: Record<string, string>,
 ): Promise<void> {
   await exec.query(

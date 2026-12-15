@@ -10,7 +10,10 @@ import {
   issueAccessToken,
   setRefreshSession,
   state,
+  type MockOrder,
+  type MockPickup,
 } from "@/mocks/db";
+import { openPickup } from "@/mocks/handlers/merch";
 import { seedEvents } from "@/mocks/seed";
 import { renderApp, setupAppHarness } from "@/test/app-harness";
 
@@ -96,6 +99,45 @@ describe("hậu trường ban tổ chức", () => {
     await waitFor(() =>
       expect(state.merch.combos.some((c) => c.name === "Combo áo + lightstick")).toBe(false),
     );
+  }, 20_000);
+
+  it("phát hàng: nhập mã, xem các món, phát một lần; QR vé bị từ chối", async () => {
+    const event = seedOrgEvent("Sóng Âm Live Concert 2026");
+    const sku = state.merch.skus.find((item) =>
+      state.merch.products.some((p) => p.id === item.product_id && p.event_id === event.id),
+    );
+    openPickup({
+      id: crypto.randomUUID(),
+      user_id: DEMO_USERS.user.id,
+      event_id: event.id,
+      merch_items: [{ sku_id: sku?.id ?? "", quantity: 3 }],
+    } as MockOrder);
+    const pickup = state.pickups[0] as MockPickup;
+    asOrganizer(`/organizer/merch?event=${event.id}`);
+    const user = userEvent.setup();
+    const panel = await screen.findByRole("region", { name: "Phát hàng" }, { timeout: 4000 });
+    const enter = async (text: string) => {
+      const input = within(panel).getByRole("textbox", { name: /nhập mã/ });
+      await user.clear(input);
+      await user.click(input);
+      await user.paste(text);
+      await user.click(within(panel).getByRole("button", { name: "Tìm đơn" }));
+    };
+
+    await enter('{"version":1,"ticket_id":"x","token":"123456"}');
+    expect(await within(panel).findByText(/Đây là QR vé vào cổng/)).toBeTruthy();
+
+    await enter(pickup.code.toLowerCase());
+    await within(panel).findByRole("heading", { name: "Đưa cho khách" });
+    expect(within(panel).getByText("3×")).toBeTruthy();
+    await user.click(within(panel).getByRole("button", { name: "Đã phát hàng" }));
+    expect(await within(panel).findByText(/khách nhận đủ/)).toBeTruthy();
+    expect(pickup.status).toBe("PICKED_UP");
+
+    await user.click(within(panel).getByRole("button", { name: "Quét mã khác" }));
+    await enter(pickup.qr_payload);
+    expect(await within(panel).findByText("Đơn này đã nhận hàng")).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: "Đã phát hàng" })).toBeNull();
   }, 20_000);
 
   it("hủy sự kiện: phải có lý do và đánh dấu xác nhận", async () => {

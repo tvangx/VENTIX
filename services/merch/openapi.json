@@ -158,7 +158,10 @@
             "required": false,
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/Object"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
             }
           },
           {
@@ -659,7 +662,10 @@
             "required": false,
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/Object"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
             }
           }
         ],
@@ -1517,7 +1523,10 @@
             "required": false,
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/Object"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
             }
           },
           {
@@ -1843,6 +1852,277 @@
         "summary": "Combo vé và merch đang bán của một sự kiện",
         "tags": ["public-merch"]
       }
+    },
+    "/v1/pickups": {
+      "get": {
+        "operationId": "PickupsController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "order_id",
+            "required": false,
+            "in": "query",
+            "description": "Chỉ lấy mã của đơn này",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPickupPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Merch cần nhận của người đang đăng nhập, mới nhất trước",
+        "tags": ["merch-pickups"]
+      }
+    },
+    "/v1/pickup-desk/lookup": {
+      "post": {
+        "operationId": "PickupDeskController_lookup",
+        "parameters": [
+          {
+            "name": "authorization",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu token hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu role hoặc tenant hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy trong tenant",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Không kiểm tra được phân công của nhân viên",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Xem các món của đơn theo mã nhận hàng",
+        "tags": ["merch-pickup-desk"]
+      }
+    },
+    "/v1/pickup-desk/hand-over": {
+      "post": {
+        "operationId": "PickupDeskController_handOver",
+        "parameters": [
+          {
+            "name": "authorization",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu token hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu role hoặc tenant hợp lệ",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy trong tenant",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản, khóa ghi, tồn kho hoặc quan hệ bị xung đột",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Không kiểm tra được phân công của nhân viên",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Đánh dấu đã phát cả đơn; gửi lại cùng Idempotency-Key thì an toàn",
+        "tags": ["merch-pickup-desk"]
+      }
     }
   },
   "info": {
@@ -1930,10 +2210,6 @@
           }
         },
         "required": ["id", "name"]
-      },
-      "Object": {
-        "type": "object",
-        "properties": {}
       },
       "ProductResponse": {
         "type": "object",
@@ -2481,6 +2757,156 @@
           }
         },
         "required": ["event_id", "ticket_class_id", "name", "discount_pct", "items"]
+      },
+      "PickupItemResponse": {
+        "type": "object",
+        "properties": {
+          "sku_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "thumbnail_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": ["sku_id", "product_name", "attributes", "thumbnail_url", "quantity"]
+      },
+      "MyPickupResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "PICKED_UP", "CANCELLED"],
+            "description": "CANCELLED: đơn đã hoàn tiền"
+          },
+          "picked_up_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickupItemResponse"
+            }
+          },
+          "code": {
+            "type": "string",
+            "description": "Mã để đọc hoặc gõ tay"
+          },
+          "qr_payload": {
+            "type": "string",
+            "description": "Nội dung QR đưa ở quầy merch"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "event_id",
+          "status",
+          "picked_up_at",
+          "created_at",
+          "items",
+          "code",
+          "qr_payload"
+        ]
+      },
+      "MyPickupPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPickupResponse"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": ["items", "next_cursor"]
+      },
+      "PickupCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Nội dung QR hoặc mã gõ tay, ví dụ 7K2QM-9XR4T"
+          }
+        },
+        "required": ["code"]
+      },
+      "PickupResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "PICKED_UP", "CANCELLED"],
+            "description": "CANCELLED: đơn đã hoàn tiền"
+          },
+          "picked_up_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickupItemResponse"
+            }
+          }
+        },
+        "required": ["id", "order_id", "event_id", "status", "picked_up_at", "created_at", "items"]
       }
     }
   }

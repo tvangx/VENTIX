@@ -254,3 +254,45 @@ it("ẩn nhãn [S1][S2], dọn khoảng trắng thừa và không lặp tiêu đ
   ]);
   expect(dialog.textContent).not.toMatch(/\[S\d+/);
 });
+
+it("bấm gợi ý nhanh, đổi phản hồi 👍/👎 và bấm lại nút đang chọn để bỏ chọn (gửi rating: null)", async () => {
+  const ratings: Array<string | null> = [];
+  mockServer.use(
+    http.put(
+      `*${API_BASE_URL}${AI_PREFIX}/v1/chat/messages/:messageId/feedback`,
+      async ({ request }) => {
+        const body = (await request.json()) as { rating: string | null };
+        ratings.push(body.rating);
+        return new HttpResponse(null, { status: 204 });
+      },
+    ),
+  );
+  window.localStorage.setItem("ventix.ai.chat_notice.v1", "1");
+  const user = userEvent.setup();
+  const dialog = await openChat(user);
+
+  await user.click(within(dialog).getByRole("button", { name: "Giữ ghế được bao lâu?" }));
+  expect(await within(dialog).findByText(/Ghế được giữ riêng cho bạn trong 10 phút/)).toBeTruthy();
+
+  const up = within(dialog).getByRole("button", { name: "Câu trả lời hữu ích" });
+  const down = within(dialog).getByRole("button", { name: "Câu trả lời chưa tốt" });
+  await user.click(up);
+  expect(up.getAttribute("aria-pressed")).toBe("true");
+  expect(within(dialog).getByText("Cảm ơn phản hồi của bạn!")).toBeTruthy();
+
+  // Bấm lại 👍 đang chọn → bỏ chọn, gửi rating: null.
+  await user.click(up);
+  expect(up.getAttribute("aria-pressed")).toBe("false");
+  expect(within(dialog).getByText("Hữu ích với bạn chứ?")).toBeTruthy();
+
+  // Chọn 👎 rồi bấm lại 👎 → bỏ chọn.
+  await user.click(down);
+  expect(down.getAttribute("aria-pressed")).toBe("true");
+  expect(within(dialog).getByText("Đã ghi nhận để cải thiện")).toBeTruthy();
+
+  await user.click(down);
+  expect(down.getAttribute("aria-pressed")).toBe("false");
+  expect(within(dialog).getByText("Hữu ích với bạn chứ?")).toBeTruthy();
+
+  await vi.waitFor(() => expect(ratings).toEqual(["up", null, "down", null]));
+});

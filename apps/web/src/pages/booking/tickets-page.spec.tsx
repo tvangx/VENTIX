@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { API_BASE_URL } from "@/lib/http/client";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { DEMO_USERS, issueAccessToken, seatsOf, state, type MockOrder } from "@/mocks/db";
+import { openPickup } from "@/mocks/handlers/merch";
 import { issueTickets } from "@/mocks/handlers/ticket";
 import { problem } from "@/mocks/handlers/typed";
 import { mockServer } from "@/mocks/node";
@@ -31,11 +32,48 @@ afterEach(() => {
 function buy(order: Partial<MockOrder>, userId: string = DEMO_USERS.user.id): void {
   issueTickets({ seat_ids: [], ga_items: [], user_id: userId, ...order } as unknown as MockOrder);
 }
+/** Đơn chỉ có merch: 2 món cùng loại. */
+const buyMerch = (order: Partial<MockOrder> = {}) =>
+  openPickup({
+    id: crypto.randomUUID(),
+    user_id: DEMO_USERS.user.id,
+    event_id: KICH,
+    merch_items: [{ sku_id: state.merch.skus[0]?.id ?? "", quantity: 2 }],
+    ...order,
+  } as MockOrder);
 const buySeat = () => buy({ event_id: KICH, seat_ids: [seatsOf(KICH)[0]?.id ?? ""] });
 const qrPath = async () =>
   (await screen.findByRole("img", { name: "Mã QR vé" })).querySelectorAll("path")[1]?.outerHTML;
 
 describe("vé của tôi", () => {
+  it("người chỉ mua merch vẫn thấy mã nhận hàng, đơn của người khác thì không", async () => {
+    buyMerch();
+    buyMerch({ user_id: DEMO_USERS.staff.id });
+    renderApp("/tickets");
+
+    const section = await screen.findByRole("region", { name: "Merch cần nhận" });
+    expect(within(section).getAllByRole("article")).toHaveLength(1);
+    expect(within(section).getByText("Chưa nhận")).toBeTruthy();
+    expect(within(section).getByText("2×")).toBeTruthy();
+    expect(within(section).getByRole("img", { name: "Mã QR nhận merch" })).toBeTruthy();
+    expect(within(section).getByText(/không dùng để vào cổng/)).toBeTruthy();
+  });
+
+  it("merch đã nhận xếp sau, hiện giờ nhận và không còn mã QR", async () => {
+    buyMerch();
+    buyMerch();
+    const newest = state.pickups[0];
+    if (!newest) throw new Error("Mock thiếu đơn merch");
+    Object.assign(newest, { status: "PICKED_UP", picked_up_at: "2026-11-18T03:30:00Z" });
+    renderApp("/tickets");
+
+    const section = await screen.findByRole("region", { name: "Merch cần nhận" });
+    const [waiting, done] = within(section).getAllByRole("article") as [HTMLElement, HTMLElement];
+    expect(within(waiting).getByText("Chưa nhận")).toBeTruthy();
+    expect(within(done).getByText(/^Đã nhận lúc .*10:30/)).toBeTruthy();
+    expect(within(done).queryByRole("img", { name: "Mã QR nhận merch" })).toBeNull();
+  });
+
   it("hiện chỗ ngồi và mã QR, không hiện vé của người khác", async () => {
     buySeat();
     buy({ event_id: KICH, seat_ids: [seatsOf(KICH)[1]?.id ?? ""] }, DEMO_USERS.staff.id);

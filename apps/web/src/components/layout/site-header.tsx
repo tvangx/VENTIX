@@ -6,6 +6,7 @@ import { LogoLink } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { logout, useMe } from "@/lib/auth/auth-api";
+import { useNeedsPhone } from "@/lib/auth/phone";
 import { loginPathFor } from "@/lib/auth/redirect";
 import { useAuthStore } from "@/lib/http/auth-store";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,18 @@ function useWorkspaces() {
   }
   return links;
 }
+
+/** Chấm xanh nhấp nháy: tài khoản chưa xác thực số điện thoại (cần trước khi mua vé). */
+function AttentionDot({ className }: { className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("pointer-events-none flex size-3", className)}>
+      <span className="absolute inline-flex size-3 animate-ping rounded-full bg-primary opacity-75 motion-reduce:hidden" />
+      <span className="relative inline-flex size-3 rounded-full border-2 border-stage bg-primary" />
+    </span>
+  );
+}
+
+const NEEDS_PHONE_HINT = "Chưa xác thực số điện thoại";
 
 function useLogout() {
   const queryClient = useQueryClient();
@@ -66,6 +79,7 @@ export function SiteHeader() {
 
   const authed = status === "authenticated";
   const workspaces = useWorkspaces();
+  const needsPhone = useNeedsPhone();
 
   return (
     <header className="relative border-b-2 border-stage-rule bg-stage text-stage-foreground dark:border-b">
@@ -103,8 +117,16 @@ export function SiteHeader() {
                 </Button>
               ))}
               <NotificationBell />
-              <Button asChild variant="paper" size="sm">
-                <Link to="/account">Tài khoản</Link>
+              <Button asChild variant="paper" size="sm" className="relative">
+                <Link to="/account" title={needsPhone ? NEEDS_PHONE_HINT : undefined}>
+                  Tài khoản
+                  {needsPhone ? (
+                    <>
+                      <span className="sr-only">{` (${NEEDS_PHONE_HINT})`}</span>
+                      <AttentionDot className="absolute -top-1 -right-1" />
+                    </>
+                  ) : null}
+                </Link>
               </Button>
               <Button
                 variant="outline"
@@ -138,8 +160,11 @@ export function SiteHeader() {
             aria-controls={menuId}
             aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
             onClick={() => setMenuOpen(!menuOpen)}
-            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-stage-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-stage-emphasis/70"
+            className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-stage-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-stage-emphasis/70"
           >
+            {authed && needsPhone && !menuOpen ? (
+              <AttentionDot className="absolute -top-0.5 -right-0.5" />
+            ) : null}
             {menuOpen ? (
               <X aria-hidden className="size-5" />
             ) : (
@@ -161,8 +186,16 @@ export function SiteHeader() {
             </NavLink>
           ))}
           {authed ? (
-            <NavLink to="/account" className={cn(navClass, "py-3")}>
+            <NavLink
+              to="/account"
+              className={(state) => cn(navClass(state), "inline-flex items-center gap-3 py-3")}
+            >
               Tài khoản
+              {needsPhone ? (
+                <span className="rounded-full bg-primary px-2.5 py-0.5 text-sm font-bold text-primary-foreground">
+                  {NEEDS_PHONE_HINT}
+                </span>
+              ) : null}
             </NavLink>
           ) : null}
           {workspaces.map(({ to, label }) => (

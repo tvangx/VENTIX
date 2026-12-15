@@ -13,7 +13,15 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { JwtVerifier, Public } from "@ticketing/auth-guard";
-import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  ValidateIf,
+} from "class-validator";
 import type { Request } from "express";
 import { optionalAuth, optionalUserId } from "../../common/optional-user";
 import {
@@ -64,11 +72,14 @@ class FeedbackBody {
   session_id!: string;
 
   @ApiProperty({
+    type: String,
     enum: FEEDBACK_RATINGS,
-    description: "up = 👍, down = 👎; sending again overwrites",
+    nullable: true,
+    description: "up = 👍, down = 👎, null = clear rating; sending again overwrites idempotently",
   })
+  @ValidateIf((_obj, value) => value !== null)
   @IsIn(FEEDBACK_RATINGS)
-  rating!: FeedbackRating;
+  rating!: FeedbackRating | null;
 }
 
 class ChatCitationDto {
@@ -195,8 +206,8 @@ export class ChatController {
   @ApiOperation({
     summary: "Rate an assistant answer 👍/👎 (guests allowed; JWT optional)",
     description:
-      "Sets the rating of one answer in the caller's own active session. Idempotent (PUT): " +
-      "sending the same rating again changes nothing, a different rating overwrites.",
+      "Sets or clears (rating = null) the rating of one answer in the caller's own active session. " +
+      "Idempotent (PUT): sending the same rating again changes nothing, a different rating overwrites.",
   })
   @ApiNoContentResponse({ description: "Rating stored" })
   @ApiBadRequestResponse({ description: "Validation error (problem+json)" })

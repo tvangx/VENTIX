@@ -58,6 +58,7 @@ model Sku {
   reservations StockReservation[]
   movements    StockMovement[]
   comboItems   ComboItem[]
+  pickupItems  PickupItem[]
 
   @@index([productId, id])
   @@map("skus")
@@ -133,6 +134,52 @@ model ComboItem {
   @@id([comboId, skuId])
   @@index([skuId])
   @@map("combo_items")
+}
+
+// Mã nhận merch tại quầy của một đơn đã thanh toán.
+model Pickup {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // ref:booking_db, không FK chéo DB.
+  orderId     String       @unique @map("order_id") @db.Uuid
+  // ref:identity_db, không FK chéo DB.
+  userId      String       @map("user_id") @db.Uuid
+  // ref:event_db, không FK chéo DB.
+  eventId     String       @map("event_id") @db.Uuid
+  // ref:identity_db, không FK chéo DB.
+  organizerId String       @map("organizer_id") @db.Uuid
+  code        String       @unique @db.VarChar(16)
+  status      String       @default("PENDING") @db.VarChar(16)
+  pickedUpAt  DateTime?    @map("picked_up_at") @db.Timestamptz(6)
+  // ref:identity_db: người phát hàng.
+  pickedUpBy  String?      @map("picked_up_by") @db.Uuid
+  // Idempotency-Key của lần phát: gửi lại cùng khóa thì không báo nhầm "đã nhận".
+  handoverKey String?      @map("handover_key") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  items       PickupItem[]
+
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("pickups")
+}
+
+model PickupItem {
+  pickupId String @map("pickup_id") @db.Uuid
+  skuId    String @map("sku_id") @db.Uuid
+  quantity Int
+  pickup   Pickup @relation(fields: [pickupId], references: [id], onDelete: Cascade)
+  sku      Sku    @relation(fields: [skuId], references: [id], onDelete: Restrict)
+
+  @@id([pickupId, skuId])
+  @@index([skuId])
+  @@map("pickup_items")
+}
+
+// Đơn đã hoàn tiền: không tạo mã nhận hàng nếu OrderConfirmed tới sau.
+model RefundedOrder {
+  orderId   String   @id @map("order_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("refunded_orders")
 }
 
 model Shipment {

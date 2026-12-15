@@ -30,3 +30,9 @@ S-401–S-403 trong #85 (`d4276e7`) triển khai package đúng event/cổng, RS
 Server đối soát bằng transaction và unique ACCEPTED/ticket. Nhiều thiết bị mất mạng có thể cho cùng vé qua cổng trước sync. Thu hồi assignment chặn request tiếp theo tới server, thiết bị offline nhận thu hồi sau kết nối hoặc hết TTL. Khóa non-extractable hạn chế xuất khóa qua API trình duyệt, thiết bị/session bị chiếm vẫn cần kiểm soát vận hành.
 
 PIN, IndexedDB, xóa khóa, hiệu chỉnh đồng hồ và hiển thị conflict cần kiểm chứng phối hợp Vũ. Integration/concurrency backend trong #85 bao phủ crypto/HTTP/PostgreSQL, kết quả tại run report S-401/S-402/S-403 của PR. G3, staging/device E2E và retention/cleanup trước production còn chờ team. Xem [SRS/UC](../specs/son-domain-srs-uc.md), [ERD](../erd/son-domain-s603.md) và [sequence](../sequence/son-domain-s603.md).
+
+## Cập nhật 2026-12-14: hạn gói 4 giờ (chờ Tuấn xác nhận)
+
+TTL mặc định của gói xác thực tăng từ 600 lên 14400 giây, trần từ 1800 lên 28800 giây. Với 600 giây, cổng mất mạng quá 10 phút sẽ từ chối mọi vé. Khi có mạng, app vẫn tải lại gói mỗi 5 phút nên dữ liệu không cũ hơn trước.
+
+Đánh đổi: thiết bị bị mất giữ secret dùng được lâu hơn; khi mất mạng kéo dài, vé vừa hoàn tiền, vừa bán lại hoặc đã vào ở máy khác chỉ bị phát hiện sau khi có mạng. Vé máy chưa có dữ liệu được báo "Chưa xác minh được" và chuyển quầy hỗ trợ.

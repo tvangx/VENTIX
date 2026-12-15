@@ -28,6 +28,9 @@ export const envSchema = z
     WEB_BASE_URL: z.string().url().default("http://localhost:5173"),
     /** identity-service gọi thẳng (không qua Kong) để lấy email của người đang đăng nhập. */
     IDENTITY_INTERNAL_URL: z.string().url().default("http://localhost:3001"),
+    /** event và merch gọi thẳng: lấy tên sự kiện, hạng vé và sản phẩm cho biên nhận trong email. */
+    EVENT_INTERNAL_URL: z.string().url().default("http://localhost:3002"),
+    MERCH_INTERNAL_URL: z.string().url().default("http://localhost:3007"),
     ...authEnvShape,
   })
   .superRefine((env, ctx) => refineAuthEnv(env, ctx));

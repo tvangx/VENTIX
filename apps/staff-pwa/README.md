@@ -1,6 +1,6 @@
-# App soát vé (`@ticketing/staff-pwa`)
+# App nhân viên (`@ticketing/staff-pwa`)
 
-App Android cho nhân viên cổng (Capacitor 7, thư mục `android/`). Web không còn phục vụ bản `/staff/`.
+App Android cho nhân viên cổng và quầy merch (Capacitor 7, thư mục `android/`). Web không còn phục vụ bản `/staff/`.
 App Android hiện chỉ có bản **dữ liệu mock**; chưa nối backend thật.
 
 ## Chạy app Android với dữ liệu mock
@@ -19,6 +19,8 @@ File APK: `apps/staff-pwa/android/app/build/outputs/apk/debug/app-debug.apk` (b�
 
 Đăng nhập: `cong1@demo.vn` / `ventix-demo-2026`, rồi tự đặt mã PIN 6 số.
 
+Vào app thì chọn **Soát vé** hoặc **Phát merch**; "Đổi chức năng" quay lại màn chọn.
+
 ## Thử soát vé
 
 - **Không cần camera:** mở "Vé mẫu" dưới khung camera, bấm một vé.
@@ -27,6 +29,11 @@ File APK: `apps/staff-pwa/android/app/build/outputs/apk/debug/app-debug.apk` (b�
 - **Mất mạng:** bật chế độ máy bay, soát "Cổng A · đã vào ở máy khác" rồi bật mạng lại; khoảng 15 giây sau
   nút "Đồng bộ" đổi thành "Cần xử lý".
 - **Thử lại từ đầu:** bấm Đăng xuất, các vé mẫu trở về chưa dùng.
+
+## Thử phát merch
+
+Mở "Đơn merch mẫu" dưới khung camera, bấm một đơn, xem các món rồi bấm "Đã phát hàng". Cũng gõ mã được, ví dụ
+`C0MB0AVEX1`. Phát merch cần có mạng vì mỗi đơn chỉ phát một lần.
 
 ## Cấu trúc phần mock
 

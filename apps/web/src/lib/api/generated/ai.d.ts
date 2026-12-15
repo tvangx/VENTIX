@@ -246,7 +246,7 @@ export interface paths {
         get?: never;
         /**
          * Rate an assistant answer 👍/👎 (guests allowed; JWT optional)
-         * @description Sets the rating of one answer in the caller's own active session. Idempotent (PUT): sending the same rating again changes nothing, a different rating overwrites.
+         * @description Sets or clears (rating = null) the rating of one answer in the caller's own active session. Idempotent (PUT): sending the same rating again changes nothing, a different rating overwrites.
          */
         put: operations["ChatController_rate"];
         post?: never;
@@ -601,10 +601,10 @@ export interface components {
              */
             session_id: string;
             /**
-             * @description up = 👍, down = 👎; sending again overwrites
-             * @enum {string}
+             * @description up = 👍, down = 👎, null = clear rating; sending again overwrites idempotently
+             * @enum {string|null}
              */
-            rating: "up" | "down";
+            rating: "up" | "down" | null;
         };
         InteractionBody: {
             /** @enum {string} */

@@ -2,6 +2,8 @@
 @source "../../web/src/components/ui";
 @source "../../web/src/components/theme";
 @source "../../web/src/components/brand";
+@source "../../web/src/components/merch";
+@source "../../web/src/components/scan";
 
 .dark {
   --field: #27272a;
