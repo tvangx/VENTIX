@@ -4685,6 +4685,47 @@
         },
         "required": ["name", "ticket_class_id"]
       },
+      "SeatMapStandDto": {
+        "type": "object",
+        "properties": {
+          "mesh": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "description": "Tên mesh khán đài trong mô hình"
+          },
+          "zone": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Tên zone trong layout"
+          },
+          "block": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Tên Khu thuộc zone đó"
+          }
+        },
+        "required": ["mesh", "zone", "block"]
+      },
+      "SeatMapModel3dDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Khóa mô hình 3D có sẵn trên web; web không biết khóa này thì dùng sơ đồ 2D"
+          },
+          "stands": {
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeatMapStandDto"
+            }
+          }
+        },
+        "required": ["key", "stands"]
+      },
       "SeatMapLayoutDto": {
         "type": "object",
         "properties": {
@@ -4728,6 +4769,14 @@
             "items": {
               "$ref": "#/components/schemas/SeatMapGaAreaDto"
             }
+          },
+          "model_3d": {
+            "description": "Mô hình 3D và cách gắn khán đài với Khu; mỗi mesh, mỗi Khu gắn tối đa một lần. Lỗi: 400 INVALID_MODEL_3D",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeatMapModel3dDto"
+              }
+            ]
           }
         },
         "required": ["zones"]

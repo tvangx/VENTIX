@@ -50,6 +50,7 @@ import {
   type PlacementState,
 } from "@/lib/organizer/seat-map-placement";
 import { TIER_COLORS } from "@/lib/seatmap/colors";
+import { withModel3d } from "@/lib/seatmap/stadium";
 import { buildGeometry, type SeatMapGeometry } from "@/lib/seatmap/geometry";
 import { parseAnyLayout } from "@/lib/seatmap/layout";
 import {
@@ -153,6 +154,8 @@ export function SeatMapStep({
   const [gaAreas, setGaAreas] = useState<DraftGaArea[]>(start.state.gaAreas);
   // Khung + sân khấu của sơ đồ đã lưu (issue #106): giữ nguyên khi lưu lại.
   const [frame, setFrame] = useState<DraftFrame>(start.state.frame);
+  // Mô hình 3D không sửa ở đây: giữ theo sơ đồ đã lưu hoặc sơ đồ vừa dùng lại (ADR-0039).
+  const [model3d, setModel3d] = useState(saved?.model_3d);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => openKeys(draft));
   const [selectedPlace, setSelectedPlace] = useState<PlacementId | null>(null);
   // Trình kéo thả mở trong popup toàn màn hình (không chiếm chỗ trong bước).
@@ -280,18 +283,19 @@ export function SeatMapStep({
   // Bản nháp còn lỗi cũng tính là khác bản đã lưu (nút Lưu hiện nhưng tắt).
   // So theo nội dung: jsonb trả khóa theo thứ tự riêng, khác thứ tự bản nháp dựng ra.
   // Layout gửi đi: bản nháp + ảnh nền (nếu đã tải lên và sơ đồ có khung canvas).
+  const draftLayout = check.layout ? withModel3d(check.layout, model3d) : null;
   const layoutToSave =
-    check.layout && background?.imageKey && check.layout.canvas
+    draftLayout && background?.imageKey && draftLayout.canvas
       ? {
-          ...check.layout,
+          ...draftLayout,
           background: backgroundPlacement(
             background.imageKey,
             background,
-            check.layout.canvas,
+            draftLayout.canvas,
             background.opacity,
           ),
         }
-      : check.layout;
+      : draftLayout;
   const unsaved =
     layoutToSave === null || !bundle.seatMap || !sameLayout(layoutToSave, bundle.seatMap.layout);
   useEffect(() => {
@@ -411,6 +415,7 @@ export function SeatMapStep({
             setDraft(next);
             setGaAreas(gaDraftFrom(layout, standing));
             setFrame(frameFromLayout(layout));
+            setModel3d(layout.model_3d);
             setOpen(openKeys(next));
             setSelectedPlace(null);
           }}

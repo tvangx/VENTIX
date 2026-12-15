@@ -313,6 +313,24 @@ class SeatMapBackgroundDto {
   opacity!: number;
 }
 
+class SeatMapStandDto {
+  @ApiProperty({ pattern: "^[A-Za-z0-9_-]{1,64}$", description: "Tên mesh khán đài trong mô hình" })
+  mesh!: string;
+  @ApiProperty({ maxLength: 128, description: "Tên zone trong layout" }) zone!: string;
+  @ApiProperty({ maxLength: 128, description: "Tên Khu thuộc zone đó" }) block!: string;
+}
+
+class SeatMapModel3dDto {
+  @ApiProperty({
+    maxLength: 64,
+    pattern: "^[a-z0-9]+(-[a-z0-9]+)*$",
+    description: "Khóa mô hình 3D có sẵn trên web; web không biết khóa này thì dùng sơ đồ 2D",
+  })
+  key!: string;
+  @ApiProperty({ type: [SeatMapStandDto], minItems: 1, maxItems: 1000 })
+  stands!: SeatMapStandDto[];
+}
+
 class SeatMapLayoutDto {
   @ApiPropertyOptional({
     type: SeatMapCanvasDto,
@@ -339,6 +357,13 @@ class SeatMapLayoutDto {
 
   @ApiPropertyOptional({ type: [SeatMapGaAreaDto], maxItems: 100 })
   ga_areas?: SeatMapGaAreaDto[];
+
+  @ApiPropertyOptional({
+    type: SeatMapModel3dDto,
+    description:
+      "Mô hình 3D và cách gắn khán đài với Khu; mỗi mesh, mỗi Khu gắn tối đa một lần. Lỗi: 400 INVALID_MODEL_3D",
+  })
+  model_3d?: SeatMapModel3dDto;
 }
 
 export class CreateSeatMapDto {

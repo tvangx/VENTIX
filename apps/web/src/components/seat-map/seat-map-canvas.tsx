@@ -52,13 +52,25 @@ interface SeatMapCanvasProps {
   statuses: ReadonlyMap<string, SeatStatus>;
   selected: ReadonlySet<string>;
   onSeatPress: (key: string) => void;
+  /** Tên phần trung tâm; sân bóng thì là "Sân cỏ". */
+  stageLabel?: string;
   /** Mô tả cho trình đọc màn hình (canvas không đọc được). */
   label: string;
   className?: string;
 }
 
 export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(function SeatMapCanvas(
-  { geometry, area, classColors, statuses, selected, onSeatPress, label, className },
+  {
+    geometry,
+    area,
+    classColors,
+    statuses,
+    selected,
+    onSeatPress,
+    stageLabel = "Sân khấu",
+    label,
+    className,
+  },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -107,7 +119,7 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
     if (geometry.stage) {
       layer.add(
         shapeNode(geometry.stage.shape, { fill: MAP_COLORS.stage }),
-        labelNode(geometry.stage, "Sân khấu", MAP_COLORS.stageText),
+        labelNode(geometry.stage, stageLabel, MAP_COLORS.stageText),
       );
     }
 
@@ -358,7 +370,7 @@ export const SeatMapCanvas = forwardRef<SeatMapHandle, SeatMapCanvasProps>(funct
       gaShapesRef.current = [];
       handleRef.current = null;
     };
-  }, [geometry, index]);
+  }, [geometry, index, stageLabel]);
 
   useImperativeHandle(
     ref,

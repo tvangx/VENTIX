@@ -9,6 +9,7 @@ import type {
 import type { components as AiSchemas } from "@/lib/api/generated/ai";
 import { initialOrganizerState, type OrganizerMockState } from "./organizer-store";
 import { seedEvents, seedMerch, type SeedEvent, type SeedSalePhase } from "./seed";
+import { FOOTBALL_EVENT_ID, isStadiumSeatSold } from "./stadium-layout";
 
 // Trạng thái giả lập của backend cho MSW: chỉ nằm trong bộ nhớ trình duyệt/tiến trình test.
 // Không phải nguồn sự thật nào; tải lại trang thì mất (trừ phiên đăng nhập và tài khoản, xem persist).
@@ -335,9 +336,11 @@ export function soldSeats(eventId: string): Set<string> {
   let sold = state.sold.get(eventId);
   if (!sold) {
     // Một phần ghế đã bán sẵn để seat map có màu "đã bán" khi demo.
+    const isSold =
+      eventId === FOOTBALL_EVENT_ID ? isStadiumSeatSold : (index: number) => index % 9 === 4;
     sold = new Set(
       seatsOf(eventId)
-        .filter((_seat, i) => i % 9 === 4)
+        .filter((_seat, i) => isSold(i))
         .map((seat) => seat.id),
     );
     state.sold.set(eventId, sold);

@@ -46,6 +46,23 @@ const background = z
     opacity: z.number().min(0).max(1),
   })
   .strict();
+// Mô hình 3D (ADR-0039): `key` chọn mô hình có sẵn trên web, `stands` gắn mesh khán đài với Khu.
+const model3d = z
+  .object({
+    key: z
+      .string()
+      .max(64)
+      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    stands: z
+      .array(
+        z
+          .object({ mesh: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), zone: name, block: name })
+          .strict(),
+      )
+      .min(1)
+      .max(1000),
+  })
+  .strict();
 const layoutSchema = z
   .object({
     canvas: canvas.optional(),
@@ -53,6 +70,7 @@ const layoutSchema = z
     background: background.optional(),
     zones: z.array(zone).max(100),
     ga_areas: z.array(gaArea).max(100).optional(),
+    model_3d: model3d.optional(),
   })
   .strict()
   .refine((value) => value.zones.length > 0 || (value.ga_areas?.length ?? 0) > 0);
@@ -68,6 +86,9 @@ export function parseSeatMapLayout(value: unknown): { layout: SeatMapLayout; sea
     if (parsed.error.issues.every((issue) => issue.path[0] === "background")) {
       throw invalidBackground();
     }
+    if (parsed.error.issues.every((issue) => issue.path[0] === "model_3d")) {
+      throw invalidModel3d();
+    }
     if (parsed.error.issues.every((issue) => issue.path.some((key) => PLACEMENT_KEYS.has(key)))) {
       throw invalidPlacement();
     }
@@ -76,6 +97,7 @@ export function parseSeatMapLayout(value: unknown): { layout: SeatMapLayout; sea
   const layout = parsed.data;
   checkPlacements(layout);
   checkBackground(layout);
+  checkModel3d(layout);
   const zoneNames = new Set<string>();
   let seatCount = 0;
   const gaClassIds = new Set<string>();
@@ -150,6 +172,20 @@ function checkBackground(layout: SeatMapLayout) {
   }
 }
 
+/** Mỗi mesh và mỗi Khu chỉ gắn một lần, Khu phải có trong layout. Khu chưa gắn thì chỉ có ở sơ đồ 2D. */
+function checkModel3d(layout: SeatMapLayout) {
+  if (!layout.model_3d) return;
+  const id = (zone: string, block: string) => JSON.stringify([zone, block]);
+  const unmapped = new Set(
+    layout.zones.flatMap((zone) => zone.blocks.map((block) => id(zone.name, block.name))),
+  );
+  const meshes = new Set<string>();
+  for (const { mesh, zone, block } of layout.model_3d.stands) {
+    if (meshes.has(mesh) || !unmapped.delete(id(zone, block))) throw invalidModel3d();
+    meshes.add(mesh);
+  }
+}
+
 // rect/ellipse chỉ kiểm khung trước khi xoay: góc khung sau khi xoay được phép ra ngoài canvas.
 function fitsCanvas(item: Placement, bounds: Canvas) {
   if ("x" in item) {
@@ -171,6 +207,14 @@ function invalidBackground() {
     "INVALID_BACKGROUND",
     400,
     "Ảnh nền sơ đồ không hợp lệ (cần canvas, tọa độ trong canvas, kích thước > 0, opacity 0–1)",
+  );
+}
+
+function invalidModel3d() {
+  return new ProblemException(
+    "INVALID_MODEL_3D",
+    400,
+    "Mô hình 3D không hợp lệ (mỗi mesh và mỗi Khu chỉ gắn một lần, Khu phải có trong sơ đồ)",
   );
 }
 

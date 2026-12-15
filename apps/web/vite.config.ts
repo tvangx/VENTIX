@@ -9,6 +9,8 @@ const KONG_URL = "http://localhost:8000";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Mô hình 3D (ADR-0039).
+  assetsInclude: ["**/*.glb"],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

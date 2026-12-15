@@ -256,3 +256,41 @@ describe("seat map background (#106)", () => {
     ).toThrow(expect.objectContaining({ code: "INVALID_SEAT_MAP" }));
   });
 });
+
+describe("seat map model_3d (ADR-0039)", () => {
+  const rows = [{ label: "A", seats: 2, ticket_class_id: ticketClassId }];
+  const base = {
+    zones: [
+      { name: "Tầng 1", blocks: ["101", "102"].map((name) => ({ name, rows })) },
+      { name: "Tầng 2", blocks: [{ name: "101", rows }] },
+    ],
+  };
+  const stand = { mesh: "stand_101", zone: "Tầng 1", block: "101" };
+  const parse = (model_3d: unknown) => parseSeatMapLayout({ ...base, model_3d });
+  const rejects = (model_3d: unknown) =>
+    expect(() => parse(model_3d)).toThrow(expect.objectContaining({ code: "INVALID_MODEL_3D" }));
+
+  it("keeps a mapping that covers all or only some blocks", () => {
+    const model = {
+      key: "football-stadium",
+      stands: [stand, { mesh: "stand_201", zone: "Tầng 2", block: "101" }],
+    };
+    expect(parse(model).layout.model_3d).toEqual(model);
+    expect(parseSeatMapLayout(base).layout).not.toHaveProperty("model_3d");
+  });
+
+  it("rejects unknown blocks and meshes or blocks mapped twice", () => {
+    rejects({ key: "football-stadium", stands: [{ ...stand, block: "999" }] });
+    rejects({ key: "football-stadium", stands: [{ ...stand, zone: "Tầng 2", block: "102" }] });
+    rejects({ key: "football-stadium", stands: [stand, { ...stand, block: "102" }] });
+    rejects({ key: "football-stadium", stands: [stand, { ...stand, mesh: "stand_102" }] });
+  });
+
+  it("rejects urls, empty mappings and unknown fields", () => {
+    rejects({ key: "https://example.com/x.glb", stands: [stand] });
+    rejects({ key: "football-stadium", stands: [] });
+    rejects({ key: "football-stadium", stands: [{ ...stand, mesh: "../x" }] });
+    rejects({ key: "football-stadium", stands: [stand], url: "x" });
+    rejects(null);
+  });
+});

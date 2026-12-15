@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { HOUR, detId, info, insertMany, iso, message, outbox, tx } from "../lib/core.mjs";
 import { BUCKETS, storeImage } from "../lib/storage.mjs";
 import { MERCH_CATEGORIES } from "../data/catalog.mjs";
+import { stadiumLayoutExtras } from "../data/stadium.mjs";
 
 async function mapLimit(items, limit, fn) {
   const out = new Array(items.length);
@@ -23,13 +24,29 @@ async function mapLimit(items, limit, fn) {
 function layoutOf(event) {
   const canvas = { width: 1000, height: 760 };
   const stage = { shape: "rect", x: 300, y: 30, width: 400, height: 70 };
+  if (event.seatMap?.stadium) {
+    const zones = event.seatMap.zones.map((zone) => ({
+      name: zone.name,
+      blocks: zone.blocks.map((block) => ({
+        name: block.name,
+        rows: block.rows.map((row) => ({
+          label: row.label,
+          seats: row.seats.length,
+          ticket_class_id: zone.classId,
+        })),
+        position: block.position,
+      })),
+    }));
+    return { ...stadiumLayoutExtras(zones), zones };
+  }
   if (event.seatMap) {
     let y = 140;
     const zones = event.seatMap.zones.map((zone) => {
-      const height = zone.rows.length * 26 + 20;
+      const [{ name, rows }] = zone.blocks;
+      const height = rows.length * 26 + 20;
       const block = {
-        name: zone.blockName,
-        rows: zone.rows.map((row) => ({
+        name,
+        rows: rows.map((row) => ({
           label: row.label,
           seats: row.seats.length,
           ticket_class_id: zone.classId,
@@ -186,21 +203,30 @@ export async function seedCatalog(plan) {
           await insertMany(client, "zones", [
             { id: zone.id, seat_map_id: mapId, name: zone.name, ...base },
           ]);
-          await insertMany(client, "blocks", [
-            { id: zone.blockId, zone_id: zone.id, name: zone.blockName, ...base },
-          ]);
+          await insertMany(
+            client,
+            "blocks",
+            zone.blocks.map((block) => ({
+              id: block.id,
+              zone_id: zone.id,
+              name: block.name,
+              ...base,
+            })),
+          );
           await insertMany(
             client,
             "seats",
-            zone.rows.flatMap((row) =>
-              row.seats.map((seat) => ({
-                id: seat.id,
-                block_id: zone.blockId,
-                ticket_class_id: zone.classId,
-                row_label: row.label,
-                seat_no: seat.no,
-                ...base,
-              })),
+            zone.blocks.flatMap((block) =>
+              block.rows.flatMap((row) =>
+                row.seats.map((seat) => ({
+                  id: seat.id,
+                  block_id: block.id,
+                  ticket_class_id: zone.classId,
+                  row_label: row.label,
+                  seat_no: seat.no,
+                  ...base,
+                })),
+              ),
             ),
           );
         }
@@ -236,8 +262,11 @@ export async function seedCatalog(plan) {
   const seats = plan.events.reduce(
     (a, e) =>
       a +
-      (e.seatMap?.zones.reduce((b, z) => b + z.rows.reduce((c, r) => c + r.seats.length, 0), 0) ??
-        0),
+      (e.seatMap?.zones.reduce(
+        (b, z) =>
+          b + z.blocks.reduce((c, k) => c + k.rows.reduce((d, r) => d + r.seats.length, 0), 0),
+        0,
+      ) ?? 0),
     0,
   );
   info(

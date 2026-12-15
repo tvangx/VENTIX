@@ -109,4 +109,13 @@ describe("dùng lại sơ đồ của sự kiện khác", () => {
     // Hai khu đứng nguồn cùng ghép vào một hạng: chỉ giữ khu đầu (mỗi hạng đứng một khu).
     expect(result.ga_areas).toEqual([{ ...LAYOUT.ga_areas?.[0], ticket_class_id: NEW_GA }]);
   });
+
+  it("giữ mô hình 3D của sơ đồ nguồn", () => {
+    const model_3d = {
+      key: "football-stadium",
+      stands: [{ mesh: "stand_101", zone: "A", block: "A1" }],
+    };
+    expect(remapLayout({ ...LAYOUT, model_3d }, new Map()).model_3d).toEqual(model_3d);
+    expect(remapLayout(LAYOUT, new Map())).not.toHaveProperty("model_3d");
+  });
 });

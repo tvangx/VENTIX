@@ -59,7 +59,16 @@ export const BackgroundSchema = z.object({
   height: z.number().positive(),
   opacity: z.number().min(0).max(1),
 });
-const placementFields = {
+/** Mô hình 3D (ADR-0039): mesh khán đài nào là Khu nào. Sai dạng thì bỏ qua, chỉ còn sơ đồ 2D. */
+const Model3dSchema = z.object({
+  key: z.string().max(64),
+  stands: z
+    .array(z.object({ mesh: z.string().max(64), zone: name, block: name }))
+    .min(1)
+    .max(1000),
+});
+const optionalFields = {
+  model_3d: Model3dSchema.optional().catch(undefined),
   canvas: CanvasSchema.optional().catch(undefined),
   stage: optionalPlacement,
   background: BackgroundSchema.optional().catch(undefined),
@@ -67,14 +76,14 @@ const placementFields = {
 
 /** Layout có ghế: dùng cho viewer/chọn ghế, cần ít nhất một zone. */
 export const SeatMapLayoutSchema = z.object({
-  ...placementFields,
+  ...optionalFields,
   zones: z.array(ZoneSchema).min(1).max(100),
   ga_areas: GaAreasSchema,
 });
 
 /** Layout đúng hợp đồng: zone có thể rỗng nếu có khu đứng (dùng ở khu organizer). */
 export const AnySeatMapLayoutSchema = z
-  .object({ ...placementFields, zones: z.array(ZoneSchema).max(100), ga_areas: GaAreasSchema })
+  .object({ ...optionalFields, zones: z.array(ZoneSchema).max(100), ga_areas: GaAreasSchema })
   .refine((value) => value.zones.length > 0 || (value.ga_areas?.length ?? 0) > 0);
 
 export type SeatMapLayout = z.infer<typeof AnySeatMapLayoutSchema>;

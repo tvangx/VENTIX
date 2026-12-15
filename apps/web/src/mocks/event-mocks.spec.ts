@@ -19,6 +19,7 @@ const SONG_AM = "30000000-0000-4000-8000-000000000001";
 const GIO_MUA = "30000000-0000-4000-8000-000000000002";
 const GIAO_HUONG = "30000000-0000-4000-8000-000000000003";
 const KICH = "30000000-0000-4000-8000-000000000004";
+const BONG_DA = "30000000-0000-4000-8000-000000000006";
 const NEON_PENDING = "30000000-0000-4000-8000-000000000005";
 
 const realNow = mockConfig.now;
@@ -50,7 +51,13 @@ async function problemOf(promise: Promise<unknown>) {
 describe("GET /v1/events (mock)", () => {
   it("chỉ trả sự kiện PUBLISHED, kèm địa điểm, giá thấp nhất và tình trạng bán", async () => {
     const page = await api.get("/v1/events");
-    expect(page.items.map((item) => item.id)).toEqual([SONG_AM, GIO_MUA, GIAO_HUONG, KICH]);
+    expect(page.items.map((item) => item.id)).toEqual([
+      SONG_AM,
+      GIO_MUA,
+      GIAO_HUONG,
+      KICH,
+      BONG_DA,
+    ]);
     expect(page.next_cursor).toBeNull();
     expect(page.items[0]).toMatchObject({
       venue_name: "Nhà thi đấu Ánh Sao",
@@ -83,14 +90,15 @@ describe("GET /v1/events (mock)", () => {
       SONG_AM,
       GIAO_HUONG,
       KICH,
+      BONG_DA,
     ]);
     expect(await ids({ sale_status: "UPCOMING" })).toEqual([GIAO_HUONG]);
     expect(await ids({ sale_status: "CLOSED" })).toEqual([]);
   });
 
   it("sắp xếp theo ngày diễn và theo giá", async () => {
-    expect(await ids({ sort: "start_at" })).toEqual([KICH, SONG_AM, GIO_MUA, GIAO_HUONG]);
-    expect(await ids({ sort: "price_asc" })).toEqual([KICH, GIAO_HUONG, SONG_AM, GIO_MUA]);
+    expect(await ids({ sort: "start_at" })).toEqual([KICH, SONG_AM, GIO_MUA, BONG_DA, GIAO_HUONG]);
+    expect(await ids({ sort: "price_asc" })).toEqual([BONG_DA, KICH, GIAO_HUONG, SONG_AM, GIO_MUA]);
   });
 
   it("phân trang theo cursor đúng dạng của event-service, không trùng không sót", async () => {

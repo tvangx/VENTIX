@@ -1017,6 +1017,41 @@ export const EVENTS = [
     }),
   },
   {
+    // Sân bóng có mô hình 3D (ADR-0039): mỗi tầng một hạng vé, ghế đã bán rải ngẫu nhiên khắp sân,
+    // còn trống đúng khoảng 1/3 để thấy cả ghế trống lẫn ghế đã có người trên sơ đồ 3D.
+    key: "tran-cau-ventix-2027",
+    org: "vietrun",
+    venue: "myDinh",
+    title: "Trận cầu VENTIX 2027",
+    day: 45,
+    hour: 19,
+    hours: 2.5,
+    sale: [-60, 0],
+    queue: true,
+    limit: 4,
+    sold: 2 / 3,
+    exactSold: true,
+    randomSeats: true,
+    image: IMG.football,
+    stadium: [
+      ["Tầng 1", 1200000],
+      ["Tầng 2", 800000],
+      ["Tầng 3", 500000],
+      ["Tầng 4", 300000],
+    ],
+    merch: ["tee:teeOrange", "cap:capYellow"],
+    description: describe({
+      intro:
+        "Trận cầu giao hữu thường niên của VENTIX trên sân 4 tầng khán đài. Chọn ghế trực tiếp trên mô hình 3D của sân: bấm vào khán đài để mở khu, xem trước tầm nhìn từ ghế trước khi giữ chỗ.",
+      highlights: [
+        "Sơ đồ ghế 3D, xem tầm nhìn từ từng ghế",
+        "Bốn tầng khán đài, giá theo tầng",
+        "Mở cổng trước giờ bóng lăn 2 tiếng",
+      ],
+      notes: "sport",
+    }),
+  },
+  {
     key: "vietrun-cup-2027",
     org: "vietrun",
     venue: "thongNhat",

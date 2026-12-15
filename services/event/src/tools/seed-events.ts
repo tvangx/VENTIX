@@ -2,11 +2,18 @@ import type { Prisma } from "../../generated/client";
 import type { PrismaService } from "../db/prisma.service";
 import { EventLifecycleRepository } from "../modules/organizer/event-lifecycle.repository";
 import { OrganizerRepository } from "../modules/organizer/organizer.repository";
-import { parseSeatMapLayout } from "../modules/organizer/seat-map.layout";
+import { parseSeatMapLayout, type SeatMapLayout } from "../modules/organizer/seat-map.layout";
+import { stadiumLayout, stadiumTierSeats } from "./stadium-layout";
 
 export const organizerId = "a2050000-0000-4000-8000-000000000001";
 export const adminId = "a2050000-0000-4000-8000-000000000002";
 export const day = 86_400_000;
+/** Sự kiện seed có sơ đồ sân bóng và mô hình 3D `football-stadium`. */
+export const stadiumEventId = "a2050000-0000-4000-8000-000000000104";
+const stadiumSeats = stadiumTierSeats();
+const STADIUM_PRICES = [1_200_000, 800_000, 500_000, 300_000];
+
+// `seatMap`: "hall" là 2 khu ghế xếp hàng, "stadium" là sân bóng có mô hình 3D, null là vé đứng (GA).
 const fixtures = [
   {
     id: "a2050000-0000-4000-8000-000000000101",
@@ -14,7 +21,7 @@ const fixtures = [
     title: "Đêm nhạc VENTIX",
     venue: "Sân khấu Sông Hồng",
     capacity: 10000,
-    seated: true,
+    seatMap: "hall",
   },
   {
     id: "a2050000-0000-4000-8000-000000000102",
@@ -22,7 +29,7 @@ const fixtures = [
     title: "Triển lãm sáng tạo",
     venue: "Nhà triển lãm VENTIX",
     capacity: 400,
-    seated: false,
+    seatMap: null,
   },
   {
     id: "a2050000-0000-4000-8000-000000000103",
@@ -30,23 +37,57 @@ const fixtures = [
     title: "Ngày hội phim ngắn",
     venue: "Trung tâm chiếu phim VENTIX",
     capacity: 240,
-    seated: false,
+    seatMap: null,
   },
-];
+  {
+    id: stadiumEventId,
+    venueId: "a2050000-0000-4000-8000-000000000204",
+    title: "Trận cầu VENTIX",
+    venue: "Sân vận động VENTIX",
+    capacity: stadiumSeats.reduce((sum, seats) => sum + seats, 0),
+    seatMap: "stadium",
+  },
+] as const;
 
 type Fixture = (typeof fixtures)[number];
 
 async function createClasses(tx: Prisma.TransactionClient, fixture: Fixture) {
   const eventId = fixture.id;
-  const classes = fixture.seated
-    ? [
-        { name: "Khu A", capacity: 5000, kind: "SEATED", priceVnd: 350000 },
-        { name: "Khu B", capacity: 5000, kind: "SEATED", priceVnd: 200000 },
-      ]
-    : [{ name: "Vé vào cửa", capacity: fixture.capacity, kind: "GA", priceVnd: 100000 }];
+  const classes =
+    fixture.seatMap === "stadium"
+      ? stadiumSeats.map((capacity, index) => ({
+          name: `Tầng ${index + 1}`,
+          capacity,
+          kind: "SEATED",
+          priceVnd: STADIUM_PRICES[index] ?? 300_000,
+        }))
+      : fixture.seatMap === "hall"
+        ? [
+            { name: "Khu A", capacity: 5000, kind: "SEATED", priceVnd: 350000 },
+            { name: "Khu B", capacity: 5000, kind: "SEATED", priceVnd: 200000 },
+          ]
+        : [{ name: "Vé vào cửa", capacity: fixture.capacity, kind: "GA", priceVnd: 100000 }];
   return Promise.all(
     classes.map((ticketClass) => tx.ticketClass.create({ data: { eventId, ...ticketClass } })),
   );
+}
+
+function hallLayout(classIds: readonly string[]): SeatMapLayout {
+  return {
+    zones: classIds.map((ticketClassId, index) => ({
+      name: `Khu ${String.fromCharCode(65 + index)}`,
+      blocks: [
+        {
+          name: "Khán đài",
+          rows: Array.from({ length: 50 }, (_, row) => ({
+            label: String(row + 1),
+            seats: 100,
+            ticket_class_id: ticketClassId,
+          })),
+        },
+      ],
+    })),
+  };
 }
 
 export async function seedEvents(db: PrismaService): Promise<number> {
@@ -89,27 +130,16 @@ export async function seedEvents(db: PrismaService): Promise<number> {
             eventId: fixture.id,
             startsAt: new Date(now - day),
             endsAt: startAt,
-            queueEnabled: fixture.seated,
+            queueEnabled: fixture.seatMap !== null,
             admitRate: 100,
             perUserLimit: 4,
           },
         });
-        if (fixture.seated) {
-          const { layout } = parseSeatMapLayout({
-            zones: classes.map((ticketClass) => ({
-              name: ticketClass.name,
-              blocks: [
-                {
-                  name: "Khán đài",
-                  rows: Array.from({ length: 50 }, (_, row) => ({
-                    label: String(row + 1),
-                    seats: 100,
-                    ticket_class_id: ticketClass.id,
-                  })),
-                },
-              ],
-            })),
-          });
+        if (fixture.seatMap !== null) {
+          const classIds = classes.map((ticketClass) => ticketClass.id);
+          const { layout } = parseSeatMapLayout(
+            fixture.seatMap === "stadium" ? stadiumLayout(classIds) : hallLayout(classIds),
+          );
           await organizer.createSeatMap(tx, organizerId, fixture.id, layout);
         }
         const pending = await lifecycle.submit(tx, organizerId, fixture.id, 0);

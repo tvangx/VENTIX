@@ -1,12 +1,27 @@
 import { Alert } from "@/components/ui/alert";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  forwardRef,
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link, useParams } from "react-router-dom";
-import { Maximize2, Minus, Plus, X } from "lucide-react";
+import { ArrowLeft, Eye, Maximize2, Minus, Plus, X } from "lucide-react";
 import {
   SeatMapCanvas,
   type SeatArea,
   type SeatMapHandle,
 } from "@/components/seat-map/seat-map-canvas";
+import type {
+  StadiumHover,
+  StadiumViewerHandle,
+  StadiumViewerProps,
+} from "@/components/seat-map/stadium-viewer";
 import { Button } from "@/components/ui/button";
 import { toProblem } from "@/lib/api";
 import { useNeedsPhone, verifyPhonePath } from "@/lib/auth/phone";
@@ -16,11 +31,26 @@ import { cn } from "@/lib/utils";
 import { formatClock, formatDayMonth, formatTime, formatVnd } from "@/lib/catalog/format";
 import { useEventDetail, useNow } from "@/lib/catalog/queries";
 import { saleStateOf, tierTones, type CatalogDetail, type TierTone } from "@/lib/catalog/sale";
-import { MAP_COLORS, TIER_COLORS } from "@/lib/seatmap/colors";
-import { buildGeometry, seatName, type SeatPoint } from "@/lib/seatmap/geometry";
+import { CAMP_NOU_SEATS, campNouSeat, MAP_COLORS, TIER_COLORS } from "@/lib/seatmap/colors";
+import { buildGeometry, seatKey, seatName, type SeatPoint } from "@/lib/seatmap/geometry";
 import { parseLayout, type SeatMapLayout } from "@/lib/seatmap/layout";
 import { toggleSeat, TOGGLE_MESSAGES } from "@/lib/seatmap/selection";
+import {
+  countSeats,
+  standColor,
+  standKey,
+  standRows,
+  standsByMesh,
+  supportsWebgl,
+  type StandRef,
+} from "@/lib/seatmap/stadium";
+import { stadiumModel, type StadiumModel } from "@/lib/seatmap/stadium-models";
 import { useLiveSeats, type LivePhase } from "@/lib/seatmap/use-live-seats";
+
+// three.js nặng nên chỉ tải khi sự kiện có mô hình 3D. Tải lỗi thì coi như không có 3D.
+const StadiumViewer = lazy(() =>
+  import("@/components/seat-map/stadium-viewer").catch(() => ({ default: StadiumUnavailable })),
+);
 
 const TONE_CLASS: Record<TierTone, string> = {
   1: "bg-tier-1 text-tier-1-foreground",
@@ -120,6 +150,14 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
   });
   const { selected, phase } = live;
   const mapRef = useRef<SeatMapHandle>(null);
+  const stadiumRef = useRef<StadiumViewerHandle>(null);
+  const stadium = useStadium(layout);
+  const show3d = stadium.model !== null;
+  const [stadiumReady, setStadiumReady] = useState(false);
+  const [hovered, setHovered] = useState<StadiumHover | null>(null);
+  /** Đang "ngồi thử" trong mô hình 3D tại ghế ở bộ chọn hàng/ghế. */
+  const [sitting, setSitting] = useState(false);
+  const seatRows = useMemo(() => standRows(geometry), [geometry]);
   // Ba bước: block → khu → ghế. Chỉ có một lựa chọn thì chọn sẵn.
   const [area, setArea] = useState<SeatArea>(() =>
     layout.zones.length === 1 ? areaOfZone(layout, 0) : NO_AREA,
@@ -127,6 +165,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
   const openArea = (next: SeatArea) => {
     setArea(next);
     setMessage(null);
+    setSitting(false);
     const bounds =
       next.block !== null
         ? geometry.blocks.find((b) => b.zone === next.zone && b.block === next.block)?.bounds
@@ -136,11 +175,86 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
   };
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
+  const stats = useMemo(() => countSeats(geometry, live.statuses), [geometry, live.statuses]);
+  // Chưa đăng nhập hoặc chưa mở bán thì chưa biết ghế nào còn trống: tô đủ màu hạng vé.
+  const statsKnown = phase === "ready" || phase === "reconnecting";
+  const standColors = useMemo(
+    () =>
+      new Map(
+        geometry.blocks.map((block) => {
+          const key = standKey(block);
+          const seat = campNouSeat(block.zone);
+          const stat = statsKnown ? stats.get(key) : undefined;
+          return [key, stat ? standColor(seat, stat) : seat];
+        }),
+      ),
+    [geometry, stats, statsKnown],
+  );
+  const standNames = useMemo(
+    () => new Map(geometry.blocks.map((block) => [standKey(block), block.name])),
+    [geometry],
+  );
+  const standInfo = (stand: StandRef) => {
+    const block = geometry.blocks.find((item) => standKey(item) === standKey(stand));
+    const tc = classes.get(geometry.seats[block?.start ?? -1]?.ticketClassId ?? "");
+    const stat = stats.get(standKey(stand));
+    return [
+      `Khu ${block?.name ?? ""}`,
+      tc ? `${tc.name} ${formatVnd(tc.price_vnd)}` : null,
+      statsKnown && stat
+        ? stat.free > 0
+          ? `còn ${stat.free}/${stat.total} ghế`
+          : "hết ghế"
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
+  const open: StandRef | null =
+    area.zone !== null && area.block !== null ? { zone: area.zone, block: area.block } : null;
+  const canSit =
+    open !== null && [...stadium.stands.values()].some((s) => standKey(s) === standKey(open));
+  // Ghế đang xem ở bộ chọn hàng/ghế và ở chế độ ngồi thử; mở khu mới thì là ghế giữa khu.
+  const [pick, setPick] = useState<string | null>(null);
+  const openBlock = open && geometry.blocks.find((item) => standKey(item) === standKey(open));
+  const picking = useMemo(() => {
+    if (!openBlock) return null;
+    const seats = geometry.seats.slice(openBlock.start, openBlock.end);
+    const middle = seats.filter((seat) => seat.row === Math.floor((seats.at(-1)?.row ?? 0) / 2));
+    return seats.find((seat) => seat.key === pick) ?? middle[Math.floor(middle.length / 2)] ?? null;
+  }, [geometry, openBlock, pick]);
+  const seatAt = sitting && picking ? picking.key : null;
+  /** Trạng thái ghế bằng chữ; chưa biết ghế nào trống thì không nói. */
+  const seatStatus = (seat: SeatPoint) => {
+    const status = live.statuses.get(seat.key);
+    if (selectedSet.has(seat.key)) return "ghế của bạn";
+    if (!statsKnown) return null;
+    return status === "sold" ? "đã bán" : status === "held" ? "có người đang giữ" : "còn trống";
+  };
+  const seatInfo = (seat: SeatPoint) => {
+    const tc = classes.get(seat.ticketClassId);
+    return [
+      `ghế ${seatName(seat)}`,
+      `Khu ${standNames.get(standKey(seat)) ?? ""}`,
+      tc ? `${tc.name} ${formatVnd(tc.price_vnd)}` : null,
+      seatStatus(seat),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
+  const drop3d = () => {
+    stadium.disable();
+    setSitting(false);
+    setMessage("Không hiển thị được mô hình 3D trên máy này, đã chuyển sang sơ đồ 2D.");
+  };
+
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => setMessage(null), TOAST_MS);
     return () => clearTimeout(timer);
   }, [message]);
+
+  const activeMap = () => (show3d ? stadiumRef.current : mapRef.current);
 
   /** Bấm trên sơ đồ: ngoài khu đang mở thì mở block/khu đó, chưa chọn ghế. */
   const pressMap = (key: string) => {
@@ -148,7 +262,18 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
     if (!seat) return;
     if (seat.zone !== area.zone) openArea(areaOfZone(layout, seat.zone));
     else if (seat.block !== area.block) openArea({ zone: seat.zone, block: seat.block });
-    else press(key);
+    else {
+      setPick(key);
+      press(key);
+    }
+  };
+
+  /** Bấm ghế trên mô hình 3D: đang ngồi thử thì chuyển chỗ, không thì chọn ghế như sơ đồ 2D. */
+  const pressStadiumSeat = (key: string) => {
+    const seat = seatsByKey.get(key);
+    if (!sitting || !seat) return pressMap(key);
+    setArea({ zone: seat.zone, block: seat.block });
+    setPick(key);
   };
 
   const press = (key: string) => {
@@ -253,7 +378,8 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                     ? "Bước 2/3: Chọn khu"
                     : "Bước 3/3: Chọn ghế"}
               </p>
-              {area.zone !== null ? (
+              {/* Sân 3D chọn khu bằng cách bấm khán đài trên mô hình, không cần thêm hàng nút. */}
+              {area.zone !== null && !show3d ? (
                 <div
                   role="group"
                   aria-label="Khu"
@@ -277,23 +403,112 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
               ) : null}
             </div>
 
+            {canSit && picking && !sitting ? (
+              <button
+                type="button"
+                onClick={() => setSitting(true)}
+                className="inline-flex h-11 cursor-pointer items-center gap-2 self-start rounded-full bg-[#2dc275] px-4 text-[0.9375rem] font-bold text-[#1c1c20] outline-none focus-visible:ring-4 focus-visible:ring-white"
+              >
+                <Eye aria-hidden="true" className="size-5" />
+                Xem từ ghế {seatName(picking)}
+              </button>
+            ) : null}
+
             <div className="relative h-[26.25rem] overflow-hidden rounded-[1.5rem] md:h-[35rem] md:rounded-[1.75rem]">
-              <SeatMapCanvas
-                ref={mapRef}
-                geometry={geometry}
-                classColors={classColors}
-                statuses={live.statuses}
-                selected={selectedSet}
-                area={area}
-                onSeatPress={pressMap}
-                label={`Sơ đồ ${geometry.seats.length.toLocaleString("vi-VN")} ghế, ${geometry.zones.length} block${
-                  geometry.gaAreas.length > 0
-                    ? `, khu đứng ${geometry.gaAreas.map((area) => area.name).join(", ")}`
-                    : ""
-                }. Chọn block và khu bằng các nút phía trên, rồi dùng bộ chọn ghế bên dưới nếu không dùng chuột hoặc cảm ứng.`}
-                className="size-full"
-              />
-              {area.block === null ? (
+              {stadium.model ? (
+                <Suspense fallback={null}>
+                  <StadiumViewer
+                    ref={stadiumRef}
+                    url={stadium.model.url}
+                    stands={stadium.stands}
+                    seatRows={seatRows}
+                    colors={standColors}
+                    statuses={live.statuses}
+                    known={statsKnown}
+                    selected={selectedSet}
+                    names={standNames}
+                    zone={area.zone}
+                    block={area.block}
+                    seatAt={seatAt}
+                    onPress={openArea}
+                    onSeat={pressStadiumSeat}
+                    onHover={setHovered}
+                    onReady={() => setStadiumReady(true)}
+                    onFail={drop3d}
+                    label={`Mô hình 3D của sân, ${geometry.blocks.length} khu. Chọn block và khu bằng các nút phía trên, rồi dùng bộ chọn ghế bên dưới nếu không dùng chuột hoặc cảm ứng.`}
+                    className="absolute inset-0"
+                  />
+                </Suspense>
+              ) : (
+                <SeatMapCanvas
+                  ref={mapRef}
+                  geometry={geometry}
+                  classColors={classColors}
+                  statuses={live.statuses}
+                  selected={selectedSet}
+                  area={area}
+                  onSeatPress={pressMap}
+                  stageLabel={stadiumModel(layout.model_3d?.key)?.stageLabel}
+                  label={`Sơ đồ ${geometry.seats.length.toLocaleString("vi-VN")} ghế, ${geometry.zones.length} block${
+                    geometry.gaAreas.length > 0
+                      ? `, khu đứng ${geometry.gaAreas.map((area) => area.name).join(", ")}`
+                      : ""
+                  }. Chọn block và khu bằng các nút phía trên, rồi dùng bộ chọn ghế bên dưới nếu không dùng chuột hoặc cảm ứng.`}
+                  className="size-full"
+                />
+              )}
+              {show3d && stadiumReady && open && !sitting ? (
+                <StandBar
+                  name={standNames.get(standKey(open)) ?? ""}
+                  detail={(() => {
+                    const block = geometry.blocks.find((item) => standKey(item) === standKey(open));
+                    const tc = classes.get(geometry.seats[block?.start ?? -1]?.ticketClassId ?? "");
+                    const stat = stats.get(standKey(open));
+                    return [
+                      tc?.name,
+                      statsKnown && stat
+                        ? stat.free > 0
+                          ? `còn ${stat.free}/${stat.total} ghế`
+                          : "hết ghế"
+                        : null,
+                      tc ? formatVnd(tc.price_vnd) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+                  })()}
+                  known={statsKnown}
+                  onBack={() => {
+                    openArea(NO_AREA);
+                    stadiumRef.current?.fit();
+                  }}
+                />
+              ) : null}
+              {show3d && !sitting && hovered?.seat && hovered.at ? (
+                <SeatTooltip
+                  at={hovered.at}
+                  title={`Khu ${standNames.get(standKey(hovered.seat)) ?? ""} · Hàng ${hovered.seat.rowLabel} · Ghế ${hovered.seat.seatNo}`}
+                  price={(() => {
+                    const tc = classes.get(hovered.seat.ticketClassId);
+                    return tc ? `${tc.name} · ${formatVnd(tc.price_vnd)}` : null;
+                  })()}
+                  status={seatStatus(hovered.seat)}
+                />
+              ) : null}
+              {show3d ? (
+                <span className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-[0.875rem] bg-[#1c1c20] px-3 py-1.5 text-xs">
+                  {!stadiumReady
+                    ? "Đang tải mô hình 3D…"
+                    : sitting && picking
+                      ? `Tầm nhìn từ ${seatInfo(picking)} · kéo để nhìn quanh, bấm ghế khác để đổi chỗ`
+                      : hovered &&
+                          !hovered.seat &&
+                          (!open || standKey(hovered.stand) !== standKey(open))
+                        ? standInfo(hovered.stand)
+                        : open
+                          ? "Bấm ghế để chọn · kéo để di chuyển"
+                          : "Kéo để xoay · lăn chuột hoặc chụm hai ngón để phóng to · bấm khán đài để chọn ghế"}
+                </span>
+              ) : area.block === null ? (
                 <span className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-[0.875rem] bg-[#1c1c20] px-3 py-1.5 text-xs">
                   Kéo để di chuyển · lăn chuột hoặc chụm hai ngón để phóng to
                 </span>
@@ -313,18 +528,37 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                   ) : null}
                 </div>
               ) : null}
-              <div className="absolute top-3 right-3 flex flex-col gap-1.5">
-                <MapButton label="Phóng to" onClick={() => mapRef.current?.zoomBy(1.4)}>
-                  <Plus aria-hidden="true" className="size-5" />
-                </MapButton>
-                <MapButton label="Thu nhỏ" onClick={() => mapRef.current?.zoomBy(1 / 1.4)}>
-                  <Minus aria-hidden="true" className="size-5" />
-                </MapButton>
-                <MapButton label="Xem toàn bộ sơ đồ" onClick={() => openArea(NO_AREA)}>
-                  <Maximize2 aria-hidden="true" className="size-4" />
-                </MapButton>
-              </div>
+              {sitting ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="absolute right-3 bottom-3"
+                  onClick={() => setSitting(false)}
+                >
+                  <ArrowLeft aria-hidden="true" className="size-4" />
+                  Về chọn ghế
+                </Button>
+              ) : (
+                <div className="absolute top-3 right-3 flex flex-col gap-1.5">
+                  <MapButton label="Phóng to" onClick={() => activeMap()?.zoomBy(1.4)}>
+                    <Plus aria-hidden="true" className="size-5" />
+                  </MapButton>
+                  <MapButton label="Thu nhỏ" onClick={() => activeMap()?.zoomBy(1 / 1.4)}>
+                    <Minus aria-hidden="true" className="size-5" />
+                  </MapButton>
+                  <MapButton
+                    label="Xem toàn bộ sơ đồ"
+                    onClick={() => {
+                      openArea(NO_AREA);
+                      stadiumRef.current?.fit();
+                    }}
+                  >
+                    <Maximize2 aria-hidden="true" className="size-4" />
+                  </MapButton>
+                </div>
+              )}
             </div>
+            {stadium.model ? <ModelCredit credit={stadium.model.credit} /> : null}
 
             <ul
               aria-label="Chú thích"
@@ -332,7 +566,8 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
             >
               {legendClasses.map((tc) => (
                 <li key={tc.id} className="inline-flex items-center gap-2">
-                  <Dot color={classColors.get(tc.id) ?? MAP_COLORS.label} />
+                  {/* Ghế 3D tô theo còn trống hay không, không theo hạng vé: chấm màu hạng vé gây nhầm. */}
+                  {show3d ? null : <Dot color={classColors.get(tc.id) ?? MAP_COLORS.label} />}
                   {tc.name} · {formatVnd(tc.price_vnd)}
                   {tc.kind === "GA" ? " · vé đứng" : ""}
                 </li>
@@ -341,22 +576,44 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                 <Dot color={MAP_COLORS.selected} />
                 Bạn chọn
               </li>
-              <li className="inline-flex items-center gap-2">
-                <span className="size-3 rounded-full border-[3px] border-[#2dc275]" />
-                Người khác đang giữ
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <Dot color={MAP_COLORS.sold} />
-                Đã bán
-              </li>
+              {show3d ? (
+                <>
+                  <li className="inline-flex items-center gap-2">
+                    {CAMP_NOU_SEATS.map((color) => (
+                      <Dot key={color} color={color} />
+                    ))}
+                    {statsKnown ? "Ghế trống" : "Đăng nhập để xem ghế còn trống"}
+                  </li>
+                  {statsKnown ? (
+                    <li className="inline-flex items-center gap-2">
+                      <Dot color={MAP_COLORS.sold} />
+                      Đã có người giữ hoặc đã bán
+                    </li>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <li className="inline-flex items-center gap-2">
+                    <span className="size-3 rounded-full border-[3px] border-[#2dc275]" />
+                    Người khác đang giữ
+                  </li>
+                  <li className="inline-flex items-center gap-2">
+                    <Dot color={MAP_COLORS.sold} />
+                    Đã bán
+                  </li>
+                </>
+              )}
+              {show3d && statsKnown && !open ? <li>Khán đài càng xám càng ít ghế trống</li> : null}
             </ul>
 
-            {area.zone !== null && area.block !== null ? (
+            {open && picking ? (
               <KeyboardPicker
-                key={`${area.zone}:${area.block}`}
-                rows={layout.zones[area.zone]?.blocks[area.block]?.rows ?? []}
-                onAdd={(row, seatNo) => {
-                  const key = `${area.zone}:${area.block}:${row}:${seatNo}`;
+                rows={layout.zones[open.zone]?.blocks[open.block]?.rows ?? []}
+                row={picking.row}
+                seatNo={picking.seatNo}
+                onChange={(row, seatNo) => setPick(seatKey(open.zone, open.block, row, seatNo))}
+                onAdd={() => {
+                  const { key } = picking;
                   if (selected.includes(key)) setMessage("Bạn đã chọn ghế này rồi.");
                   else press(key);
                 }}
@@ -473,6 +730,47 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
   );
 }
 
+/**
+ * Mô hình 3D của sơ đồ. `model` null khi sơ đồ không có mô hình, web không biết mô hình đó, hoặc
+ * trình duyệt không có WebGL: khi đó chỉ dùng sơ đồ 2D.
+ */
+function useStadium(layout: SeatMapLayout): {
+  model: StadiumModel | null;
+  stands: ReadonlyMap<string, StandRef>;
+  disable: () => void;
+} {
+  const stands = useMemo(() => standsByMesh(layout), [layout]);
+  const [webgl, setWebgl] = useState(() => layout.model_3d !== undefined && supportsWebgl());
+  const model = webgl && stands.size > 0 ? stadiumModel(layout.model_3d?.key) : null;
+  return { model, stands, disable: () => setWebgl(false) };
+}
+
+/** Thay cho trình xem 3D khi không tải được gói three.js. */
+const StadiumUnavailable = forwardRef<StadiumViewerHandle, StadiumViewerProps>(
+  function StadiumUnavailable({ onFail }, _ref) {
+    useEffect(() => onFail(), [onFail]);
+    return null;
+  },
+);
+
+function ModelCredit({ credit }: { credit: StadiumModel["credit"] }) {
+  const link =
+    "rounded-sm underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-[#2dc275]";
+  return (
+    <p className="m-0 text-xs text-[#a1a1aa]">
+      Mô hình 3D:{" "}
+      <a href={credit.sourceUrl} target="_blank" rel="noreferrer" className={link}>
+        “{credit.title}”
+      </a>{" "}
+      của {credit.author},{" "}
+      <a href={credit.licenseUrl} target="_blank" rel="noreferrer" className={link}>
+        {credit.license}
+      </a>{" "}
+      ({credit.changes}).
+    </p>
+  );
+}
+
 /** Mở một block; block chỉ có một khu thì mở luôn khu đó. */
 function areaOfZone(layout: SeatMapLayout, zone: number): SeatArea {
   return { zone, block: layout.zones[zone]?.blocks.length === 1 ? 0 : null };
@@ -517,16 +815,20 @@ function zoneClassName(
 /** Bộ chọn ghế trong khu đang mở bằng bàn phím/trình đọc màn hình, thay cho thao tác trên canvas. */
 function KeyboardPicker({
   rows,
+  row,
+  seatNo,
+  onChange,
   onAdd,
   disabled,
 }: {
   rows: SeatMapLayout["zones"][number]["blocks"][number]["rows"];
-  onAdd: (row: number, seatNo: number) => void;
+  row: number;
+  seatNo: number;
+  onChange: (row: number, seatNo: number) => void;
+  onAdd: () => void;
   disabled: boolean;
 }) {
   const ids = { row: useId(), seat: useId() };
-  const [row, setRow] = useState(0);
-  const [seatNo, setSeatNo] = useState(1);
   const seatCount = rows[row]?.seats ?? 0;
   const select =
     "h-11 min-w-0 cursor-pointer rounded-[0.75rem] border-0 border-b-4 border-[#f4f4f5] bg-[#27272a] px-3 text-base text-[#f4f4f5] outline-none focus-visible:border-[#2dc275]";
@@ -536,7 +838,7 @@ function KeyboardPicker({
       className="flex flex-wrap items-end gap-3 rounded-[1.125rem] bg-[#27272a] p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        onAdd(row, seatNo);
+        onAdd();
       }}
     >
       <label htmlFor={ids.row} className="flex flex-col gap-1.5 text-sm font-semibold">
@@ -546,8 +848,8 @@ function KeyboardPicker({
           className={select}
           value={row}
           onChange={(e) => {
-            setRow(Number(e.target.value));
-            setSeatNo(1);
+            const next = Number(e.target.value);
+            onChange(next, Math.min(seatNo, rows[next]?.seats ?? 1));
           }}
         >
           {rows.map((r, i) => (
@@ -563,7 +865,7 @@ function KeyboardPicker({
           id={ids.seat}
           className={select}
           value={seatNo}
-          onChange={(e) => setSeatNo(Number(e.target.value))}
+          onChange={(e) => onChange(row, Number(e.target.value))}
         >
           {Array.from({ length: seatCount }, (_, i) => (
             <option key={i + 1} value={i + 1}>
@@ -597,6 +899,83 @@ function MapButton({
     >
       {children}
     </button>
+  );
+}
+
+/** Thanh dưới đáy mô hình 3D khi đang mở một khu: tên khu, hạng vé, ghế trống, quay về cả sân. */
+function StandBar({
+  name,
+  detail,
+  known,
+  onBack,
+}: {
+  name: string;
+  detail: string;
+  known: boolean;
+  onBack: () => void;
+}) {
+  return (
+    <div className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[1.125rem] bg-[#1c1c20]/85 px-4 py-3 text-white backdrop-blur-sm">
+      <div className="min-w-0">
+        <p className="m-0 text-base font-extrabold tracking-wide uppercase">Khu {name}</p>
+        {detail ? <p className="m-0 text-xs text-white/70">{detail}</p> : null}
+      </div>
+      <p className="m-0 inline-flex items-center gap-2 text-xs font-bold tracking-wide uppercase">
+        {known ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="size-3 rounded-full"
+              style={{ background: MAP_COLORS.sold }}
+            />
+            Ghế xám là ghế đã có người
+          </>
+        ) : (
+          "Đăng nhập để xem ghế còn trống"
+        )}
+      </p>
+      <button
+        type="button"
+        onClick={onBack}
+        className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-white/25 px-4 text-sm font-bold outline-none hover:bg-white/10 focus-visible:ring-4 focus-visible:ring-white"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        Tất cả khu
+      </button>
+    </div>
+  );
+}
+
+/** Hộp nhỏ ngay trên ghế đang rê chuột (mô hình 3D): khu, hàng, ghế, hạng vé và trạng thái. */
+function SeatTooltip({
+  at,
+  title,
+  price,
+  status,
+}: {
+  at: { x: number; y: number };
+  title: string;
+  price: string | null;
+  status: string | null;
+}) {
+  // Sát mép trên thì đặt xuống dưới ghế; hai bên không tràn khỏi khung.
+  const below = at.y < 72;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute z-10 w-max max-w-64 rounded-[0.875rem] bg-[#1c1c20]/95 px-3 py-2 text-white shadow-lg"
+      style={{
+        left: `clamp(8.5rem, ${at.x}px, calc(100% - 8.5rem))`,
+        top: at.y,
+        transform: below ? "translate(-50%, 14px)" : "translate(-50%, calc(-100% - 10px))",
+      }}
+    >
+      <p className="m-0 text-sm font-bold">{title}</p>
+      {price ? <p className="m-0 text-xs text-white/70">{price}</p> : null}
+      {status ? (
+        <p className="m-0 mt-0.5 text-xs font-bold tracking-wide uppercase">{status}</p>
+      ) : null}
+    </div>
   );
 }
 

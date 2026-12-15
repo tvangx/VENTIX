@@ -3,6 +3,7 @@ import { DAY, HOUR, MINUTE, createRandom, detId, vnAt } from "./lib/core.mjs";
 import { EVENTS, MERCH_TEMPLATES, ORGANIZERS, VENUES } from "./data/catalog.mjs";
 import { IMG } from "./data/images.mjs";
 import { FAMILY, GIVEN, PHONE_PREFIXES } from "./data/people.mjs";
+import { stadiumTiers } from "./data/stadium.mjs";
 
 const BUYER_COUNT = 900;
 const STAFF_PER_ORG = 2;
@@ -219,7 +220,37 @@ export function buildPlan({ now, domain, adminEmail }) {
     // Hạng vé (+ sơ đồ ghế cho sự kiện có ghế).
     const classes = [];
     let seatMap = null;
-    if (spec.seated) {
+    if (spec.stadium) {
+      // Sân bóng có mô hình 3D: mỗi tầng là một hạng vé, gồm nhiều Khu quanh sân.
+      seatMap = { id: detId(`seatmap:${spec.key}`), stadium: true, zones: [] };
+      stadiumTiers().forEach((tier, t) => {
+        const [name, price] = spec.stadium[t];
+        const classId = detId(`class:${spec.key}:${name}`);
+        const blocks = tier.blocks.map((block) => ({
+          id: detId(`block:${spec.key}:${block.name}`),
+          name: block.name,
+          position: block.position,
+          rows: block.rows.map((row) => ({
+            label: row.label,
+            seats: Array.from({ length: row.seats }, (_, i) => ({
+              id: detId(`seat:${spec.key}:${block.name}:${row.label}:${i + 1}`),
+              no: i + 1,
+            })),
+          })),
+        }));
+        const capacity = blocks.reduce(
+          (sum, b) => sum + b.rows.reduce((n, r) => n + r.seats.length, 0),
+          0,
+        );
+        classes.push({ id: classId, name, priceVnd: price, capacity, kind: "SEATED" });
+        seatMap.zones.push({
+          id: detId(`zone:${spec.key}:${tier.name}`),
+          name: tier.name,
+          classId,
+          blocks,
+        });
+      });
+    } else if (spec.seated) {
       seatMap = { id: detId(`seatmap:${spec.key}`), zones: [] };
       let rowCode = 0;
       for (const cls of spec.seated) {
@@ -231,8 +262,6 @@ export function buildPlan({ now, domain, adminEmail }) {
           capacity: cls.rows * cls.perRow,
           kind: "SEATED",
         });
-        const zoneId = detId(`zone:${spec.key}:${cls.name}`);
-        const blockId = detId(`block:${spec.key}:${cls.name}`);
         const rows = [];
         for (let r = 0; r < cls.rows; r++) {
           const label = String.fromCharCode(65 + rowCode++);
@@ -245,12 +274,10 @@ export function buildPlan({ now, domain, adminEmail }) {
           });
         }
         seatMap.zones.push({
-          id: zoneId,
+          id: detId(`zone:${spec.key}:${cls.name}`),
           name: cls.name,
           classId,
-          blockId,
-          blockName: "Khán phòng",
-          rows,
+          blocks: [{ id: detId(`block:${spec.key}:${cls.name}`), name: "Khán phòng", rows }],
         });
       }
     } else {
@@ -412,18 +439,47 @@ function buildOrders(plan, rnd) {
 
     // Vé cần bán theo từng hạng.
     const pools = event.classes.map((cls) => {
-      const ratio = Math.min(1, Math.max(0, sold * (0.85 + rnd.next() * 0.28)));
+      // `exactSold`: bán đúng tỉ lệ `sold` ở mọi hạng (sân 3D cần đúng khoảng 1/3 ghế trống).
+      const ratio = event.spec.exactSold
+        ? sold
+        : Math.min(1, Math.max(0, sold * (0.85 + rnd.next() * 0.28)));
       const target = Math.round(cls.capacity * ratio);
       let seats = null;
       if (cls.kind === "SEATED") {
         const zone = event.seatMap.zones.find((z) => z.classId === cls.id);
-        // Hàng trên được chọn trước (có xáo nhẹ); ghế liền nhau theo từng hàng.
-        const rows = zone.rows
-          .map((row, i) => ({ row, w: i + rnd.next() * 2.5 }))
-          .sort((a, b) => a.w - b.w)
-          .map((x) => x.row);
-        seats = rows.flatMap((row) => row.seats.map((s) => ({ ...s, row: row.label })));
-        seats = seats.slice(0, target);
+        // `row` gồm cả Khu: hai Khu có thể cùng nhãn hàng.
+        const rows = zone.blocks.flatMap((block) =>
+          block.rows.map((row) => ({ ...row, key: `${block.name}:${row.label}` })),
+        );
+        if (event.spec.randomSeats) {
+          // Ghế trống rải khắp sân: chia hàng thành nhóm 2–4 ghế liền nhau (mỗi nhóm là một đơn)
+          // rồi xáo cả sân.
+          const groups = [];
+          for (const row of rows) {
+            for (let i = 0; i < row.seats.length;) {
+              const size = rnd.weighted([
+                [2, 40],
+                [3, 25],
+                [4, 35],
+              ]);
+              const group = `${row.key}:${i}`;
+              groups.push(row.seats.slice(i, i + size).map((s) => ({ ...s, row: row.key, group })));
+              i += size;
+            }
+          }
+          seats = groups
+            .map((group) => ({ group, w: rnd.next() }))
+            .sort((a, b) => a.w - b.w)
+            .flatMap((x) => x.group)
+            .slice(0, target);
+        } else {
+          // Hàng trên được chọn trước (có xáo nhẹ); ghế liền nhau theo từng hàng.
+          seats = rows
+            .map((row, i) => ({ row, w: i + rnd.next() * 2.5 }))
+            .sort((a, b) => a.w - b.w)
+            .flatMap(({ row }) => row.seats.map((s) => ({ ...s, row: row.key })))
+            .slice(0, target);
+        }
       }
       return { cls, remaining: target, seats, cursor: 0 };
     });
@@ -444,9 +500,15 @@ function buildOrders(plan, rnd) {
       // Ghế liền nhau: không cắt ngang hàng.
       let seats = null;
       if (pool.seats) {
-        seats = pool.seats.slice(pool.cursor, pool.cursor + qty);
-        const sameRow = seats.filter((s) => s.row === seats[0].row);
-        seats = sameRow;
+        const first = pool.seats[pool.cursor];
+        // Ghế xáo theo nhóm: cả nhóm là một đơn. Còn lại: tối đa `qty` ghế liền nhau đầu danh sách,
+        // dừng ở ghế đầu tiên khác hàng (lấy ghế ở xa hơn sẽ bị bán lại ở đơn sau).
+        const size = first?.group
+          ? pool.seats.slice(pool.cursor).findIndex((s) => s.group !== first.group)
+          : qty;
+        seats = pool.seats.slice(pool.cursor, pool.cursor + (size < 0 ? pool.seats.length : size));
+        const end = seats.findIndex((s) => s.row !== seats[0].row);
+        if (end > 0) seats = seats.slice(0, end);
         qty = seats.length;
         pool.cursor += qty;
       }
@@ -546,7 +608,7 @@ function buildOrders(plan, rnd) {
       let items;
       if (cls.kind === "SEATED") {
         const zone = event.seatMap.zones.find((z) => z.classId === cls.id);
-        const row = rnd.pick(zone.rows);
+        const row = rnd.pick(zone.blocks.flatMap((block) => block.rows));
         items = row.seats.slice(0, qty).map((seat) => ({
           id: detId(`item:${orderId}:${seat.id}`),
           type: "TICKET_SEAT",
