@@ -16,8 +16,16 @@ import { SeatHoldRedisClient } from "../seat-hold/seat-hold-redis";
 import { SeatStatusDto } from "./seat-status.dto";
 import { registerSeatStatusCommands, SeatStatusRedis } from "./seat-status-redis";
 
+/**
+ * Client được để dồn chừng này byte chưa nhận (delta, heartbeat) sau gói snapshot trước khi bị coi là
+ * chậm và bị đóng. Snapshot luôn được gửi trọn: sơ đồ tối đa 100.000 ghế nên khoảng 3,9 MB là cùng.
+ */
+const MAX_BACKLOG_BYTES = 1024 * 1024;
+
 interface StreamClient {
   eventId: string;
+  /** Số byte được phép nằm chờ trong bộ đệm ghi: kích thước snapshot + `MAX_BACKLOG_BYTES`. */
+  limit: number;
   marker: string;
   collecting: boolean;
   ready: boolean;
@@ -49,7 +57,7 @@ export class SeatStatusService implements OnApplicationBootstrap, BeforeApplicat
     this.batchTimer = setInterval(() => this.flush(), 500);
     this.heartbeatTimer = setInterval(() => {
       for (const stream of this.streams) {
-        if (stream.ready && !stream.res.write(": heartbeat\n\n")) stream.close();
+        if (stream.ready) this.write(stream, ": heartbeat\n\n");
       }
     }, 15000);
     this.sweepTimer = setInterval(() => {
@@ -147,6 +155,7 @@ export class SeatStatusService implements OnApplicationBootstrap, BeforeApplicat
     const stream: StreamClient = {
       eventId,
       marker: randomUUID(),
+      limit: MAX_BACKLOG_BYTES,
       collecting: false,
       ready: false,
       pending: new Map(),
@@ -174,10 +183,11 @@ export class SeatStatusService implements OnApplicationBootstrap, BeforeApplicat
         "X-Accel-Buffering": "no",
       });
       res.flushHeaders();
-      if (!res.write(`event: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`)) {
-        stream.close();
-        return;
-      }
+      // `write` trả false chỉ vì gói lớn hơn bộ đệm socket (~16 KB, tức vài trăm ghế); dữ liệu vẫn
+      // được gửi. Đóng ở đây làm sự kiện nhiều ghế đã bán nối lại mãi không xong.
+      const chunk = `event: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`;
+      stream.limit = Buffer.byteLength(chunk) + MAX_BACKLOG_BYTES;
+      res.write(chunk);
       stream.ready = true;
     } catch (error) {
       if (this.streams.delete(stream)) this.metrics.seatStreams.dec();
@@ -192,8 +202,14 @@ export class SeatStatusService implements OnApplicationBootstrap, BeforeApplicat
       const deltas = [...stream.pending.values()];
       stream.pending.clear();
       this.metrics.seatDeltaBatches.inc();
-      if (!stream.res.write(`event: delta\ndata: ${JSON.stringify(deltas)}\n\n`)) stream.close();
+      this.write(stream, `event: delta\ndata: ${JSON.stringify(deltas)}\n\n`);
     }
+  }
+
+  /** Ghi rồi đóng client chậm: phần chưa gửi được vượt giới hạn của kết nối thì không chờ nữa. */
+  private write(stream: StreamClient, chunk: string): void {
+    stream.res.write(chunk);
+    if (stream.res.writableLength > stream.limit) stream.close();
   }
 
   async sweep(): Promise<void> {

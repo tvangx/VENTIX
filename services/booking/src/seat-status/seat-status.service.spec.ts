@@ -34,6 +34,7 @@ describe("seat SSE lifecycle and batching", () => {
       flushHeaders: jest.fn(),
       write: jest.fn<boolean, [string]>(() => true),
       end: jest.fn(),
+      writableLength: 0,
     });
   const send = (value: string) => sub.emit("pmessage", "delta:{evt:*}", channel, value);
   beforeEach(async () => {
@@ -128,8 +129,40 @@ describe("seat SSE lifecycle and batching", () => {
     res.write.mockReturnValue(false);
     send("H:seat");
     await jest.advanceTimersByTimeAsync(500);
+    // Bộ đệm còn dưới giới hạn: write trả false chưa đủ để đóng.
+    expect(res.end).not.toHaveBeenCalled();
+    res.writableLength = 2 * 1024 * 1024;
+    send("H:other");
+    await jest.advanceTimersByTimeAsync(500);
     expect(res.end).toHaveBeenCalledTimes(1);
     expect((await metrics.seatStreams.get()).values[0].value).toBe(0);
+  });
+
+  it("keeps a client whose snapshot is larger than the socket buffer", async () => {
+    // 12.451 ghế đã bán ≈ 487 KB: write trả false và cả gói nằm trong bộ đệm, nhưng client không chậm.
+    const sold = Array.from({ length: 12451 }, (_, i) => `seat-${String(i).padStart(31, "0")}`);
+    redis.seatSnapshot.mockImplementation(
+      async (_keys: number, _sold: string, _held: string, _channel: string, marker: string) => {
+        send(`snapshot:${marker}`);
+        return [sold, [], String(Date.now())];
+      },
+    );
+    const res = response();
+    res.write.mockImplementation((chunk: string) => {
+      res.writableLength += Buffer.byteLength(chunk);
+      return false;
+    });
+    await service.stream(event, res as unknown as Response);
+    expect(res.writableLength).toBeGreaterThan(400 * 1024);
+    send("H:seat");
+    await jest.advanceTimersByTimeAsync(15000);
+    expect(res.end).not.toHaveBeenCalled();
+    expect(res.write.mock.calls.map(([chunk]) => chunk.split("\n")[0])).toEqual([
+      "event: snapshot",
+      "event: delta",
+      ": heartbeat",
+    ]);
+    expect((await metrics.seatStreams.get()).values[0].value).toBe(1);
   });
 
   it("bounds pending changes and cleans up once when an in-flight snapshot fails after disconnect", async () => {
