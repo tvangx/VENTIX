@@ -91,13 +91,14 @@ export async function askAssistant(
 export type FeedbackRating = "up" | "down";
 
 /**
- * 👍/👎 cho một câu trả lời (AI-12). Gửi kèm token như lúc hỏi; token hết hạn (401) thì gửi lại như
- * khách. Gọi lại cùng giá trị là idempotent (PUT). Lỗi do người gọi bỏ qua: đánh giá không chặn chat.
+ * 👍/👎 (hoặc `null` để bỏ chọn) cho một câu trả lời (AI-12). Gửi kèm token như lúc hỏi; token hết
+ * hạn (401) thì gửi lại như khách. Gọi lại cùng giá trị là idempotent (PUT). Lỗi do người gọi bỏ
+ * qua: đánh giá không chặn chat.
  */
 export async function rateAnswer(
   messageId: string,
   sessionId: string,
-  rating: FeedbackRating,
+  rating: FeedbackRating | null,
 ): Promise<void> {
   const options = {
     path: { message_id: messageId },

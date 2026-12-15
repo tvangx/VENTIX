@@ -94,7 +94,7 @@ export class ChatMetrics implements ChatMetricsSink, FeedbackMetricsSink {
     });
     this.ratings = new Counter({
       name: "ai_chat_feedback_total",
-      help: "Chat answer rating transitions (AI-12): change=new (first rating) or switch (flipped)",
+      help: "Chat answer rating transitions (AI-12): change=new (first), switch (flipped), or clear (unselected)",
       labelNames: ["rating", "change"],
       registers: [registry],
     });
