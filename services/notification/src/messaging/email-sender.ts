@@ -1,6 +1,7 @@
 import type { Database } from "@ticketing/outbox-inbox";
 import { createTransport, type Transporter } from "nodemailer";
 import type { Env } from "../config/env.schema";
+import { receiptText } from "./receipt";
 import { render } from "./render";
 
 const MAX_ATTEMPTS = 5;
@@ -70,13 +71,16 @@ export class EmailSender {
   private async send(mail: PendingEmail): Promise<string | null> {
     const link = new URL(render(mail.link, mail.payload), this.env.WEB_BASE_URL).href;
     try {
+      const payload = mail.body.includes("{{receipt}}")
+        ? { ...(mail.payload as object), receipt: await receiptText(mail.payload, this.env) }
+        : mail.payload;
       await this.transport.sendMail({
         // Cố định theo thông báo: gửi lại sau sự cố thì hộp thư nhận ra email trùng.
         messageId: `<${mail.id}@ventix>`,
         from: this.env.SMTP_FROM,
         to: mail.email,
         subject: render(mail.title, mail.payload),
-        text: `${render(mail.body, mail.payload)}\n\n${link}\n`,
+        text: `${render(mail.body, payload)}\n\n${link}\n`,
       });
       return null;
     } catch (error) {

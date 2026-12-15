@@ -9,7 +9,13 @@ import {
   type VerificationPackage,
 } from "./api";
 import { checkIn, totp } from "./check-in";
-import { downloadPackage, fromBase64, type TicketPackage } from "./ticket-package";
+import {
+  downloadPackage,
+  formatMinutes,
+  fromBase64,
+  refreshDelay,
+  type TicketPackage,
+} from "./ticket-package";
 import { syncScans } from "./sync";
 import { Vault } from "./vault";
 
@@ -116,11 +122,29 @@ it("checks tickets offline after a restart and admits each one once", async () =
 it.each([
   ["an old code", async () => qr(await totp(SECRET, NOW - 90_000))],
   ["a code from before a resale", async () => qr(await totp(SECRET, NOW), 1)],
-  ["a ticket outside the package", async () => qr(await totp(SECRET, NOW), 2, "ticket-9")],
   ["another QR code", async () => "https://example.com"],
 ])("rejects %s", async (_name, code) => {
   expect(await checkIn(vault, pkg, await code())).toMatchObject({ status: "INVALID" });
   expect(await vault.listScans()).toEqual([]);
+});
+
+it.each([
+  ["a ticket outside the package", 2, "ticket-9"],
+  ["a ticket resold after the download", 3, "ticket-1"],
+])("sends %s to the help desk without admitting it", async (_name, version, id) => {
+  const code = qr(await totp(SECRET, NOW), version, id);
+  expect(await checkIn(vault, pkg, code)).toMatchObject({ status: "UNVERIFIED" });
+  expect(await vault.listScans()).toEqual([]);
+});
+
+it("refreshes every 5 minutes, or at half life for shorter packages", () => {
+  const lasting = (ms: number) => ({ ...pkg, expires_at: new Date(NOW + ms).toISOString() });
+  expect(refreshDelay(lasting(4 * 3_600_000))).toBe(300_000);
+  expect(refreshDelay(lasting(60_000))).toBe(30_000);
+});
+
+it("formats the remaining offline time", () => {
+  expect([45, 240, 220].map(formatMinutes)).toEqual(["45 phút", "4 giờ", "3 giờ 40 phút"]);
 });
 
 it("rejects every ticket once the package has expired", async () => {

@@ -42,7 +42,7 @@ export const envSchema = z
     DATABASE_URL: z.string().url(),
     TICKET_WORKERS_ENABLED: z.enum(["true", "false"]).default("false"),
     INTERNAL_API_KEY: z.string().min(16).optional(),
-    TICKET_PACKAGE_TTL_SECONDS: z.coerce.number().int().min(60).max(1800).default(600),
+    TICKET_PACKAGE_TTL_SECONDS: z.coerce.number().int().min(60).max(28800).default(14400),
     TICKET_PACKAGE_MAX_TICKETS: z.coerce.number().int().min(1).max(100000).default(10000),
     NFT_WORKER_ENABLED: z.enum(["true", "false"]).default("false"),
     NFT_PROVIDER: z.enum(["MOCK", "AMOY"]).default("MOCK"),

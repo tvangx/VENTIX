@@ -1,13 +1,22 @@
 import "fake-indexeddb/auto";
 import { beforeEach, expect, it, vi } from "vitest";
-import { fetchRevocations, listGates, login, logout, sendCheckIn, type Gate } from "../lib/api";
+import {
+  fetchRevocations,
+  handOverPickup,
+  listGates,
+  login,
+  logout,
+  lookupPickup,
+  sendCheckIn,
+  type Gate,
+} from "../lib/api";
 import { checkIn } from "../lib/check-in";
 import { applyRevocations, checkInLive } from "../lib/online";
 import { syncScans } from "../lib/sync";
 import { downloadPackage } from "../lib/ticket-package";
 import { Vault } from "../lib/vault";
 import { DEMO_ACCOUNT, installMockBackend } from "./backend";
-import { DEMO_TICKETS, demoQr } from "./demo-tickets";
+import { DEMO_PICKUPS, DEMO_TICKETS, demoPickupQr, demoQr } from "./demo-tickets";
 
 // Backend giả phải nói đúng giao thức mà app dùng với ticket-service thật: chạy code thật của app qua nó.
 
@@ -53,6 +62,41 @@ it("soát trực tuyến: đủ các kết quả của vé mẫu", async () => {
   expect(await scan("Cổng B · vé 1")).toMatchObject({ reason: expect.stringMatching(/cổng này/) });
   expect(await scan("đã hoàn tiền")).toMatchObject({ status: "INVALID" });
   expect(await scan("mã cũ")).toMatchObject({ status: "INVALID" });
+});
+
+it("phát merch: xem các món rồi phát một lần, đơn không hợp lệ bị từ chối", async () => {
+  const pickup = (text: string) => {
+    const found = DEMO_PICKUPS.find((item) => item.label.includes(text));
+    if (!found) throw new Error(`Thiếu đơn merch mẫu "${text}"`);
+    return demoPickupQr(found);
+  };
+  const combo = pickup("combo");
+  expect(await lookupPickup(combo)).toMatchObject({
+    status: "PENDING",
+    event_title: expect.any(String),
+    items: [{ quantity: 1 }, { quantity: 2 }],
+  });
+  const key = crypto.randomUUID();
+  expect(await handOverPickup(combo, key)).toMatchObject({ status: "PICKED_UP" });
+  // Mất phản hồi rồi gửi lại cùng khóa thì vẫn thành công; lần phát khác thì không.
+  expect(await handOverPickup(combo, key)).toMatchObject({ status: "PICKED_UP" });
+  await expect(handOverPickup(combo, crypto.randomUUID())).rejects.toMatchObject({
+    code: "ALREADY_PICKED_UP",
+  });
+  expect(await lookupPickup(pickup("Đã nhận"))).toMatchObject({ status: "PICKED_UP" });
+  expect(await lookupPickup(pickup("hoàn tiền"))).toMatchObject({ status: "CANCELLED" });
+  await expect(lookupPickup(pickup("không được phân công"))).rejects.toMatchObject({
+    code: "EVENT_NOT_ASSIGNED",
+  });
+  await expect(lookupPickup("KHONGCO")).rejects.toMatchObject({ code: "PICKUP_NOT_FOUND" });
+});
+
+it("đưa QR merch ở cổng thì báo đúng lý do", async () => {
+  const pkg = await downloadPackage(gate);
+  expect(await checkIn(vault, pkg, "VENTIX-MERCH:C0MB0AVEX1")).toMatchObject({
+    status: "INVALID",
+    reason: expect.stringMatching(/QR nhận merch/),
+  });
 });
 
 it("mất mạng: soát bằng gói vé, có mạng lại thì đồng bộ và báo vé vào hai lần", async () => {

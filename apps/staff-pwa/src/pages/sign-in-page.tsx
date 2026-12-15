@@ -28,8 +28,8 @@ export function SignInPage({ onSignIn }: { onSignIn: (vault: Vault) => void }) {
             <span className="font-serif font-medium text-stage-emphasis italic">vé</span>
           </h1>
           <p className="m-0 max-w-[32ch] text-lg leading-snug">
-            Dành cho nhân viên cổng. Đăng nhập một lần, sau đó mở app bằng mã PIN kể cả khi mất
-            mạng.
+            Dành cho nhân viên cổng và quầy merch. Đăng nhập một lần, sau đó mở app bằng mã PIN kể
+            cả khi mất mạng.
           </p>
         </section>
         <div className="rotate-1 bg-card text-card-foreground outline-2 outline-card-foreground dark:outline-0">

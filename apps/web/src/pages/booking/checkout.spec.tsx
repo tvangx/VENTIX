@@ -6,7 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startPayment } from "@/lib/booking/orders";
 import { API_BASE_URL } from "@/lib/http/client";
 import { useAuthStore } from "@/lib/http/auth-store";
-import { activeHolds, DEMO_USERS, issueAccessToken, seatsOf, state } from "@/mocks/db";
+import {
+  activeHolds,
+  DEMO_USERS,
+  issueAccessToken,
+  seatsOf,
+  state,
+  type MockOrder,
+} from "@/mocks/db";
+import { openPickup } from "@/mocks/handlers/merch";
 import { problem } from "@/mocks/handlers/typed";
 import { mockServer } from "@/mocks/node";
 import { seedMerch } from "@/mocks/seed";
@@ -117,6 +125,14 @@ describe("giỏ hàng và thanh toán", () => {
     const order = [...state.orders.values()][0];
     expect(order?.merch_items).toEqual([{ sku_id: expect.any(String), quantity: 2 }]);
     expect(await screen.findByText(/Mũ bucket Gió Mùa · Đen/)).toBeTruthy();
+
+    // Trả tiền xong thì trang đơn hàng có mã để nhận đúng các món đó ở quầy.
+    expect(state.pickups).toHaveLength(0);
+    openPickup({ ...(order as MockOrder) });
+    Object.assign(order as MockOrder, { status: "CONFIRMED" });
+    const pass = await screen.findByRole("article", { name: /^Merch/ }, { timeout: 8000 });
+    expect(within(pass).getByRole("img", { name: "Mã QR nhận merch" })).toBeTruthy();
+    expect(within(pass).getByText("2×")).toBeTruthy();
   });
 
   it("combo chỉ hiện với đúng hạng vé, giảm giá merch chứ không giảm vé", async () => {

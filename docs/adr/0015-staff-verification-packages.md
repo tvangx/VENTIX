@@ -19,7 +19,7 @@ Thiết bị gửi RSA SPKI public key 2048–4096 bit. Mỗi package sinh khóa
 
 AAD là UTF-8 JSON array theo thứ tự `["ticket-verification-v1", package_id, event_id, gate_id, issued_at, expires_at]`. Client đối chiếu metadata ngoài với AAD và metadata bên trong payload sau khi giải mã, đồng thời kiểm tra event/cổng đã chọn và thời gian hết hạn.
 
-TTL mặc định 600 giây, cấu hình 60–1800 giây. Tối đa mặc định 10.000 vé một gói, cấu hình tối đa 100.000. Gói vượt giới hạn trả PACKAGE_TOO_LARGE để quản trị chia cổng theo nhu cầu vận hành.
+TTL mặc định 14400 giây (4 giờ), cấu hình 60–28800 giây; trước ngày 2026-12-14 là 600 giây, tối đa 1800 (lý do ở ADR-0007, chờ Tuấn xác nhận). Tối đa mặc định 10.000 vé một gói, cấu hình tối đa 100.000. Gói vượt giới hạn trả PACKAGE_TOO_LARGE để quản trị chia cổng theo nhu cầu vận hành.
 
 Mọi POST dùng UUID Idempotency-Key. Receipt lưu response đã mã hóa cùng AuditRecorded Outbox trong transaction. Replay trả response cũ sau khi kiểm tra quyền hiện hành. Package quá hạn trả PACKAGE_EXPIRED, caller dùng key mới để tải snapshot mới. Request cùng key khác nội dung trả IDEMPOTENCY_KEY_REUSED.
 

@@ -118,7 +118,7 @@ Giải mã `encrypted_key` bằng RSA-OAEP SHA-256, import khóa AES-GCM rồi d
 
 Payload chứa metadata trên, cấu hình `totp={algorithm:"SHA1",digits:6,period_seconds:30,window:1}` và `tickets=[{ticket_id,status,secret_version,secret}]`. Secret là base64, chỉ lấy phiên bản hiện hành chưa thu hồi của vé ACTIVE đúng event/cổng. Tên khách, owner ID và thông tin KYC thuộc các dữ liệu riêng của service.
 
-`TICKET_PACKAGE_TTL_SECONDS` mặc định 600, khoảng 60–1800. `TICKET_PACKAGE_MAX_TICKETS` mặc định 10.000, khoảng 1–100.000. Vượt giới hạn trả `409 PACKAGE_TOO_LARGE`. Thiếu/hỏng secret trả `503 TICKET_SECRET_UNAVAILABLE`. Replay cùng key trả package cũ sau khi xác minh quyền. Hết hạn trả `409 PACKAGE_EXPIRED`, cần key mới. Cùng key khác nội dung trả `409 IDEMPOTENCY_KEY_REUSED`.
+`TICKET_PACKAGE_TTL_SECONDS` mặc định 14400 (4 giờ), khoảng 60–28800. `TICKET_PACKAGE_MAX_TICKETS` mặc định 10.000, khoảng 1–100.000. Vượt giới hạn trả `409 PACKAGE_TOO_LARGE`. Thiếu/hỏng secret trả `503 TICKET_SECRET_UNAVAILABLE`. Replay cùng key trả package cũ sau khi xác minh quyền. Hết hạn trả `409 PACKAGE_EXPIRED`, cần key mới. Cùng key khác nội dung trả `409 IDEMPOTENCY_KEY_REUSED`.
 
 V-401 thực hiện private key thiết bị, khóa non-extractable dẫn xuất từ phiên/PIN, IndexedDB mã hóa, xóa khi hết sự kiện/đăng xuất. S-401 kiểm tra crypto bằng WebCrypto trong Node và API trên PostgreSQL/Kafka local. Cửa sổ offline và thu hồi theo ADR-0007, delta thuộc S-403. Chi tiết đề xuất giao diện ở `docs/adr/0015-staff-verification-packages.md`.
 

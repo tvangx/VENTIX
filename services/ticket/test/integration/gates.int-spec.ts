@@ -59,7 +59,7 @@ describe("S-401 gate packages with real PostgreSQL", () => {
     const second = await setup.download(key).expect(201);
     expect(second.body).toEqual(first.body);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(Date.parse(first.body.expires_at) - Date.parse(first.body.issued_at)).toBe(600000);
+    expect(Date.parse(first.body.expires_at) - Date.parse(first.body.issued_at)).toBe(14_400_000);
     const payload = await decryptVerificationPackage(first.body);
     expect(payload.event_id).toBe(setup.order.data.event_id);
     expect(payload.gate_id).toBe(setup.gate.id);

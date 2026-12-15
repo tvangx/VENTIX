@@ -4,6 +4,8 @@ import { logout } from "./lib/api";
 import { useScans } from "./lib/use-scans";
 import { Vault, type Session } from "./lib/vault";
 import { GatesPage } from "./pages/gates-page";
+import { HomePage, type Task } from "./pages/home-page";
+import { PickupPage } from "./pages/pickup-page";
 import { ScanPage } from "./pages/scan-page";
 import { SignInPage } from "./pages/sign-in-page";
 import { UnlockPage } from "./pages/unlock-page";
@@ -13,6 +15,7 @@ export function App() {
   const locked = useQuery({ queryKey: ["locked"], queryFn: () => Vault.exists() });
   const [vault, setVault] = useState<Vault | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [task, setTask] = useState<Task | null>(null);
 
   const scans = useScans(vault);
 
@@ -31,6 +34,7 @@ export function App() {
     await logout().catch(() => undefined);
     setVault(null);
     setSession(null);
+    setTask(null);
     queryClient.clear();
     await locked.refetch();
   };
@@ -48,9 +52,14 @@ export function App() {
     );
   }
   if (!vault) return <SignInPage onSignIn={setVault} />;
+  if (!task) {
+    return <HomePage session={session} onPick={setTask} onSignOut={() => void signOut()} />;
+  }
+  if (task === "pickup") return <PickupPage onBack={() => setTask(null)} />;
   if (!session) {
     return (
       <GatesPage
+        onBack={() => setTask(null)}
         onPick={(gate) => setSession({ gate, pkg: null })}
         onSignOut={() => void signOut()}
       />
@@ -63,6 +72,7 @@ export function App() {
       session={session}
       scans={scans}
       onChangeGate={() => setSession(null)}
+      onChangeTask={() => setTask(null)}
       onSignOut={() => void signOut()}
     />
   );
