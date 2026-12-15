@@ -257,6 +257,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pickups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Merch cần nhận của người đang đăng nhập, mới nhất trước */
+        get: operations["PickupsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pickup-desk/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xem các món của đơn theo mã nhận hàng */
+        post: operations["PickupDeskController_lookup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pickup-desk/hand-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đánh dấu đã phát cả đơn; gửi lại cùng Idempotency-Key thì an toàn */
+        post: operations["PickupDeskController_handOver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -289,7 +340,6 @@ export interface components {
             id: string;
             name: string;
         };
-        Object: Record<string, never>;
         ProductResponse: {
             /** Format: uuid */
             id: string;
@@ -494,6 +544,66 @@ export interface components {
             discount_pct: number;
             items: components["schemas"]["ComboItemDto"][];
         };
+        PickupItemResponse: {
+            /** Format: uuid */
+            sku_id: string;
+            product_name: string;
+            attributes: {
+                [key: string]: string;
+            };
+            /** Format: uri */
+            thumbnail_url: string | null;
+            quantity: number;
+        };
+        MyPickupResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            event_id: string;
+            /**
+             * @description CANCELLED: đơn đã hoàn tiền
+             * @enum {string}
+             */
+            status: "PENDING" | "PICKED_UP" | "CANCELLED";
+            /** Format: date-time */
+            picked_up_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            items: components["schemas"]["PickupItemResponse"][];
+            /** @description Mã để đọc hoặc gõ tay */
+            code: string;
+            /** @description Nội dung QR đưa ở quầy merch */
+            qr_payload: string;
+        };
+        MyPickupPage: {
+            items: components["schemas"]["MyPickupResponse"][];
+            /** Format: uuid */
+            next_cursor: string | null;
+        };
+        PickupCodeDto: {
+            /** @description Nội dung QR hoặc mã gõ tay, ví dụ 7K2QM-9XR4T */
+            code: string;
+        };
+        PickupResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            event_id: string;
+            /**
+             * @description CANCELLED: đơn đã hoàn tiền
+             * @enum {string}
+             */
+            status: "PENDING" | "PICKED_UP" | "CANCELLED";
+            /** Format: date-time */
+            picked_up_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            items: components["schemas"]["PickupItemResponse"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -633,7 +743,7 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: components["schemas"]["Object"];
+                limit?: number;
                 event_id?: string;
             };
             header?: never;
@@ -973,7 +1083,7 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: components["schemas"]["Object"];
+                limit?: number;
             };
             header?: never;
             path: {
@@ -1547,7 +1657,7 @@ export interface operations {
         parameters: {
             query: {
                 cursor?: string;
-                limit?: components["schemas"]["Object"];
+                limit?: number;
                 event_id: string;
             };
             header?: never;
@@ -1779,6 +1889,181 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComboList"];
+                };
+            };
+        };
+    };
+    PickupsController_list: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                /** @description Chỉ lấy mã của đơn này */
+                order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPickupPage"];
+                };
+            };
+        };
+    };
+    PickupDeskController_lookup: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+            /** @description Không kiểm tra được phân công của nhân viên */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+        };
+    };
+    PickupDeskController_handOver: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization: string;
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupResponse"];
+                };
+            };
+            /** @description Dữ liệu không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+            /** @description Thiếu token hợp lệ */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+            /** @description Thiếu role hoặc tenant hợp lệ */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+            /** @description Không tìm thấy trong tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+            /** @description Phiên bản, khóa ghi, tồn kho hoặc quan hệ bị xung đột */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
+                };
+            };
+            /** @description Không kiểm tra được phân công của nhân viên */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MerchProblemResponse"];
                 };
             };
         };

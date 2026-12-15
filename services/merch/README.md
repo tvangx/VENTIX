@@ -71,6 +71,15 @@ Consumer `merch-stock-v1` đọc `booking.orders`, chỉ xử lý dòng `MERCH`:
 Cần `MERCH_WORKERS_ENABLED=true` và `KAFKA_BROKERS`; tắt thì đơn có merch không chuyển sang chờ thanh toán.
 Đơn đã trả tiền mà không có hàng giữ sẽ vào DLQ `booking.orders.dlq`.
 
+## Nhận merch tại quầy
+
+Mỗi đơn đã thanh toán có merch được cấp một mã nhận hàng (QR `VENTIX-MERCH:<mã>`), xem [ADR-0038](../../docs/adr/0038-merch-pickup-code.md).
+
+- Consumer `merch-pickup-v1` tạo mã khi có `OrderConfirmed` (`booking.orders`) và hủy mã khi có `RefundCompleted` (`payment.events`).
+- Khách: `GET /v1/pickups?order_id=` trả đơn merch của chính mình kèm mã.
+- Quầy (role `ORGANIZER` hoặc `STAFF`): `POST /v1/pickup-desk/lookup` xem các món, `POST /v1/pickup-desk/hand-over` (kèm `Idempotency-Key`) đánh dấu đã phát cả đơn, chỉ thành công một lần.
+- `STAFF` chỉ phát được đơn của sự kiện mình được phân công cổng. Merch hỏi ticket-service (`TICKET_INTERNAL_URL`); không hỏi được thì trả 503.
+
 ## Báo giá nội bộ (V-306)
 
 `POST /v1/internal/quotes` trả giá hiện tại của các SKU cho booking, không giữ hàng. Cần header `X-Internal-Key`

@@ -1,8 +1,10 @@
+import { isPickupQr } from "@/lib/merch/pickups";
 import { fromBase64, serverNow, type TicketPackage } from "./ticket-package";
 import type { Vault } from "./vault";
 
 export type CheckInResult =
-  { status: "ACCEPTED" | "USED"; at: string } | { status: "INVALID"; reason: string };
+  | { status: "ACCEPTED" | "USED"; at: string }
+  | { status: "INVALID" | "UNVERIFIED"; reason: string };
 
 interface TicketQr {
   ticket_id: string;
@@ -45,17 +47,23 @@ export async function checkIn(
     return { status: "INVALID", reason: "Gói vé đã hết hạn. Kết nối mạng để tải lại." };
   }
   const qr = parseQr(text);
-  if (!qr) return { status: "INVALID", reason: "Đây không phải mã vé VENTIX." };
+  if (!qr) {
+    const reason = isPickupQr(text)
+      ? 'Đây là QR nhận merch, dùng ở quầy merch. Nhờ khách mở QR vé trong "Vé của tôi".'
+      : "Đây không phải mã vé VENTIX.";
+    return { status: "INVALID", reason };
+  }
 
   const used = await vault.findScan(qr.ticket_id);
   if (used) return { status: "USED", at: used.scanned_at };
 
   const ticket = pkg.tickets.find((item) => item.ticket_id === qr.ticket_id);
-  if (!ticket) {
+  // Máy không có mã bí mật hiện hành của vé nên không kết luận được: có thể vé vừa mua hoặc vừa sang
+  // tên, cũng có thể vé thuộc cổng khác, đã dùng hoặc đã hoàn tiền. Không cho vào, chuyển quầy hỗ trợ.
+  if (!ticket || qr.secret_version > ticket.secret_version) {
     return {
-      status: "INVALID",
-      reason:
-        "Vé không có trong gói của cổng này. Vé có thể thuộc cổng khác, đã dùng ở máy khác hoặc đã hoàn tiền.",
+      status: "UNVERIFIED",
+      reason: "Máy đang soát ngoại tuyến và chưa có dữ liệu của vé này. Mời khách tới quầy hỗ trợ.",
     };
   }
   const secret = fromBase64(ticket.secret);

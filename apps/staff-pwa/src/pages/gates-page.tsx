@@ -1,15 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { listGates, type Gate } from "../lib/api";
+import { useBackButton } from "../lib/native";
 import { ErrorText, Screen, Title } from "./layout";
 
 export function GatesPage({
   onPick,
+  onBack,
   onSignOut,
 }: {
   onPick: (gate: Gate) => void;
+  onBack: () => void;
   onSignOut: () => void;
 }) {
+  useBackButton(onBack);
   const gates = useQuery({ queryKey: ["gates"], queryFn: listGates });
   return (
     <Screen>
@@ -43,9 +47,14 @@ export function GatesPage({
           Thử lại
         </Button>
       ) : null}
-      <Button type="button" variant="outline" className="mt-auto" onClick={onSignOut}>
-        Đăng xuất
-      </Button>
+      <div className="mt-auto grid grid-cols-2 gap-2">
+        <Button type="button" variant="outline" onClick={onBack}>
+          Đổi chức năng
+        </Button>
+        <Button type="button" variant="outline" onClick={onSignOut}>
+          Đăng xuất
+        </Button>
+      </div>
     </Screen>
   );
 }

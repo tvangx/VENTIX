@@ -41,6 +41,55 @@ export const DEMO_TICKETS: readonly DemoTicket[] = [
   ticket(8, "Cổng A · ảnh chụp mã cũ", 0, { stale: true }),
 ];
 
+export interface DemoPickup {
+  code: string;
+  label: string;
+  status: "PENDING" | "PICKED_UP" | "CANCELLED";
+  /** Sự kiện mà nhân viên mẫu không được phân công. */
+  otherEvent?: boolean;
+  items: { name: string; attributes: Record<string, string>; quantity: number }[];
+}
+
+/** Đơn merch mẫu: đơn combo, đơn chỉ có merch và các trường hợp không được phát. */
+export const DEMO_PICKUPS: readonly DemoPickup[] = [
+  {
+    code: "C0MB0AVEX1",
+    label: "Đơn combo: áo + lightstick",
+    status: "PENDING",
+    items: [
+      { name: "Áo thun Sóng Âm", attributes: { size: "L", color: "Đen" }, quantity: 1 },
+      { name: "Lightstick Sóng Âm", attributes: {}, quantity: 2 },
+    ],
+  },
+  {
+    code: "MERCH0NLY2",
+    label: "Đơn chỉ mua merch: 3 poster",
+    status: "PENDING",
+    items: [{ name: "Poster Sóng Âm", attributes: { size: "A2" }, quantity: 3 }],
+  },
+  {
+    code: "DANHAN0003",
+    label: "Đã nhận ở quầy khác",
+    status: "PICKED_UP",
+    items: [{ name: "Áo thun Sóng Âm", attributes: { size: "M", color: "Đen" }, quantity: 1 }],
+  },
+  {
+    code: "H0ANT1EN04",
+    label: "Đã hoàn tiền",
+    status: "CANCELLED",
+    items: [{ name: "Lightstick Sóng Âm", attributes: {}, quantity: 1 }],
+  },
+  {
+    code: "SKKHAC0005",
+    label: "Đơn của sự kiện không được phân công",
+    status: "PENDING",
+    otherEvent: true,
+    items: [{ name: "Mũ bucket", attributes: {}, quantity: 1 }],
+  },
+];
+
+export const demoPickupQr = ({ code }: DemoPickup) => `VENTIX-MERCH:${code}`;
+
 /** Khóa TOTP 20 byte, suy ra từ mã vé để app và trang tạo QR mẫu luôn khớp nhau. */
 export const demoSecret = (id: string) => new TextEncoder().encode(`demo-ticket-${id.slice(-8)}`);
 

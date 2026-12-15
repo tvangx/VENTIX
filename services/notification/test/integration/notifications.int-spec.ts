@@ -18,12 +18,18 @@ import { testDatabase } from "../helpers/database";
 interface Mail {
   Subject: string;
   Snippet: string;
+  ID: string;
 }
+
+const EVENT_ID = randomUUID();
+const CLASS_ID = randomUUID();
+const SHIRT_ID = randomUUID();
 
 describe("notifications (integration)", () => {
   let pg: Awaited<ReturnType<typeof testDatabase>>;
   let mailpit: StartedTestContainer;
   let identity: Server;
+  let catalog: Server;
   let app: INestApplication;
   let db: Database;
   let env: Env;
@@ -42,6 +48,21 @@ describe("notifications (integration)", () => {
       res.end(JSON.stringify({ id: sub, email: `${sub}@ventix.test` }));
     });
     await new Promise<void>((resolve) => identity.listen(0, "127.0.0.1", resolve));
+    // event và merch giả: chỉ biết một sự kiện, một hạng vé và một áo (ở trang thứ hai).
+    catalog = createServer((req, res) => {
+      const url = new URL(req.url ?? "", "http://catalog");
+      const found = (url.pathname + url.search).includes(EVENT_ID);
+      res.statusCode = found ? 200 : 404;
+      const skus = [{ id: SHIRT_ID, attributes: { size: "M" } }];
+      const body = url.pathname.startsWith("/v1/events")
+        ? { title: "Đêm nhạc", ticket_classes: [{ id: CLASS_ID, name: "Vé đứng" }] }
+        : url.searchParams.has("cursor")
+          ? { items: [{ name: "Áo thun", skus }], next_cursor: null }
+          : { items: [], next_cursor: randomUUID() };
+      res.end(JSON.stringify(body));
+    });
+    await new Promise<void>((resolve) => catalog.listen(0, "127.0.0.1", resolve));
+    const catalogUrl = `http://127.0.0.1:${(catalog.address() as AddressInfo).port}`;
     const pair = await generateKeyPair("RS256");
     privateKey = pair.privateKey;
     env = loadEnv(envSchema, {
@@ -50,6 +71,8 @@ describe("notifications (integration)", () => {
       SMTP_HOST: mailpit.getHost(),
       SMTP_PORT: String(mailpit.getMappedPort(1025)),
       IDENTITY_INTERNAL_URL: `http://127.0.0.1:${(identity.address() as AddressInfo).port}`,
+      EVENT_INTERNAL_URL: catalogUrl,
+      MERCH_INTERNAL_URL: catalogUrl,
       AUTH_ISSUER: "https://identity.test",
       AUTH_AUDIENCE: "ticketing-api",
       AUTH_PUBLIC_KEY_PEM: await exportSPKI(pair.publicKey),
@@ -61,6 +84,7 @@ describe("notifications (integration)", () => {
   afterAll(async () => {
     await app?.close();
     identity?.close();
+    catalog?.close();
     await mailpit?.stop();
     await pg?.close();
   });
@@ -123,6 +147,69 @@ describe("notifications (integration)", () => {
     expect(mails).toHaveLength(1);
     expect(mails[0]?.Subject).toBe("Vé của bạn đã sẵn sàng");
     expect(mails[0]?.Snippet).toContain("http://localhost:5173/tickets");
+  });
+
+  /** Đơn 2 ghế + 1 vé đứng + 2 áo, đã thanh toán 1.100.000đ; trả nội dung email khách nhận. */
+  async function receiptFor(eventId: string) {
+    const userId = randomUUID();
+    const orderId = randomUUID();
+    const user = await as(userId);
+    await user.list();
+    const line = (
+      item_type: "TICKET_SEAT" | "TICKET_GA" | "MERCH",
+      ref_id: string,
+      quantity: number,
+      unit_price_vnd: number,
+    ) => ({ order_item_id: randomUUID(), item_type, ref_id, quantity, unit_price_vnd });
+    await emit(
+      newMessage("OrderConfirmed", {
+        order_id: orderId,
+        user_id: userId,
+        event_id: eventId,
+        payment_id: randomUUID(),
+        items: [
+          line("MERCH", SHIRT_ID, 2, 300_000),
+          line("TICKET_SEAT", randomUUID(), 1, 200_000),
+          line("TICKET_SEAT", randomUUID(), 1, 200_000),
+          line("TICKET_GA", CLASS_ID, 1, 100_000),
+        ],
+        ticket_amount_vnd: 500_000,
+        merch_amount_vnd: 600_000,
+        total_amount_vnd: 1_100_000,
+        confirmed_at: new Date().toISOString(),
+      }),
+    );
+    await sendAll();
+    const [mail] = await inbox(userId);
+    const base = `http://${mailpit.getHost()}:${mailpit.getMappedPort(8025)}`;
+    const message = await (await fetch(`${base}/api/v1/message/${mail?.ID}`)).json();
+    const text = (message as { Text: string }).Text.replaceAll("\r\n", "\n");
+    return { text, orderId, web: (await user.list())[0] };
+  }
+
+  it("emails a receipt with item names, ticket and merch amounts", async () => {
+    const { text, orderId, web } = await receiptFor(EVENT_ID);
+    for (const part of [
+      `Mã đơn: ${orderId}`,
+      "Sự kiện: Đêm nhạc",
+      "- Vé ghế ngồi: 2 x 200.000đ = 400.000đ\n- Vé đứng: 1 x 100.000đ = 100.000đ\n- Áo thun · M: 2 x 300.000đ = 600.000đ",
+      "Tiền vé: 500.000đ\nTiền merch: 600.000đ\nTổng cộng: 1.100.000đ",
+      "không phải hóa đơn VAT",
+      "mã QR nhận hàng",
+      `http://localhost:5173/orders/${orderId}`,
+    ]) {
+      expect(text).toContain(part);
+    }
+    // Thông báo trên web vẫn là câu ngắn.
+    expect(web.body).toBe(`Bạn đã thanh toán 1.100.000đ. Mã đơn: ${orderId}.`);
+  });
+
+  it("still emails the receipt when event and merch cannot be reached", async () => {
+    const { text } = await receiptFor(randomUUID());
+    expect(text).toContain("- Vé: 1 x 100.000đ = 100.000đ");
+    expect(text).toContain("- Merch: 2 x 300.000đ = 600.000đ");
+    expect(text).toContain("Tổng cộng: 1.100.000đ");
+    expect(text).not.toContain("Sự kiện:");
   });
 
   it("reports order results to the buyer only and marks them read", async () => {

@@ -8,10 +8,11 @@ import type {
 } from "../lib/api";
 import { totp } from "../lib/check-in";
 import { fromBase64, toBase64 } from "../lib/ticket-package";
-import { DEMO_EVENT, DEMO_GATES, DEMO_TICKETS, demoSecret } from "./demo-tickets";
+import type { DeskPickup } from "@/lib/merch/pickups";
+import { DEMO_EVENT, DEMO_GATES, DEMO_PICKUPS, DEMO_TICKETS, demoSecret } from "./demo-tickets";
 
-// Backend giả chạy ngay trong app cho bản mock (VITE_API_MOCKING): trả lời các API của identity, event
-// và ticket mà app gọi. Không dùng MSW vì WebView của Android không chạy ổn service worker chặn request.
+// Backend giả chạy ngay trong app cho bản mock (VITE_API_MOCKING): trả lời các API của identity, event,
+// ticket và merch mà app gọi. Không dùng MSW vì WebView của Android không chạy ổn service worker chặn request.
 // Tắt mạng trên máy thì mọi lời gọi đều lỗi như thật, để thử được soát ngoại tuyến và đồng bộ.
 
 // Email không chứa tổ hợp Telex: gõ "test" trên bàn phím tiếng Việt sẽ thành "tét".
@@ -19,7 +20,7 @@ export const DEMO_ACCOUNT = { email: "cong1@demo.vn", password: "ventix-demo-202
 
 const ORGANIZER_ID = "20000000-0000-4000-8000-000000000001";
 const STORAGE_KEY = "ventix.staff.mock";
-const PACKAGE_TTL_MS = 60 * 60 * 1000;
+const PACKAGE_TTL_MS = 4 * 60 * 60 * 1000;
 const STEP_MS = 30_000;
 
 interface MockState {
@@ -30,6 +31,8 @@ interface MockState {
   scans: Record<string, ServerResult>;
   /** Kết quả soát trực tuyến theo Idempotency-Key. */
   checkIns: Record<string, OnlineCheckIn>;
+  /** Đơn merch đã phát: mã nhận hàng → lúc phát và Idempotency-Key. */
+  pickups: Record<string, { at: string; key: string }>;
 }
 
 const initialState = (): MockState => ({
@@ -42,6 +45,7 @@ const initialState = (): MockState => ({
   ),
   scans: {},
   checkIns: {},
+  pickups: {},
 });
 
 function load(): MockState {
@@ -171,6 +175,43 @@ async function checkInOnline(
   return response;
 }
 
+/** Quầy phát merch, cùng quy tắc với merch-service (modules/pickups). */
+function pickupDesk(action: "lookup" | "hand-over", text: string, key: string): Response {
+  const code = text.toUpperCase().replace("VENTIX-MERCH:", "").replace(/[\s-]/g, "");
+  const index = DEMO_PICKUPS.findIndex((item) => item.code === code);
+  const pickup = DEMO_PICKUPS[index];
+  if (!pickup) return problem(404, "PICKUP_NOT_FOUND");
+  if (pickup.otherEvent) return problem(403, "EVENT_NOT_ASSIGNED");
+
+  const state = load();
+  const earlier = new Date(Date.now() - 30 * 60_000).toISOString();
+  let handed =
+    state.pickups[code] ?? (pickup.status === "PICKED_UP" ? { at: earlier, key: "" } : undefined);
+  if (action === "hand-over") {
+    if (pickup.status === "CANCELLED") return problem(409, "PICKUP_CANCELLED");
+    if (handed && handed.key !== key) return problem(409, "ALREADY_PICKED_UP");
+    handed ??= { at: new Date().toISOString(), key };
+    state.pickups[code] = handed;
+    save(state);
+  }
+  const id = `80000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`;
+  return json({
+    id,
+    order_id: id,
+    event_id: DEMO_EVENT.id,
+    status: handed ? "PICKED_UP" : pickup.status,
+    picked_up_at: handed?.at ?? null,
+    created_at: earlier,
+    items: pickup.items.map(({ name, attributes, quantity }, i) => ({
+      sku_id: `${id.slice(0, -2)}9${i}`,
+      product_name: name,
+      attributes,
+      thumbnail_url: null,
+      quantity,
+    })),
+  } satisfies DeskPickup);
+}
+
 /** Trả lời một lời gọi `/api/<service>/v1/...`; phiên đăng nhập nằm trong localStorage thay cookie. */
 export async function respond(
   method: string,
@@ -211,6 +252,10 @@ export async function respond(
   if (route === "POST /ticket/v1/offline-sync") return json(syncBatch(body as ScanBatch));
   if (route === "POST /ticket/v1/check-ins") {
     return json(await checkInOnline(body as Parameters<typeof checkInOnline>[0], key));
+  }
+  const desk = /^POST \/merch\/v1\/pickup-desk\/(lookup|hand-over)$/.exec(route)?.[1];
+  if (desk === "lookup" || desk === "hand-over") {
+    return pickupDesk(desk, (body as { code: string }).code, key);
   }
   const packageGate = /^POST \/ticket\/v1\/gates\/([^/]+)\/verification-packages$/.exec(route)?.[1];
   if (packageGate) {

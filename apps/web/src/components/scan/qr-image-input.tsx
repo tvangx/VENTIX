@@ -22,8 +22,8 @@ async function decodeImage(blob: Blob): Promise<string | null> {
 }
 
 /**
- * Soát khi máy không có camera (PC, camera hỏng): chọn ảnh chụp mã QR hoặc dán ảnh chụp màn hình
- * (Ctrl+V). Mã đọc được đi chung đường với camera nên kết quả soát giống hệt.
+ * Quét khi máy không có camera (PC, camera hỏng): chọn ảnh chụp mã QR hoặc dán ảnh chụp màn hình
+ * (Ctrl+V). Mã đọc được đi chung đường với camera nên kết quả giống hệt.
  */
 export function QrImageInput({
   paused,
@@ -51,7 +51,7 @@ export function QrImageInput({
     }
   };
 
-  // Dán ảnh chụp màn hình ở bất kỳ đâu trên màn soát.
+  // Dán ảnh chụp màn hình ở bất kỳ đâu trên màn quét.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
       const image = Array.from(event.clipboardData?.items ?? [])
@@ -87,7 +87,7 @@ export function QrImageInput({
         onClick={() => file.current?.click()}
       >
         <ImageUp aria-hidden />
-        {busy ? "Đang đọc mã…" : "Soát từ ảnh mã QR"}
+        {busy ? "Đang đọc mã…" : "Đọc mã từ ảnh"}
       </Button>
       {error ? <FieldError>{error}</FieldError> : null}
     </div>

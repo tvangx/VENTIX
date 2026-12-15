@@ -61,7 +61,7 @@ export class PageQuery {
   @IsUUID()
   cursor?: string;
 
-  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({ type: "integer", default: 20, minimum: 1, maximum: 100 })
   @Transform(({ value }) => queryInteger(value))
   @IsInt()
   @Min(1)
