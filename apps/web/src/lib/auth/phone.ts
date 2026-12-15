@@ -65,8 +65,16 @@ export function useNeedsPhone(): boolean {
   return usePhoneStatus().data?.verified === false;
 }
 
+/** Mã OTP gửi qua tin nhắn: đúng 6 chữ số. */
+export const OTP_RE = /^[0-9]{6}$/;
+
+/** Tham số trên /account: mở sẵn form xác thực số điện thoại (và quay lại `next` khi xong). */
+export const VERIFY_PHONE_PARAM = "verify";
+
+/** Trang tài khoản với form xác thực đã mở; xác thực xong thì quay lại trang `next`. */
 export function verifyPhonePath(next: string): string {
-  return `/account/verify-phone?next=${encodeURIComponent(safeNextPath(next))}`;
+  const query = new URLSearchParams({ [VERIFY_PHONE_PARAM]: "phone", next: safeNextPath(next) });
+  return `/account?${query.toString()}`;
 }
 
 export function usePhoneChallenge() {

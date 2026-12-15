@@ -24,13 +24,6 @@ const APPLICATION_LABELS: Record<string, string> = {
   REJECTED: "Bị từ chối",
 };
 
-const KYC_LABELS: Record<AdminUserDetail["kyc_status"], string> = {
-  NONE: "Chưa xác minh",
-  PENDING: "Đang chờ xác minh",
-  VERIFIED: "Đã xác minh",
-  REJECTED: "Bị từ chối",
-};
-
 export function AdminUserDetailPage() {
   const { id = "" } = useParams();
   const user = useAdminUser(id);
@@ -76,7 +69,6 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
               "Đăng nhập bằng",
               user.providers.map((p) => (p === "google" ? "Google" : "Email")).join(", "),
             ],
-            ["Xác minh danh tính", KYC_LABELS[user.kyc_status]],
             ["Ngày tạo", formatDateTime(user.created_at)],
             [
               "Đăng nhập gần nhất",

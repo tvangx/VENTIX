@@ -218,7 +218,6 @@ function EventSummary({ event }: { event: Review }) {
           `${formatShortDateTime(phase.starts_at)} đến ${formatShortDateTime(phase.ends_at)}`,
           `${phase.per_user_limit} vé/người`,
           phase.queue_enabled && "phòng chờ",
-          phase.require_kyc && "cần CCCD",
         ]
           .filter(Boolean)
           .join(" · "),

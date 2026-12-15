@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,29 +47,41 @@ it.each([
   expect(normalizePhone(input)).toBe(expected);
 });
 
+const phonePanel = async () =>
+  within(await screen.findByRole("region", { name: "Số điện thoại" }, { timeout: 4000 }));
+
 describe("xác thực số điện thoại trước khi mua vé", () => {
-  it("chưa xác thực thì vào trang xác thực, xong quay lại trang mua và lần sau không hỏi nữa", async () => {
+  it("chưa xác thực thì sang form trên trang tài khoản, xong quay lại trang mua và lần sau không hỏi nữa", async () => {
     const user = userEvent.setup();
     signIn(DEMO_USERS.user.id);
     const first = renderApp(BUY);
-    const phone = await screen.findByLabelText("Số điện thoại");
-    expect(first.router.state.location.pathname).toBe("/account/verify-phone");
+    const panel = await phonePanel();
+    expect(first.router.state.location.pathname).toBe("/account");
+    expect(first.router.state.location.search).toBe(
+      `?verify=phone&next=${encodeURIComponent(BUY)}`,
+    );
+    // Đến từ trang mua: form mở sẵn, khung có nhãn "Chưa xác thực" và nhấp nháy cho bắt mắt.
+    expect(panel.getByText("Chưa xác thực")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Số điện thoại" }).className).toContain(
+      "attention-pulse",
+    );
+    const phone = panel.getByLabelText("Số điện thoại");
 
     await user.type(phone, "12345");
-    await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }));
-    expect(screen.getByText(/Nhập số di động Việt Nam/)).toBeTruthy();
+    await user.click(panel.getByRole("button", { name: "Gửi mã xác thực" }));
+    expect(panel.getByText(/Nhập số di động Việt Nam/)).toBeTruthy();
     await user.clear(phone);
     await user.type(phone, "0901234567");
-    await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }));
+    await user.click(panel.getByRole("button", { name: "Gửi mã xác thực" }));
 
-    const code = await screen.findByLabelText("Mã xác thực");
+    const code = await panel.findByLabelText("Mã xác thực");
     await user.type(code, "000000");
-    await user.click(screen.getByRole("button", { name: "Xác thực" }));
-    await screen.findByText("Mã không đúng hoặc đã hết hạn.");
+    await user.click(panel.getByRole("button", { name: "Xác thực" }));
+    await panel.findByText("Mã không đúng hoặc đã hết hạn.");
     expect(userById(DEMO_USERS.user.id)?.phone).toBeUndefined();
     await user.clear(code);
     await user.type(code, MOCK_OTP);
-    await user.click(screen.getByRole("button", { name: "Xác thực" }));
+    await user.click(panel.getByRole("button", { name: "Xác thực" }));
     await waitFor(() => expect(first.router.state.location.pathname).toBe(BUY));
     expect(userById(DEMO_USERS.user.id)?.phone).toBe("0901234567");
     first.unmount();
@@ -87,17 +99,69 @@ describe("xác thực số điện thoại trước khi mua vé", () => {
     expect(asked).toBe(false);
   }, 20_000);
 
-  it("số đã dùng cho tài khoản khác thì bị từ chối", async () => {
+  it("vào thẳng trang tài khoản: khung nổi bật, bấm nút mới hiện form, xác thực xong ở lại trang", async () => {
+    const user = userEvent.setup();
+    signIn(DEMO_USERS.user.id);
+    const { router } = renderApp("/account");
+    const panel = await phonePanel();
+    expect(panel.getByText("Chưa xác thực")).toBeTruthy();
+    // Tự vào trang tài khoản (không bị chặn khi mua): nổi bật nhưng không nhấp nháy.
+    expect(screen.getByRole("region", { name: "Số điện thoại" }).className).not.toContain(
+      "attention-pulse",
+    );
+    expect(panel.queryByLabelText("Số điện thoại")).toBeNull();
+
+    await user.click(panel.getByRole("button", { name: "Xác thực số điện thoại" }));
+    await user.click(panel.getByRole("button", { name: "Để sau" }));
+    expect(panel.queryByLabelText("Số điện thoại")).toBeNull();
+    await user.click(panel.getByRole("button", { name: "Xác thực số điện thoại" }));
+
+    await user.type(panel.getByLabelText("Số điện thoại"), "+84 912 345 678");
+    await user.click(panel.getByRole("button", { name: "Gửi mã xác thực" }));
+    await user.type(await panel.findByLabelText("Mã xác thực"), MOCK_OTP);
+    await user.click(panel.getByRole("button", { name: "Xác thực" }));
+    expect(await panel.findByText("Đã xác thực số 091****678")).toBeTruthy();
+    expect(panel.queryByText("Chưa xác thực")).toBeNull();
+    expect(router.state.location.pathname).toBe("/account");
+  }, 15_000);
+
+  it("số đã dùng cho tài khoản khác thì báo trùng và không xác thực được", async () => {
     const other = userById(DEMO_USERS.staff.id);
     if (!other) throw new Error("Thiếu tài khoản demo");
     other.phone = "0901234567";
     const user = userEvent.setup();
     signIn(DEMO_USERS.user.id);
-    renderApp("/account/verify-phone");
-    await user.type(await screen.findByLabelText("Số điện thoại"), "0901234567");
-    await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }));
-    expect(await screen.findByText("Số này đã được dùng cho tài khoản khác.")).toBeTruthy();
+    renderApp("/account?verify=phone");
+    const panel = await phonePanel();
+    await user.type(panel.getByLabelText("Số điện thoại"), "090 123 4567");
+    await user.click(panel.getByRole("button", { name: "Gửi mã xác thực" }));
+    expect(await panel.findByText("Số này đã được dùng cho tài khoản khác.")).toBeTruthy();
+    expect(panel.queryByLabelText("Mã xác thực")).toBeNull();
+    expect(userById(DEMO_USERS.user.id)?.phone).toBeUndefined();
   });
+
+  it("header nhắc chưa xác thực; đã xác thực thì hết nhắc", async () => {
+    signIn(DEMO_USERS.user.id);
+    const first = renderApp("/about");
+    expect(
+      await screen.findByRole(
+        "link",
+        { name: /^Tài khoản\s*\(Chưa xác thực số điện thoại\)$/ },
+        { timeout: 8000 },
+      ),
+    ).toBeTruthy();
+    first.unmount();
+
+    const me = userById(DEMO_USERS.user.id);
+    if (!me) throw new Error("Thiếu tài khoản demo");
+    me.phone = "0901234567";
+    renderApp("/about");
+    await screen.findAllByRole("link", { name: "Tài khoản" }, { timeout: 8000 });
+    await waitFor(() =>
+      expect(screen.queryByText("Chưa xác thực số điện thoại", { exact: false })).toBeNull(),
+    );
+    expect(screen.getAllByRole("link", { name: "Tài khoản" }).length).toBeGreaterThan(0);
+  }, 20_000);
 
   it("không đọc được trạng thái thì báo lỗi, không cho mua mà cũng không bắt xác thực lại", async () => {
     mockServer.use(
@@ -124,8 +188,8 @@ describe("xác thực số điện thoại trước khi mua vé", () => {
     signIn(DEMO_USERS.staff.id);
     const { router } = renderApp("/resale");
     await user.click(await screen.findByRole("button", { name: /^Mua vé/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/account/verify-phone"));
-    expect(router.state.location.search).toBe("?next=%2Fresale");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/account"));
+    expect(router.state.location.search).toBe("?verify=phone&next=%2Fresale");
   }, 15_000);
 });
 

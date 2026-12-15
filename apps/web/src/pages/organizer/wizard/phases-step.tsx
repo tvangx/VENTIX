@@ -17,7 +17,8 @@ import { FormAlert, StepHeading } from "./form-parts";
 import type { StepProps } from "./wizard-page";
 
 // Đợt mở bán: giờ mở/đóng (giờ Việt Nam), giới hạn vé mỗi người, hàng chờ (admit_rate = số người
-// được cho vào mỗi giây, kiến trúc mục 3), yêu cầu KYC.
+// được cho vào mỗi giây, kiến trúc mục 3). Không còn xác minh CCCD: người mua chỉ cần xác thực số
+// điện thoại (một lần cho mỗi tài khoản), nên `require_kyc` luôn gửi `false`, kể cả khi sửa đợt cũ.
 
 const EMPTY: SalePhaseForm = {
   starts_local: "",
@@ -35,7 +36,7 @@ function toForm(p: SalePhase): SalePhaseForm {
     per_user_limit: String(p.per_user_limit),
     queue_enabled: p.queue_enabled,
     admit_rate: String(p.admit_rate),
-    require_kyc: p.require_kyc,
+    require_kyc: false,
   };
 }
 
@@ -228,12 +229,6 @@ function PhaseRow({
             hint="Người mua vào phòng chờ, được cho vào dần."
             checked={form.queue_enabled}
             onChange={(e) => setForm({ ...form, queue_enabled: e.target.checked })}
-          />
-          <CheckField
-            label="Yêu cầu xác minh danh tính"
-            hint="Chỉ tài khoản đã KYC mới mua được."
-            checked={form.require_kyc}
-            onChange={(e) => setForm({ ...form, require_kyc: e.target.checked })}
           />
         </div>
       </fieldset>
