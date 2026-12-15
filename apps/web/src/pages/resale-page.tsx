@@ -45,17 +45,19 @@ export function ResalePage() {
           </p>
         </div>
       </section>
-      <div className="mx-auto grid max-w-page items-start gap-12 px-4 py-10 md:px-8 md:py-16 lg:grid-cols-2 xl:px-16">
+      <div className="mx-auto flex max-w-page flex-col gap-12 px-4 py-10 md:px-8 md:py-16 xl:px-16">
         {status === "authenticated" ? (
           <>
-            <Market />
-            <aside className="flex min-w-0 flex-col gap-12">
+            {/* Phần bán ngắn nên nằm thành một dải ở trên; sàn bên dưới dùng hết chiều ngang để danh
+                sách nhiều vé không chỉ chiếm nửa trang và phân trang không bị đẩy xuống quá xa. */}
+            <aside className="grid min-w-0 items-start gap-12 lg:grid-cols-2">
               <SellForm />
               <MyListings />
             </aside>
+            <Market />
           </>
         ) : status === "anonymous" ? (
-          <Button asChild size="lg" className="justify-self-start">
+          <Button asChild size="lg" className="self-start">
             <Link to={loginPathFor(`${pathname}${search}`)}>Đăng nhập để xem vé bán lại</Link>
           </Button>
         ) : null}
@@ -104,7 +106,7 @@ function Market() {
       ) : (
         <ul
           aria-label="Vé đang bán"
-          className="m-0 grid w-full list-none gap-6 p-0 sm:grid-cols-2 md:gap-7 lg:grid-cols-1 xl:grid-cols-2"
+          className="m-0 grid w-full list-none gap-6 p-0 sm:grid-cols-2 md:gap-7 lg:grid-cols-3 xl:grid-cols-4"
         >
           {listings.map((listing, i) => (
             <ListingCard

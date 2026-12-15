@@ -4,6 +4,9 @@ import { useAccount } from "@/lib/auth/account";
 
 export type Listing = ResaleSchemas["schemas"]["ListingView"];
 
+/** Số vé mỗi trang của sàn: 3 hàng khi lưới rộng nhất 4 cột (`resale-page.tsx`). */
+export const MARKET_PAGE_SIZE = 12;
+
 /** Vé đang bán trên sàn, lọc theo sự kiện nếu có. */
 export function useMarket(eventId: string | undefined) {
   const account = useAccount();
@@ -11,7 +14,10 @@ export function useMarket(eventId: string | undefined) {
     queryKey: ["listings", "market", account, eventId],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) =>
-      resaleApi.get("/v1/listings", { query: { event_id: eventId, cursor: pageParam }, signal }),
+      resaleApi.get("/v1/listings", {
+        query: { event_id: eventId, cursor: pageParam, limit: MARKET_PAGE_SIZE },
+        signal,
+      }),
     getNextPageParam: (page) => page.next_cursor ?? undefined,
   });
 }
