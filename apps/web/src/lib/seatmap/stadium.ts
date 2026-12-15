@@ -1,6 +1,6 @@
 import type { SeatMapGeometry, SeatPoint } from "./geometry";
 import type { SeatMapLayout } from "./layout";
-import { MAP_COLORS } from "./colors";
+import { CAMP_NOU_GOLD } from "./colors";
 import type { SeatStatus } from "./selection";
 
 // Phần tính toán của sơ đồ 3D (ADR-0039): gắn mesh khán đài với Khu, đếm ghế trống, tô màu.
@@ -100,13 +100,16 @@ export function standRows(geometry: SeatMapGeometry): ReadonlyMap<string, SeatPo
   );
 }
 
-/** Màu còn lại khi Khu sắp hết ghế: đủ khác màu "hết ghế" để vẫn nhận ra hạng vé. */
+/** Còn một ghế trống thôi thì Khu đã ngả vàng chừng này: đủ khác màu "hết ghế" để nhận ra. */
 const MIN_TINT = 0.35;
 
-/** Màu hạng vé, càng ít ghế trống càng ngả về màu "đã bán"; hết ghế thì đúng màu "đã bán". */
-export function standColor(tier: string, { total, free }: StandStats): string {
-  if (total === 0 || free === 0) return MAP_COLORS.sold;
-  return mix(MAP_COLORS.sold, tier, MIN_TINT + (1 - MIN_TINT) * (free / total));
+/**
+ * Màu khán đài nhìn từ xa: ghế trống vàng kim, ghế đã có người mang màu ghế sân (`taken`); càng nhiều
+ * ghế trống càng vàng, hết ghế thì đúng màu `taken`.
+ */
+export function standColor(taken: string, { total, free }: StandStats): string {
+  if (total === 0 || free === 0) return taken;
+  return mix(taken, CAMP_NOU_GOLD, MIN_TINT + (1 - MIN_TINT) * (free / total));
 }
 
 /** Trộn hai màu #rrggbb; `ratio` = 1 là toàn bộ `to`. */

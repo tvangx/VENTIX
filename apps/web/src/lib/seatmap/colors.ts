@@ -11,9 +11,21 @@ export const MAP_COLORS = {
   sold: "#3f3f46",
   held: "#2dc275",
   selected: "#ffffff",
-  /** Ghế người khác đang giữ trên mô hình 3D: ghế khối không vẽ viền được nên cần màu riêng. */
-  heldSolid: "#f59e0b",
 } as const;
+
+/**
+ * Ghế nhựa của sân Camp Nou trên mô hình 3D: xanh và đỏ rượu (blaugrana) xen kẽ theo tầng. Màu của
+ * sân thật, không theo màu hạng vé hay theme của web; hạng vé xem ở chú thích và khi rê chuột.
+ */
+export const CAMP_NOU_SEATS = ["#004d98", "#a50044"] as const;
+
+/** Vàng kim (vàng trong cờ Barça): viền và ghế trống của hàng dưới con trỏ trên mô hình 3D. */
+export const CAMP_NOU_GOLD = "#edbb00";
+
+/** Màu ghế của tầng thứ `zone` (chỉ số Block trong layout, tầng thấp nhất là 0). */
+export function campNouSeat(zone: number): string {
+  return CAMP_NOU_SEATS[zone % CAMP_NOU_SEATS.length] ?? CAMP_NOU_SEATS[0];
+}
 
 /** Màu hạng vé (`--tier-1..4`): SVIP xanh lá nhạt, VIP xanh lá đậm, Standard xanh lá, Economy xám. */
 export const TIER_COLORS: Record<TierTone, string> = {

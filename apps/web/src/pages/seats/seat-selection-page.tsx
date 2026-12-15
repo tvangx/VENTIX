@@ -31,7 +31,13 @@ import { cn } from "@/lib/utils";
 import { formatClock, formatDayMonth, formatTime, formatVnd } from "@/lib/catalog/format";
 import { useEventDetail, useNow } from "@/lib/catalog/queries";
 import { saleStateOf, tierTones, type CatalogDetail, type TierTone } from "@/lib/catalog/sale";
-import { MAP_COLORS, TIER_COLORS } from "@/lib/seatmap/colors";
+import {
+  CAMP_NOU_GOLD,
+  CAMP_NOU_SEATS,
+  campNouSeat,
+  MAP_COLORS,
+  TIER_COLORS,
+} from "@/lib/seatmap/colors";
 import { buildGeometry, seatKey, seatName, type SeatPoint } from "@/lib/seatmap/geometry";
 import { parseLayout, type SeatMapLayout } from "@/lib/seatmap/layout";
 import { toggleSeat, TOGGLE_MESSAGES } from "@/lib/seatmap/selection";
@@ -183,13 +189,12 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
       new Map(
         geometry.blocks.map((block) => {
           const key = standKey(block);
-          const tier =
-            classColors.get(geometry.seats[block.start]?.ticketClassId ?? "") ?? MAP_COLORS.label;
+          const seat = campNouSeat(block.zone);
           const stat = statsKnown ? stats.get(key) : undefined;
-          return [key, stat ? standColor(tier, stat) : tier];
+          return [key, stat ? standColor(seat, stat) : seat];
         }),
       ),
-    [geometry, classColors, stats, statsKnown],
+    [geometry, stats, statsKnown],
   );
   const standNames = useMemo(
     () => new Map(geometry.blocks.map((block) => [standKey(block), block.name])),
@@ -225,22 +230,20 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
     return seats.find((seat) => seat.key === pick) ?? middle[Math.floor(middle.length / 2)] ?? null;
   }, [geometry, openBlock, pick]);
   const seatAt = sitting && picking ? picking.key : null;
+  /** Trạng thái ghế bằng chữ; chưa biết ghế nào trống thì không nói. */
+  const seatStatus = (seat: SeatPoint) => {
+    const status = live.statuses.get(seat.key);
+    if (selectedSet.has(seat.key)) return "ghế của bạn";
+    if (!statsKnown) return null;
+    return status === "sold" ? "đã bán" : status === "held" ? "có người đang giữ" : "còn trống";
+  };
   const seatInfo = (seat: SeatPoint) => {
     const tc = classes.get(seat.ticketClassId);
-    const status = live.statuses.get(seat.key);
     return [
       `ghế ${seatName(seat)}`,
       `Khu ${standNames.get(standKey(seat)) ?? ""}`,
       tc ? `${tc.name} ${formatVnd(tc.price_vnd)}` : null,
-      selectedSet.has(seat.key)
-        ? "ghế của bạn"
-        : !statsKnown
-          ? null
-          : status === "sold"
-            ? "đã bán"
-            : status === "held"
-              ? "có người đang giữ"
-              : "còn trống",
+      seatStatus(seat),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -425,8 +428,8 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                     stands={stadium.stands}
                     seatRows={seatRows}
                     colors={standColors}
-                    classColors={classColors}
                     statuses={live.statuses}
+                    known={statsKnown}
                     selected={selectedSet}
                     names={standNames}
                     zone={area.zone}
@@ -459,19 +462,56 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                   className="size-full"
                 />
               )}
+              {show3d && stadiumReady && open && !sitting ? (
+                <StandBar
+                  name={standNames.get(standKey(open)) ?? ""}
+                  detail={(() => {
+                    const block = geometry.blocks.find((item) => standKey(item) === standKey(open));
+                    const tc = classes.get(geometry.seats[block?.start ?? -1]?.ticketClassId ?? "");
+                    const stat = stats.get(standKey(open));
+                    return [
+                      tc?.name,
+                      statsKnown && stat
+                        ? stat.free > 0
+                          ? `còn ${stat.free}/${stat.total} ghế`
+                          : "hết ghế"
+                        : null,
+                      tc ? formatVnd(tc.price_vnd) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+                  })()}
+                  known={statsKnown}
+                  onBack={() => {
+                    openArea(NO_AREA);
+                    stadiumRef.current?.fit();
+                  }}
+                />
+              ) : null}
+              {show3d && !sitting && hovered?.seat && hovered.at ? (
+                <SeatTooltip
+                  at={hovered.at}
+                  title={`Khu ${standNames.get(standKey(hovered.seat)) ?? ""} · Hàng ${hovered.seat.rowLabel} · Ghế ${hovered.seat.seatNo}`}
+                  price={(() => {
+                    const tc = classes.get(hovered.seat.ticketClassId);
+                    return tc ? `${tc.name} · ${formatVnd(tc.price_vnd)}` : null;
+                  })()}
+                  status={seatStatus(hovered.seat)}
+                />
+              ) : null}
               {show3d ? (
                 <span className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-[0.875rem] bg-[#1c1c20] px-3 py-1.5 text-xs">
                   {!stadiumReady
                     ? "Đang tải mô hình 3D…"
                     : sitting && picking
                       ? `Tầm nhìn từ ${seatInfo(picking)} · kéo để nhìn quanh, bấm ghế khác để đổi chỗ`
-                      : hovered?.seat
-                        ? seatInfo(hovered.seat)
-                        : hovered && (!open || standKey(hovered.stand) !== standKey(open))
-                          ? standInfo(hovered.stand)
-                          : open
-                            ? `${standInfo(open)} · bấm ghế để chọn, kéo để di chuyển`
-                            : "Kéo để xoay · lăn chuột hoặc chụm hai ngón để phóng to · bấm khán đài để chọn ghế"}
+                      : hovered &&
+                          !hovered.seat &&
+                          (!open || standKey(hovered.stand) !== standKey(open))
+                        ? standInfo(hovered.stand)
+                        : open
+                          ? "Bấm ghế để chọn · kéo để di chuyển"
+                          : "Kéo để xoay · lăn chuột hoặc chụm hai ngón để phóng to · bấm khán đài để chọn ghế"}
                 </span>
               ) : area.block === null ? (
                 <span className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-[0.875rem] bg-[#1c1c20] px-3 py-1.5 text-xs">
@@ -531,28 +571,44 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
             >
               {legendClasses.map((tc) => (
                 <li key={tc.id} className="inline-flex items-center gap-2">
-                  <Dot color={classColors.get(tc.id) ?? MAP_COLORS.label} />
+                  {/* Ghế 3D tô theo còn trống hay không, không theo hạng vé: chấm màu hạng vé gây nhầm. */}
+                  {show3d ? null : <Dot color={classColors.get(tc.id) ?? MAP_COLORS.label} />}
                   {tc.name} · {formatVnd(tc.price_vnd)}
                   {tc.kind === "GA" ? " · vé đứng" : ""}
                 </li>
               ))}
+              {show3d && statsKnown ? (
+                <li className="inline-flex items-center gap-2">
+                  <Dot color={CAMP_NOU_GOLD} />
+                  Ghế trống
+                </li>
+              ) : null}
               <li className="inline-flex items-center gap-2">
                 <Dot color={MAP_COLORS.selected} />
                 Bạn chọn
               </li>
-              <li className="inline-flex items-center gap-2">
-                {show3d ? (
-                  <Dot color={MAP_COLORS.heldSolid} />
-                ) : (
-                  <span className="size-3 rounded-full border-[3px] border-[#2dc275]" />
-                )}
-                Người khác đang giữ
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <Dot color={MAP_COLORS.sold} />
-                Đã bán
-              </li>
-              {show3d && statsKnown && !open ? <li>Khán đài càng tối càng ít ghế trống</li> : null}
+              {show3d ? (
+                <li className="inline-flex items-center gap-2">
+                  {CAMP_NOU_SEATS.map((color) => (
+                    <Dot key={color} color={color} />
+                  ))}
+                  {statsKnown ? "Đã có người giữ hoặc đã bán" : "Đăng nhập để xem ghế còn trống"}
+                </li>
+              ) : (
+                <>
+                  <li className="inline-flex items-center gap-2">
+                    <span className="size-3 rounded-full border-[3px] border-[#2dc275]" />
+                    Người khác đang giữ
+                  </li>
+                  <li className="inline-flex items-center gap-2">
+                    <Dot color={MAP_COLORS.sold} />
+                    Đã bán
+                  </li>
+                </>
+              )}
+              {show3d && statsKnown && !open ? (
+                <li>Khán đài càng vàng càng nhiều ghế trống</li>
+              ) : null}
             </ul>
 
             {open && picking ? (
@@ -848,6 +904,88 @@ function MapButton({
     >
       {children}
     </button>
+  );
+}
+
+/** Thanh dưới đáy mô hình 3D khi đang mở một khu: tên khu, hạng vé, ghế trống, quay về cả sân. */
+function StandBar({
+  name,
+  detail,
+  known,
+  onBack,
+}: {
+  name: string;
+  detail: string;
+  known: boolean;
+  onBack: () => void;
+}) {
+  return (
+    <div className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[1.125rem] bg-[#1c1c20]/85 px-4 py-3 text-white backdrop-blur-sm">
+      <div className="min-w-0">
+        <p className="m-0 text-base font-extrabold tracking-wide uppercase">Khu {name}</p>
+        {detail ? <p className="m-0 text-xs text-white/70">{detail}</p> : null}
+      </div>
+      <p className="m-0 inline-flex items-center gap-2 text-xs font-bold tracking-wide uppercase">
+        {known ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="size-3 rounded-full"
+              style={{ background: CAMP_NOU_GOLD }}
+            />
+            Ghế vàng là ghế còn trống
+          </>
+        ) : (
+          "Đăng nhập để xem ghế còn trống"
+        )}
+      </p>
+      <button
+        type="button"
+        onClick={onBack}
+        className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-white/25 px-4 text-sm font-bold outline-none hover:bg-white/10 focus-visible:ring-4 focus-visible:ring-white"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        Tất cả khu
+      </button>
+    </div>
+  );
+}
+
+/** Hộp nhỏ ngay trên ghế đang rê chuột (mô hình 3D): khu, hàng, ghế, hạng vé và trạng thái. */
+function SeatTooltip({
+  at,
+  title,
+  price,
+  status,
+}: {
+  at: { x: number; y: number };
+  title: string;
+  price: string | null;
+  status: string | null;
+}) {
+  // Sát mép trên thì đặt xuống dưới ghế; hai bên không tràn khỏi khung.
+  const below = at.y < 72;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute z-10 w-max max-w-64 rounded-[0.875rem] bg-[#1c1c20]/95 px-3 py-2 text-white shadow-lg"
+      style={{
+        left: `clamp(8.5rem, ${at.x}px, calc(100% - 8.5rem))`,
+        top: at.y,
+        transform: below ? "translate(-50%, 14px)" : "translate(-50%, calc(-100% - 10px))",
+      }}
+    >
+      <p className="m-0 text-sm font-bold">{title}</p>
+      {price ? <p className="m-0 text-xs text-white/70">{price}</p> : null}
+      {status ? (
+        <p
+          className="m-0 mt-0.5 text-xs font-bold tracking-wide uppercase"
+          style={{ color: status === "còn trống" ? CAMP_NOU_GOLD : undefined }}
+        >
+          {status}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

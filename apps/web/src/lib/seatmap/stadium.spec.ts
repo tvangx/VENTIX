@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import stadiumGlb from "@/assets/models/football-stadium.glb?inline";
 import { isStadiumSeatSold, stadiumLayout } from "@/mocks/stadium-layout";
-import { MAP_COLORS } from "./colors";
+import { CAMP_NOU_GOLD } from "./colors";
 import { buildGeometry, isPlaced } from "./geometry";
 import { parseLayout, type SeatMapLayout } from "./layout";
 import { countSeats, standColor, standRows, standsByMesh, withModel3d } from "./stadium";
@@ -163,12 +163,12 @@ describe("màu khán đài theo ghế trống", () => {
     expect(stats.get("1:0")).toEqual({ total: 2, free: 2 });
   });
 
-  it("còn đủ ghế là màu hạng vé, hết ghế là màu đã bán, ở giữa thì khác cả hai", () => {
-    const tier = "#2dc275";
-    expect(standColor(tier, { total: 10, free: 10 })).toBe(tier);
-    expect(standColor(tier, { total: 10, free: 0 })).toBe(MAP_COLORS.sold);
-    const almostGone = standColor(tier, { total: 100, free: 1 });
+  it("còn đủ ghế là vàng kim, hết ghế là màu ghế sân, ở giữa thì khác cả hai", () => {
+    const taken = "#004d98";
+    expect(standColor(taken, { total: 10, free: 10 })).toBe(CAMP_NOU_GOLD);
+    expect(standColor(taken, { total: 10, free: 0 })).toBe(taken);
+    const almostGone = standColor(taken, { total: 100, free: 1 });
     expect(almostGone).toMatch(/^#[0-9a-f]{6}$/);
-    expect([tier, MAP_COLORS.sold]).not.toContain(almostGone);
+    expect([taken, CAMP_NOU_GOLD]).not.toContain(almostGone);
   });
 });
