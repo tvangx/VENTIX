@@ -38,7 +38,10 @@ describe("chat feedback over HTTP (integration)", () => {
       )
     ).rows[0]?.feedback ?? null;
 
-  const count = async (rating: "up" | "down", change?: "new" | "switch"): Promise<number> => {
+  const count = async (
+    rating: "up" | "down",
+    change?: "new" | "switch" | "clear",
+  ): Promise<number> => {
     const metric = app.get(MetricsService).registry.getSingleMetric("ai_chat_feedback_total");
     const values = (await metric?.get())?.values ?? [];
     return values
@@ -46,11 +49,23 @@ describe("chat feedback over HTTP (integration)", () => {
       .reduce((sum, v) => sum + v.value, 0);
   };
 
-  /** Đúng công thức của dashboard: đánh giá ĐANG LƯU suy ra từ chuyển trạng thái. */
+  /** Đúng công thức của dashboard: đánh giá ĐANG LƯU suy ra từ chuyển trạng thái (gồm cả bỏ chọn). */
   const stored = async (): Promise<{ up: number; down: number; total: number }> => ({
-    up: (await count("up")) - (await count("down", "switch")),
-    down: (await count("down")) - (await count("up", "switch")),
-    total: (await count("up", "new")) + (await count("down", "new")),
+    up:
+      (await count("up", "new")) +
+      (await count("up", "switch")) -
+      (await count("down", "switch")) -
+      (await count("up", "clear")),
+    down:
+      (await count("down", "new")) +
+      (await count("down", "switch")) -
+      (await count("up", "switch")) -
+      (await count("down", "clear")),
+    total:
+      (await count("up", "new")) +
+      (await count("down", "new")) -
+      (await count("up", "clear")) -
+      (await count("down", "clear")),
   });
 
   beforeAll(async () => {
@@ -95,12 +110,34 @@ describe("chat feedback over HTTP (integration)", () => {
     await request(server).put(url).send({ session_id: sessionId, rating: "up" }).expect(204);
     await request(server).put(url).send({ session_id: sessionId, rating: "up" }).expect(204);
     expect(await feedbackOf(messageId)).toBe(1);
+    expect(await stored()).toEqual({ up: 1, down: 0, total: 1 });
+
+    // Bỏ chọn (rating = null) và gửi lặp: DB về null, số ròng về 0, không đếm âm.
+    await request(server).put(url).send({ session_id: sessionId, rating: null }).expect(204);
+    await request(server).put(url).send({ session_id: sessionId, rating: null }).expect(204);
+    expect(await feedbackOf(messageId)).toBeNull();
+    expect(await stored()).toEqual({ up: 0, down: 0, total: 0 });
+
+    // Chọn lại sau khi bỏ chọn.
+    await request(server).put(url).send({ session_id: sessionId, rating: "up" }).expect(204);
+    expect(await feedbackOf(messageId)).toBe(1);
     expect(await stored()).toEqual({ up: 1, down: 0, total: 1 }); // gửi lặp không đếm lần hai
 
     // Đổi ý 👍 → 👎 → 👍: số suy ra từ metric luôn khớp giá trị trong DB (không thổi phồng 👍).
     await request(server).put(url).send({ session_id: sessionId, rating: "down" }).expect(204);
     expect(await feedbackOf(messageId)).toBe(-1);
     expect(await stored()).toEqual({ up: 0, down: 1, total: 1 });
+    await request(server).put(url).send({ session_id: sessionId, rating: "up" }).expect(204);
+    expect(await feedbackOf(messageId)).toBe(1);
+    expect(await stored()).toEqual({ up: 1, down: 0, total: 1 });
+
+    // Bỏ chọn (rating = null) và gửi lặp: DB về null, số ròng về 0, không đếm âm.
+    await request(server).put(url).send({ session_id: sessionId, rating: null }).expect(204);
+    await request(server).put(url).send({ session_id: sessionId, rating: null }).expect(204);
+    expect(await feedbackOf(messageId)).toBeNull();
+    expect(await stored()).toEqual({ up: 0, down: 0, total: 0 });
+
+    // Chọn lại sau khi bỏ chọn.
     await request(server).put(url).send({ session_id: sessionId, rating: "up" }).expect(204);
     expect(await feedbackOf(messageId)).toBe(1);
     expect(await stored()).toEqual({ up: 1, down: 0, total: 1 });

@@ -5,9 +5,14 @@
   "version": 1,
   "editable": false,
   "tags": ["ventix", "AI-12"],
+  "timezone": "browser",
+  "refresh": "15s",
   "time": {
-    "from": "now-24h",
+    "from": "now-1h",
     "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": ["5s", "15s", "30s", "1m", "5m"]
   },
   "panels": [
     {
@@ -327,12 +332,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(increase(ai_chat_feedback_total{rating=\"up\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"down\",change=\"switch\"}[$__range])) or vector(0))",
+          "expr": "(sum(increase(ai_chat_feedback_total{rating=\"up\",change=~\"new|switch\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"down\",change=\"switch\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"up\",change=\"clear\"}[$__range])) or vector(0))",
           "legendFormat": "👍"
         },
         {
           "refId": "B",
-          "expr": "(sum(increase(ai_chat_feedback_total{rating=\"down\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"up\",change=\"switch\"}[$__range])) or vector(0))",
+          "expr": "(sum(increase(ai_chat_feedback_total{rating=\"down\",change=~\"new|switch\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"up\",change=\"switch\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"down\",change=\"clear\"}[$__range])) or vector(0))",
           "legendFormat": "👎"
         }
       ],
@@ -343,7 +348,7 @@
         },
         "overrides": []
       },
-      "description": "Số đánh giá ĐANG LƯU suy ra từ chuyển trạng thái: 👍 = lượt chọn up − lượt đổi sang down (change=switch); đổi ý không bị đếm hai lần. Lượt đổi ý của đánh giá tạo trước khoảng thời gian đang xem làm số lệch nhẹ ở biên; nguồn sự thật là cột chat_messages.feedback."
+      "description": "Số đánh giá ĐANG LƯU suy ra từ chuyển trạng thái: 👍 = up{new|switch} − down{switch} − up{clear}; đổi ý hoặc bỏ chọn không bị đếm dư. Nguồn sự thật là cột chat_messages.feedback."
     },
     {
       "id": 12,
@@ -362,7 +367,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((sum(increase(ai_chat_feedback_total{rating=\"up\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"down\",change=\"switch\"}[$__range])) or vector(0))) / sum(increase(ai_chat_feedback_total{change=\"new\"}[$__range]))",
+          "expr": "((sum(increase(ai_chat_feedback_total{rating=\"up\",change=~\"new|switch\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"down\",change=\"switch\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{rating=\"up\",change=\"clear\"}[$__range])) or vector(0))) / (((sum(increase(ai_chat_feedback_total{change=\"new\"}[$__range])) or vector(0)) - (sum(increase(ai_chat_feedback_total{change=\"clear\"}[$__range])) or vector(0))) > 0)",
           "legendFormat": "👍"
         }
       ],
@@ -373,7 +378,7 @@
         },
         "overrides": []
       },
-      "description": "👍 đang lưu / số câu trả lời đã được đánh giá (change=new). Không bị kéo lệch khi người dùng bấm qua lại."
+      "description": "👍 đang lưu / số câu trả lời còn đánh giá (new − clear > 0). Không bị kéo lệch khi người dùng đổi ý hoặc bỏ chọn."
     },
     {
       "id": 13,
