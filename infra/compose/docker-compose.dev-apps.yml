@@ -135,11 +135,14 @@ services:
       LOG_FILE_PATH: /var/log/ticketing/payment.log
       DATABASE_URL: postgresql://payment_user:${DB_PASSWORD_PAYMENT:-payment_dev}@postgres:5432/payment_db
       PAYMENT_WORKERS_ENABLED: "true"
-      # Chế độ cổng (ADR-0035): mock = cổng giả mô phỏng VNPay (mặc định ở local); vnpay = VNPay thật (cần khóa sandbox/production).
+      # Chế độ cổng (ADR-0035): mặc định local là mock (cổng giả tương tác); muốn dùng VNPay Sandbox đặt
+      # PAYMENT_GATEWAY_MODE=vnpay, DEMO_TOOLS_ENABLED=false, VITE_PAYMENT_PROVIDER=VNPAY và khóa VNPay trong .env.
+      # Để trống MOCK_GATEWAY_FLOW để env.schema tự chọn interactive (mock) / auto (vnpay).
+      # DEMO_TOOLS_ENABLED mặc định false ở compose để bật mode=vnpay không bị chặn khởi động (.env.example bật true cho mock).
       PAYMENT_GATEWAY_MODE: ${PAYMENT_GATEWAY_MODE:-mock}
-      MOCK_GATEWAY_FLOW: ${MOCK_GATEWAY_FLOW:-interactive}
+      MOCK_GATEWAY_FLOW: ${MOCK_GATEWAY_FLOW:-}
       MOCK_GATEWAY_PUBLIC_URL: ${MOCK_GATEWAY_PUBLIC_URL:-http://localhost:8000/api/payment/v1/mock-gateway}
-      DEMO_TOOLS_ENABLED: ${DEMO_TOOLS_ENABLED:-true}
+      DEMO_TOOLS_ENABLED: ${DEMO_TOOLS_ENABLED:-false}
       PAYMENT_RECONCILIATION_ENABLED: ${PAYMENT_RECONCILIATION_ENABLED:-true}
       PAYMENT_RECONCILIATION_INTERVAL_SEC: ${PAYMENT_RECONCILIATION_INTERVAL_SEC:-60}
       PAYMENT_RECONCILIATION_PENDING_AFTER_SEC: ${PAYMENT_RECONCILIATION_PENDING_AFTER_SEC:-20}

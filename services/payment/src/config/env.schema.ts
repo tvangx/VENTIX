@@ -15,6 +15,9 @@ export const VNPAY_MERCHANT_API_URLS = [
 /** Mã merchant của cổng giả (đủ 8 ký tự chữ-số như TmnCode thật) — dùng để định tuyến return/IPN. */
 export const MOCK_GATEWAY_TMN_CODE = "MOCKTMN1";
 
+/** Docker Compose truyền chuỗi rỗng cho biến không đặt (`${VAR:-}`); coi như bỏ trống để áp dụng mặc định. */
+const emptyAsUndefined = (value: unknown): unknown => (value === "" ? undefined : value);
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -143,9 +146,9 @@ export const envSchema = z
      * `vnpay`: VNPay thật (sandbox/production), bắt buộc đủ khóa. Bỏ trống: giữ hành vi cũ theo VNPAY_ENABLED / MOCK_PAYMENT_ENABLED.
      * Khi đặt mode, mode là nguồn quyết định: VNPAY_ENABLED / MOCK_PAYMENT_ENABLED còn sót trong .env bị bỏ qua (an toàn hơn là lỗi khởi động).
      */
-    PAYMENT_GATEWAY_MODE: z.enum(["mock", "vnpay"]).optional(),
+    PAYMENT_GATEWAY_MODE: z.preprocess(emptyAsUndefined, z.enum(["mock", "vnpay"]).optional()),
     /** `interactive`: trang thanh toán giả để người demo chọn kết quả. `auto`: tự trả kết quả theo MOCK_OUTCOME (test/tải). Mặc định interactive khi mode=mock, ngược lại auto. */
-    MOCK_GATEWAY_FLOW: z.enum(["interactive", "auto"]).optional(),
+    MOCK_GATEWAY_FLOW: z.preprocess(emptyAsUndefined, z.enum(["interactive", "auto"]).optional()),
     /** URL trình duyệt truy cập được tới cổng giả (qua Kong/Vite proxy), không có dấu / ở cuối. */
     MOCK_GATEWAY_PUBLIC_URL: z
       .string()
@@ -164,8 +167,7 @@ export const envSchema = z
     MOCK_GATEWAY_FEE_BPS: z.coerce.number().int().min(0).max(1000).default(110),
     /** Bật endpoint điều khiển demo (/v1/demo/*, chỉ ADMIN). Cấm khi production hoặc mode=vnpay. */
     DEMO_TOOLS_ENABLED: z
-      .enum(["true", "false"])
-      .default("false")
+      .preprocess(emptyAsUndefined, z.enum(["true", "false"]).default("false"))
       .transform((v) => v === "true"),
     ...authEnvShape,
   })

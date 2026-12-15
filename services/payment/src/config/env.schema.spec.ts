@@ -204,6 +204,42 @@ describe("payment gateway mode (ADR-0035)", () => {
     ).toBe(false);
     expect(envSchema.parse(mock).DEMO_TOOLS_ENABLED).toBe(false);
   });
+  it("treats empty compose env strings as unset so switching mode=vnpay does not fail startup", () => {
+    const vnpayWithEmptyComposeDefaults = envSchema.parse({
+      ...base,
+      ...vnpay,
+      MOCK_GATEWAY_FLOW: "",
+      DEMO_TOOLS_ENABLED: "",
+    });
+    expect(vnpayWithEmptyComposeDefaults.VNPAY_ENABLED).toBe(true);
+    expect(vnpayWithEmptyComposeDefaults.MOCK_PAYMENT_ENABLED).toBe(false);
+    expect(vnpayWithEmptyComposeDefaults.MOCK_GATEWAY_FLOW).toBe("auto");
+    expect(vnpayWithEmptyComposeDefaults.DEMO_TOOLS_ENABLED).toBe(false);
+
+    const mockWithEmptyFlow = envSchema.parse({
+      ...base,
+      PAYMENT_GATEWAY_MODE: "mock",
+      MOCK_GATEWAY_FLOW: "",
+      DEMO_TOOLS_ENABLED: "",
+      VNPAY_RETURN_URL: "http://localhost:5173/payments/return",
+    });
+    expect(mockWithEmptyFlow.MOCK_PAYMENT_ENABLED).toBe(true);
+    expect(mockWithEmptyFlow.MOCK_GATEWAY_FLOW).toBe("interactive");
+    expect(mockWithEmptyFlow.DEMO_TOOLS_ENABLED).toBe(false);
+
+    const legacyEmptyMode = envSchema.parse({
+      ...base,
+      PAYMENT_GATEWAY_MODE: "",
+      MOCK_PAYMENT_ENABLED: "true",
+    });
+    expect(legacyEmptyMode.PAYMENT_GATEWAY_MODE).toBeUndefined();
+    expect(legacyEmptyMode.MOCK_PAYMENT_ENABLED).toBe(true);
+    expect(legacyEmptyMode.MOCK_GATEWAY_FLOW).toBe("auto");
+
+    expect(
+      envSchema.safeParse({ ...base, ...vnpay, MOCK_GATEWAY_FLOW: "interactive" }).success,
+    ).toBe(false);
+  });
 });
 
 describe("payment expiry grace (ADR-0036)", () => {
