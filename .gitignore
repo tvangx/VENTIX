@@ -18,3 +18,4 @@ secrets/
 cloudflared-token
 
 STATUS.md
+.seed-tmp/
