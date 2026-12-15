@@ -62,8 +62,8 @@ describe("trang chi tiết sự kiện", () => {
       .getAllByRole("listitem")
       .map(text);
     expect(phases).toEqual([
-      "Đợt 1 · Đã kết thúc14.11 10:00 → 15.11 10:00Phòng chờ · tối đa 2 vé · cần xác minh CCCD",
-      "Đợt 2 · Đang mở16.11 10:00 → 19.12 17:00Phòng chờ · tối đa 4 vé · cần xác minh CCCD",
+      "Đợt 1 · Đã kết thúc14.11 10:00 → 15.11 10:00Phòng chờ · tối đa 2 vé",
+      "Đợt 2 · Đang mở16.11 10:00 → 19.12 17:00Phòng chờ · tối đa 4 vé",
     ]);
 
     // Đợt 2 đóng lúc 19/12 10:00 UTC: còn 31 ngày 5 giờ.

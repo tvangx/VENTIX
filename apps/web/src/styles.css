@@ -246,6 +246,19 @@
     transform: scale(1) rotate(0deg);
   }
 }
+/* Vòng sáng xanh nhấp nháy quanh phần cần người dùng chú ý (ví dụ chưa xác thực số điện thoại). */
+@keyframes attention-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-primary) 65%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 10px color-mix(in oklab, var(--color-primary) 0%, transparent);
+  }
+}
+@utility attention-pulse {
+  animation: attention-pulse 1.4s ease-in-out infinite;
+}
 /* Thẻ nổi lên khi rê chuột (danh sách, ô số liệu ở hậu trường và quản trị). */
 @utility lift {
   transition:

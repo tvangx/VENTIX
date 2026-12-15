@@ -433,7 +433,7 @@ function SeatSelection({ event, layout }: { event: CatalogDetail; layout: SeatMa
                 <Link to={loginPathFor(`/events/${event.id}/seats`)}>Đăng nhập để chọn ghế</Link>
               </Button>
             ) : needsPhone && limit > 0 ? (
-              <Button asChild size="lg" className="h-16 text-[1.1875rem]">
+              <Button asChild size="lg" className="attention-pulse h-16 text-[1.1875rem]">
                 <Link to={verifyPhonePath(`/events/${event.id}/seats`)}>
                   Xác thực số điện thoại để chọn ghế
                 </Link>
