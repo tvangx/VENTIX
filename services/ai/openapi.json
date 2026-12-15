@@ -561,7 +561,7 @@
     },
     "/v1/chat/messages/{message_id}/feedback": {
       "put": {
-        "description": "Sets the rating of one answer in the caller's own active session. Idempotent (PUT): sending the same rating again changes nothing, a different rating overwrites.",
+        "description": "Sets or clears (rating = null) the rating of one answer in the caller's own active session. Idempotent (PUT): sending the same rating again changes nothing, a different rating overwrites.",
         "operationId": "ChatController_rate",
         "parameters": [
           {
@@ -1377,7 +1377,8 @@
           "rating": {
             "type": "string",
             "enum": ["up", "down"],
-            "description": "up = 👍, down = 👎; sending again overwrites"
+            "nullable": true,
+            "description": "up = 👍, down = 👎, null = clear rating; sending again overwrites idempotently"
           }
         },
         "required": ["session_id", "rating"]

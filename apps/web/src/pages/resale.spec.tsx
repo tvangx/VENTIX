@@ -168,3 +168,52 @@ it("vé đang có người giữ thanh toán thì ẩn khỏi sàn; không mua �
   );
   expect(((await own.json()) as { code: string }).code).toBe("CANNOT_BUY_OWN_LISTING");
 });
+
+it("VNPay trả về từ /payments/return: gọi vnpay/return cho đơn mua lại, báo chờ xác nhận hoặc cho thanh toán lại khi thất bại", async () => {
+  const user = userEvent.setup();
+  await listFirstTicket(user);
+
+  signIn(DEMO_USERS.staff.id);
+  const { router } = renderApp("/resale");
+  const market = await screen.findByRole("list", { name: "Vé đang bán" });
+  await user.click(within(market).getByRole("button", { name: /^Mua vé/ }));
+  await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/resale\/orders\//));
+  const resaleOrderId = router.state.location.pathname.split("/").pop() ?? "";
+
+  const returnCalls: string[] = [];
+  mockServer.use(
+    http.get(`*${API_BASE_URL}/payment/v1/payments/vnpay/return`, ({ request }) => {
+      const url = new URL(request.url);
+      returnCalls.push(url.search);
+      const ok =
+        url.searchParams.get("vnp_ResponseCode") === "00" &&
+        url.searchParams.get("vnp_TransactionStatus") === "00";
+      return HttpResponse.json({ signature_valid: true, provider_succeeded: ok });
+    }),
+  );
+
+  // Mở thẳng trang đơn (không có tham số vnp_*): không gọi vnpay/return.
+  await screen.findByRole("button", { name: /^Thanh toán/ });
+  expect(returnCalls).toHaveLength(0);
+
+  // Giả lập quay về từ VNPay cho đơn mua lại vừa mở.
+  sessionStorage.setItem("ventix:last-payment-kind", "resale");
+  sessionStorage.setItem("ventix:last-resale-order", resaleOrderId);
+
+  const okQuery = "?vnp_ResponseCode=00&vnp_TransactionStatus=00&vnp_TxnRef=abc";
+  await router.navigate(`/payments/return${okQuery}`);
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/resale/orders/${resaleOrderId}`);
+    expect(returnCalls).toContain(okQuery);
+  });
+  await screen.findByText(/Đang chờ xác nhận thanh toán/);
+  expect(screen.queryByText("Mua lại vé thành công")).toBeNull();
+
+  // VNPay báo hủy/thất bại: hiện cảnh báo và cho bấm Thanh toán lại.
+  const failQuery = "?vnp_ResponseCode=24&vnp_TransactionStatus=02&vnp_TxnRef=def";
+  await router.navigate(`/payments/return${failQuery}`);
+  await waitFor(() => expect(returnCalls).toContain(failQuery));
+  await screen.findByText(/Chưa thanh toán được/);
+  await user.click(screen.getByRole("button", { name: "Thanh toán lại" }));
+  await screen.findByText("Mua lại vé thành công", {}, { timeout: 8000 });
+}, 20_000);

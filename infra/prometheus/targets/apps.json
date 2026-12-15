@@ -3,5 +3,6 @@
   { "targets": ["event:3002"], "labels": { "service": "event" } },
   { "targets": ["booking:3003"], "labels": { "service": "booking" } },
   { "targets": ["payment:3004"], "labels": { "service": "payment" } },
-  { "targets": ["ticket:3005"], "labels": { "service": "ticket" } }
+  { "targets": ["ticket:3005"], "labels": { "service": "ticket" } },
+  { "targets": ["ai:3010"], "labels": { "service": "ai" } }
 ]

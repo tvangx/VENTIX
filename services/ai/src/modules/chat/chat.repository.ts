@@ -152,7 +152,7 @@ export class PgChatStore implements ChatStore {
     messageId: string;
     sessionId: string;
     userId: string | null;
-    value: FeedbackValue;
+    value: FeedbackValue | null;
   }): Promise<{ previous: FeedbackValue | null } | null> {
     const { rows } = await this.pool.query<{ previous: number | null }>(
       `WITH target AS (
@@ -164,7 +164,7 @@ export class PgChatStore implements ChatStore {
            AND s.user_id IS NOT DISTINCT FROM $3::uuid
          FOR UPDATE OF m
        )
-       UPDATE chat_messages m SET feedback = $4
+       UPDATE chat_messages m SET feedback = $4::smallint
        FROM target WHERE m.id = target.id
        RETURNING target.previous`,
       [input.messageId, input.sessionId, input.userId, input.value],
