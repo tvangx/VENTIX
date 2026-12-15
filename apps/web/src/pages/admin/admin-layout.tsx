@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Building2,
   CalendarCheck,
   ClipboardCheck,
@@ -42,6 +43,7 @@ const NAV: readonly ConsoleItem[] = [
     ],
   },
   ["/admin/users", "Người dùng", Users],
+  ["/admin/kb", "Kho tri thức", BookOpen],
   ["/admin/reconciliation", "Đối soát", Scale],
   ["/admin/audit", "Nhật ký", ScrollText],
   ["/admin/dlq", "Tin lỗi", Inbox],

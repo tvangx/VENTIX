@@ -6,6 +6,7 @@ import type {
   ResaleSchemas,
   TicketSchemas,
 } from "@/lib/api";
+import type { components as AiSchemas } from "@/lib/api/generated/ai";
 import { initialOrganizerState, type OrganizerMockState } from "./organizer-store";
 import { seedEvents, seedMerch, type SeedEvent, type SeedSalePhase } from "./seed";
 
@@ -157,6 +158,8 @@ export type MockPickup = MerchSchemas["schemas"]["MyPickupResponse"] & {
   handover_key?: string;
 };
 
+export type MockKbDocument = AiSchemas["schemas"]["KbDocumentDetail"];
+
 interface MockState {
   users: Map<string, MockUser>;
   tokens: Map<string, AccessGrant>;
@@ -198,6 +201,8 @@ interface MockState {
   organizer: OrganizerMockState;
   /** Quyết toán (T-406): tài khoản ngân hàng, đợt payout, đối soát, công nợ. */
   finance: MockFinanceState;
+  /** Kho tri thức AI (AI-05): tài liệu chính sách/FAQ cho quản trị viên. */
+  kbDocuments: Map<string, MockKbDocument>;
 }
 
 type FinanceSchemasT = FinanceSchemas["schemas"];
@@ -544,6 +549,45 @@ function initialState(): MockState {
         created_at: now,
       },
     ],
+    kbDocuments: new Map<string, MockKbDocument>([
+      [
+        "13000000-0000-4000-8000-000000000001",
+        {
+          id: "13000000-0000-4000-8000-000000000001",
+          event_id: null,
+          title: "Chính sách giữ ghế và thanh toán",
+          source: "policy-seat-hold",
+          source_url: "/about#faq",
+          content:
+            "## Thời gian giữ ghế\nMỗi phiên giữ ghế tối đa 10 phút.\n\n## Hạn thanh toán\nĐơn hàng chưa thanh toán sau 15 phút sẽ tự hủy.",
+          trusted: true,
+          status: "ACTIVE",
+          version: 1,
+          chunk_count: 2,
+          embedded_chunk_count: 2,
+          created_at: now,
+          updated_at: now,
+        },
+      ],
+      [
+        "13000000-0000-4000-8000-000000000002",
+        {
+          id: "13000000-0000-4000-8000-000000000002",
+          event_id: null,
+          title: "Chính sách hoàn tiền khi sự kiện bị hủy",
+          source: "policy-refund",
+          source_url: "/about#faq",
+          content: "## Sự kiện bị hủy\nMọi đơn đã thanh toán được hoàn tiền tự động 100%.",
+          trusted: true,
+          status: "ACTIVE",
+          version: 1,
+          chunk_count: 1,
+          embedded_chunk_count: 1,
+          created_at: now,
+          updated_at: now,
+        },
+      ],
+    ]),
   };
 }
 

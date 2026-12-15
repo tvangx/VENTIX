@@ -229,6 +229,12 @@ export const routes: RouteObject[] = guarded([
               Component: (await import("@/pages/admin/dlq-page")).AdminDlqPage,
             }),
           },
+          {
+            path: "kb",
+            lazy: async () => ({
+              Component: (await import("@/pages/admin/kb-page")).AdminKbPage,
+            }),
+          },
         ]),
       },
     ],
