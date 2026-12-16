@@ -54,6 +54,8 @@ export interface MockUser {
   last_login_at?: string | null;
   locked_at?: string | null;
   lock_reason?: string | null;
+  /** false = chờ xác minh email (mock: mã luôn là MOCK_OTP); thiếu là đã xác minh. */
+  email_verified?: boolean;
   /** Số điện thoại đã xác thực; thiếu là chưa xác thực. */
   phone?: string;
 }

@@ -12,9 +12,12 @@ export async function seedAdmin(prisma: PrismaClient, email: string, password: s
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.upsert({
       where: { email },
-      create: { email, passwordHash },
+      create: { email, passwordHash, emailVerifiedAt: new Date() },
       update: {},
     });
+    // Admin bootstrap do vận hành tạo nên coi là đã xác minh email (issue #283).
+    if (!user.emailVerifiedAt)
+      await tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
     if (user.status !== "ACTIVE") throw new Error("Cannot bootstrap a suspended account");
     const role = await tx.role.findUniqueOrThrow({ where: { code: "ADMIN" } });
     await tx.userRole.upsert({

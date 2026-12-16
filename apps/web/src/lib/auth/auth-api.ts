@@ -18,11 +18,25 @@ export async function login(credentials: Credentials): Promise<void> {
  * Đăng ký với Idempotency-Key do form giữ: gửi lại cùng nội dung dùng cùng key (identity trả
  * lại kết quả cũ), đổi nội dung thì form tạo key mới.
  */
-export async function register(credentials: Credentials, idempotencyKey: string): Promise<void> {
-  await identityApi.post("/v1/auth/register", {
+export async function register(
+  credentials: Credentials,
+  idempotencyKey: string,
+): Promise<{ verificationRequired: boolean }> {
+  const created = await identityApi.post("/v1/auth/register", {
     body: credentials,
     headers: { "Idempotency-Key": idempotencyKey },
   });
+  return { verificationRequired: created.verification_required === true };
+}
+
+/** Xác minh email bằng mã OTP 6 số; xong thì đăng nhập được (identity không tự cấp phiên). */
+export async function verifyEmail(email: string, code: string): Promise<void> {
+  await identityApi.post("/v1/auth/email/verify", { body: { email, code } });
+}
+
+/** Gửi lại mã; identity luôn trả 202 dù email có tồn tại hay không. */
+export async function resendEmailCode(email: string): Promise<void> {
+  await identityApi.post("/v1/auth/email/resend", { body: { email } });
 }
 
 export async function logout(queryClient: QueryClient): Promise<void> {

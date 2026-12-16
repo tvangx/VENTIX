@@ -112,6 +112,10 @@ async function ensureUser(email) {
     key: detId(`register:${email}`),
   });
   expect(reg, [200, 201, 409], `đăng ký ${email}`);
+  // Tài khoản seed không đi qua bước nhập mã OTP email (issue #283): đánh dấu đã xác minh bằng SQL dev.
+  psqlIdentity(
+    `UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE email='${email.replaceAll("'", "''")}'`,
+  );
   return login(email, password);
 }
 async function login(email, pass) {

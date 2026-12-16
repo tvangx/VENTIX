@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { LockKeyhole, Mail } from "lucide-react";
@@ -10,7 +10,9 @@ import {
   registerSchema,
   type Credentials,
 } from "@/lib/auth/validation";
+import { toProblem } from "@/lib/api";
 import { FormAlert } from "./form-alert";
+import { VerifyEmailStep } from "./verify-email-step";
 import { useAuthForm } from "./use-auth-form";
 
 /**
@@ -32,15 +34,30 @@ function useIdempotencyKey() {
 export function RegisterForm({ next }: { next: string }) {
   const navigate = useNavigate();
   const keyFor = useIdempotencyKey();
+  const [verifying, setVerifying] = useState<Credentials | null>(null);
   const { errors, formError, pending, onSubmit } = useAuthForm({
     schema: registerSchema,
     submit: async (credentials) => {
-      await register(credentials, keyFor(credentials));
+      const { verificationRequired } = await register(credentials, keyFor(credentials));
+      if (verificationRequired) {
+        setVerifying(credentials);
+        return;
+      }
       // Tạo tài khoản xong thì đăng nhập luôn bằng thông tin vừa nhập.
-      await login(credentials);
+      try {
+        await login(credentials);
+      } catch (error) {
+        if (toProblem(error)?.code === "EMAIL_NOT_VERIFIED") {
+          setVerifying(credentials);
+          return;
+        }
+        throw error;
+      }
       navigate(next, { replace: true });
     },
   });
+
+  if (verifying) return <VerifyEmailStep credentials={verifying} next={next} />;
 
   return (
     <form

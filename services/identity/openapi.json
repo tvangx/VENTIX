@@ -451,6 +451,79 @@
         "tags": ["auth"]
       }
     },
+    "/v1/auth/email/verify": {
+      "post": {
+        "operationId": "EmailVerificationController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailVerifiedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Xác minh email bằng mã OTP 6 số gửi sau khi đăng ký",
+        "tags": ["auth"]
+      }
+    },
+    "/v1/auth/email/resend": {
+      "post": {
+        "operationId": "EmailVerificationController_resend",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendEmailCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Đã tiếp nhận yêu cầu"
+          },
+          "default": {
+            "description": "Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Gửi lại mã xác minh (cooldown, tối đa theo giờ); luôn 202 để không lộ email đã đăng ký",
+        "tags": ["auth"]
+      }
+    },
     "/v1/auth/me": {
       "get": {
         "operationId": "AccessController_me",
@@ -1750,9 +1823,13 @@
           "email": {
             "type": "string",
             "example": "son@example.test"
+          },
+          "verification_required": {
+            "type": "boolean",
+            "description": "true khi phải nhập mã OTP gửi tới email trước khi đăng nhập được"
           }
         },
-        "required": ["id", "email"]
+        "required": ["id", "email", "verification_required"]
       },
       "AccessTokenDto": {
         "type": "object",
@@ -1819,6 +1896,43 @@
           }
         },
         "required": ["authorization_url"]
+      },
+      "VerifyEmailDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "son@example.test",
+            "maxLength": 254
+          },
+          "code": {
+            "type": "string",
+            "example": "123456",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "required": ["email", "code"]
+      },
+      "EmailVerifiedDto": {
+        "type": "object",
+        "properties": {
+          "verified": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": ["verified"]
+      },
+      "ResendEmailCodeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "son@example.test",
+            "maxLength": 254
+          }
+        },
+        "required": ["email"]
       },
       "MembershipDto": {
         "type": "object",
