@@ -208,6 +208,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xác minh email bằng mã OTP 6 số gửi sau khi đăng ký */
+        post: operations["EmailVerificationController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/email/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gửi lại mã xác minh (cooldown, tối đa theo giờ); luôn 202 để không lộ email đã đăng ký */
+        post: operations["EmailVerificationController_resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/me": {
         parameters: {
             query?: never;
@@ -582,6 +616,8 @@ export interface components {
             id: string;
             /** @example son@example.test */
             email: string;
+            /** @description true khi phải nhập mã OTP gửi tới email trước khi đăng nhập được */
+            verification_required: boolean;
         };
         AccessTokenDto: {
             access_token: string;
@@ -607,6 +643,20 @@ export interface components {
         GoogleStartDto: {
             /** Format: uri */
             authorization_url: string;
+        };
+        VerifyEmailDto: {
+            /** @example son@example.test */
+            email: string;
+            /** @example 123456 */
+            code: string;
+        };
+        EmailVerifiedDto: {
+            /** @example true */
+            verified: boolean;
+        };
+        ResendEmailCodeDto: {
+            /** @example son@example.test */
+            email: string;
         };
         MembershipDto: {
             /** Format: uuid */
@@ -1161,6 +1211,69 @@ export interface operations {
             302: {
                 headers: {
                     Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    EmailVerificationController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailVerifiedDto"];
+                };
+            };
+            /** @description Lỗi RFC 7807. code phân biệt validation, quyền, xung đột và lỗi tạm thời. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    EmailVerificationController_resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendEmailCodeDto"];
+            };
+        };
+        responses: {
+            /** @description Đã tiếp nhận yêu cầu */
+            202: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content?: never;

@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { API_BASE_URL, REFRESH_PATH } from "@/lib/http/client";
 import { useAuthStore } from "@/lib/http/auth-store";
-import { DEMO_PASSWORD, DEMO_USERS, setRefreshSession, state } from "@/mocks/db";
+import { DEMO_PASSWORD, DEMO_USERS, MOCK_OTP, setRefreshSession, state } from "@/mocks/db";
 import { mockServer } from "@/mocks/node";
 import { renderApp, setupAppHarness } from "@/test/app-harness";
 
@@ -50,6 +50,22 @@ describe("đăng nhập bằng email", () => {
       useAuthStore.getState().clearSession();
     }
   }, 20_000);
+
+  it("tài khoản chưa xác minh email → hiện bước nhập mã thay vì báo lỗi chung", async () => {
+    state.users.set("verify+cho@ventix.test", {
+      id: "u-cho",
+      email: "verify+cho@ventix.test",
+      password: DEMO_PASSWORD,
+      roles: ["USER"],
+      memberships: [],
+      email_verified: false,
+    });
+    renderApp("/login");
+    await fillAndSubmit("verify+cho@ventix.test", DEMO_PASSWORD, /vào cửa/i);
+
+    expect(await screen.findByLabelText("Mã xác minh")).toBeTruthy();
+    expect(useAuthStore.getState().status).not.toBe("authenticated");
+  });
 
   it("Admin có next thì vẫn quay lại đúng trang quản trị đó", async () => {
     const { router } = renderApp("/login?next=%2Fadmin%2Fusers");
@@ -131,6 +147,31 @@ describe("đăng ký", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(useAuthStore.getState().status).toBe("authenticated");
     expect(await screen.findAllByRole("button", { name: "Đăng xuất" })).not.toHaveLength(0);
+  });
+
+  it("đăng ký cần xác minh email → nhập mã → tự đăng nhập → về trang chủ", async () => {
+    const { router } = renderApp("/register");
+    const user = await fillAndSubmit("verify+moi@ventix.test", NEW_PASSWORD, /tạo tài khoản/i);
+
+    const code = await screen.findByLabelText("Mã xác minh");
+    expect(useAuthStore.getState().status).not.toBe("authenticated");
+    await user.type(code, "000000");
+    await user.click(screen.getByRole("button", { name: /xác minh email/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Mã chưa đúng");
+
+    await user.clear(screen.getByLabelText("Mã xác minh"));
+    await user.type(screen.getByLabelText("Mã xác minh"), MOCK_OTP);
+    await user.click(screen.getByRole("button", { name: /xác minh email/i }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(useAuthStore.getState().status).toBe("authenticated");
+  });
+
+  it("mã gửi lại bị khóa trong lúc đếm ngược", async () => {
+    renderApp("/register");
+    await fillAndSubmit("verify+dem@ventix.test", NEW_PASSWORD, /tạo tài khoản/i);
+    const resend = await screen.findByRole("button", { name: /gửi lại mã sau/i });
+    expect((resend as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("mật khẩu ngắn hơn 12 ký tự → báo lỗi, không gọi API", async () => {

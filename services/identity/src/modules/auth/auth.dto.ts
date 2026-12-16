@@ -27,4 +27,8 @@ export class AccessTokenDto {
 export class RegisteredUserDto {
   @ApiProperty({ format: "uuid" }) id!: string;
   @ApiProperty({ example: "son@example.test" }) email!: string;
+  @ApiProperty({
+    description: "true khi phải nhập mã OTP gửi tới email trước khi đăng nhập được",
+  })
+  verification_required!: boolean;
 }

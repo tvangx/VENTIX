@@ -163,6 +163,19 @@ chạy riêng vì cần Docker và image MinIO hạ tầng hiện có.
 trống mật khẩu nằm ở `docs/api/identity/`, cùng hướng dẫn cookie, tenant, Google
 callback và upload. Không cần DB để export OpenAPI.
 
+## Xác minh email khi đăng ký — issue #283
+
+Thay cho xác thực CCCD/KYC (nhóm đã bỏ ở phía người dùng; module `kyc` vẫn còn nhưng tắt mặc định, `KYC_ENABLED=false`).
+
+- Bật bằng `EMAIL_VERIFICATION_REQUIRED=true` (mặc định `false` trong schema; compose dev đặt `true`). Cần SMTP: dùng chung `KYC_SMTP_HOST/PORT/FROM/...` (dev: Mailpit).
+- `POST /v1/auth/register` tạo user ACTIVE chưa xác minh, gửi mã OTP 6 số tới email, trả thêm `verification_required`. Lỗi gửi mail không làm hỏng đăng ký; người dùng bấm gửi lại.
+- `POST /v1/auth/login` trả `403 EMAIL_NOT_VERIFIED` (sau khi mật khẩu đúng) nếu email chưa xác minh, nên chưa có token để mua vé.
+- `POST /v1/auth/email/verify` nhận `{email, code}`: đúng thì ghi `users.email_verified_at`, xóa mã; lỗi: `400 INVALID_CODE`, `400 CODE_EXPIRED`, `429 TOO_MANY_ATTEMPTS`. Gọi lại khi đã xác minh vẫn 200.
+- `POST /v1/auth/email/resend` nhận `{email}`, luôn trả `202` (không lộ email đã đăng ký); có cooldown và giới hạn gửi theo giờ.
+- Mã lưu băm SHA-256 gắn user id trong bảng `email_verifications` (PostgreSQL, không dùng Redis), hết hạn `EMAIL_OTP_TTL_SECONDS` (600), cooldown `EMAIL_OTP_COOLDOWN_SECONDS` (60), tối đa `EMAIL_OTP_MAX_ATTEMPTS` (5) lần nhập và `EMAIL_OTP_MAX_SENDS_PER_HOUR` (5) lần gửi mỗi giờ.
+- Đăng nhập Google đặt `email_verified_at` ngay. Migration `20261216100000_email_verification` coi mọi tài khoản đang có là đã xác minh. `make seed`/`seed-demo`/`seed-roles` tạo tài khoản đã xác minh.
+- Test: `test/integration/email-verification.int-spec.ts` (PostgreSQL + Mailpit thật).
+
 ## KYC qua email — S-305
 
 Bật `KYC_ENABLED=true` và cấu hình `KYC_REDIS_URL`, `KYC_ENCRYPTION_KEYS` (JSON key ring base64 32 byte), `KYC_ACTIVE_KEY_ID`, `KYC_HMAC_PEPPER` (khóa 32 byte riêng), cùng SMTP theo `.env.example`. Mặc định KYC tắt, các endpoint KYC trả 503 nếu chưa cấu hình. Production yêu cầu SMTP TLS bằng `KYC_SMTP_SECURE=true` hoặc STARTTLS bắt buộc qua `KYC_SMTP_REQUIRE_TLS=true`.

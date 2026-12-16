@@ -33,6 +33,12 @@ export const envSchema = z
     LOG_FILE_MAX_FILES: z.coerce.number().int().min(1).max(10).default(3),
     DATABASE_URL: z.string().url(),
     KYC_ENABLED: z.enum(["true", "false"]).default("false"),
+    /** Bắt xác minh email (OTP) sau khi đăng ký; dùng chung cấu hình SMTP KYC_SMTP_* (issue #283). */
+    EMAIL_VERIFICATION_REQUIRED: z.enum(["true", "false"]).default("false"),
+    EMAIL_OTP_TTL_SECONDS: z.coerce.number().int().min(60).max(1800).default(600),
+    EMAIL_OTP_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(600).default(60),
+    EMAIL_OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+    EMAIL_OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).max(20).default(5),
     IDENTITY_OUTBOX_ENABLED: z.enum(["true", "false"]).default("false"),
     KAFKA_BROKERS: z
       .string()
@@ -115,6 +121,12 @@ export const envSchema = z
           message: "Production OTP delivery requires TLS",
         });
     }
+    if (env.EMAIL_VERIFICATION_REQUIRED === "true" && (!env.KYC_SMTP_HOST || !env.KYC_SMTP_FROM))
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["KYC_SMTP_HOST"],
+        message: "Email verification requires SMTP host and sender",
+      });
     if (Boolean(env.KYC_SMTP_USER) !== Boolean(env.KYC_SMTP_PASSWORD))
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

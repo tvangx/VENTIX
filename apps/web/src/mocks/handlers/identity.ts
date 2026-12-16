@@ -86,10 +86,14 @@ export const identityHandlers = [
         "Email không hợp lệ hoặc mật khẩu ngoài 12–128 ký tự",
       );
     }
-    const idem = idempotent<{ id: string; email: string }>("identity:register", key, {
-      email,
-      password,
-    });
+    const idem = idempotent<{ id: string; email: string; verification_required: boolean }>(
+      "identity:register",
+      key,
+      {
+        email,
+        password,
+      },
+    );
     if (idem.conflict) {
       return problem(409, "IDEMPOTENCY_KEY_REUSED", "Idempotency-Key đã dùng cho nội dung khác");
     }
@@ -99,10 +103,19 @@ export const identityHandlers = [
     if (state.users.has(email)) {
       return problem(409, "EMAIL_EXISTS", "Email đã được sử dụng");
     }
-    const user = { id: mockId("00000000"), email, password, roles: ["USER"], memberships: [] };
+    // Mock: email bắt đầu bằng "verify+" mô phỏng tài khoản phải xác minh email (mã MOCK_OTP).
+    const needsVerification = email.startsWith("verify+");
+    const user: MockUser = {
+      id: mockId("00000000"),
+      email,
+      password,
+      roles: ["USER"],
+      memberships: [],
+      ...(needsVerification ? { email_verified: false } : {}),
+    };
     state.users.set(email, user);
     savePersistedUsers();
-    const created = { id: user.id, email };
+    const created = { id: user.id, email, verification_required: needsVerification };
     idem.save(created);
     return HttpResponse.json(created, { status: 201 });
   }),
@@ -154,6 +167,23 @@ export const identityHandlers = [
     return HttpResponse.json({ verified: true, kycHash: "mock-hash" });
   }),
 
+  api.post("/v1/auth/email/verify", async ({ request }) => {
+    const body = await request.json();
+    const user = state.users.get(
+      String(body?.email ?? "")
+        .trim()
+        .toLowerCase(),
+    );
+    if (!user || body?.code !== MOCK_OTP) {
+      return problem(400, "INVALID_CODE", "Mã xác minh không đúng");
+    }
+    delete user.email_verified;
+    savePersistedUsers();
+    return HttpResponse.json({ verified: true });
+  }),
+
+  api.post("/v1/auth/email/resend", () => new HttpResponse(null, { status: 202 })),
+
   api.post("/v1/auth/login", async ({ request }) => {
     const body = await request.json();
     const user = state.users.get(
@@ -166,6 +196,9 @@ export const identityHandlers = [
     }
     if (user.status === "LOCKED") {
       return problem(403, "USER_LOCKED", "Tài khoản đã bị khóa");
+    }
+    if (user.email_verified === false) {
+      return problem(403, "EMAIL_NOT_VERIFIED", "Email chưa được xác minh");
     }
     user.last_login_at = new Date().toISOString();
     setRefreshSession(user.id);

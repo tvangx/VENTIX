@@ -34,6 +34,9 @@ import { AdminUsersRepository } from "./modules/admin-users/admin-users.reposito
 import { AdminUsersService } from "./modules/admin-users/admin-users.service";
 import { StaffController } from "./modules/staff/staff.controller";
 import { StaffService } from "./modules/staff/staff.service";
+import { EmailVerificationController } from "./modules/email-verification/email-verification.controller";
+import { EmailVerificationMailer } from "./modules/email-verification/email-verification.mailer";
+import { EmailVerificationService } from "./modules/email-verification/email-verification.service";
 import { KycController, InternalKycController } from "./modules/kyc/kyc.controller";
 import { KycService } from "./modules/kyc/kyc.service";
 import { KycRepository } from "./modules/kyc/kyc.repository";
@@ -63,6 +66,7 @@ export class AppModule implements NestModule {
         AuthController,
         JwksController,
         GoogleController,
+        EmailVerificationController,
         AccessController,
         TenantContextController,
         OrganizersController,
@@ -81,6 +85,8 @@ export class AppModule implements NestModule {
         AuthRepository,
         AuthService,
         IdempotencyService,
+        EmailVerificationService,
+        EmailVerificationMailer,
         GoogleProvider,
         GoogleRepository,
         GoogleService,

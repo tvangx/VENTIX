@@ -67,6 +67,11 @@ services:
       DATABASE_URL: postgresql://identity_user:${DB_PASSWORD_IDENTITY:-identity_dev}@postgres:5432/identity_db
       WEB_ORIGIN: http://localhost:5173
       KYC_ENABLED: "false"
+      # Xác minh email khi đăng ký (issue #283): OTP gửi qua Mailpit (UI http://localhost:8025 hoặc 8026).
+      EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-true}
+      KYC_SMTP_HOST: mailpit
+      KYC_SMTP_PORT: 1025
+      KYC_SMTP_FROM: no-reply@ventix.local
       IDENTITY_OUTBOX_ENABLED: "true"
       MINIO_ENDPOINT: http://minio:9000
       MINIO_PUBLIC_ENDPOINT: http://localhost:9000

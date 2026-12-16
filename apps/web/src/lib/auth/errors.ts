@@ -8,6 +8,11 @@ const MESSAGES: Record<string, string> = {
   IDEMPOTENCY_KEY_REUSED: "Yêu cầu bị trùng. Hãy gửi lại.",
   INVALID_REFRESH_TOKEN: "Phiên đăng nhập đã hết. Hãy đăng nhập lại.",
   ORIGIN_FORBIDDEN: "Trang này không được phép đăng nhập vào hệ thống.",
+  EMAIL_NOT_VERIFIED: "Email chưa được xác minh. Hãy nhập mã đã gửi tới email của bạn.",
+  INVALID_CODE: "Mã chưa đúng. Kiểm tra lại mã 6 số trong email.",
+  CODE_EXPIRED: "Mã đã hết hạn. Bấm “Gửi lại mã” để nhận mã mới.",
+  TOO_MANY_ATTEMPTS: "Bạn nhập sai quá nhiều lần. Bấm “Gửi lại mã” để nhận mã mới.",
+  OTP_DELIVERY_UNAVAILABLE: "Chưa gửi được email lúc này. Thử lại sau ít phút.",
   USER_LOCKED: "Tài khoản đã bị khóa. Liên hệ ban quản trị để được hỗ trợ.",
 };
 

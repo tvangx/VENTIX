@@ -22,6 +22,7 @@ model User {
   refreshTokens      RefreshToken[]
   userRoles          UserRole[]
   kycProfile         KycProfile?
+  emailVerification  EmailVerification?
   organizers         Organizer[]        @relation("OrganizerOwner")
   approvedOrganizers Organizer[]        @relation("OrganizerApprover")
   googleStates       GoogleOauthState[]
@@ -180,4 +181,20 @@ model GoogleOauthState {
 
   @@index([expiresAt])
   @@map("google_oauth_states")
+}
+
+/// Mã OTP xác minh email khi đăng ký (issue #283). Chỉ lưu băm; xóa khi xác minh xong.
+model EmailVerification {
+  userId          String   @id @map("user_id") @db.Uuid
+  codeHash        String   @map("code_hash") @db.VarChar(64)
+  expiresAt       DateTime @map("expires_at") @db.Timestamptz(6)
+  attempts        Int      @default(0)
+  lastSentAt      DateTime @map("last_sent_at") @db.Timestamptz(6)
+  windowStartedAt DateTime @map("window_started_at") @db.Timestamptz(6)
+  sendsInWindow   Int      @default(1) @map("sends_in_window")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_verifications")
 }
