@@ -15,9 +15,10 @@ const queryClient = new QueryClient({
   },
 });
 
-// App Android đã có sẵn các file trong máy nên không cần service worker.
+// Service worker do Workbox sinh lúc build (vite.config.ts). App Android đã có sẵn các file trong máy
+// nên không cần.
 if (import.meta.env.PROD && import.meta.env.BASE_URL === "/staff/")
-  void navigator.serviceWorker?.register("/staff/sw.js");
+  void navigator.serviceWorker?.register("/staff/sw.js", { scope: "/staff/" });
 
 // Đang chọn "theo hệ thống" thì đổi theo khi hệ điều hành chuyển sáng/tối.
 const { syncSystem } = useThemeStore.getState();

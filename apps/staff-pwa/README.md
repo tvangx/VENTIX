@@ -39,3 +39,10 @@ Mở "Đơn merch mẫu" dưới khung camera, bấm một đơn, xem các món 
 
 `src/mocks/` chỉ được nạp khi `VITE_API_MOCKING=true` (`.env.mock`, `.env.android-mock`); bản PWA thật
 không chứa mã này.
+
+## Bản web (chỉ để phát triển)
+
+`pnpm --filter @ticketing/staff-pwa build` tạo bản web ở `dist/`, chạy dưới `/staff/`. Service worker do Workbox
+sinh lúc build (`vite-plugin-pwa`, chế độ `generateSW`, cấu hình trong `vite.config.ts`): lưu sẵn giao diện và font
+để mở được khi mất mạng, không lưu phản hồi API. Bản mới chỉ chạy sau khi đóng hết cửa sổ app. Bản Android không
+có service worker. `pnpm dev` không bật service worker; muốn thử thì `build` rồi `preview`.

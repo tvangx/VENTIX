@@ -24,10 +24,6 @@ export default tseslint.config(
     },
   },
   {
-    files: ["public/sw.js"],
-    languageOptions: { globals: globals.serviceworker },
-  },
-  {
     files: ["vite.config.ts", "scripts/*.mjs"],
     languageOptions: { globals: globals.node },
   },
