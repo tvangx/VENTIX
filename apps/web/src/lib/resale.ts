@@ -105,7 +105,12 @@ export function usePurchaseListing() {
         path: { listingId },
         headers: { "Idempotency-Key": crypto.randomUUID() },
       }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["listings"] }),
+    // Không trả Promise: mutation chờ giá trị trả về của onSettled, mà lượt tải lại sàn làm thẻ vé
+    // vừa mua biến mất (tin đã có đơn giữ chỗ nên bị ẩn). Thẻ bị gỡ trước khi mutation chốt thì callback
+    // `onSuccess` của lần gọi mutate (chuyển sang trang đơn) không bao giờ chạy và người mua bị bỏ lại ở sàn.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["listings"] });
+    },
   });
 }
 

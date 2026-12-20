@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { API_BASE_URL } from "@/lib/http/client";
 import { useAuthStore } from "@/lib/http/auth-store";
@@ -140,6 +140,29 @@ it("mua lại vé: giữ vé, thanh toán, tiền giữ trung gian rồi vé san
     "/tickets",
   );
 }, 20_000);
+
+it("mua lại vé: vẫn chuyển sang trang đơn khi tin đã biến mất khỏi sàn trước lúc các lượt tải lại xong", async () => {
+  const user = userEvent.setup();
+  await listFirstTicket(user);
+
+  // Server thật trả danh sách sàn nhanh hơn "tin của tôi": thẻ vé bị gỡ khi lượt tải lại còn chạy dở.
+  mockServer.use(
+    http.get(`*${API_BASE_URL}/resale/v1/listings/me`, async () => {
+      await delay(600);
+      return HttpResponse.json({ items: [], next_cursor: null });
+    }),
+  );
+
+  signIn(DEMO_USERS.staff.id);
+  const { router } = renderApp("/resale");
+  const market = await screen.findByRole("list", { name: "Vé đang bán" });
+  await user.click(within(market).getByRole("button", { name: /^Mua vé/ }));
+  await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/resale\/orders\//), {
+    timeout: 4000,
+  });
+  expect(state.resaleOrders.size).toBe(1);
+  await screen.findByRole("button", { name: /^Thanh toán/ });
+});
 
 it("vé đang có người giữ thanh toán thì ẩn khỏi sàn; không mua được vé của chính mình", async () => {
   const user = userEvent.setup();
