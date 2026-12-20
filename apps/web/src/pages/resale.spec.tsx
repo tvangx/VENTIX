@@ -67,6 +67,27 @@ it("đăng bán trong giá trần, người khác thấy trên sàn, hủy thì 
   expect(state.tickets[0]?.status).toBe("ACTIVE");
 }, 15_000);
 
+it("chọn vé muốn bán: tên sự kiện cắt được, vị trí giữ nguyên để phân biệt vé", async () => {
+  const seat_ids = [seatsOf(KICH)[1]?.id ?? ""];
+  const order = { event_id: KICH, user_id: DEMO_USERS.user.id, seat_ids, ga_items: [] };
+  issueTickets(order as unknown as MockOrder);
+  const user = userEvent.setup();
+  signIn(DEMO_USERS.user.id);
+  renderApp("/resale");
+  const picker = await screen.findByRole("combobox", { name: "Vé muốn bán" });
+  await waitFor(() => expect(picker.textContent).toMatch(/ · .+ · /));
+  const before = picker.textContent;
+  await user.click(picker);
+  const options = screen.getAllByRole("option");
+  expect(options).toHaveLength(2);
+  expect(options[0]?.textContent).not.toBe(options[1]?.textContent);
+  await user.click(options[1] as HTMLElement);
+  expect(picker.textContent).toBe(options[1]?.textContent);
+  expect(picker.textContent).not.toBe(before);
+  const title = seedEvents.find((e) => e.id === KICH)?.title ?? "";
+  expect(within(picker).getByTitle(title).className).toContain("truncate");
+});
+
 it("server đang xử lý thì gửi lại đúng khóa cũ", async () => {
   const keys: (string | null)[] = [];
   mockServer.use(

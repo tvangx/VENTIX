@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -7,8 +7,11 @@ import { cn } from "@/lib/utils";
 
 export interface DropdownOption<T extends string> {
   value: T;
-  label: string;
+  /** Chuỗi thì tự cắt "…" và có tooltip; phần tử thì tự lo việc cắt. */
+  label: ReactNode;
 }
+
+const tooltip = (label: ReactNode) => (typeof label === "string" ? label : undefined);
 
 export function Dropdown<T extends string>({
   value,
@@ -16,12 +19,16 @@ export function Dropdown<T extends string>({
   onChange,
   labelledBy,
   className,
+  buttonClassName,
+  listClassName,
 }: {
   value: T;
   options: readonly DropdownOption<T>[];
   onChange: (value: T) => void;
   labelledBy: string;
   className?: string;
+  buttonClassName?: string;
+  listClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const selected = Math.max(
@@ -40,6 +47,12 @@ export function Dropdown<T extends string>({
     document.addEventListener("pointerdown", onPointer);
     return () => document.removeEventListener("pointerdown", onPointer);
   }, [open]);
+
+  // Danh sách dài đi bằng phím: mục đang chọn luôn nằm trong khung cuộn.
+  useEffect(() => {
+    if (open)
+      document.getElementById(`${id}-opt-${active}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, active, id]);
 
   const choose = (index: number) => {
     const option = options[index];
@@ -81,11 +94,12 @@ export function Dropdown<T extends string>({
         onKeyDown={onKeyDown}
         className={cn(
           "inline-flex h-11 w-full max-w-[20rem] min-w-[11.25rem] cursor-pointer items-center justify-between gap-3 rounded-full border-2 border-foreground/20 bg-card px-4 text-[0.9375rem] font-semibold text-card-foreground outline-none transition-colors hover:border-emphasis focus-visible:ring-4 focus-visible:ring-ring",
+          buttonClassName,
           open && "border-emphasis",
         )}
       >
         {/* Tên dài: cắt bằng "…", tên đầy đủ hiện khi rê chuột. */}
-        <span className="min-w-0 truncate" title={options[selected]?.label}>
+        <span className="min-w-0 truncate" title={tooltip(options[selected]?.label)}>
           {options[selected]?.label}
         </span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
@@ -95,7 +109,10 @@ export function Dropdown<T extends string>({
         role="listbox"
         aria-labelledby={labelledBy}
         hidden={!open}
-        className="absolute top-full right-0 z-30 mt-2 max-h-80 w-max max-w-[min(24rem,90vw)] min-w-full overflow-y-auto animate-[pop-in_140ms_ease-out] list-none rounded-[1.125rem] border-2 border-foreground/10 bg-card p-1.5 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none"
+        className={cn(
+          "absolute top-full right-0 z-30 mt-2 max-h-80 w-max max-w-[min(24rem,90vw)] min-w-full overflow-y-auto animate-[pop-in_140ms_ease-out] list-none rounded-[1.125rem] border-2 border-foreground/10 bg-card p-1.5 text-card-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.45)] motion-reduce:animate-none",
+          listClassName,
+        )}
       >
         {options.map((option, i) => (
           <li
@@ -110,7 +127,7 @@ export function Dropdown<T extends string>({
               i === active ? "bg-accent text-accent-foreground" : "",
             )}
           >
-            <span className="min-w-0 truncate" title={option.label}>
+            <span className="min-w-0 truncate" title={tooltip(option.label)}>
               {option.label}
             </span>
             <Check
