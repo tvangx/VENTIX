@@ -233,15 +233,12 @@ function TicketStack({
       aria-label={count > 1 ? `Vé ${current + 1} trên ${count}` : "Vé"}
       className="flex flex-col gap-6"
     >
-      <SlideTrack current={current} onChange={setIndex}>
+      {/* Khung trượt cắt phần tràn: chừa lề để nhãn "n vé" và lớp giấy nghiêng phía sau không bị mất. */}
+      <SlideTrack current={current} onChange={setIndex} viewportClassName="-m-6">
         {bundle.tickets.map((item) => (
-          <TicketPass
-            key={item.id}
-            ticket={item}
-            event={event}
-            canResell={canResell}
-            count={count}
-          />
+          <div key={item.id} className="p-6">
+            <TicketPass ticket={item} event={event} canResell={canResell} count={count} />
+          </div>
         ))}
       </SlideTrack>
       {count > 1 ? (
