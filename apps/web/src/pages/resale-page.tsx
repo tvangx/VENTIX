@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useQueries } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { DraftNotice } from "@/components/ui/draft-notice";
+import { Dropdown } from "@/components/ui/dropdown";
 import { MoneyField } from "@/components/ui/form-fields";
 import { PagedList } from "@/components/ui/paged-list";
 import { Pager, usePages } from "@/components/ui/pager";
@@ -191,7 +192,7 @@ function ListingCard({
 
 function SellForm() {
   const [params] = useSearchParams();
-  const selectId = useId();
+  const labelId = useId();
   const now = useNow(60_000);
   const tickets = useTickets();
   const sell = useSellTicket();
@@ -221,7 +222,7 @@ function SellForm() {
     sell.run({ ticket_id: ticket.id, ask_price_vnd: amount }, draft.clear);
   };
   return (
-    <section className="flex flex-col gap-5 bg-card p-6 text-card-foreground rounded-[1.125rem]">
+    <section className="flex min-w-0 flex-col gap-5 bg-card p-6 text-card-foreground rounded-[1.125rem]">
       <h2 className="m-0 text-4xl leading-none font-extrabold tracking-[-0.04em]">
         Bán <span className="font-serif font-medium text-emphasis italic">vé của bạn</span>
       </h2>
@@ -236,22 +237,23 @@ function SellForm() {
       ) : (
         <form noValidate className="flex flex-col gap-5" onSubmit={submit}>
           <div className="flex flex-col gap-2">
-            <label htmlFor={selectId} className="text-[0.9375rem] font-semibold">
+            <span id={labelId} className="text-[0.9375rem] font-semibold">
               Vé muốn bán
-            </label>
-            <select
-              id={selectId}
+            </span>
+            <Dropdown
+              labelledBy={labelId}
               value={ticket.id}
-              onChange={(event) => {
-                setPicked(event.target.value);
+              options={sellable.map((item) => ({
+                value: item.id,
+                label: <TicketLabel ticket={item} event={eventOf(item)} />,
+              }))}
+              onChange={(id) => {
+                setPicked(id);
                 setPriceError(undefined);
               }}
-              className="h-14 w-full rounded-[0.875rem] border-0 border-b-4 border-input bg-field px-3 text-[1.0625rem] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
-            >
-              {sellable.map((item) => (
-                <TicketOption key={item.id} ticket={item} event={eventOf(item)} />
-              ))}
-            </select>
+              buttonClassName="h-14 max-w-none min-w-0 rounded-[0.875rem] border-0 border-b-4 border-input bg-field px-3 text-[1.0625rem] font-normal text-foreground"
+              listClassName="w-full max-w-none"
+            />
           </div>
           <DraftNotice drafts={[draft]} />
           <MoneyField
@@ -280,12 +282,17 @@ function SellForm() {
   );
 }
 
-function TicketOption({ ticket, event }: { ticket: Ticket; event: CatalogDetail | undefined }) {
+/** Chỉ tên sự kiện bị cắt "…": vị trí phải còn nguyên để phân biệt các vé cùng sự kiện. */
+function TicketLabel({ ticket, event }: { ticket: Ticket; event: CatalogDetail | undefined }) {
   const { label } = usePlace(ticket, event);
+  const title = event?.title ?? "Vé sự kiện";
   return (
-    <option value={ticket.id}>
-      {[event?.title ?? "Vé sự kiện", label].filter(Boolean).join(" · ")}
-    </option>
+    <span className="flex min-w-0">
+      <span className="truncate" title={title}>
+        {title}
+      </span>
+      {label ? <span className="shrink-0 whitespace-pre">{` · ${label}`}</span> : null}
+    </span>
   );
 }
 
