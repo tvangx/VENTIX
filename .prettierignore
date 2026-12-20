@@ -7,5 +7,6 @@ pnpm-lock.yaml
 docs/architecture
 packages/nft-contracts/artifacts
 packages/nft-contracts/cache
-# Project Android do Capacitor sinh ra.
+# Project Android và iOS do Capacitor sinh ra.
 apps/staff-pwa/android
+apps/staff-pwa/ios

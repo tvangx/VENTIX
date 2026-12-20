@@ -6,7 +6,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 
 // Cấu hình riêng cho app React (ESM, trình duyệt); cấu hình gốc của repo dành cho service Node.
 export default tseslint.config(
-  { ignores: ["dist/**", "node_modules/**", "coverage/**", ".turbo/**", "android/**"] },
+  { ignores: ["dist/**", "node_modules/**", "coverage/**", ".turbo/**", "android/**", "ios/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

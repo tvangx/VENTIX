@@ -12,6 +12,7 @@
     "android:mock": "pnpm typecheck && vite build --mode android-mock && cap sync android",
     "android:run": "pnpm android:mock && node scripts/android.mjs run",
     "android:apk": "pnpm android:mock && node scripts/android.mjs apk",
+    "ios:mock": "pnpm typecheck && vite build --mode ios-mock && cap sync ios",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "test": "vitest run"
@@ -20,6 +21,7 @@
     "@capacitor/android": "7.6.11",
     "@capacitor/app": "7",
     "@capacitor/core": "7.6.11",
+    "@capacitor/ios": "7.6.11",
     "@tanstack/react-query": "^5.104.5",
     "lucide-react": "^1.61.0",
     "react": "^18.3.1",
