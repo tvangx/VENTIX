@@ -1,7 +1,26 @@
 # App nhân viên (`@ticketing/staff-pwa`)
 
 App Android và iOS cho nhân viên cổng và quầy merch (Capacitor 7, thư mục `android/` và `ios/`). Web không còn phục vụ bản `/staff/`.
-App hiện chỉ có bản **dữ liệu mock**; chưa nối backend thật.
+App Android và iOS hiện chỉ có bản **dữ liệu mock**. Bản web (chỉ để phát triển) chạy được với cả mock và backend thật.
+
+## Quét vé thật trên máy tính
+
+Cần `make up` đang chạy (Kong ở `localhost:8000`).
+
+```bash
+pnpm --filter @ticketing/staff-pwa assign-gate buyer@ventix.local   # gán vé của khách này vào cổng
+pnpm --filter @ticketing/staff-pwa dev:real                         # http://localhost:5175/staff/
+```
+
+1. Mở http://localhost:5175/staff/ ở **cửa sổ ẩn danh**, đăng nhập `staff@ventix.local`, đặt PIN, chọn **Soát vé** rồi chọn cổng.
+   Cookie đăng nhập dùng chung cho mọi cổng của `localhost`, nên mở cùng cửa sổ với web (5173) thì hai bên đăng xuất lẫn nhau.
+2. Ở web, khách mở "Vé của tôi". Đưa mã QR vào webcam; máy không có camera thì chụp màn hình mã QR rồi dán (Ctrl+V)
+   vào màn quét. Mã đổi sau mỗi 30 giây nên cần quét ngay.
+
+Vé mới mua chưa thuộc cổng nào nên quét sẽ báo "Vé không thuộc cổng này": chạy lại `assign-gate` sau mỗi lần mua. Web
+chưa có màn quản lý cổng. Mật khẩu và tài khoản khác: xem đầu file `scripts/assign-gate.mjs`.
+
+Proxy `/api` chỉ có ở dev server. Cổng 5174 (container `staff-pwa` của `make up`) vẫn chạy dữ liệu mock.
 
 ## Chạy app Android với dữ liệu mock
 
