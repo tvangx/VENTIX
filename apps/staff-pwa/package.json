@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite",
     "dev:mock": "vite --mode mock",
+    "dev:real": "vite --port 5175",
+    "assign-gate": "node --env-file=../../.env scripts/assign-gate.mjs",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "android:mock": "pnpm typecheck && vite build --mode android-mock && cap sync android",
