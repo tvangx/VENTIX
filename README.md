@@ -64,11 +64,11 @@ Mở **http://localhost:5173**. Mật khẩu: tài khoản ADMIN dùng `ADMIN_PA
 | ------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------- |
 | ADMIN               | giá trị `ADMIN_EMAIL`            | duyệt sự kiện và ban tổ chức, người dùng, tài chính, quyết toán, đối soát, resale, kho tri thức AI |
 | ORGANIZER           | `organizer@ventix.local`         | 9 sự kiện (đã kết thúc, sắp diễn ra, nháp, bị từ chối), merch, doanh thu, quyết toán               |
-| STAFF               | `staff@ventix.local`             | soát vé tại **http://localhost:5173/staff/** (có dấu `/` cuối)                                     |
+| STAFF               | `staff@ventix.local`             | chưa đăng nhập được vào app soát vé (xem ghi chú **Staff PWA** bên dưới)                           |
 | USER                | `buyer@ventix.local`             | đơn hàng, vé đã dùng và sắp tới, vé được hoàn tiền, resale, thông báo, gợi ý AI                    |
 | ORGANIZER chờ duyệt | `organizer-pending@ventix.local` | hồ sơ đang chờ ADMIN duyệt                                                                         |
 
-Thử quét vé ở sự kiện đang diễn ra: dùng `thanhhuong.tran.bienxanh@ventix.local` hoặc `quanghuy.nguyen.techhub@ventix.local` (STAFF). Email nhận được trong quá trình thử xem ở Mailpit: http://localhost:8025.
+Sự kiện đang diễn ra có sẵn dữ liệu soát vé cho hai tài khoản STAFF `thanhhuong.tran.bienxanh@ventix.local` và `quanghuy.nguyen.techhub@ventix.local`, dùng qua API ticket (app soát vé chưa nối backend thật). Email nhận được trong quá trình thử xem ở Mailpit: http://localhost:8025.
 
 ### Tắt, bật lại, làm sạch
 
@@ -111,7 +111,7 @@ Windows: khuyến nghị **WSL2** (Docker Desktop bật WSL integration). Git Ba
 
 Cổng ứng dụng: identity **3001**, event **3002**, booking **3003**, payment **3004**, ticket **3005**, resale **3006**, merch **3007**, notification **3008**, finance **3009**, ai **3010**; PostgreSQL riêng cho ai (pgvector) **5433**; web **5173**.
 
-**Staff PWA:** đăng nhập chỉ hoạt động ở **http://localhost:5173/staff/** (có dấu `/` cuối). Identity chỉ nhận đăng nhập từ origin của web nên staff PWA chạy cùng origin; cổng 5174 là cổng nội bộ Vite mà web chuyển tiếp tới. `http://localhost:5173/staff` (thiếu `/`) rơi vào trang NotFound.
+**Staff PWA:** app soát vé hiện chỉ có bản **dữ liệu mock**, chưa nối backend thật (xem `apps/staff-pwa/README.md`). Web (5173) không còn phục vụ `/staff/`. Mở **http://localhost:5174/staff/** (có dấu `/` cuối) và đăng nhập `cong1@demo.vn` / `ventix-demo-2026`; các tài khoản STAFF thật như `staff@ventix.local` chưa dùng được ở app này. Container `staff-pwa` bật mock bằng `VITE_API_MOCKING=true` trong `docker-compose.dev-apps.yml`.
 
 **Giới hạn tốc độ dev:** Kong dev cho identity 600 lần/phút/IP (demo/prod 120). Nếu vẫn gặp 429 khi seed hàng loạt, gọi trực tiếp cổng service (`localhost:3001`) thay vì qua Kong.
 
