@@ -3,9 +3,17 @@ name: staff-ios
 # Dựng file .ipa CHƯA KÝ của app Soát vé (bản dữ liệu mock) trên máy macOS của GitHub, để người không có
 # máy Mac cài lên iPhone từ Windows bằng Sideloadly (ký lại bằng Apple ID cá nhân).
 # Chạy tay: tab Actions → staff-ios → Run workflow, rồi tải artifact VentixStaff-unsigned-ipa.
+# Chạy tay chỉ có khi file này đã nằm trên nhánh mặc định; riêng PR đổi project iOS hoặc chính file này
+# thì workflow tự chạy để biết sớm bản dựng có hỏng không (artifact tải ở trang của lần chạy).
 # Hướng dẫn cài: apps/staff-pwa/README.md, mục "Cài lên iPhone từ Windows".
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/staff-ios.yml
+      - apps/staff-pwa/ios/**
+      - apps/staff-pwa/capacitor.config.json
+      - apps/staff-pwa/package.json
 
 concurrency:
   group: staff-ios-${{ github.ref }}

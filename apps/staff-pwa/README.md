@@ -27,7 +27,8 @@ Build iOS cần macOS và Xcode, nên máy Windows nhờ GitHub dựng giúp r�
 chưa ký số, chạy được trên iPhone iOS 14 trở lên.
 
 1. Dựng file `.ipa`: trên GitHub mở tab **Actions** → workflow **staff-ios** → **Run workflow**, chọn nhánh. Khoảng
-   10 đến 20 phút sau tải artifact **VentixStaff-unsigned-ipa**, giải nén ra `VentixStaff-unsigned.ipa`.
+   10 đến 20 phút sau tải artifact **VentixStaff-unsigned-ipa**, giải nén ra `VentixStaff-unsigned.ipa`. PR nào đổi
+   project iOS cũng tự chạy workflow này, lấy artifact ở trang của lần chạy.
 2. Cài [iTunes và iCloud bản của Apple](https://sideloadly.io) (không dùng bản Microsoft Store), cài
    [Sideloadly](https://sideloadly.io), cắm iPhone bằng cáp và bấm "Tin cậy máy tính này".
 3. Trong Sideloadly kéo file `.ipa` vào, nhập Apple ID cá nhân (miễn phí là đủ) rồi bấm **Start**.
