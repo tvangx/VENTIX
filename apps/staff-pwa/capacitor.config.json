@@ -1,9 +1,12 @@
 {
   "appId": "vn.ventix.staff",
   "appName": "VENTIX Soát vé",
-  "webDir": "dist/android",
+  "webDir": "dist/native",
   "backgroundColor": "#1c1c20",
   "android": {
     "adjustMarginsForEdgeToEdge": "force"
+  },
+  "ios": {
+    "contentInset": "always"
   }
 }
