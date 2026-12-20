@@ -1,0 +1,52 @@
+name: staff-ios
+
+# Dựng file .ipa CHƯA KÝ của app Soát vé (bản dữ liệu mock) trên máy macOS của GitHub, để người không có
+# máy Mac cài lên iPhone từ Windows bằng Sideloadly (ký lại bằng Apple ID cá nhân).
+# Chạy tay: tab Actions → staff-ios → Run workflow, rồi tải artifact VentixStaff-unsigned-ipa.
+# Hướng dẫn cài: apps/staff-pwa/README.md, mục "Cài lên iPhone từ Windows".
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: staff-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # đọc phiên bản từ "packageManager" trong package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Kiểm kiểu, build web ra dist/native rồi `cap sync ios` (chạy pod install, tạo Pods cho Xcode).
+      - run: pnpm --filter @ticketing/staff-pwa ios:mock
+      - name: Build .app không ký
+        working-directory: apps/staff-pwa/ios/App
+        run: |
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+      - name: Đóng gói .ipa
+        working-directory: apps/staff-pwa/ios/App
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry VentixStaff-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VentixStaff-unsigned-ipa
+          path: apps/staff-pwa/ios/App/VentixStaff-unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error
