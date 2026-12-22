@@ -182,6 +182,13 @@ writeFileSync(
     "JWT_PRIVATE_KEY_PEM=synthetic-not-a-key",
     "TICKET_ACTIVE_KEY_ID=test",
     "TICKET_ENCRYPTION_KEYS={}",
+    "FINANCE_BANK_ACTIVE_KEY_ID=bank-v1",
+    'FINANCE_BANK_ENCRYPTION_KEYS={"bank-v1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}',
+    "SMTP_HOST=smtp.invalid",
+    "SMTP_PORT=587",
+    "SMTP_USER=synthetic-smtp-user",
+    "SMTP_PASSWORD=synthetic-smtp-password",
+    "SMTP_FROM=VENTIX <no-reply@example.invalid>",
     "VNPAY_TMN_CODE=TEST404X",
     "VNPAY_HASH_SECRET=synthetic-not-a-secret",
   ].join("\n"),
@@ -217,12 +224,12 @@ const before = JSON.parse(base.stdout);
 const appOnly = JSON.parse(baseWithAppOverlay.stdout);
 const after = JSON.parse(merged.stdout);
 for (const name of Object.keys(before.services)) {
-  if (!["identity", "event", "booking", "payment", "ticket"].includes(name)) {
+  if (!["identity", "event", "booking", "payment", "ticket", "ai"].includes(name)) {
     assert.deepEqual(appOnly.services[name], before.services[name], name);
     checks++;
   }
 }
-for (const name of ["identity", "event", "booking", "payment", "ticket"]) {
+for (const name of ["identity", "event", "booking", "payment", "ticket", "ai"]) {
   const service = appOnly.services[name];
   check(
     service.environment.OTEL_EXPORTER_OTLP_ENDPOINT === "http://alloy:4318",

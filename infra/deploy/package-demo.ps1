@@ -20,7 +20,7 @@ function Invoke-Docker([string[]]$Arguments) {
   if ($dockerCode -ne 0) { throw "Docker command failed" }
 }
 $images = @()
-foreach ($service in @("identity", "event", "booking", "payment", "ticket", "merch", "notification", "resale", "finance", "web")) {
+foreach ($service in @("identity", "event", "booking", "payment", "ticket", "merch", "notification", "resale", "finance", "ai", "web")) {
   $image = "ticketing-demo/${service}:$Release"
   $existingImage = & docker image ls -q $image
   if ($LASTEXITCODE -ne 0) { throw "Cannot inspect image inventory" }
@@ -33,7 +33,7 @@ foreach ($service in @("identity", "event", "booking", "payment", "ticket", "mer
 $files = @(
   "infra/compose/docker-compose.prod.yml", "infra/compose/docker-compose.tunnel.yml", "infra/compose/docker-compose.apps.yml", "infra/compose/docker-compose.apps-observability.yml",
   "infra/kong/kong.prod.yml", "infra/kong/kong.demo.yml", "infra/kafka/create-topics.sh",
-  "infra/postgres/prod-init/01-create-databases.sh", "infra/deploy/demo.sh", "infra/deploy/demo.env.example",
+  "infra/postgres/prod-init/01-create-databases.sh", "infra/postgres/ai-init/02-enable-vector.sh", "infra/deploy/demo.sh", "infra/deploy/restore-local-data.sh", "infra/deploy/demo.env.example",
   "docs/ops/demo-deploy.md"
 )
 foreach ($file in $files) {

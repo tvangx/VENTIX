@@ -117,6 +117,7 @@ for (const svc of [
   "postgres-booking",
   "postgres-payment",
   "postgres-ticket",
+  "postgres-ai",
   "redis",
   "kafka",
   "minio",
@@ -151,6 +152,7 @@ for (const svc of [
   "notification",
   "resale",
   "finance",
+  "ai",
 ]) {
   check(
     config.services[svc].depends_on[`${svc}-migrate`].condition ===
@@ -231,8 +233,16 @@ check(
   notificationEnv.IDENTITY_INTERNAL_URL === "http://identity:3001",
   "Notification reaches identity",
 );
-for (const svc of ["merch", "notification", "resale", "finance"])
+for (const svc of ["merch", "notification", "resale", "finance", "ai"])
   check(config.services[svc].environment.DEMO_SERVICE === svc, `${svc} entrypoint service name`);
+for (const svc of ["payment", "notification", "ai"])
+  check(
+    Object.hasOwn(config.services[svc].networks ?? {}, "edge"),
+    `${svc} has edge egress for external APIs/SMTP`,
+  );
+const aiEnv = config.services.ai.environment;
+check(aiEnv.CATALOG_BASE_URL === "http://kong:8000", "AI reaches catalog via internal Kong");
+check(aiEnv.LLM_PROVIDER === "mock", "AI defaults to mock when LLM_PROVIDER is unset");
 {
   const kongConfig = readFileSync(join(__dirname, "../kong/kong.demo.yml"), "utf8");
   const block = kongConfig.slice(kongConfig.indexOf("name: event-banner-assets"));
@@ -285,6 +295,7 @@ for (const svc of ["merch", "notification", "resale", "finance"])
     ["notification", 3008],
     ["resale", 3006],
     ["finance", 3009],
+    ["ai", 3010],
   ])
     check(
       kongConfig.includes(`url: http://${name}:${port}`) &&

@@ -231,6 +231,7 @@ services:
   notification:
     <<: *app
     image: ticketing-demo/notification:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    networks: [backend, edge]
     environment: &notification-env
       <<: *env
       DEMO_SERVICE: notification
@@ -318,6 +319,41 @@ services:
     command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     depends_on:
       postgres: { condition: service_healthy }
+
+  # AI service (ADR-0026): gợi ý sự kiện, tìm kiếm ngữ nghĩa, chatbot RAG (pgvector trên postgres-ai).
+  # Cần mạng edge để gọi Gemini API ra ngoài internet.
+  ai:
+    <<: *app
+    image: ticketing-demo/ai:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    networks: [backend, edge]
+    environment: &ai-env
+      <<: *env
+      DEMO_SERVICE: ai
+      PORT: 3010
+      DB_PASSWORD: ${DB_PASSWORD_AI:?Set DB_PASSWORD_AI}
+      AI_ENABLED: ${AI_ENABLED:-true}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-2}
+      LLM_DAILY_TOKEN_BUDGET: ${LLM_DAILY_TOKEN_BUDGET:-200000}
+      CATALOG_BASE_URL: http://kong:8000
+    depends_on:
+      ai-migrate: { condition: service_completed_successfully }
+      identity: { condition: service_healthy }
+      event: { condition: service_healthy }
+      merch: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      kong: { condition: service_healthy }
+  ai-migrate:
+    <<: *app
+    image: ticketing-demo/ai:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    restart: "no"
+    healthcheck: { disable: true }
+    environment: *ai-env
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    depends_on:
+      postgres-ai: { condition: service_healthy }
 
   web:
     <<: *app
