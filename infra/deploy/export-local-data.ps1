@@ -40,51 +40,36 @@ if ($startedByScript.Count -gt 0) {
 
 try {
   # Dump 9 shared DBs from local postgres + ai_db from local postgres-ai using container-internal POSTGRES_USER.
+  # Write dump inside container /tmp and docker cp out to avoid PowerShell 5.1 binary stdout / ArgumentList issues.
+  $pgContainer = (& docker @composeBase ps -q postgres).Trim()
+  $pgAiContainer = (& docker @composeBase ps -q postgres-ai).Trim()
+  if (-not $pgContainer -or -not $pgAiContainer) { throw "Cannot resolve local postgres / postgres-ai container IDs" }
+
+  function Export-PgDb([string]$ContainerId, [string]$DbName, [string]$TargetFile) {
+    $tmpPath = "/tmp/ventix-export-$DbName.dump"
+    $cmd = "pg_dump -Fc --no-owner --no-privileges -U `"`$POSTGRES_USER`" -d $DbName -f $tmpPath"
+    Invoke-Docker @("exec", $ContainerId, "sh", "-ec", $cmd)
+    try {
+      Invoke-Docker @("cp", "${ContainerId}:${tmpPath}", $TargetFile)
+    } finally {
+      & docker exec $ContainerId rm -f $tmpPath | Out-Null
+    }
+    if (-not (Test-Path -LiteralPath $TargetFile) -or (Get-Item -LiteralPath $TargetFile).Length -eq 0) {
+      throw "Empty dump for $DbName"
+    }
+  }
+
   $sharedDbs = @(
     "identity_db", "event_db", "booking_db", "payment_db", "ticket_db",
     "resale_db", "merch_db", "notification_db", "finance_db"
   )
   foreach ($db in $sharedDbs) {
     Write-Output "Dumping $db from local postgres..."
-    $targetFile = Join-Path $pgDir "$db.dump"
-    $cmd = "pg_dump -Fc --no-owner --no-privileges -U `"`$POSTGRES_USER`" -d $db"
-    $psi = [Diagnostics.ProcessStartInfo]::new("docker")
-    foreach ($a in ($composeBase + @("exec", "-T", "postgres", "sh", "-ec", $cmd))) { $psi.ArgumentList.Add($a) }
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.UseShellExecute = $false
-    $proc = [Diagnostics.Process]::Start($psi)
-    $fs = [IO.File]::Create($targetFile)
-    try {
-      $proc.StandardOutput.BaseStream.CopyTo($fs)
-    } finally {
-      $fs.Dispose()
-    }
-    $stderr = $proc.StandardError.ReadToEnd()
-    $proc.WaitForExit()
-    if ($proc.ExitCode -ne 0) { throw "pg_dump failed for ${db}: $stderr" }
-    if ((Get-Item -LiteralPath $targetFile).Length -eq 0) { throw "Empty dump for $db" }
+    Export-PgDb -ContainerId $pgContainer -DbName $db -TargetFile (Join-Path $pgDir "$db.dump")
   }
 
   Write-Output "Dumping ai_db from local postgres-ai..."
-  $aiTarget = Join-Path $pgDir "ai_db.dump"
-  $aiCmd = "pg_dump -Fc --no-owner --no-privileges -U `"`$POSTGRES_USER`" -d ai_db"
-  $psiAi = [Diagnostics.ProcessStartInfo]::new("docker")
-  foreach ($a in ($composeBase + @("exec", "-T", "postgres-ai", "sh", "-ec", $aiCmd))) { $psiAi.ArgumentList.Add($a) }
-  $psiAi.RedirectStandardOutput = $true
-  $psiAi.RedirectStandardError = $true
-  $psiAi.UseShellExecute = $false
-  $procAi = [Diagnostics.Process]::Start($psiAi)
-  $fsAi = [IO.File]::Create($aiTarget)
-  try {
-    $procAi.StandardOutput.BaseStream.CopyTo($fsAi)
-  } finally {
-    $fsAi.Dispose()
-  }
-  $stderrAi = $procAi.StandardError.ReadToEnd()
-  $procAi.WaitForExit()
-  if ($procAi.ExitCode -ne 0) { throw "pg_dump failed for ai_db: $stderrAi" }
-  if ((Get-Item -LiteralPath $aiTarget).Length -eq 0) { throw "Empty dump for ai_db" }
+  Export-PgDb -ContainerId $pgAiContainer -DbName "ai_db" -TargetFile (Join-Path $pgDir "ai_db.dump")
 
   # Export 3 MinIO buckets as plain files via minio-client (version-independent, no secrets written to bundle).
   Write-Output "Exporting MinIO buckets (event-banners, merch-images, organizer-docs)..."
