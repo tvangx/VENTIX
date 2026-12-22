@@ -120,7 +120,7 @@ export function TicketsPage() {
 
       {!loading && others.length > 0 ? (
         <section className="mx-auto flex max-w-page flex-col gap-7 px-4 py-12 md:px-8 md:py-20 xl:px-16">
-          <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
+          <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[2.75rem]">
             Vé <span className="font-serif font-medium text-emphasis italic">khác</span>
           </h2>
           <PagedList items={others} label="vé" resetKey={group}>

@@ -76,7 +76,7 @@ function Market() {
   const listings = pages.items.filter((listing) => !mine.has(listing.id));
   return (
     <section className="flex min-w-0 flex-col items-start gap-7">
-      <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[2.5rem]">
+      <h2 className="m-0 text-[2rem] font-extrabold tracking-[-0.05em] md:text-[2.75rem]">
         Đang <span className="font-serif font-medium text-emphasis italic">chờ chủ mới</span>
       </h2>
       <p className="m-0">
