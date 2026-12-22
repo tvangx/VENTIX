@@ -46,13 +46,13 @@ export function MerchCard({
         ) : null}
       </span>
       <span className="flex flex-1 flex-col gap-1 px-1 pt-3">
-        <b className="text-lg leading-tight font-extrabold">{product.name}</b>
+        <b className="text-base leading-tight font-extrabold">{product.name}</b>
         {event ? (
-          <span className="line-clamp-1 text-sm text-muted-foreground">
+          <span className="line-clamp-1 text-[0.8125rem] text-muted-foreground">
             {formatDayMonth(event.start_at)} · {event.title}
           </span>
         ) : null}
-        <span className="mt-auto pt-1 text-[1.0625rem] font-bold">
+        <span className="mt-auto pt-1 text-[0.9375rem] font-bold">
           {minPrice === null ? "Chưa có giá" : `từ ${formatVnd(minPrice)}`}
         </span>
       </span>

@@ -194,7 +194,7 @@ export function MerchStorePage() {
         {source.loading ? (
           <ul
             aria-hidden="true"
-            className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4"
+            className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
           >
             {Array.from({ length: 8 }, (_, i) => (
               <li key={i} className="aspect-[4/5] animate-pulse rounded-[1.375rem] bg-muted/60" />
@@ -228,7 +228,7 @@ export function MerchStorePage() {
               {(visible) => (
                 <ul
                   aria-label="Sản phẩm merch"
-                  className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4"
+                  className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
                 >
                   {visible.map(({ product, event }, i) => (
                     <li

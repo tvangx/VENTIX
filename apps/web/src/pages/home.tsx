@@ -28,7 +28,7 @@ const SPOTLIGHTS = 5;
 const SPOTLIGHT_MS = 2000;
 const TOP_PROVINCES = 8;
 const MERCH_EVENTS = 12;
-const MERCH_PREVIEW = 8;
+const MERCH_PREVIEW = 10;
 
 const exploreLink = (patch: { q?: string; province?: string }) =>
   `/explore?${filtersToSearch({ ...DEFAULT_FILTERS, ...patch }).toString()}`;
@@ -372,7 +372,7 @@ function Merch({ events }: { events: CatalogCard[] }) {
         {showcase.pending ? (
           <ul
             aria-hidden="true"
-            className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4"
+            className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
           >
             {Array.from({ length: 4 }, (_, i) => (
               <li
@@ -386,12 +386,13 @@ function Merch({ events }: { events: CatalogCard[] }) {
         ) : (
           <ul
             aria-label="Sản phẩm merch"
-            className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4"
+            className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
           >
             {items.map(({ product, event }, i) => (
               <li
                 key={product.id}
-                className="animate-[fade-up_400ms_ease-out_both]"
+                // 5 cột (xl) hiện đủ 10 thẻ = 2 hàng; màn nhỏ hơn (4 cột) chỉ hiện 8 để không lẻ hàng.
+                className={`animate-[fade-up_400ms_ease-out_both] ${i >= 8 ? "hidden xl:block" : ""}`}
                 style={{ animationDelay: `${i * 50}ms` }}
               >
                 <MerchCard product={product} eventId={event.id} event={event} />

@@ -164,11 +164,11 @@
     display: none;
   }
   /* Màn rộng (≥1600px): phóng nhẹ cỡ chữ gốc theo bề ngang để giao diện (tính bằng rem) không co cụm
-     giữa màn, nhưng không to tới mức phải cuộn nhiều. 1600px → 100%, 1920px = 120% (tối đa).
-     Dùng % để vẫn tôn trọng cỡ chữ người dùng đặt trong trình duyệt. */
+     giữa màn, nhưng không to tới mức phải cuộn nhiều. 1600px → 100%, 1920px ≈ 105%, tối đa 110%
+     (trước là 120% ở 1920px — trông quá to). Dùng % để vẫn tôn trọng cỡ chữ người dùng đặt. */
   @media (min-width: 1600px) {
     html {
-      font-size: clamp(100%, calc(100vw / 100), 120%);
+      font-size: clamp(100%, calc(100% + (100vw - 1600px) / 400), 110%);
     }
   }
   /* Ô chọn có lựa chọn dài (tên sự kiện…): cắt bằng "…" thay vì tràn khung. */

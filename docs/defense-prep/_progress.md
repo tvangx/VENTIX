@@ -31,3 +31,5 @@
 | 32_CHEAT_SHEET.md                 | Xong       |                                                                                                                       |
 | 33_MO_CODE_NHANH.md               | Xong       | 44 dòng                                                                                                               |
 | 00_LO_TRINH_3_NGAY.md             | Xong       |                                                                                                                       |
+| 34_BAN_DO_FILE_CODE.md            | Xong       | Bản đồ mọi file của Tuấn, 9 phần, ⭐ file cần mở sẵn                                                                  |
+| 35_DOC_CODE_FILE_QUAN_TRONG.md    | Xong       | Giải thích từng file quan trọng theo khối dòng + ví dụ + câu hỏi                                                      |
