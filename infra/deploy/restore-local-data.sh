@@ -74,12 +74,14 @@ for svc in "${app_services[@]}"; do
   dump="$data_dir/pg/${db}.dump"
   echo "==> Restoring $db into $host (owner: $role)..."
   "${base[@]}" exec -T -e TARGET_DB="$db" -e TARGET_ROLE="$role" "$host" sh -ec '
-    psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -v db="$TARGET_DB" \
-      -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'\''db'\'' AND pid <> pg_backend_pid();"
-    psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$TARGET_DB" -v role="$TARGET_ROLE" \
-      -c "DROP SCHEMA IF EXISTS public CASCADE;" \
-      -c "CREATE SCHEMA public AUTHORIZATION :\"role\";" \
-      -c "GRANT ALL ON SCHEMA public TO :\"role\";"
+    psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -v db="$TARGET_DB" <<'\''SQL'\''
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'\''db'\'' AND pid <> pg_backend_pid();
+SQL
+    psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$TARGET_DB" -v role="$TARGET_ROLE" <<'\''SQL'\''
+DROP SCHEMA IF EXISTS public CASCADE;
+CREATE SCHEMA public AUTHORIZATION :"role";
+GRANT ALL ON SCHEMA public TO :"role";
+SQL
   '
   if [[ "$svc" = "ai" ]]; then
     "${base[@]}" exec -T "$host" sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d ai_db -c "CREATE EXTENSION IF NOT EXISTS vector;"'
