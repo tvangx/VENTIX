@@ -96,7 +96,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List the gates of an event with their staff and ticket counts */
+        get: operations["GateController_overview"];
         put?: never;
         /** Create a gate for an event in the authenticated organizer tenant */
         post: operations["GateController_create"];
@@ -168,6 +169,23 @@ export interface paths {
         put?: never;
         /** Assign previously unassigned event tickets to this gate */
         post: operations["GateController_tickets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/gates/{gateId}/tickets/unassigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign every event ticket that has no gate yet to this gate */
+        post: operations["GateController_unassigned"];
         delete?: never;
         options?: never;
         head?: never;
@@ -435,6 +453,23 @@ export interface components {
             name: string;
         };
         Object: Record<string, never>;
+        OrganizerGateView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            event_id: string;
+            name: string;
+            /** @description Staff with an active assignment */
+            staff_user_ids: string[];
+            /** @description ACTIVE, FROZEN and CHECKED_IN tickets assigned to this gate */
+            ticket_count: number;
+        };
+        OrganizerGatePage: {
+            items: components["schemas"]["OrganizerGateView"][];
+            next_cursor: string | null;
+            /** @description Sold tickets of the event that have no gate yet */
+            unassigned_ticket_count: number;
+        };
         GatePage: {
             items: components["schemas"]["GateView"][];
             next_cursor: string | null;
@@ -862,6 +897,64 @@ export interface operations {
             };
         };
     };
+    GateController_overview: {
+        parameters: {
+            query: {
+                cursor?: string;
+                limit?: components["schemas"]["Object"];
+                event_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizerGatePage"];
+                };
+            };
+            /** @description Invalid input or missing UUID Idempotency-Key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role, tenant or gate assignment denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Gate unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Event unavailable, assignment conflict, expired package or request key reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GateController_create: {
         parameters: {
             query?: never;
@@ -1123,6 +1216,65 @@ export interface operations {
                 "application/json": components["schemas"]["AssignTickets"];
             };
         };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketAssignmentView"];
+                };
+            };
+            /** @description Invalid input or missing UUID Idempotency-Key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description JWT required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role, tenant or gate assignment denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Gate unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Event unavailable, assignment conflict, expired package or request key reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GateController_unassigned: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                gateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             201: {
                 headers: {

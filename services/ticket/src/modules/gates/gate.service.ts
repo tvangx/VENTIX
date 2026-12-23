@@ -14,6 +14,8 @@ import {
   CreateGate,
   GateQuery,
   GateView,
+  OrganizerGatePage,
+  OrganizerGateQuery,
   TicketAssignmentView,
   VerificationPackage,
 } from "./gate.dto";
@@ -118,6 +120,46 @@ export class GateService {
         await this.audit(executor, user, gate.organizer_id, gateId, "GATE_TICKETS_ASSIGNED");
         return { gate_id: gateId, assigned_count: ids.length };
       });
+    });
+  }
+
+  async assignUnassigned(
+    user: AuthUser,
+    key: string,
+    gateId: string,
+  ): Promise<TicketAssignmentView> {
+    return this.repo.tickets.db.transaction(async (executor) => {
+      const gate = await this.repo.gate(executor, gateId, user, false);
+      return this.idempotency.run(
+        executor,
+        user,
+        `gate-tickets-unassigned:${gateId}`,
+        key,
+        gateId,
+        async () => {
+          const count = await this.repo.assignUnassigned(executor, gate);
+          if (count > 0)
+            await this.audit(executor, user, gate.organizer_id, gateId, "GATE_TICKETS_ASSIGNED");
+          return { gate_id: gateId, assigned_count: count };
+        },
+      );
+    });
+  }
+
+  async overview(user: AuthUser, query: OrganizerGateQuery): Promise<OrganizerGatePage> {
+    return this.repo.tickets.db.transaction(async (executor) => {
+      const organizerId = await this.repo.event(executor, query.event_id, user);
+      const rows = await this.repo.overview(executor, query);
+      const items = rows.slice(0, query.limit);
+      return {
+        items,
+        next_cursor: rows.length > query.limit ? items[items.length - 1].id : null,
+        unassigned_ticket_count: await this.repo.unassignedCount(
+          executor,
+          query.event_id,
+          organizerId,
+        ),
+      };
     });
   }
 
