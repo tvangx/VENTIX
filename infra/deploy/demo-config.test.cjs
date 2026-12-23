@@ -302,6 +302,13 @@ check(aiEnv.LLM_PROVIDER === "mock", "AI defaults to mock when LLM_PROVIDER is u
         kongConfig.includes(`paths: ["/api/${name}"]`),
       `Kong routes /api/${name}`,
     );
+  check(
+    kongConfig.includes("url: http://staff-pwa:8080") &&
+      kongConfig.includes('paths: ["/staff"]') &&
+      kongConfig.indexOf("name: staff-pwa-service") < kongConfig.indexOf("name: web-service"),
+    "Kong routes /staff to staff-pwa before web catch-all",
+  );
+  check(Boolean(config.services["staff-pwa"]), "staff-pwa service defined in apps compose");
 }
 for (const key of Object.keys(fixtures)) {
   envFile({ ...fixtures, [key]: "" });

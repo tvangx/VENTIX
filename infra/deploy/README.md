@@ -9,13 +9,13 @@ Tài liệu tóm tắt quy trình đóng gói, triển khai, nạp dữ liệu t
 
 ## 1. Kiến trúc bản deploy
 
-| Nhóm                         | Thành phần                                                                                                           | Ghi chú                                                                               |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Gateway & Public**         | `cloudflared` → `kong` → `web` + 10 backend                                                                          | Origin duy nhất `https://ventixxx.dpdns.org`, chặn `/internal` và `/metrics` (404).   |
-| **10 Backend Services**      | `identity`, `event`, `booking`, `payment`, `ticket`, `merch`, `notification`, `resale`, `finance`, `ai`              | `payment`, `notification`, `ai` có thêm mạng `edge` để gọi VNPay / SMTP / Gemini API. |
-| **5 Cluster PostgreSQL**     | `postgres` (6 DB dùng chung), `postgres-booking`, `postgres-payment`, `postgres-ticket`, `postgres-ai` (`pgvector`)  | Mỗi service một DB và một role riêng.                                                 |
-| **Hạ tầng khác**             | `redis` (AOF + `noeviction`), `kafka` (KRaft), `minio` (3 bucket: `event-banners`, `merch-images`, `organizer-docs`) | Chỉ nằm trong mạng nội bộ `backend`.                                                  |
-| **Observability (loopback)** | `prometheus`, `grafana`, `loki`, `jaeger`, `alloy`, `kafka-exporter`, `redis-exporter`, 4 `postgres-exporter`        | Chỉ bind `127.0.0.1` trên EC2; xem qua SSH Tunnel.                                    |
+| Nhóm                         | Thành phần                                                                                                           | Ghi chú                                                                                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Gateway & Public**         | `cloudflared` → `kong` → `web`, `staff-pwa` + 10 backend                                                             | Origin duy nhất `https://ventixxx.dpdns.org` (và `/staff/` cho nhân viên soát vé/phát merch — mở cửa sổ ẩn danh khi dùng song song với `/`), chặn `/internal` và `/metrics` (404). |
+| **10 Backend Services**      | `identity`, `event`, `booking`, `payment`, `ticket`, `merch`, `notification`, `resale`, `finance`, `ai`              | `payment`, `notification`, `ai` có thêm mạng `edge` để gọi VNPay / SMTP / Gemini API.                                                                                              |
+| **5 Cluster PostgreSQL**     | `postgres` (6 DB dùng chung), `postgres-booking`, `postgres-payment`, `postgres-ticket`, `postgres-ai` (`pgvector`)  | Mỗi service một DB và một role riêng.                                                                                                                                              |
+| **Hạ tầng khác**             | `redis` (AOF + `noeviction`), `kafka` (KRaft), `minio` (3 bucket: `event-banners`, `merch-images`, `organizer-docs`) | Chỉ nằm trong mạng nội bộ `backend`.                                                                                                                                               |
+| **Observability (loopback)** | `prometheus`, `grafana`, `loki`, `jaeger`, `alloy`, `kafka-exporter`, `redis-exporter`, 4 `postgres-exporter`        | Chỉ bind `127.0.0.1` trên EC2; xem qua SSH Tunnel.                                                                                                                                 |
 
 ---
 
@@ -27,7 +27,7 @@ Yêu cầu: nhánh làm việc sạch (`git status` trống), Docker Desktop Lin
 # Tắt attestation để bước build/unpacking trên Docker Desktop nhanh hơn
 $env:BUILDX_NO_DEFAULT_ATTESTATIONS = "1"
 
-# 1. Đóng gói 11 image app (identity..ai + web) -> dist/demo/<RELEASE>.tar (+ .sha256)
+# 1. Đóng gói 12 image app (identity..ai + web + staff-pwa) -> dist/demo/<RELEASE>.tar (+ .sha256)
 powershell -NoProfile -File infra/deploy/package-demo.ps1 -Release demo-YYYYMMDD-<commit>
 
 # 2. Đóng gói 8 image observability + 5 dashboard (gồm ai.json) -> dist/obs/<OBS_RELEASE>.tar (+ .sha256)
@@ -89,7 +89,7 @@ docker compose -p ticketing-prod --env-file /etc/ticketing/.env.prod \
 # 1. Kiểm tra image + env trước (chưa đụng DB/app)
 bash infra/deploy/demo.sh check /etc/ticketing/.env.prod /etc/ticketing/.env.demo /etc/ticketing/cloudflared-token
 
-# 2. Nâng cấp migration + 11 container app + Kong
+# 2. Nâng cấp migration + 12 container app + Kong
 bash infra/deploy/demo.sh upgrade /etc/ticketing/.env.prod /etc/ticketing/.env.demo /etc/ticketing/cloudflared-token
 ```
 

@@ -369,6 +369,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+
+  staff-pwa:
+    <<: *app
+    image: ticketing-demo/staff-pwa:${DEMO_RELEASE:?Set DEMO_RELEASE}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/staff/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
   kong:
     environment:
       KONG_NGINX_WORKER_PROCESSES: "2"

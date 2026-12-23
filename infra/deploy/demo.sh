@@ -16,7 +16,7 @@ sha256sum --check --quiet SHA256SUMS
 export CLOUDFLARED_TOKEN_FILE="$token_file"
 base=(docker compose -p ticketing-prod --env-file "$infra_env" --env-file "$app_env" --env-file "$root/release.env" -f "$root/infra/compose/docker-compose.prod.yml" -f "$root/infra/compose/docker-compose.tunnel.yml")
 app=("${base[@]}" -f "$root/infra/compose/docker-compose.apps.yml")
-services=(identity event booking payment ticket merch notification resale finance ai web)
+services=(identity event booking payment ticket merch notification resale finance ai web staff-pwa)
 jobs=(identity-migrate event-migrate booking-migrate payment-migrate ticket-migrate merch-migrate notification-migrate resale-migrate finance-migrate ai-migrate)
 case "$action" in check|upgrade|rollback|infra-only) ;; *) echo 'Unknown action' >&2; exit 1 ;; esac
 "${app[@]}" config --quiet
@@ -61,6 +61,7 @@ fi
 "${app[@]}" up -d --no-deps --pull never --force-recreate --wait --wait-timeout 120 kong
 curl --fail --silent --show-error --max-time 15 http://127.0.0.1:8000/health/infra
 curl --fail --silent --show-error --max-time 15 http://127.0.0.1:8000/ > /dev/null
+curl --fail --silent --show-error --max-time 15 http://127.0.0.1:8000/staff/ > /dev/null
 for svc in identity event booking payment ticket merch notification resale finance ai; do
   curl --fail --silent --show-error --max-time 15 "http://127.0.0.1:8000/api/$svc/health/ready"
 done

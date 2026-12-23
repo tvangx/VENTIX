@@ -231,6 +231,11 @@ services:
     routes:
       - { name: finance, paths: ["/api/finance"], strip_path: true }
 
+  - name: staff-pwa-service
+    url: http://staff-pwa:8080
+    routes:
+      - { name: staff-pwa, paths: ["/staff"], strip_path: false }
+
   # ADR-0032: host S3 riêng cho presigned URL của trình duyệt. SigV4 ký cả header Host nên Kong
   # phải giữ nguyên Host (preserve_host) và đường dẫn (strip_path: false); không dùng prefix
   # /assets/... vì đổi path làm chữ ký sai. Chỉ mở đúng những gì cần:

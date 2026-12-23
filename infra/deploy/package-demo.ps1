@@ -20,12 +20,12 @@ function Invoke-Docker([string[]]$Arguments) {
   if ($dockerCode -ne 0) { throw "Docker command failed" }
 }
 $images = @()
-foreach ($service in @("identity", "event", "booking", "payment", "ticket", "merch", "notification", "resale", "finance", "ai", "web")) {
+foreach ($service in @("identity", "event", "booking", "payment", "ticket", "merch", "notification", "resale", "finance", "ai", "web", "staff-pwa")) {
   $image = "ticketing-demo/${service}:$Release"
   $existingImage = & docker image ls -q $image
   if ($LASTEXITCODE -ne 0) { throw "Cannot inspect image inventory" }
   if ($existingImage) { throw "Image release tag already exists: $image" }
-  $dockerfile = if ($service -eq "web") { "apps/web/Dockerfile" } else { "infra/deploy/Dockerfile" }
+  $dockerfile = if ($service -eq "web") { "apps/web/Dockerfile" } elseif ($service -eq "staff-pwa") { "apps/staff-pwa/Dockerfile" } else { "infra/deploy/Dockerfile" }
   Invoke-Docker @("build", "--platform", "linux/amd64", "-f", $dockerfile, "--build-arg", "SERVICE=$service", "-t", $image, ".")
   $images += $image
 }
