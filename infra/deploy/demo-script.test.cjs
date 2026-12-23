@@ -71,10 +71,10 @@ test("upgrade validates then migrates before app/gateway; preserves infra", () =
   assert.ok(result.calls.indexOf("ticket-migrate") < result.calls.indexOf("--force-recreate"));
   assert.doesNotMatch(result.calls, /reset|down|remove-orphans|volume rm|(?:^|\s)pull(?:\s|$)/);
   assert.match(result.calls, /--no-deps --pull never/);
-  // Finance/resale đi qua cùng cổng migration + validate; bucket tạo trước khi app chạy.
-  for (const job of ["resale-migrate", "finance-migrate"])
+  // Finance/resale/ai đi qua cùng cổng migration + validate; bucket tạo trước khi app chạy.
+  for (const job of ["resale-migrate", "finance-migrate", "ai-migrate"])
     assert.ok(result.calls.indexOf(job) < result.calls.indexOf("up -d"), job);
-  for (const svc of ["resale", "finance"])
+  for (const svc of ["resale", "finance", "ai"])
     assert.match(result.calls, new RegExp(`${svc} validate`));
   for (const bucket of ["event-banners", "merch-images", "organizer-docs"])
     assert.ok(
@@ -111,7 +111,7 @@ test("rollback skips migrations; infra-only stops apps and recreates only Kong",
   assert.equal(infra.status, 0, infra.stderr);
   assert.match(
     infra.calls,
-    /stop identity event booking payment ticket merch notification resale finance web/,
+    /stop identity event booking payment ticket merch notification resale finance ai web staff-pwa/,
   );
   assert.doesNotMatch(infra.calls, / load |run |up .*postgres|up .*cloudflared/);
 });

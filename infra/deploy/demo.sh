@@ -16,8 +16,8 @@ sha256sum --check --quiet SHA256SUMS
 export CLOUDFLARED_TOKEN_FILE="$token_file"
 base=(docker compose -p ticketing-prod --env-file "$infra_env" --env-file "$app_env" --env-file "$root/release.env" -f "$root/infra/compose/docker-compose.prod.yml" -f "$root/infra/compose/docker-compose.tunnel.yml")
 app=("${base[@]}" -f "$root/infra/compose/docker-compose.apps.yml")
-services=(identity event booking payment ticket merch notification resale finance web)
-jobs=(identity-migrate event-migrate booking-migrate payment-migrate ticket-migrate merch-migrate notification-migrate resale-migrate finance-migrate)
+services=(identity event booking payment ticket merch notification resale finance ai web staff-pwa)
+jobs=(identity-migrate event-migrate booking-migrate payment-migrate ticket-migrate merch-migrate notification-migrate resale-migrate finance-migrate ai-migrate)
 case "$action" in check|upgrade|rollback|infra-only) ;; *) echo 'Unknown action' >&2; exit 1 ;; esac
 "${app[@]}" config --quiet
 if [[ "$action" = infra-only ]]; then
@@ -32,12 +32,12 @@ while read -r tag expected platform; do
   [[ "$actual" = "$expected $platform" && "$platform" = linux/amd64 ]] || { echo "Image mismatch: $tag" >&2; exit 1; }
 done < IMAGES
 # Preflight existing infra; do not recreate it or modify its credentials/networks/volumes.
-for svc in postgres postgres-booking postgres-payment postgres-ticket redis kafka minio kong cloudflared; do
+for svc in postgres postgres-booking postgres-payment postgres-ticket postgres-ai redis kafka minio kong cloudflared; do
   id=$("${base[@]}" ps -q "$svc")
   [[ -n "$id" ]] || { echo "Required existing infrastructure missing: $svc" >&2; exit 1; }
   [[ "$(docker inspect "$id" --format '{{.State.Status}}')" = running ]] || { echo "Infrastructure not running: $svc" >&2; exit 1; }
 done
-for svc in identity event booking payment ticket merch notification resale finance; do
+for svc in identity event booking payment ticket merch notification resale finance ai; do
   "${app[@]}" run -T --interactive=false --rm --no-deps "$svc" validate < /dev/null
 done
 [[ "$action" != check ]] || { echo 'Artifact/images/env validated; no migrations or daemon changes.'; exit; }
@@ -61,7 +61,8 @@ fi
 "${app[@]}" up -d --no-deps --pull never --force-recreate --wait --wait-timeout 120 kong
 curl --fail --silent --show-error --max-time 15 http://127.0.0.1:8000/health/infra
 curl --fail --silent --show-error --max-time 15 http://127.0.0.1:8000/ > /dev/null
-for svc in identity event booking payment ticket merch notification resale finance; do
+curl --fail --silent --show-error --max-time 15 http://127.0.0.1:8000/staff/ > /dev/null
+for svc in identity event booking payment ticket merch notification resale finance ai; do
   curl --fail --silent --show-error --max-time 15 "http://127.0.0.1:8000/api/$svc/health/ready"
 done
 echo 'Local gateway checks passed. Tuấn must verify public HTTPS and sandbox flow separately.'

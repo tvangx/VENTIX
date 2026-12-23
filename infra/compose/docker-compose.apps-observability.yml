@@ -61,3 +61,11 @@ services:
       LOG_FILE_PATH: /var/log/ticketing/ticket.log
     depends_on:
       app-log-init: { condition: service_completed_successfully }
+
+  ai:
+    <<: *app-log
+    environment:
+      <<: *observability-env
+      LOG_FILE_PATH: /var/log/ticketing/ai.log
+    depends_on:
+      app-log-init: { condition: service_completed_successfully }

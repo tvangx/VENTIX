@@ -335,24 +335,20 @@ services:
   staff-pwa:
     <<: *dev-service
     ports: ["127.0.0.1:5174:5174"]
-    # App nhân viên chưa nối backend thật (apps/staff-pwa/README.md): bản web gọi /api cùng origin mà
-    # cổng 5174 không có proxy, nên không bật mock thì đăng nhập luôn lỗi "Máy chủ chưa xử lý được".
-    # Bật mock bằng biến môi trường vì .env.mock không nằm trong image (Dockerfile.dev.dockerignore
-    # loại **/.env*). Mở http://localhost:5174/staff/, đăng nhập cong1@demo.vn / ventix-demo-2026.
+    volumes:
+      - ./dev-forward.cjs:/dev-forward.cjs:ro
+    # Nối backend thật qua Kong (dev-forward.cjs 8000:kong:8000); mở http://localhost:5174/staff/
+    # ở cửa sổ ẩn danh khi chạy song song với web (5173). Muốn bật mock đặt STAFF_PWA_MOCKING=true.
     environment:
-      VITE_API_MOCKING: "true"
+      VITE_API_MOCKING: ${STAFF_PWA_MOCKING:-false}
     command:
-      [
-        "pnpm",
-        "--filter",
-        "@ticketing/staff-pwa",
-        "exec",
-        "vite",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "5174",
-      ]
+      - /bin/sh
+      - -ec
+      - |
+        node /dev-forward.cjs 8000:kong:8000 &
+        exec pnpm --filter @ticketing/staff-pwa exec vite --host 0.0.0.0 --port 5174
+    depends_on:
+      kong: { condition: service_started }
 
   # ---- Observability Stack (Prometheus, Grafana, Loki, Jaeger, Alloy, Exporters) ----
   prometheus:
