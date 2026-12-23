@@ -1,7 +1,7 @@
 # Run report — GATE-UI: màn hình gán cổng soát vé cho ban tổ chức
 
-- **Ngày:** 2026-12-23 · **Agent/IDE:** Claude Code · **Nhánh:** `claude/gan-cong-soat-ve-2b93d0` · **PR:** chưa mở
-- **Trạng thái:** Hoàn thành (đã dựng lại stack local, chưa commit)
+- **Ngày:** 2026-12-23 · **Agent/IDE:** Claude Code · **Nhánh:** `feat/ticket-gate-assignment-ui` · **PR:** chưa mở
+- **Trạng thái:** Hoàn thành (đã dựng lại stack local)
 
 ## 1. Yêu cầu
 
@@ -48,7 +48,7 @@ Bỏ bước chạy tay `gan-cong.cjs` khi demo: ban tổ chức tự gán nhân
 
 ## 7. Việc cần làm
 
-- Commit và merge: lần `up --build` sau từ nhánh chưa có thay đổi này sẽ mất màn hình.
+- Merge PR: trước đó, `up --build` từ nhánh khác sẽ làm mất màn hình.
 - Đăng nhập thử luồng gán cổng trên stack thật.
 - Cần 2 người đọc (CODEOWNERS của `apps/`, `services/ticket/`).
 
