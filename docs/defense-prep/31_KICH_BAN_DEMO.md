@@ -1,4 +1,4 @@
-# 31 — Kịch bản demo (6 demo)
+# 31 — Kịch bản demo (7 demo)
 
 > **Chưa chạy thử demo nào trong lúc soạn tài liệu này** (quy tắc: chạy hệ thống phải hỏi trước). Tuấn chạy tập dượt ít nhất 1 lần trên máy bảo vệ.
 > Script hỗ trợ nằm ở [scripts/](scripts/); cũng chưa chạy.
@@ -7,7 +7,7 @@
 
 Theo `README.md`:
 
-1. `make up` → `make seed` (lần đầu) → `make seed-demo` (**xóa dữ liệu nghiệp vụ cũ** rồi nạp khoảng 930 tài khoản, 38 sự kiện, khoảng 3.900 đơn).
+1. `make up` → `make seed` (lần đầu) → `make seed-demo` (**xóa dữ liệu nghiệp vụ cũ** rồi nạp khoảng 930 tài khoản, 38 sự kiện, khoảng 3.900 đơn). Đã seed từ trước thì chạy `make seed-demo-gates` cho [Demo 7](#demo-7--mua-vé-rồi-soát-vé-ngay-tại-cổng).
 2. Kiểm `.env`: `PAYMENT_GATEWAY_MODE=mock`, `DEMO_TOOLS_ENABLED=true` (`.env.example:50-60`). Compose `docker-compose.dev-apps.yml:150` mặc định `DEMO_TOOLS_ENABLED=false` nếu `.env` không đặt.
 3. `make obs-up` nếu muốn Grafana (`http://localhost:3030`), Prometheus `:9090`, Jaeger `:16686`.
 4. `make tools` → Kafka UI `http://localhost:8089`.
@@ -23,6 +23,7 @@ Theo `README.md`:
 | 4   | Redis khởi động lại                | 2 phút     | Redis không phải nguồn sự thật        |
 | 5   | Sổ cái + audit                     | 2 phút     | Kế toán kép cân, chuỗi băm            |
 | 6   | AI: gợi ý + trợ lý + injection     | 3 phút     | RAG có trích nguồn, guardrail, hạ cấp |
+| 7   | Mua vé rồi soát vé tại cổng        | 3 phút     | QR động, chống dùng lại, soát offline |
 
 ## Demo 1 — 100 người tranh 1 ghế
 
@@ -91,6 +92,43 @@ Kịch bản có sẵn (`scenarios.ts:5-14`):
 5. Grafana dashboard AI: token, hạ cấp, PII bị che.
 
 **Rủi ro lớn nhất:** Gemini bậc miễn phí timeout nhiều (đo: 7/14 lượt chat, `ai-chat-v2-eval.md:47`) và cần mạng. Nếu `.env` để `LLM_PROVIDER=mock` thì câu trả lời là của mock. **Kiểm trước** provider đang dùng. Chuẩn bị ảnh chụp câu trả lời đẹp.
+
+## Demo 7 — Mua vé rồi soát vé ngay tại cổng
+
+**Chuẩn bị (làm một lần trước buổi demo)**
+
+1. Dữ liệu cổng: `make seed-demo` đã tự làm. Môi trường đã seed từ trước và không muốn seed lại: `make seed-demo-gates` (chỉ thêm, không xóa).
+2. Sự kiện dùng để demo: **«R&B Lovers Night»** (Sóng Âm, có sơ đồ ghế, không hàng chờ, tối đa 4 vé/người, đang mở bán). Ngày diễn là ngày seed + 75 nên chọn sự kiện này không phụ thuộc ngày chạy. Cuối lần seed, script cũng in tên sự kiện và cổng.
+3. Cổng đúng: **«Cổng chính»**. Cổng để thử sai: **«Cổng phụ»** (cùng sự kiện).
+4. Cửa sổ thường: web `http://localhost:5173`, đăng nhập `buyer@ventix.local`.
+5. **Cửa sổ ẩn danh**: app nhân viên `http://localhost:5174/staff/` (container `staff-pwa` của `make up`), đăng nhập `staff@ventix.local`, đặt PIN 6 số. Cùng cửa sổ với web thì hai tài khoản đăng xuất lẫn nhau.
+6. Khi trình duyệt hỏi quyền camera ở cửa sổ ẩn danh, bấm **Chặn (Block)**. Webcam laptop không quét được màn hình của chính nó; chỉ khi không mở được camera, app mới hiện nút **«Đọc mã từ ảnh»** và nhận ảnh dán bằng Ctrl+V.
+
+**Các bước**
+
+1. `buyer@`: mở «R&B Lovers Night» → chọn **2 ghế** (vé thứ hai dành cho bước ngoại tuyến) → thanh toán → cổng giả → «Thành công».
+2. Mở «Vé của tôi» (`http://localhost:5173/tickets`). Vé xếp theo ngày diễn nên R&B nằm ở mục **«Vé khác»** phía dưới: bấm vào thẻ R&B để hiện mã QR.
+3. `staff@`: **Soát vé** → chọn **«Cổng chính» — R&B Lovers Night** (danh sách có nhiều cổng của nhiều sự kiện, đọc kỹ tên sự kiện). Nếu đã mở cổng từ trước khi mua: bấm **«Đổi cổng»** rồi chọn lại để tải gói vé mới; kiểm dòng «Gói có N vé, cập nhật lúc …».
+4. Ở cửa sổ web, chụp màn hình vùng mã QR vé thứ nhất vào clipboard (Windows: Win+Shift+S; macOS: Cmd+Ctrl+Shift+4) → sang cửa sổ app → **Ctrl+V**. Mã đổi mỗi 30 giây và được nhận tối đa 60 giây, nên chụp xong dán ngay (chụp lúc đồng hồ còn nhiều giây). Kết quả: **«Mời vào»**.
+5. **Quét lại cùng vé:** bấm «Quét vé tiếp theo» → Ctrl+V lần nữa → **«Vé đã dùng»**.
+6. **Sai cổng:** bấm «Quét vé tiếp theo» → «Đổi cổng» → «Cổng phụ» của R&B → Ctrl+V → **«Không hợp lệ: Vé không thuộc cổng này»**. Máy chủ kiểm cổng trước trạng thái vé, nên vé đã dùng ở cổng khác vẫn báo sai cổng.
+7. **(Tùy chọn) Ngoại tuyến:** «Đổi cổng» về «Cổng chính», đợi dòng «Gói có N vé, cập nhật lúc …» hiện giờ mới → F12 → tab Network → chọn **Offline** (đầu trang đổi thành «Mất mạng») → chụp mã QR **vé thứ hai** → Ctrl+V → «Mời vào»; dán lại → «Vé đã dùng». Bỏ Offline: lượt quét được gửi lên máy chủ (nút «Đồng bộ»). Không tải lại trang khi đang Offline (bản dev không có service worker).
+
+**Nói:**
+
+- "Mã QR là TOTP, đổi mỗi 30 giây; máy chủ giải mã secret của vé và kiểm mã, chuyển vé sang CHECKED_IN trong cùng transaction với log và outbox `TicketCheckedIn`."
+- "Mỗi vé thuộc một cổng nên ảnh chụp đem sang cổng khác không dùng được; quét lần hai bị báo đã dùng."
+- "Mất mạng vẫn soát được bằng gói vé mã hóa đã tải về máy, có mạng lại thì đồng bộ."
+- **Nói thật nếu bị hỏi:** web chưa có màn gán cổng; với dữ liệu demo, một trigger chỉ dùng cho dev tự gán vé mới vào cổng chính (kể cả vé VIP). Ở hệ thống thật, ban tổ chức gán vé vào cổng qua API.
+
+**Rủi ro**
+
+- Dán chậm → «Không hợp lệ»: chụp lại mã mới.
+- Báo sai cổng ngay ở «Cổng chính» → vé chưa được gán: chạy `make seed-demo-gates`.
+- Sự kiện **tạo mới trong lúc demo** không có cổng; chỉ dùng sự kiện có sẵn.
+- App hiện khung «Vé mẫu» → đang chạy mock (`STAFF_PWA_MOCKING=true` trong `.env`): tắt rồi `make up`, hoặc chạy `pnpm --filter @ticketing/staff-pwa dev:real` và mở cổng 5175.
+- Web ghi «Ảnh chụp màn hình không dùng được»: ảnh chỉ dùng được trong tối đa 60 giây và một lần. Demo dán ảnh vì chỉ có một laptop.
+- Trên giao diện, demo này **chưa được chạy thử** (mới kiểm logic ticket-service với PostgreSQL thật): tập dượt trước.
 
 ## Thứ tự gợi ý khi chỉ có 5–7 phút
 

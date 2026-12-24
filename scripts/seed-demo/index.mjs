@@ -6,6 +6,8 @@
 // Đọc từ .env: ADMIN_EMAIL, ADMIN_PASSWORD, SEED_DEMO_PASSWORD (hoặc SEED_ROLES_PASSWORD, >= 12 ký tự),
 // tùy chọn SEED_DEMO_EMAIL_DOMAIN (mặc định ventix.local). Không in mật khẩu.
 import { closeDbs, env, fail, http, info, step, urls } from "./lib/core.mjs";
+import { demoScanHint } from "./lib/demo-gates.mjs";
+import { assertLocalDev, demoDomain } from "./lib/safety.mjs";
 import { buildPlan } from "./plan.mjs";
 import { wipe } from "./phases/wipe.mjs";
 import { seedIdentity } from "./phases/identity.mjs";
@@ -29,17 +31,7 @@ import {
 const args = new Set(process.argv.slice(2));
 
 function preflight() {
-  if (env.NODE_ENV === "production") fail("từ chối chạy khi NODE_ENV=production.");
-  const hosts = [
-    ...Object.values(urls),
-    `http://${env.SEED_PG_HOST ?? "127.0.0.1"}`,
-    env.SEED_MINIO_URL ?? "http://localhost:9000",
-  ];
-  for (const url of hosts) {
-    const host = new URL(url).hostname;
-    if (!["localhost", "127.0.0.1", "[::1]"].includes(host))
-      fail(`chỉ chạy với dịch vụ trên máy local (nhận ${host}).`);
-  }
+  assertLocalDev();
   if (!args.has("--yes"))
     fail(
       "script XÓA toàn bộ dữ liệu nghiệp vụ (giữ KB/chat AI) rồi seed lại. Chạy lại với --yes để xác nhận.",
@@ -54,7 +46,7 @@ function preflight() {
     password,
     adminPassword: env.ADMIN_PASSWORD,
     adminEmail: env.ADMIN_EMAIL.trim().toLowerCase(),
-    domain: (env.SEED_DEMO_EMAIL_DOMAIN ?? "ventix.local").toLowerCase(),
+    domain: demoDomain(),
   };
 }
 
@@ -126,6 +118,8 @@ async function main() {
     .filter((o) => o.ownerId !== plan.demo.organizer.id && o.ownerId !== plan.demo.pending.id)
     .map((o) => `${plan.users.find((u) => u.id === o.ownerId).email} (${o.status})`);
   info(`Chủ các ban tổ chức khác: ${others.join(", ")}`);
+  const hint = await demoScanHint(plan);
+  if (hint) info(hint);
 }
 
 main()
