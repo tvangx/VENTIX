@@ -11,7 +11,7 @@
 
 ## 2. Kế hoạch
 
-- File: `scripts/seed-demo/{lib/demo-gates.mjs, lib/safety.mjs, fix-gates.mjs, index.mjs, phases/operations.mjs, README.md}`, `Makefile`, `docs/defense-prep/31_KICH_BAN_DEMO.md`.
+- File: `scripts/seed-demo/{lib/demo-gates.mjs, lib/safety.mjs, fix-gates.mjs, index.mjs, phases/operations.mjs, README.md}`, `Makefile`.
 - Test: chạy thật trên PostgreSQL 16 tạm; không thêm test vào repo (script seed chưa có bộ test).
 - Rủi ro: trigger là đối tượng DB ngoài migration; không đụng `services/`, `packages/`, hợp đồng.
 
@@ -20,7 +20,7 @@
 - Trigger `seed_demo_assign_gate` gán cổng chính cho vé mới.
 - Mọi sự kiện đã công bố có cổng; `staff@` trực mọi cổng của Sóng Âm.
 - `make seed-demo-gates` cho môi trường đã seed.
-- Kịch bản Demo 7.
+- Kịch bản soát vé nằm ở tài liệu demo của nhóm trên claude.ai, không lưu trong repo.
 
 ## 4. Quyết định và lệch so với spec
 
@@ -59,7 +59,7 @@ PostgreSQL 16 tạm, migration `ticket` và `merch`; đơn, vé, phiếu merch d
 
 ## 7. Tài liệu đã cập nhật
 
-README của seed-demo · `docs/defense-prep/31_KICH_BAN_DEMO.md`
+README của seed-demo.
 
 ## 8. Thay đổi hợp đồng / thư viện mới
 
@@ -68,5 +68,5 @@ README của seed-demo · `docs/defense-prep/31_KICH_BAN_DEMO.md`
 
 ## 9. Việc cần Tuấn làm / rủi ro / việc theo sau
 
-- Tập dượt Demo 7 một lần trên máy demo.
+- Tập dượt phần soát vé một lần trên máy demo.
 - `apps/staff-pwa/README.md` còn ghi cổng 5174 chạy mock, khác compose hiện tại (vùng của Vũ, chưa sửa).
