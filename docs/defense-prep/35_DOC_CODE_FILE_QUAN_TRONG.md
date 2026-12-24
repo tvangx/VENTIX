@@ -22,7 +22,7 @@ Thứ tự theo đúng luồng mua vé: **Kong → phòng chờ → giữ ghế 
 | 50-58 | **Join**: `INCR sequence` lấy số thứ tự, `ZADD NX queue` (NX: vào lại không bị đẩy xuống cuối), gắn `EXPIRE`.                                                                                                                          |
 | 59-60 | Trả `ZRANK` = vị trí trong hàng.                                                                                                                                                                                                       |
 
-**Chạy thế nào (ví dụ):** rate = 50/giây, cap = 500. 10.000 người bấm "Mua" → ai cũng được `ZADD` với số thứ tự tăng dần. Mỗi giây, request nào đến trước lấy được lock giây đó sẽ đẩy tối đa 50 người đầu hàng sang `admitted`, miễn tổng admitted < 500. Người được cấp nhận admission token HS256, chỉ có token mới gọi được API giữ ghế.
+**Chạy thế nào (ví dụ):** rate = 50/giây, cap = 500. 10.000 người bấm "Mua" → ai cũng được `ZADD` với số thứ tự tăng dần. Mỗi giây, admission worker (`services/booking/src/queue/admission-worker.service.ts:41,55`, `setInterval` 1000 ms, gọi op `admit`) chạy script. Instance nào lấy được lock của giây đó thì đẩy tối đa 50 người đầu hàng sang `admitted`, miễn tổng admitted < cap (`ADMISSION_MAX_ACTIVE`, mặc định 1000; rate là `phase.admit_rate`, `queue.service.ts:59-60`). Người được cấp nhận admission token HS256, chỉ có token mới gọi được API giữ ghế.
 
 **Câu hay hỏi**
 
