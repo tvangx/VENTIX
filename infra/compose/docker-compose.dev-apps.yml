@@ -229,6 +229,8 @@ services:
       LOG_FILE_PATH: /var/log/ticketing/merch.log
       DATABASE_URL: postgresql://merch_user:${DB_PASSWORD_MERCH:-merch_dev}@postgres:5432/merch_db
       MERCH_WORKERS_ENABLED: "true"
+      EVENT_INTERNAL_URL: http://event:3002
+      TICKET_INTERNAL_URL: http://ticket:3005
       MINIO_ENDPOINT: http://minio:9000
       MINIO_PUBLIC_ENDPOINT: http://localhost:9000
       MINIO_BUCKET: merch-images
@@ -257,6 +259,8 @@ services:
       NOTIFICATION_WORKERS_ENABLED: "true"
       SMTP_HOST: mailpit
       IDENTITY_INTERNAL_URL: http://identity:3001
+      EVENT_INTERNAL_URL: http://event:3002
+      MERCH_INTERNAL_URL: http://merch:3007
     command:
       [
         "sh",

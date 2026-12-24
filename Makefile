@@ -6,7 +6,7 @@ COMPOSE = $(COMPOSE_INFRA) -f infra/compose/docker-compose.dev-apps.yml
 OBS_ENV ?= /etc/ticketing/.env.obs
 OBS_PROJECT ?= ticketing-prod
 
-.PHONY: help env up up-infra seed seed-ai seed-real seed-roles seed-demo seed-demo-gates down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes verify-resale
+.PHONY: help env up up-infra seed seed-ai seed-real seed-roles seed-demo down reset ps logs tools verify psql redis-cli kong-reload kong-loadtest kong-routes verify-resale
 
 help: ## Liệt kê lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -38,11 +38,8 @@ seed-ai: env ## Nạp/cập nhật kho tri thức AI (KB) vào ai_db (thêm ARGS
 seed-roles: env ## Seed tài khoản BUYER/ORGANIZER (đã duyệt, chờ duyệt)/STAFF, cổng, vé; chỉ dev (docs/manual-test-by-role.md)
 	@node scripts/seed-roles.mjs
 
-seed-demo: env ## XÓA dữ liệu nghiệp vụ (giữ KB/chat AI) rồi seed bộ demo đầy đủ: ~930 tài khoản, 38 sự kiện, ~3.900 đơn thành công, vé, resale, tài chính (chỉ dev; cần mạng ra Unsplash)
+seed-demo: env ## XÓA dữ liệu nghiệp vụ (giữ KB/chat AI) rồi seed bộ demo đầy đủ: ~930 tài khoản, 39 sự kiện, ~8.300 đơn thành công, vé kèm cổng soát, resale, tài chính (chỉ dev; cần mạng ra Unsplash, ~5 phút)
 	@node scripts/seed-demo/index.mjs --yes
-
-seed-demo-gates: env ## Sau seed-demo: thêm cổng/phân công còn thiếu và tự gán cổng cho vé mua mới; không xóa gì (chỉ dev)
-	@node scripts/seed-demo/fix-gates.mjs
 
 seed-real: env ## Nạp 62 địa điểm thật + sự kiện mẫu + ảnh banner + merch mẫu (T-209; cần mạng ra Wikimedia cho ảnh)
 	$(COMPOSE) exec event node services/event/dist/tools/setup-storage-cli.js

@@ -204,6 +204,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD_MERCH:?Set DB_PASSWORD_MERCH}
       MERCH_WORKERS_ENABLED: "true"
       EVENT_INTERNAL_URL: http://event:3002
+      TICKET_INTERNAL_URL: http://ticket:3005
       MINIO_ENDPOINT: http://minio:9000
       MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-https://s3.ventixxx.dpdns.org}
       MINIO_BUCKET: merch-images
@@ -239,6 +240,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD_NOTIFICATION:?Set DB_PASSWORD_NOTIFICATION}
       NOTIFICATION_WORKERS_ENABLED: "true"
       IDENTITY_INTERNAL_URL: http://identity:3001
+      EVENT_INTERNAL_URL: http://event:3002
+      MERCH_INTERNAL_URL: http://merch:3007
       WEB_BASE_URL: ${DEMO_ORIGIN:?Set DEMO_ORIGIN}
       SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT:?Set SMTP_PORT}

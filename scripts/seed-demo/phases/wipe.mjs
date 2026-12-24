@@ -42,6 +42,12 @@ export async function wipe() {
     });
     info(`${service}_db: xóa ${tables.length} bảng`);
   }
+  // Dòng điều phối duy nhất do migration `refund_worker` tạo: thiếu nó thì không khoản hoàn tiền nào được xử lý.
+  // Ghi lại (thay vì chỉ giữ bảng) để sửa luôn máy đã seed bằng bản cũ.
+  await q(
+    "payment",
+    "INSERT INTO refund_dispatch (id) VALUES ('00000000-0000-4000-8000-000000000002') ON CONFLICT DO NOTHING",
+  );
   await tx("ai", async (client) => {
     await client.query(`TRUNCATE ${AI_TABLES.join(", ")} CASCADE`);
   });

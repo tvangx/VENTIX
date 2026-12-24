@@ -210,13 +210,18 @@ const NOTES = {
     "Vận động viên cần tự đánh giá sức khỏe, khuyến khích có giấy khám sức khỏe trong 6 tháng gần nhất.",
     "Ban tổ chức có quyền điều chỉnh lộ trình vì lý do an toàn hoặc thời tiết.",
   ],
+  football: [
+    "Cổng sân mở trước giờ bóng lăn 2 tiếng. Mang theo vé điện tử (mã QR trong mục “Vé của tôi”) và giấy tờ tùy thân.",
+    "Không mang pháo sáng, chai lọ thủy tinh, vật sắc nhọn vào sân. Ngồi đúng khu, đúng hàng ghi trên vé.",
+    "Vé đã mua không hoàn tiền, trừ trường hợp trận đấu bị hủy. Có thể bán lại trên sàn VENTIX Resale với giá tối đa 120% giá gốc.",
+  ],
   conference: [
     "Check-in bằng mã QR tại quầy lễ tân; nhận thẻ đeo, tài liệu và quà tặng.",
-    "Vé VIP bao gồm tiệc trưa networking và tham dự phiên thảo luận kín với diễn giả.",
+    "Vui lòng đến trước 15 phút để làm thủ tục; chỗ ngồi theo thứ tự đến trước trong từng hạng vé.",
     "Chương trình có thể thay đổi nhỏ về thứ tự; lịch cập nhật sẽ được gửi qua email.",
   ],
   festival: [
-    "Khu vực lễ hội mở cửa liên tục theo khung giờ trong ngày; vé có thể dùng ra vào nhiều lần trong ngày đã chọn.",
+    "Khu vực lễ hội mở cửa liên tục theo khung giờ trong ngày; mỗi vé vào cổng một lần, ra ngoài thì không dùng lại được.",
     "Không mang thú cưng, đồ uống có cồn từ bên ngoài. Có khu gửi xe và tủ đồ miễn phí.",
     "Trẻ em dưới 1m2 được miễn vé khi đi cùng người lớn có vé.",
   ],
@@ -240,7 +245,7 @@ const ga = (...classes) => classes.map(([name, price, cap]) => ({ name, price, c
 /**
  * `day`: ngày diễn so với hôm nay (giờ VN); `hour`: giờ bắt đầu; `hours` hoặc `days`: thời lượng.
  * `sold`: tỉ lệ vé bán ra mục tiêu. `sale`: [mở bán, đóng bán] tính theo ngày so với ngày diễn.
- * `relativeStartHours`: sự kiện tối nay, giờ bắt đầu tính từ lúc chạy script.
+ * `nextEvening`: tối nay, hoặc tối mai nếu sắp tới giờ diễn. `date` ("MM-DD"): theo dịp cố định, quá gần hoặc quá xa thì dùng `day`.
  */
 export const EVENTS = [
   // ===================== ĐÃ KẾT THÚC =====================
@@ -599,7 +604,7 @@ export const EVENTS = [
       intro:
         "Một tiếng rưỡi hài độc thoại về những cú sốc văn hóa nho nhỏ khi người Sài Gòn ra Hà Nội sống: từ bát phở, mùa đông đến cách gọi món trà đá. Chương trình dành cho khán giả từ 16 tuổi.",
       lineup: "Danh hài Trí Nhân, khách mời Bảo Hân, mở màn Duy Khánh",
-      notes: "theatre",
+      notes: "concert",
     }),
   },
   // ===================== BỊ HỦY (đã hoàn tiền) =====================
@@ -688,7 +693,8 @@ export const EVENTS = [
     org: "songam",
     venue: "youthHouse",
     title: "Acoustic Night: Những Bản Tình Ca",
-    relativeStartHours: 3,
+    nextEvening: true,
+    hour: 20,
     hours: 3,
     sale: [-21, 0],
     limit: 4,
@@ -709,7 +715,7 @@ export const EVENTS = [
     key: "christmas-symphony-gala-2026",
     org: "muathu",
     venue: "hnOpera",
-    title: "Christmas Symphony Gala 2026",
+    title: "Hòa nhạc Chào Năm Mới 2027",
     day: 5,
     hour: 20,
     hours: 2.5,
@@ -725,10 +731,13 @@ export const EVENTS = [
     merch: ["mug:mugEnamel", "vinyl:records", "tote"],
     description: describe({
       intro:
-        "Đêm hòa nhạc Giáng sinh với Kẹp hạt dẻ của Tchaikovsky, các bản thánh ca và hợp xướng thiếu nhi 40 giọng. Một món quà âm nhạc cho cả gia đình.",
+        "Đêm hòa nhạc chào năm mới với Kẹp hạt dẻ của Tchaikovsky, các điệu valse của Strauss và hợp xướng thiếu nhi 40 giọng. Một món quà âm nhạc cho cả gia đình.",
       lineup:
         "Nhạc trưởng Trần Quốc Bảo, Dàn nhạc Giao hưởng Thính phòng Mùa Thu, Hợp xướng Thiếu nhi Sao Mai",
-      highlights: ["Trích đoạn ballet Kẹp hạt dẻ", "Khán giả cùng hát thánh ca cuối chương trình"],
+      highlights: [
+        "Trích đoạn ballet Kẹp hạt dẻ",
+        "Khán giả cùng vỗ nhịp Radetzky March cuối chương trình",
+      ],
       genre: "nhạc cổ điển, giao hưởng, nhạc thính phòng",
       notes: "theatre",
     }),
@@ -737,7 +746,7 @@ export const EVENTS = [
     key: "giang-sinh-am-ap-live-concert",
     org: "songam",
     venue: "hoaBinh",
-    title: "Giáng Sinh Ấm Áp — Live Concert",
+    title: "Mùa Đông Ấm Áp — Live Concert",
     day: 9,
     hour: 20,
     hours: 3,
@@ -753,7 +762,7 @@ export const EVENTS = [
     merch: ["tee:teeBlackPrint", "hoodie:sweatshirtWhite", "mug:mugWhite"],
     description: describe({
       intro:
-        "Đêm nhạc Giáng sinh với những bản pop ballad và các ca khúc mùa lễ hội được phối mới cùng dàn dây 20 nhạc công.",
+        "Đêm nhạc mùa đông với những bản pop ballad và các ca khúc mùa lễ hội được phối mới cùng dàn dây 20 nhạc công.",
       lineup: "Hạ Vy, Minh Khang, The Lotus Wave",
       genre: "pop, ballad, v-pop",
       notes: "concert",
@@ -764,6 +773,7 @@ export const EVENTS = [
     org: "songam",
     venue: "qk7",
     title: "Countdown Party 2027 — Sóng Âm Live",
+    date: "12-31",
     day: 16,
     hour: 19,
     hours: 6,
@@ -790,7 +800,7 @@ export const EVENTS = [
         "Đại tiệc đếm ngược đón năm mới 2027 với 6 tiếng âm nhạc, màn trình diễn drone 500 chiếc và pháo hoa đúng khoảnh khắc giao thừa.",
       lineup: "DJ Nova Saigon, Hạ Vy, The Lotus Wave, Ngân Hà Band, Kaito Ray, Linh Đan",
       highlights: [
-        "Đếm ngược cùng 20.000 khán giả",
+        "Đếm ngược cùng 1.450 khán giả",
         "Drone show 500 chiếc và pháo hoa",
         "Phòng chờ ảo (waiting room) chống quá tải khi mở bán",
       ],
@@ -810,6 +820,7 @@ export const EVENTS = [
     org: "hoguom",
     venue: "hangDay",
     title: "Hà Nội Countdown 2027: Đón Năm Mới Cùng Hồ Gươm Live",
+    date: "12-31",
     day: 16,
     hour: 20,
     hours: 5,
@@ -906,6 +917,7 @@ export const EVENTS = [
     org: "bienxanh",
     venue: "dnBeach",
     title: "Tết Fest 2027 — Lễ hội Xuân Đà Nẵng",
+    date: "01-30",
     day: 54,
     hour: 16,
     days: 3,
@@ -929,6 +941,7 @@ export const EVENTS = [
     org: "muathu",
     venue: "saigonOpera",
     title: "Valentine Jazz & Wine",
+    date: "02-14",
     day: 61,
     hour: 20,
     hours: 2.5,
@@ -1048,7 +1061,7 @@ export const EVENTS = [
         "Bốn tầng khán đài, giá theo tầng",
         "Mở cổng trước giờ bóng lăn 2 tiếng",
       ],
-      notes: "sport",
+      notes: "football",
     }),
   },
   {
@@ -1072,7 +1085,7 @@ export const EVENTS = [
         "Giao lưu với cựu cầu thủ đội tuyển trước trận",
         "Bốc thăm trúng thưởng giờ nghỉ giữa hiệp",
       ],
-      notes: "sport",
+      notes: "football",
     }),
   },
   // Sắp mở bán (đợt bán chưa bắt đầu)
@@ -1173,15 +1186,15 @@ export const EVENTS = [
     day: 120,
     hour: 20,
     hours: 2.5,
-    sale: [-40, 0],
+    sale: [-121, 0], // như trên: gửi duyệt, duyệt, công bố rồi mua được ngay
     limit: 4,
     status: "DRAFT",
     image: IMG.stageLights,
     seated: seated(["VIP", 1500000, 3, 18], ["Hạng A", 950000, 5, 20], ["Hạng B", 550000, 5, 22]),
     description: describe({
       intro:
-        "Chuỗi đêm nhạc mộc với dàn dây và piano, phối lại những bản hit của các nghệ sĩ Sóng Âm (bản nháp, chờ chốt danh sách nghệ sĩ).",
-      lineup: "Đang cập nhật",
+        "Chuỗi đêm nhạc mộc với dàn dây và piano, phối lại những bản hit của các nghệ sĩ Sóng Âm.",
+      lineup: "Hạ Vy, Minh Khang, Linh Đan",
       genre: "acoustic, ballad",
       notes: "concert",
     }),
@@ -1195,7 +1208,7 @@ export const EVENTS = [
     hour: 19,
     minute: 30,
     hours: 3,
-    sale: [-30, 0],
+    sale: [-49, 0], // mở bán từ hôm qua: duyệt và công bố xong là mua được ngay
     limit: 6,
     status: "PENDING",
     submittedDay: -2,

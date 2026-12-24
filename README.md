@@ -54,7 +54,7 @@ make seed                          # BẮT BUỘC lần đầu: vai trò (roles)
 make seed-demo                     # bộ dữ liệu demo đầy đủ, khoảng 5 phút, cần mạng ra images.unsplash.com
 ```
 
-`make seed-demo` **xóa dữ liệu nghiệp vụ cũ** (giữ kho tri thức và lịch sử chat AI) rồi nạp: khoảng 930 tài khoản, 11 ban tổ chức, 38 sự kiện ở mọi trạng thái, ảnh thật, khoảng 3.900 đơn đã thanh toán, vé và check-in, merch, resale, quyết toán, đối soát, thông báo và dữ liệu gợi ý AI. Chạy lại lệnh này bất cứ lúc nào để đưa dữ liệu về trạng thái demo; không cần chạy lại `make seed`. Chi tiết: [scripts/seed-demo/README.md](scripts/seed-demo/README.md).
+`make seed-demo` **xóa dữ liệu nghiệp vụ cũ** (giữ kho tri thức và lịch sử chat AI) rồi nạp: 930 tài khoản, 11 ban tổ chức, 39 sự kiện ở mọi trạng thái, ảnh thật, khoảng 8.300 đơn đã thanh toán, vé và check-in, merch, resale, quyết toán, đối soát, thông báo và dữ liệu gợi ý AI. Chạy lại lệnh này bất cứ lúc nào để đưa dữ liệu về trạng thái demo; không cần chạy lại `make seed`. Chi tiết: [scripts/seed-demo/README.md](scripts/seed-demo/README.md).
 
 ### Bước 5: Đăng nhập thử
 

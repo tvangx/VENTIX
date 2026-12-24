@@ -1,7 +1,6 @@
 // Cổng soát vé cho bộ demo (ticket_db). CHỈ DÙNG CHO DEV/DEMO LOCAL.
 // Vé do ticket-service phát ra chưa thuộc cổng nào nên quét luôn báo sai cổng cho tới khi ban tổ chức gán tay.
 // `ensureDemoGates` tạo đủ cổng và phân công, rồi cài trigger tự gán cổng chính cho vé mới.
-// Dùng chung cho seed-demo (phases/operations.mjs) và fix-gates.mjs; chạy lại nhiều lần an toàn.
 import { HOUR, detId, insertMany, q, tx } from "./core.mjs";
 
 const GATE_NAMES = {
@@ -92,8 +91,6 @@ CREATE TRIGGER seed_demo_assign_gate BEFORE INSERT ON public.tickets
 /**
  * Với mọi sự kiện PUBLISHED của kế hoạch đã có trong ticket_db (và chưa bị hủy): thêm cổng, phân công
  * còn thiếu, cho staff@ trực mọi cổng của ban tổ chức mình, cài trigger và gán cổng cho vé chưa có cổng.
- * Chỉ thêm, không xóa. Không lọc theo ngày: môi trường seed từ trước có mốc thời gian lệch so với
- * kế hoạch dựng lại hôm nay.
  */
 export async function ensureDemoGates(plan) {
   const known = new Map(
@@ -161,6 +158,12 @@ export async function ensureDemoGates(plan) {
       [eventIds, SPREAD_ABOVE],
     );
     added.tickets = updated.rowCount;
+    // Vé Sóng Âm có sẵn của buyer@ cũng vào cổng chính: soát thử được ngay, không phải mua vé mới.
+    await client.query(
+      `UPDATE tickets SET gate_id = public.seed_demo_main_gate(event_id), version = version + 1
+       WHERE owner_user_id = $1 AND status = 'ACTIVE' AND event_id = ANY($2::uuid[])`,
+      [plan.demo.buyer.id, events.filter((e) => known.get(e.id) === staffOrg).map((e) => e.id)],
+    );
     return added;
   });
 }

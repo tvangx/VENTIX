@@ -11,7 +11,7 @@
 
 ## 2. Kế hoạch
 
-- File: `scripts/seed-demo/{lib/demo-gates.mjs, lib/safety.mjs, fix-gates.mjs, index.mjs, phases/operations.mjs, README.md}`, `Makefile`.
+- File: `scripts/seed-demo/{lib/demo-gates.mjs, lib/safety.mjs, fix-gates.mjs, index.mjs, phases/operations.mjs, README.md}`, `Makefile` (`fix-gates.mjs` đã bỏ ở lần chạy 2).
 - Test: chạy thật trên PostgreSQL 16 tạm; không thêm test vào repo (script seed chưa có bộ test).
 - Rủi ro: trigger là đối tượng DB ngoài migration; không đụng `services/`, `packages/`, hợp đồng.
 
@@ -65,6 +65,33 @@ README của seed-demo.
 
 - Hợp đồng: không
 - Thư viện mới: không
+
+## Lần chạy 2 (24/12): gộp vào một lệnh và rà dữ liệu demo
+
+Yêu cầu: chỉ dùng `make seed-demo`; dữ liệu phải đủ để demo mọi tình huống hội đồng hỏi.
+
+**Đã làm**
+
+- Bỏ `fix-gates.mjs` và `make seed-demo-gates`; phần cổng nằm trong `make seed-demo`.
+- Sửa lỗi của `wipe`: xóa mất dòng `refund_dispatch` do migration tạo, nên sau khi seed không khoản hoàn tiền nào được xử lý.
+- Sửa compose (dev và deploy): merch thiếu `TICKET_INTERNAL_URL` nên nhân viên không phát merch được; merch dev thiếu `EVENT_INTERNAL_URL`; notification thiếu `EVENT_INTERNAL_URL`, `MERCH_INTERNAL_URL` nên biên nhận trong email không có tên sự kiện. Thêm 2 kiểm tra vào `infra/deploy/demo-config.test.cjs`.
+- Dữ liệu: ngày thật cho sự kiện theo dịp; đổi hai sự kiện Giáng sinh thành năm mới, mùa đông; lưu ý riêng cho bóng đá; `buyer@` có 2 vé mỗi sự kiện và một đơn merch chưa nhận ở Sóng Âm; thêm `buyer2@`; bản nháp và sự kiện chờ duyệt có đợt bán đã mở; tự nạp kho tri thức AI khi trống.
+
+**Kiểm chứng (đã chạy thật)**, trên Docker Linux với đủ 10 service, web, staff-pwa, bắt đầu từ DB trống:
+
+| Kiểm tra                                                                         | Kết quả                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make seed-demo` 4 lần (1 lần trên DB trống, 3 lần chạy lại)                     | hoàn tất, khoảng 280 giây mỗi lần                                                                                                                                                                                                                                                 |
+| Trên giao diện (Playwright)                                                      | tranh một ghế, mua vé, IPN gửi hai lần, phòng chờ, combo, rao bán và mua lại vé, chặn giá quá 120%, nháp → duyệt → công khai → mua → gán cổng → soát, quét trùng, sai cổng, soát khi mất mạng rồi đồng bộ, phát merch, hoàn tiền, khóa/mở tài khoản, duyệt hồ sơ ban tổ chức: đạt |
+| `pg_dump`/`pg_restore` `ticket_db` như script deploy, chèn vé bằng `ticket_user` | vé vào `Cổng chính`                                                                                                                                                                                                                                                               |
+| `node infra/deploy/demo-config.test.cjs`                                         | 139 kiểm tra đạt                                                                                                                                                                                                                                                                  |
+
+**Chưa kiểm chứng:** ảnh Unsplash (môi trường chạy thử chặn, dùng ảnh giả), VNPay sandbox, Gemini (chạy `LLM_PROVIDER=mock`), Docker Desktop trên Windows, EC2.
+
+**Hạn chế nhận thấy, không sửa ở đây**
+
+- Đơn thanh toán qua VNPay (kể cả đơn đã seed) hoàn tiền dừng ở "Chờ xử lý" khi `VNPAY_REFUND_ENABLED=false`; đơn mua bằng cổng giả lập thì hoàn ngay.
+- Ô tìm kiếm trên web không hiểu câu như "concert cuối tuần này dưới 500k" (chưa nối API `/v1/search/parse`); web chưa có màn xử lý khiếu nại resale.
 
 ## 9. Việc cần Tuấn làm / rủi ro / việc theo sau
 
