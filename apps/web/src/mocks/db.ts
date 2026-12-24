@@ -163,6 +163,15 @@ export type MockPickup = MerchSchemas["schemas"]["MyPickupResponse"] & {
 
 export type MockKbDocument = AiSchemas["schemas"]["KbDocumentDetail"];
 
+/** Cổng soát vé của ticket-service; vé đã gán giữ ở đây để không lọt vào ví của người mua. */
+export interface MockGate {
+  id: string;
+  event_id: string;
+  name: string;
+  staff_user_ids: string[];
+  ticket_ids: string[];
+}
+
 interface MockState {
   users: Map<string, MockUser>;
   tokens: Map<string, AccessGrant>;
@@ -189,6 +198,7 @@ interface MockState {
     discrepancies: MockReconciliationDiscrepancy[];
   };
   tickets: MockTicket[];
+  gates: MockGate[];
   listings: ResaleSchemas["schemas"]["ListingView"][];
   /** Đơn mua lại vé (S-405): người mua, người bán và trạng thái escrow. */
   resaleOrders: Map<string, MockResaleOrder>;
@@ -483,6 +493,7 @@ function initialState(): MockState {
     kyc: new Map(),
     phoneChallenges: new Map(),
     tickets: [],
+    gates: [],
     listings: [],
     pickups: [],
     resaleOrders: new Map(),

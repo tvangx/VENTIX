@@ -70,6 +70,12 @@ export class GateQuery {
   limit = 50;
 }
 
+export class OrganizerGateQuery extends GateQuery {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  event_id!: string;
+}
+
 export class GateView {
   @ApiProperty({ format: "uuid" }) id!: string;
   @ApiProperty({ format: "uuid" }) event_id!: string;
@@ -79,6 +85,20 @@ export class GateView {
 export class GatePage {
   @ApiProperty({ type: [GateView] }) items!: GateView[];
   @ApiProperty({ type: String, nullable: true }) next_cursor!: string | null;
+}
+
+export class OrganizerGateView extends GateView {
+  @ApiProperty({ type: [String], description: "Staff with an active assignment" })
+  staff_user_ids!: string[];
+  @ApiProperty({ description: "ACTIVE, FROZEN and CHECKED_IN tickets assigned to this gate" })
+  ticket_count!: number;
+}
+
+export class OrganizerGatePage {
+  @ApiProperty({ type: [OrganizerGateView] }) items!: OrganizerGateView[];
+  @ApiProperty({ type: String, nullable: true }) next_cursor!: string | null;
+  @ApiProperty({ description: "Sold tickets of the event that have no gate yet" })
+  unassigned_ticket_count!: number;
 }
 
 export class AssignmentView {

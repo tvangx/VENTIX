@@ -34,6 +34,8 @@ import {
   GatePage,
   GateQuery,
   GateView,
+  OrganizerGatePage,
+  OrganizerGateQuery,
   TicketAssignmentView,
   VerificationPackage,
 } from "./gate.dto";
@@ -68,6 +70,15 @@ export class GateController {
     @Body() input: CreateGate,
   ) {
     return this.gates.create(user, key, input);
+  }
+
+  @Get()
+  @Roles("ADMIN", "ORGANIZER")
+  @Header("Cache-Control", "private, no-store")
+  @ApiOperation({ summary: "List the gates of an event with their staff and ticket counts" })
+  @ApiOkResponse({ type: OrganizerGatePage })
+  overview(@CurrentUser() user: AuthUser, @Query() query: OrganizerGateQuery) {
+    return this.gates.overview(user, query);
   }
 
   @Get("me")
@@ -137,6 +148,25 @@ export class GateController {
     @Body() input: AssignTickets,
   ) {
     return this.gates.assignTickets(user, key, gateId, input.ticket_ids);
+  }
+
+  @Post(":gateId/tickets/unassigned")
+  @Roles("ADMIN", "ORGANIZER")
+  @Header("Cache-Control", "private, no-store")
+  @ApiParam({ name: "gateId", format: "uuid" })
+  @ApiOperation({ summary: "Assign every event ticket that has no gate yet to this gate" })
+  @ApiHeader({
+    name: "Idempotency-Key",
+    required: true,
+    schema: { type: "string", format: "uuid" },
+  })
+  @ApiCreatedResponse({ type: TicketAssignmentView })
+  unassigned(
+    @CurrentUser() user: AuthUser,
+    @Headers("idempotency-key") key: string,
+    @Param("gateId", ParseUUIDPipe) gateId: string,
+  ) {
+    return this.gates.assignUnassigned(user, key, gateId);
   }
 
   @Post(":gateId/verification-packages")

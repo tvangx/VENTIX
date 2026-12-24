@@ -6,7 +6,101 @@ import { authenticate, mockService, problem } from "./typed";
 const api = mockService<TicketPaths>(SERVICE_PREFIX.ticket);
 const STEP_MS = 30_000;
 
+type Guard = { ok: true } | { ok: false; response: HttpResponse<never> };
+
+function organizer(request: Request): Guard {
+  const auth = authenticate(request);
+  if (!auth.ok) return auth;
+  if (!auth.grant.organizerId || !auth.roles.includes("ORGANIZER")) {
+    return { ok: false, response: problem(403, "FORBIDDEN", "Cần token ban tổ chức") };
+  }
+  return { ok: true };
+}
+
+const unassigned = (eventId: string) => {
+  const taken = new Set(state.gates.flatMap((gate) => gate.ticket_ids));
+  return state.tickets.filter(
+    (ticket) =>
+      ticket.event_id === eventId &&
+      ["ACTIVE", "FROZEN"].includes(ticket.status) &&
+      !taken.has(ticket.id),
+  );
+};
+
+const gateNotFound = () => problem(404, "GATE_NOT_FOUND", "Không tìm thấy cổng");
+
+function setStaff(
+  request: Request,
+  gateId: string,
+  staffId: string,
+  revoke: boolean,
+): HttpResponse<
+  TicketPaths["/v1/gates/{gateId}/staff"]["post"]["responses"]["201"]["content"]["application/json"]
+> {
+  const auth = organizer(request);
+  if (!auth.ok) return auth.response;
+  const gate = state.gates.find((item) => item.id === gateId);
+  if (!gate) return gateNotFound();
+  gate.staff_user_ids = gate.staff_user_ids.filter((id) => id !== staffId);
+  if (!revoke) gate.staff_user_ids.push(staffId);
+  return HttpResponse.json(
+    {
+      id: mockId("70000000"),
+      gate_id: gate.id,
+      staff_user_id: staffId,
+      revoked_at: revoke ? new Date().toISOString() : null,
+    },
+    { status: 201 },
+  );
+}
+
 export const ticketHandlers = [
+  api.get("/v1/gates", ({ request }) => {
+    const auth = organizer(request);
+    if (!auth.ok) return auth.response;
+    const eventId = new URL(request.url).searchParams.get("event_id") ?? "";
+    return HttpResponse.json({
+      items: state.gates
+        .filter((gate) => gate.event_id === eventId)
+        .map(({ ticket_ids, ...gate }) => ({ ...gate, ticket_count: ticket_ids.length })),
+      next_cursor: null,
+      unassigned_ticket_count: unassigned(eventId).length,
+    });
+  }),
+
+  api.post("/v1/gates", async ({ request }) => {
+    const auth = organizer(request);
+    if (!auth.ok) return auth.response;
+    const body = (await request.json()) as { event_id: string; name: string };
+    const name = body.name.trim();
+    if (state.gates.some((gate) => gate.event_id === body.event_id && gate.name === name)) {
+      return problem(409, "GATE_NAME_EXISTS", "Sự kiện đã có cổng tên này");
+    }
+    const gate = { id: mockId("70000000"), event_id: body.event_id, name };
+    state.gates.push({ ...gate, staff_user_ids: [], ticket_ids: [] });
+    return HttpResponse.json(gate, { status: 201 });
+  }),
+
+  api.post("/v1/gates/{gateId}/staff", async ({ request, params }) => {
+    const body = (await request.json()) as { staff_user_id: string };
+    return setStaff(request, params.gateId, body.staff_user_id, false);
+  }),
+
+  api.post("/v1/gates/{gateId}/staff/revoke", async ({ request, params }) => {
+    const body = (await request.json()) as { staff_user_id: string };
+    return setStaff(request, params.gateId, body.staff_user_id, true);
+  }),
+
+  api.post("/v1/gates/{gateId}/tickets/unassigned", ({ request, params }) => {
+    const auth = organizer(request);
+    if (!auth.ok) return auth.response;
+    const gate = state.gates.find((item) => item.id === params.gateId);
+    if (!gate) return gateNotFound();
+    const ids = unassigned(gate.event_id).map((ticket) => ticket.id);
+    gate.ticket_ids.push(...ids);
+    return HttpResponse.json({ gate_id: gate.id, assigned_count: ids.length }, { status: 201 });
+  }),
+
   api.get("/v1/public/tickets/{ticketId}", ({ params }) => {
     const ticket = state.tickets.find((item) => item.id === params.ticketId);
     if (!ticket) return problem(404, "TICKET_NOT_FOUND", "Không tìm thấy vé");

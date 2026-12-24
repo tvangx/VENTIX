@@ -3,7 +3,13 @@ import { AuthUser, assertSameOrganizer } from "@ticketing/auth-guard";
 import { ProblemException } from "@ticketing/common";
 import { SqlExecutor } from "@ticketing/outbox-inbox";
 import { uuidv7 } from "uuidv7";
-import { AssignmentView, GateQuery, GateView } from "./gate.dto";
+import {
+  AssignmentView,
+  GateQuery,
+  GateView,
+  OrganizerGateQuery,
+  OrganizerGateView,
+} from "./gate.dto";
 import { TicketRepository } from "../tickets/ticket.repository";
 
 export interface GateContext extends GateView {
@@ -123,6 +129,46 @@ export class GateRepository {
     await executor.query(
       "UPDATE tickets SET gate_id=$2::uuid,version=version+1,updated_at=now() WHERE id=ANY($1::uuid[]) AND gate_id IS NULL",
       [ids, gate.id],
+    );
+  }
+
+  /** Một lệnh UPDATE: hai cổng bấm cùng lúc thì mỗi vé chỉ vào đúng một cổng. */
+  async assignUnassigned(executor: SqlExecutor, gate: GateContext): Promise<number> {
+    const rows = await executor.query(
+      `WITH pending AS (
+         SELECT id FROM tickets WHERE event_id=$1::uuid AND gate_id IS NULL AND status IN ('ACTIVE','FROZEN')
+         AND (organizer_id IS NULL OR organizer_id=$2::uuid) ORDER BY id FOR UPDATE
+       )
+       UPDATE tickets t SET gate_id=$3::uuid,version=t.version+1,updated_at=now()
+       FROM pending WHERE t.id=pending.id AND t.gate_id IS NULL RETURNING t.id`,
+      [gate.event_id, gate.organizer_id, gate.id],
+    );
+    return rows.length;
+  }
+
+  async unassignedCount(
+    executor: SqlExecutor,
+    eventId: string,
+    organizerId: string,
+  ): Promise<number> {
+    const [row] = await executor.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM tickets WHERE event_id=$1::uuid AND gate_id IS NULL
+       AND status IN ('ACTIVE','FROZEN') AND (organizer_id IS NULL OR organizer_id=$2::uuid)`,
+      [eventId, organizerId],
+    );
+    return row.count;
+  }
+
+  async overview(executor: SqlExecutor, query: OrganizerGateQuery): Promise<OrganizerGateView[]> {
+    return executor.query<OrganizerGateView>(
+      `SELECT g.id,g.event_id,g.name,
+       ARRAY(SELECT a.staff_user_id::text FROM staff_assignments a
+             WHERE a.gate_id=g.id AND a.revoked_at IS NULL ORDER BY a.staff_user_id) AS staff_user_ids,
+       (SELECT count(*)::int FROM tickets t
+        WHERE t.gate_id=g.id AND t.status IN ('ACTIVE','FROZEN','CHECKED_IN')) AS ticket_count
+       FROM gates g WHERE g.event_id=$1::uuid AND ($2::uuid IS NULL OR g.id>$2::uuid)
+       ORDER BY g.id LIMIT $3`,
+      [query.event_id, query.cursor ?? null, query.limit + 1],
     );
   }
 

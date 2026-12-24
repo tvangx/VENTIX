@@ -240,6 +240,71 @@
         ],
         "summary": "Create a gate for an event in the authenticated organizer tenant",
         "tags": ["gates"]
+      },
+      "get": {
+        "operationId": "GateController_overview",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Object"
+            }
+          },
+          {
+            "name": "event_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerGatePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing UUID Idempotency-Key"
+          },
+          "401": {
+            "description": "JWT required"
+          },
+          "403": {
+            "description": "Role, tenant or gate assignment denied"
+          },
+          "404": {
+            "description": "Gate unavailable"
+          },
+          "409": {
+            "description": "Event unavailable, assignment conflict, expired package or request key reused"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the gates of an event with their staff and ticket counts",
+        "tags": ["gates"]
       }
     },
     "/v1/gates/me": {
@@ -528,6 +593,73 @@
           }
         ],
         "summary": "Assign previously unassigned event tickets to this gate",
+        "tags": ["gates"]
+      }
+    },
+    "/v1/gates/{gateId}/tickets/unassigned": {
+      "post": {
+        "operationId": "GateController_unassigned",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "gateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketAssignmentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing UUID Idempotency-Key"
+          },
+          "401": {
+            "description": "JWT required"
+          },
+          "403": {
+            "description": "Role, tenant or gate assignment denied"
+          },
+          "404": {
+            "description": "Gate unavailable"
+          },
+          "409": {
+            "description": "Event unavailable, assignment conflict, expired package or request key reused"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assign every event ticket that has no gate yet to this gate",
         "tags": ["gates"]
       }
     },
@@ -1434,6 +1566,54 @@
       "Object": {
         "type": "object",
         "properties": {}
+      },
+      "OrganizerGateView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "staff_user_ids": {
+            "description": "Staff with an active assignment",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ticket_count": {
+            "type": "number",
+            "description": "ACTIVE, FROZEN and CHECKED_IN tickets assigned to this gate"
+          }
+        },
+        "required": ["id", "event_id", "name", "staff_user_ids", "ticket_count"]
+      },
+      "OrganizerGatePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizerGateView"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "unassigned_ticket_count": {
+            "type": "number",
+            "description": "Sold tickets of the event that have no gate yet"
+          }
+        },
+        "required": ["items", "next_cursor", "unassigned_ticket_count"]
       },
       "GatePage": {
         "type": "object",
