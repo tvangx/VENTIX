@@ -35,11 +35,30 @@ Số liệu cố định theo seed ngẫu nhiên `20261215`. Mốc thời gian t
   - Có cả sơ đồ ghế ngồi lẫn khu đứng (GA), phiên mở bán, hàng chờ, giới hạn vé mỗi người, banner, mô tả chi tiết kèm "Thể loại" cho AI.
 - **Merch:** 78 sản phẩm, 148 SKU, tồn kho và mức cảnh báo, combo, ảnh sản phẩm.
 - **Đơn hàng:** khoảng 4.350 đơn. Khoảng 3.900 đơn thành công qua VNPay (bản ghi giao dịch theo định dạng sandbox), khoảng 7.900 vé, doanh số khoảng 5,3 tỷ đồng, khoảng 24% đơn kèm merch. Số còn lại là đơn hết hạn, đơn bị hủy và đơn thanh toán thất bại.
-- **Vận hành:** cổng soát vé (có cổng VIP), phân công nhân viên, check-in 90–97% cho sự kiện đã qua. Có cả lượt quét trùng, sai cổng và mã không hợp lệ. Merch đã nhận tại quầy.
+- **Vận hành:** cổng soát vé cho mọi sự kiện đã công bố (có cổng VIP), phân công nhân viên (`staff@` trực mọi cổng của Sóng Âm), check-in 90–97% cho sự kiện đã qua. Có cả lượt quét trùng, sai cổng và mã không hợp lệ. Merch đã nhận tại quầy.
 - **Tài chính:** tài khoản nhận tiền nền tảng và ban tổ chức, đối soát VNPay hằng tháng, quyết toán ở đủ trạng thái (đã trả, chờ duyệt, đã duyệt, tạm giữ, bị từ chối rồi yêu cầu lại), hóa đơn, sổ cái.
 - **Resale:** 45 tin niêm yết, rải trong khoảng 3 tuần gần nhất. Có tin bị hủy, tin đã bán (kèm chuyển quyền vé), vé mua lại đã check-in ở sự kiện đang diễn ra, payout cho người bán ở nhiều trạng thái và 1 tranh chấp.
 - **Thông báo:** thông báo in-app và email theo từng sự kiện nghiệp vụ. Email lịch sử được đánh dấu đã gửi; thông báo cũ phần lớn đã đọc.
 - **AI gợi ý:** lượt xem và click (có cả người dùng ẩn danh), lượt mua lấy từ đơn thật. Script gọi `rebuild-reco` để tính lại bảng hàng xóm.
+
+## Soát vé cho vé mua sau khi seed
+
+Vé mới phát chưa thuộc cổng nào nên quét sẽ báo sai cổng cho tới khi ban tổ chức gán ở trang "Cổng soát vé". Để demo quét được ngay, script cài trong `ticket_db` trigger `seed_demo_assign_gate` (`BEFORE INSERT ON tickets`, **chỉ dev/demo**, không nằm trong migration): vé chưa có cổng được gán vào **cổng chính** của sự kiện (`Cổng A` hoặc `Cổng chính`), kể cả vé VIP, để lúc demo chỉ phải nhớ một cổng. Vé đã phát từ trước của các sự kiện còn xa cũng vào cổng chính; riêng sự kiện trên 8.000 vé được chia đều các cổng thường để gói vé offline không vượt giới hạn 10.000 vé.
+
+Môi trường đã seed từ trước, không muốn xóa dữ liệu:
+
+```bash
+make seed-demo-gates      # hoặc: node scripts/seed-demo/fix-gates.mjs
+```
+
+Lệnh này chỉ thêm (cổng, phân công còn thiếu, trigger, cổng cho vé `ACTIVE`/`FROZEN` chưa có cổng), chạy lại nhiều lần an toàn, không cần mật khẩu. `SEED_DEMO_EMAIL_DOMAIN` phải giống lúc seed.
+
+Giới hạn:
+
+- Sự kiện **tạo mới trong lúc demo** chưa có cổng, vé của nó vẫn không quét được.
+- Vé đã được gán cổng thì API không chuyển sang cổng khác (`TICKET_GATE_ALREADY_ASSIGNED`); `assign-gate` của staff-pwa có thể báo "vé thuộc cổng khác".
+- Phân công đã bị thu hồi bằng tay không được bật lại.
+- `seed-demo` không gỡ trigger ở lần seed sau (lúc đó chưa có cổng nên không tác dụng); muốn gỡ: `DROP TRIGGER seed_demo_assign_gate ON tickets;`.
 
 ## Tài khoản demo
 
@@ -79,10 +98,13 @@ Danh sách ID ảnh: [data/images.mjs](data/images.mjs).
 ## Cấu trúc
 
 ```
-index.mjs           điều phối, kiểm tra an toàn, in tóm tắt
+index.mjs           điều phối, in tóm tắt
+fix-gates.mjs       thêm cổng và trigger cho môi trường đã seed
 plan.mjs            dựng toàn bộ kế hoạch dữ liệu (tất định)
 data/               ban tổ chức, địa điểm, sự kiện, merch, tên người, ảnh
 lib/core.mjs        env, Postgres, outbox, HTTP, tiện ích thời gian
 lib/storage.mjs     tải ảnh, xử lý bằng sharp, ghi MinIO
+lib/safety.mjs      chốt chỉ chạy dev/local
+lib/demo-gates.mjs  cổng, phân công, trigger gán cổng
 phases/             wipe → identity → catalog → orders → operations → finance → resale → finalize
 ```

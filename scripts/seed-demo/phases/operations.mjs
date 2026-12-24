@@ -2,12 +2,7 @@
 // lịch sử check-in (sự kiện đã diễn ra / đang diễn ra) và lịch sử nhận merch.
 // Ghi thẳng DB (script dev): API check-in chỉ nhận mã TOTP hiện tại nên không dựng được lịch sử quá khứ.
 import { HOUR, MINUTE, createRandom, detId, info, insertMany, q, tx } from "../lib/core.mjs";
-
-const GATE_NAMES = {
-  big: ["Cổng A", "Cổng B", "Cổng C", "Cổng VIP"],
-  medium: ["Cổng chính", "Cổng phụ", "Cổng VIP"],
-  small: ["Cổng chính", "Cổng phụ"],
-};
+import { buildGates, ensureDemoGates } from "../lib/demo-gates.mjs";
 
 export async function seedOperations(plan) {
   const rnd = createRandom(4242);
@@ -21,45 +16,10 @@ export async function seedOperations(plan) {
   const gates = [];
   const assignments = [];
   for (const event of events) {
-    const capacity = event.classes.reduce((a, c) => a + c.capacity, 0);
-    const hasVip = event.classes.some((c) => /VIP|Hạng A|Fanzone|Hàng đầu/.test(c.name));
-    let names =
-      capacity > 1000 ? GATE_NAMES.big : capacity > 400 ? GATE_NAMES.medium : GATE_NAMES.small;
-    if (!hasVip) names = names.filter((n) => n !== "Cổng VIP");
-    const staff = plan.staff.get(event.org.key) ?? [];
-    const createdAt = new Date(Math.min(event.startAt.getTime() - 5 * 24 * HOUR, now - HOUR));
-    event.gates = names.map((name, i) => {
-      const gate = {
-        id: detId(`gate:${event.key}:${name}`),
-        name,
-        vip: name === "Cổng VIP",
-        staff: staff[i % staff.length],
-      };
-      gates.push({
-        id: gate.id,
-        event_id: event.id,
-        organizer_id: event.organizerId,
-        name,
-        version: 1,
-        created_at: createdAt,
-        updated_at: createdAt,
-      });
-      // Mỗi cổng 1–2 nhân viên.
-      for (const user of new Set([staff[i % staff.length], staff[(i + 1) % staff.length]])) {
-        if (!user) continue;
-        assignments.push({
-          id: detId(`assign:${gate.id}:${user.id}`),
-          gate_id: gate.id,
-          event_id: event.id,
-          organizer_id: event.organizerId,
-          staff_user_id: user.id,
-          version: 1,
-          created_at: createdAt,
-          updated_at: createdAt,
-        });
-      }
-      return gate;
-    });
+    const built = buildGates(event, plan.staff.get(event.org.key) ?? [], now);
+    event.gates = built.gates;
+    gates.push(...built.rows);
+    assignments.push(...built.assignments);
   }
 
   // Vé đã phát (ID do ticket-service sinh) → gán cổng theo hạng vé, check-in.
@@ -219,4 +179,11 @@ export async function seedOperations(plan) {
     }
   });
   info(`${picked.length}/${pickups.length} đơn merch đã nhận hàng tại quầy`);
+
+  // Sau cùng (không dùng `rnd` nên số liệu ở trên giữ nguyên): cổng cho sự kiện còn xa, staff@ ở mọi
+  // cổng của Sóng Âm, trigger gán cổng cho vé mua sau khi seed.
+  const added = await ensureDemoGates(plan);
+  info(
+    `demo soát vé: thêm ${added.gates} cổng, ${added.assignments} phân công, gán cổng cho ${added.tickets} vé; vé mua mới vào cổng chính`,
+  );
 }
