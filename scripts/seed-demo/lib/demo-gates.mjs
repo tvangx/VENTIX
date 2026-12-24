@@ -1,5 +1,5 @@
 // Cổng soát vé cho bộ demo (ticket_db). CHỈ DÙNG CHO DEV/DEMO LOCAL.
-// Vé do ticket-service phát ra chưa thuộc cổng nào nên quét luôn báo sai cổng, mà web chưa có màn gán cổng.
+// Vé do ticket-service phát ra chưa thuộc cổng nào nên quét luôn báo sai cổng cho tới khi ban tổ chức gán tay.
 // `ensureDemoGates` tạo đủ cổng và phân công, rồi cài trigger tự gán cổng chính cho vé mới.
 // Dùng chung cho seed-demo (phases/operations.mjs) và fix-gates.mjs; chạy lại nhiều lần an toàn.
 import { HOUR, detId, insertMany, q, tx } from "./core.mjs";

@@ -43,7 +43,7 @@ Số liệu cố định theo seed ngẫu nhiên `20261215`. Mốc thời gian t
 
 ## Soát vé cho vé mua sau khi seed
 
-Vé mới phát chưa thuộc cổng nào nên quét sẽ báo sai cổng, mà web chưa có màn gán cổng. Vì vậy script cài trong `ticket_db` trigger `seed_demo_assign_gate` (`BEFORE INSERT ON tickets`, **chỉ dev/demo**, không nằm trong migration): vé chưa có cổng được gán vào **cổng chính** của sự kiện (`Cổng A` hoặc `Cổng chính`), kể cả vé VIP, để lúc demo chỉ phải nhớ một cổng. Vé đã phát từ trước của các sự kiện còn xa cũng vào cổng chính; riêng sự kiện trên 8.000 vé được chia đều các cổng thường để gói vé offline không vượt giới hạn 10.000 vé.
+Vé mới phát chưa thuộc cổng nào nên quét sẽ báo sai cổng cho tới khi ban tổ chức gán ở trang "Cổng soát vé". Để demo quét được ngay, script cài trong `ticket_db` trigger `seed_demo_assign_gate` (`BEFORE INSERT ON tickets`, **chỉ dev/demo**, không nằm trong migration): vé chưa có cổng được gán vào **cổng chính** của sự kiện (`Cổng A` hoặc `Cổng chính`), kể cả vé VIP, để lúc demo chỉ phải nhớ một cổng. Vé đã phát từ trước của các sự kiện còn xa cũng vào cổng chính; riêng sự kiện trên 8.000 vé được chia đều các cổng thường để gói vé offline không vượt giới hạn 10.000 vé.
 
 Môi trường đã seed từ trước, không muốn xóa dữ liệu:
 
