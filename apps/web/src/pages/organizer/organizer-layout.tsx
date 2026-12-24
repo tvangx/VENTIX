@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   CalendarDays,
   ChartColumn,
+  DoorOpen,
   Landmark,
   LayoutDashboard,
   MapPin,
@@ -29,6 +30,7 @@ const NAV: readonly ConsoleItem[] = [
   ["/organizer/venues", "Địa điểm", MapPin],
   ["/organizer/merch", "Merch và kho", ShoppingBag],
   ["/organizer/staff", "Nhân viên", Users],
+  ["/organizer/gates", "Cổng soát vé", DoorOpen],
 ];
 
 /** Menu hậu trường chỉ hiện khi đã là ban tổ chức (hồ sơ đã được duyệt). */
