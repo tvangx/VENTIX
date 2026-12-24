@@ -63,10 +63,9 @@ export async function seedResale(plan, { password, adminPassword }) {
   const demoTickets = tickets.filter((t) => t.owner_user_id === demoId);
   const demoLive = demoTickets.find((t) => t.event_id === live.id);
   if (demoLive) liveTickets.splice(1, 0, demoLive);
-  const demoSpare = demoTickets.find(
-    (t) =>
-      t.event_id !== live.id && demoTickets.filter((x) => x.event_id === t.event_id).length > 1,
-  );
+  // Rao một vé Marathon của buyer@; vé của Sóng Âm để dành cho demo soát vé.
+  const spareEvent = plan.events.find((e) => e.key === "vietrun-ha-noi-marathon-2027");
+  const demoSpare = demoTickets.find((t) => t.event_id === spareEvent.id);
   if (demoSpare) upcomingTickets.push(demoSpare); // sau vị trí 16 → không bị mua, tin còn mở
 
   const buyers = rnd

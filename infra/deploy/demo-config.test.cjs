@@ -218,6 +218,11 @@ check(
   "Booking reaches merch service",
 );
 check(
+  merchEnv.EVENT_INTERNAL_URL === "http://event:3002" &&
+    merchEnv.TICKET_INTERNAL_URL === "http://ticket:3005",
+  "Merch reaches event and ticket (staff pickup desk)",
+);
+check(
   merchEnv.MINIO_ENDPOINT === "http://minio:9000" && merchEnv.MINIO_BUCKET === "merch-images",
   "Merch uses internal MinIO bucket",
 );
@@ -232,6 +237,11 @@ check(notificationEnv.WEB_BASE_URL === fixtures.DEMO_ORIGIN, "Email links use th
 check(
   notificationEnv.IDENTITY_INTERNAL_URL === "http://identity:3001",
   "Notification reaches identity",
+);
+check(
+  notificationEnv.EVENT_INTERNAL_URL === "http://event:3002" &&
+    notificationEnv.MERCH_INTERNAL_URL === "http://merch:3007",
+  "Notification reaches event and merch (email receipts)",
 );
 for (const svc of ["merch", "notification", "resale", "finance", "ai"])
   check(config.services[svc].environment.DEMO_SERVICE === svc, `${svc} entrypoint service name`);

@@ -75,26 +75,35 @@ export async function seedAiInteractions(plan) {
     }
   });
   info(`${rows.length} lượt xem/click cho gợi ý AI`);
-  const compose = (
-    env.SEED_COMPOSE_ARGS ??
-    "--env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.dev-apps.yml"
-  )
-    .split(/\s+/)
-    .filter(Boolean);
-  const result = spawnSync(
-    "docker",
-    ["compose", ...compose, "exec", "-T", "ai", "node", "services/ai/dist/tools/rebuild-reco.js"],
-    {
-      cwd: root,
-      encoding: "utf8",
-    },
-  );
-  if (result.status === 0) info("ai: đã tính lại bảng hàng xóm gợi ý (rebuild-reco)");
-  else
-    warn(
-      `không chạy được rebuild-reco (${(result.stderr || result.stdout || "").trim().split("\n").pop()}); AI tự làm mới theo chu kỳ`,
-    );
+  const reco = aiTool("rebuild-reco.js");
+  if (reco.status === 0) info("ai: đã tính lại bảng hàng xóm gợi ý (rebuild-reco)");
+  else warn(`không chạy được rebuild-reco (${lastLine(reco)}); AI tự làm mới theo chu kỳ`);
+
+  // Máy mới dựng chưa chạy `make seed`: trợ lý chat chưa có tài liệu nào để trả lời.
+  const [{ n: documents }] = await q("ai", "SELECT count(*)::int n FROM faq_documents");
+  if (documents) return;
+  const kb = aiTool("seed-kb.js");
+  if (kb.status === 0) info("ai: kho tri thức đang trống, đã nạp tài liệu cho trợ lý chat");
+  else warn(`không nạp được kho tri thức (${lastLine(kb)}); chạy tay: make seed-ai`);
 }
+
+const compose = (...args) =>
+  spawnSync(
+    "docker",
+    [
+      "compose",
+      ...(
+        env.SEED_COMPOSE_ARGS ??
+        "--env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.dev-apps.yml"
+      )
+        .split(/\s+/)
+        .filter(Boolean),
+      ...args,
+    ],
+    { cwd: root, encoding: "utf8" },
+  );
+const aiTool = (file) => compose("exec", "-T", "ai", "node", `services/ai/dist/tools/${file}`);
+const lastLine = (result) => (result.stderr || result.stdout || "").trim().split("\n").pop();
 
 /** Email lịch sử coi như đã gửi; sau đó mới thêm user_contacts để không gửi lại hàng nghìn email cũ. */
 export async function finalizeNotifications(plan) {
@@ -440,16 +449,7 @@ async function markNotificationsRead() {
 }
 
 export function restartBooking() {
-  const compose = (
-    env.SEED_COMPOSE_ARGS ??
-    "--env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.dev-apps.yml"
-  )
-    .split(/\s+/)
-    .filter(Boolean);
-  const result = spawnSync("docker", ["compose", ...compose, "restart", "booking"], {
-    cwd: root,
-    encoding: "utf8",
-  });
+  const result = compose("restart", "booking");
   if (result.status === 0) info("booking đã khởi động lại: ghế đã bán được nạp lại vào Redis");
   else warn("không khởi động lại được booking; chạy tay: docker compose ... restart booking");
 }

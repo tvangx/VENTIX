@@ -113,6 +113,9 @@ async function main() {
   info(
     `BUYER       ${plan.demo.buyer.email}  (vé đã dùng, vé sắp diễn ra, vé được hoàn tiền, resale)`,
   );
+  info(
+    `BUYER 2     ${plan.demo.buyer2.email}  (chưa có đơn nào: tranh ghế, mua lại vé, thử khóa tài khoản)`,
+  );
   info(`ORG CHỜ DUYỆT ${plan.demo.pending.email}`);
   const others = plan.organizers
     .filter((o) => o.ownerId !== plan.demo.organizer.id && o.ownerId !== plan.demo.pending.id)

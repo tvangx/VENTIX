@@ -1,5 +1,5 @@
 // Dựng toàn bộ kế hoạch dữ liệu trong bộ nhớ (xác định theo seed + ngày chạy). Các phase chỉ ghi kế hoạch này.
-import { DAY, HOUR, MINUTE, createRandom, detId, vnAt } from "./lib/core.mjs";
+import { DAY, HOUR, MINUTE, createRandom, detId, vnAt, vnMidnight } from "./lib/core.mjs";
 import { EVENTS, MERCH_TEMPLATES, ORGANIZERS, VENUES } from "./data/catalog.mjs";
 import { IMG } from "./data/images.mjs";
 import { FAMILY, GIVEN, PHONE_PREFIXES } from "./data/people.mjs";
@@ -69,6 +69,7 @@ export function buildPlan({ now, domain, adminEmail }) {
     buyer: addUser({
       email: `buyer@${domain}`,
       kind: "buyer",
+      displayName: "Nguyễn Minh Anh",
       createdAt: at(-200),
       phone: phone(),
     }),
@@ -171,7 +172,9 @@ export function buildPlan({ now, domain, adminEmail }) {
   for (const user of plan.users) {
     if (!user.roles.some((r) => r.role === 1 || r.role === 4)) user.roles.unshift({ role: 1 });
     user.lastLoginAt =
-      user.status === "LOCKED" ? user.lockedAt : new Date(now - rnd.int(1, 30 * 24) * HOUR);
+      user.status === "LOCKED"
+        ? user.lockedAt
+        : new Date(Math.max(user.createdAt.getTime(), now - rnd.int(1, 30 * 24) * HOUR));
   }
 
   // ---------------- Địa điểm, sự kiện ----------------
@@ -196,16 +199,10 @@ export function buildPlan({ now, domain, adminEmail }) {
   for (const spec of EVENTS) {
     const org = orgByKey.get(spec.org);
     const id = detId(`event:${spec.key}`);
-    let startAt;
-    if (spec.relativeStartHours !== undefined) {
-      startAt = new Date(
-        Math.ceil((now + spec.relativeStartHours * HOUR) / (30 * MINUTE)) * 30 * MINUTE,
-      );
-    } else {
-      startAt = vnAt(spec.day, spec.hour, spec.minute ?? 0, now);
-    }
+    const day = eventDay(spec, now);
+    const startAt = vnAt(day, spec.hour, spec.minute ?? 0, now);
     const endAt = spec.days
-      ? vnAt((spec.day ?? 0) + spec.days - 1, spec.endHour ?? 22, 0, now)
+      ? vnAt(day + spec.days - 1, spec.endHour ?? 22, 0, now)
       : new Date(startAt.getTime() + spec.hours * HOUR);
     const startDay = (startAt.getTime() - now) / DAY;
     let saleOpen = vnAt(Math.round(startDay + spec.sale[0]), 10, 0, now);
@@ -369,7 +366,37 @@ export function buildPlan({ now, domain, adminEmail }) {
   }
 
   buildOrders(plan, rnd);
+  // Người mua thứ hai, chưa có đơn nào: tranh ghế, mua lại vé của buyer@, bị khóa tài khoản... Thêm sau
+  // cùng và không dùng `rnd` để số liệu của những người khác giữ nguyên.
+  plan.demo.buyer2 = addUser({
+    email: `buyer2@${domain}`,
+    kind: "buyer",
+    createdAt: new Date(now - 30 * DAY),
+    phone: "0912345678",
+    roles: [{ role: 1 }],
+    lastLoginAt: new Date(now - DAY),
+  });
   return plan;
+}
+
+/**
+ * Ngày diễn, tính bằng số ngày so với hôm nay (giờ VN):
+ * - `nextEvening`: tối nay, hoặc tối mai nếu còn dưới 3 giờ là tới giờ diễn.
+ * - `date` ("MM-DD"): sự kiện theo dịp cố định (giao thừa, Valentine). Nếu ngày gần nhất còn dưới 3 ngày
+ *   hoặc xa hơn 90 ngày thì dùng `day` để dữ liệu vẫn đủ sự kiện sắp diễn ra.
+ */
+function eventDay(spec, now) {
+  if (spec.nextEvening)
+    return vnAt(0, spec.hour, spec.minute ?? 0, now).getTime() - now >= 3 * HOUR ? 0 : 1;
+  if (!spec.date) return spec.day;
+  const today = vnMidnight(now);
+  const [month, date] = spec.date.split("-").map(Number);
+  const year = new Date(today + 7 * HOUR).getUTCFullYear();
+  for (const y of [year, year + 1]) {
+    const offset = Math.round((Date.UTC(y, month - 1, date) - 7 * HOUR - today) / DAY);
+    if (offset >= 3 && offset <= 90) return offset;
+  }
+  return spec.day;
 }
 
 function slug(text) {
@@ -496,6 +523,8 @@ function buildOrders(plan, rnd) {
         [3, 11],
         [4, 13],
       ]);
+      // buyer@ luôn có 2 vé mỗi sự kiện: soát hoặc rao bán một vé thì vẫn còn vé để thử tiếp.
+      if (!demoDone) qty = 2;
       qty = Math.max(1, Math.min(qty, maxQty));
       // Ghế liền nhau: không cắt ngang hàng.
       let seats = null;
@@ -568,6 +597,23 @@ function buildOrders(plan, rnd) {
             sku,
           });
         }
+      }
+      // buyer@ luôn có một món chưa nhận ở Sóng Âm để staff@ demo phát merch.
+      if (
+        buyer === demoBuyer &&
+        event.key === "acoustic-night-nhung-ban-tinh-ca" &&
+        !items.some((i) => i.type === "MERCH")
+      ) {
+        const { sku } = merchSkus[0];
+        sku.sold += 1;
+        items.push({
+          id: detId(`item:${orderId}:${sku.id}`),
+          type: "MERCH",
+          refId: sku.id,
+          quantity: 1,
+          unitPrice: sku.priceVnd,
+          sku,
+        });
       }
       const ticketAmount = items
         .filter((i) => i.type !== "MERCH")
